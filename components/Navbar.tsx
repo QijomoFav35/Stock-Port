@@ -20,6 +20,7 @@ export function LogoMark({ size = 30, inverted = false }: { size?: number; inver
 }
 
 const LINKS = [
+  { href: "/markets", label: "Markets" },
   { href: "/borrow", label: "Borrow" },
   { href: "/baskets", label: "Baskets" },
   { href: "/stats", label: "Stats" },

@@ -79,11 +79,12 @@ async function readPeg(t: TokenizedStock): Promise<PegHealth> {
 
   const [sqrtPriceX96] = await publicClient.readContract({ address: best.pool, abi: slot0Abi, functionName: "slot0" });
   const poolPrice = poolPriceUsdc(sqrtPriceX96, token, t.decimals);
-  if (!refPrice) return { symbol, status: "unknown", poolPrice, pool: best.pool };
+  const poolUsdc = Number(best.usdc) / 1e6;
+  if (!refPrice) return { symbol, status: "unknown", poolPrice, pool: best.pool, poolUsdc };
 
   const spreadPct = ((poolPrice - refPrice) / refPrice) * 100;
   const stale = !refUpdatedAt || Date.now() - refUpdatedAt > NAV_STALE_MS;
-  return { symbol, status: stale ? "stale" : pegStatus(spreadPct), poolPrice, refPrice, spreadPct, refUpdatedAt, pool: best.pool };
+  return { symbol, status: stale ? "stale" : pegStatus(spreadPct), poolPrice, refPrice, spreadPct, refUpdatedAt, pool: best.pool, poolUsdc };
 }
 
 /** Peg health per token, cached 60s per server process. A failed read returns status "unknown". */

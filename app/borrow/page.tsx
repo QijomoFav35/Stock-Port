@@ -5,6 +5,8 @@ import GuardCard from "@/components/GuardCard";
 import GuardAgent from "@/components/GuardAgent";
 import GateHead from "@/components/GateHead";
 import BankrCard from "@/components/BankrCard";
+import MarketClock from "@/components/MarketClock";
+import { STOCK_RESERVES } from "@/lib/aave";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
@@ -15,7 +17,9 @@ export const metadata = {
   description: "Borrow USDC against your tokenized stocks on Aave V4, with Loan Guard repaying before liquidation. Self-custody.",
 };
 
-export default async function BorrowPage() {
+export default async function BorrowPage({ searchParams }: { searchParams: Promise<{ stock?: string }> }) {
+  const want = (await searchParams).stock;
+  const initial = STOCK_RESERVES.find((r) => r.symbol.toLowerCase() === want?.toLowerCase())?.symbol;
   const geoBlocked = isTradingBlocked((await headers()).get(GEO_HEADER));
   return (
     <main className="glowbg">
@@ -31,8 +35,11 @@ export default async function BorrowPage() {
           }
           sub="USDC from Aave V4 on Base against 8 tokenized stocks. Your tokenized stocks stay as collateral, and you repay whenever you want."
         />
+        <div className="sec-narrow" style={{ marginBottom: 16 }}>
+          <MarketClock />
+        </div>
         <div className="sec-narrow">
-          <BorrowCard geoBlocked={geoBlocked} />
+          <BorrowCard geoBlocked={geoBlocked} initial={initial} />
         </div>
         {!geoBlocked && (
           <div id="x" className="sec-narrow" style={{ marginTop: 24 }}>

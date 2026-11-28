@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { formatUnits, parseUnits } from "viem";
 import ConnectButton from "@/components/ConnectButton";
@@ -76,6 +76,26 @@ function HealthBar({ h }: { h: number }) {
       <div style={{ height: 8, borderRadius: 4, background: "var(--raised)", marginTop: 6, overflow: "hidden" }}>
         <div style={{ width: `${fill}%`, height: "100%", background: color }} />
       </div>
+    </div>
+  );
+}
+
+/** Worst case first: how far the stock can fall before Aave liquidates, shown big before you borrow. */
+function WorstCase({ dropPct, line }: { dropPct: number; line: ReactNode }) {
+  const tone = dropPct >= 30 ? "var(--lime)" : dropPct >= 20 ? "var(--yellow)" : "var(--red)";
+  return (
+    <div style={{ border: "1px solid var(--line)", borderLeft: `4px solid ${tone}`, borderRadius: 14, padding: "14px 16px" }}>
+      <div className="eyebrow">Worst case</div>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap", marginTop: 6 }}>
+        <span className="num disp" style={{ fontSize: 32, lineHeight: 1 }}>
+          −{dropPct.toFixed(1)}%
+        </span>
+        <span style={{ fontSize: 14, color: "var(--g60)" }}>drop until liquidation</span>
+      </div>
+      <p style={{ fontSize: 13, color: "var(--g60)", margin: "8px 0 0" }}>
+        {line} You keep the USDC you borrowed. Aave sells part of your collateral to repay the loan, plus a fee.{" "}
+        <a href="#guard">Loan Guard</a> can repay for you before that.
+      </p>
     </div>
   );
 }
@@ -239,6 +259,12 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
               <input className="input num" inputMode="decimal" placeholder="0" value={amt} onChange={(e) => setAmt(e.target.value)} disabled={busy} />
             </label>
             <HealthBar h={buyPreview.h} />
+            {buyPreview.debtAfter > 0 && Number.isFinite(buyPreview.h) && buyPreview.h > 1 && (
+              <WorstCase
+                dropPct={(1 - 1 / buyPreview.h) * 100}
+                line={<>If all your collateral falls this much together, the loan can be liquidated.</>}
+              />
+            )}
             <div style={{ fontSize: 13, color: "var(--g60)" }}>
               Max slippage {BUY_SLIPPAGE_BPS / 100}% on each buy, checked against Chainlink NAV. We stop new loans under health {MIN_HEALTH}.
             </div>
@@ -319,20 +345,21 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
               <input className="input num" inputMode="decimal" placeholder="0" value={amt} onChange={(e) => setAmt(e.target.value)} disabled={busy} />
             </label>
             <HealthBar h={preview.h} />
-            <div style={{ fontSize: 13, color: "var(--g60)" }}>
-              {preview.debtAfter > 0 ? (
-                preview.liq > 0 ? (
+            {preview.debtAfter > 0 && preview.liq > 0 ? (
+              <WorstCase
+                dropPct={Math.max(0, (1 - preview.liq / row.price) * 100)}
+                line={
                   <>
-                    Liquidated if {row.reserve.symbol} falls below <b className="num" style={{ color: "var(--ink)" }}>{usdN(preview.liq)}</b> (
-                    {((1 - preview.liq / row.price) * 100).toFixed(1)}% away). We stop new loans under health {MIN_HEALTH}.
+                    If {row.reserve.symbol} falls below <b className="num" style={{ color: "var(--ink)" }}>{usdN(preview.liq)}</b> (now {usdN(row.price)}), the loan
+                    can be liquidated. We stop new loans under health {MIN_HEALTH}.
                   </>
-                ) : (
-                  <>Your other collateral covers this loan on its own.</>
-                )
-              ) : (
-                <>No loan, no liquidation risk.</>
-              )}
-            </div>
+                }
+              />
+            ) : (
+              <div style={{ fontSize: 13, color: "var(--g60)" }}>
+                {preview.debtAfter > 0 ? <>Your other collateral covers this loan on its own.</> : <>No loan, no liquidation risk.</>}
+              </div>
+            )}
           </div>
 
           <AttestBox attest={attest} setAttest={setAttest} />

@@ -21,6 +21,8 @@ export type PegHealth = {
   /** Unix ms of the last reference update. */
   refUpdatedAt?: number;
   pool?: Address;
+  /** USDC sitting in that pool, in dollars: a rough guide to how much can be traded. */
+  poolUsdc?: number;
 };
 
 export function pegStatus(spreadPct: number): PegStatus {
