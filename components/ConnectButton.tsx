@@ -3,7 +3,7 @@
  * Wallet connect button on plain wagmi (OnchainKit is deprecated: docs.base.org/onchainkit).
  * Lists every configured connector (Base Account first, then injected wallets).
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAccount, useConnect, useDisconnect } from "wagmi";
 import Icon from "@/components/Icon";
 import type { IconName } from "@/lib/icons";
@@ -38,6 +38,18 @@ function pickConnectors<T extends { id: string; name: string }>(all: readonly T[
   return named.length ? out.filter((c) => c.id !== "injected") : out;
 }
 
+/**
+ * Phones have no wallet extension, so an injected wallet can't connect from Safari or Chrome.
+ * There we offer each wallet app's own link, which opens this page inside that app's browser, where it can connect.
+ * (No WalletConnect, by choice.)
+ */
+const APP_LINKS: { name: string; icon: IconName; href: (url: string) => string }[] = [
+  { name: "MetaMask", icon: "w-metamask", href: (u) => `https://metamask.app.link/dapp/${u.replace(/^https?:\/\//, "")}` },
+  { name: "Coinbase Wallet", icon: "w-coinbase", href: (u) => `https://go.cb-w.com/dapp?cb_url=${encodeURIComponent(u)}` },
+  { name: "Trust Wallet", icon: "ph-wallet", href: (u) => `https://link.trustwallet.com/open_url?coin_id=60&url=${encodeURIComponent(u)}` },
+  { name: "Phantom", icon: "w-phantom", href: (u) => `https://phantom.app/ul/browse/${encodeURIComponent(u)}?ref=${encodeURIComponent(new URL(u).origin)}` },
+];
+
 function walletIcon(name: string): IconName {
   const n = name.toLowerCase();
   if (n.includes("base") || n.includes("coinbase")) return "w-coinbase";
@@ -53,6 +65,14 @@ export default function ConnectButton({ className = "", full = false }: { classN
   const { connectors, connect, isPending, error } = useConnect();
   const { disconnect, disconnectAsync } = useDisconnect();
   const [open, setOpen] = useState(false);
+  // undefined until mounted, so the server render matches the first client render.
+  const [hasWallet, setHasWallet] = useState<boolean>();
+  const [here, setHere] = useState("");
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    setHasWallet(typeof window !== "undefined" && !!(window as { ethereum?: unknown }).ethereum);
+    setHere(window.location.href);
+  }, [open]);
 
   // A wallet can get stuck half-connected (status "reconnecting" with an address). Offer a clean reset.
   if (!isConnected && address && (status === "reconnecting" || status === "connecting")) {
@@ -92,7 +112,10 @@ export default function ConnectButton({ className = "", full = false }: { classN
           <div className="eyebrow" style={{ padding: "8px 12px" }}>
             Connect a wallet
           </div>
-          {pickConnectors(connectors).map((c, i) => (
+          {pickConnectors(connectors)
+            // With no wallet in this browser, only Base Account (passkey) can connect here.
+            .filter((c) => hasWallet !== false || c.id === "baseAccount" || /base account/i.test(c.name))
+            .map((c, i) => (
             <button
               key={c.uid}
               onClick={() => {
@@ -131,6 +154,41 @@ export default function ConnectButton({ className = "", full = false }: { classN
               )}
             </button>
           ))}
+          {hasWallet === false && here && (
+            <>
+              <div className="eyebrow" style={{ padding: "12px 12px 4px" }}>
+                Or open in your wallet app
+              </div>
+              {APP_LINKS.map((w) => (
+                <a
+                  key={w.name}
+                  href={w.href(here)}
+                  style={{ display: "flex", alignItems: "center", gap: 12, padding: 12, borderRadius: 12, color: "var(--ink)", textDecoration: "none", font: "600 15px var(--font-montserrat), sans-serif" }}
+                >
+                  <Icon name={w.icon} size={24} />
+                  <span style={{ flex: 1 }}>{w.name}</span>
+                  <Icon name="ph-arrow-up-right" size={16} />
+                </a>
+              ))}
+              <p style={{ fontSize: 12, color: "var(--g60)", padding: "4px 12px", margin: 0 }}>
+                Another wallet, like Rainbow? Open its browser and paste this page&apos;s link.{" "}
+                <button
+                  className="linkish"
+                  onClick={() =>
+                    navigator.clipboard?.writeText(here).then(
+                      () => {
+                        setCopied(true);
+                        setTimeout(() => setCopied(false), 1500);
+                      },
+                      () => undefined,
+                    )
+                  }
+                >
+                  {copied ? "Copied" : "Copy link"}
+                </button>
+              </p>
+            </>
+          )}
           <p style={{ display: "flex", gap: 8, fontSize: 12, color: "var(--g60)", padding: "8px 12px 4px", margin: 0 }}>
             <span style={{ color: "var(--green)" }}>
               <Icon name="ph-shield-check" size={16} />
