@@ -5,6 +5,7 @@
  *
  * Env (server only): KEEPER_PRIVATE_KEY (a fresh hot wallet with a little ETH on Base for gas).
  */
+import { publicMessage } from "@/lib/safeError";
 import { createWalletClient, encodeFunctionData, http, type Address, type Hash } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { base } from "viem/chains";
@@ -84,7 +85,7 @@ async function keeperPass(guard: Address): Promise<KeeperRun> {
         if (r.status === "success") run.protected++;
         else entry.error = "reverted";
       } catch (e) {
-        entry.error = (e as Error).message.slice(0, 160);
+        entry.error = publicMessage(e).slice(0, 160);
       }
     }
     run.entries.push(entry);

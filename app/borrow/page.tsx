@@ -18,8 +18,9 @@ export const metadata = {
   description: "Borrow USDC against your tokenized stocks on Aave V4, with Loan Guard repaying before liquidation. Self-custody.",
 };
 
-export default async function BorrowPage({ searchParams }: { searchParams: Promise<{ stock?: string }> }) {
-  const want = (await searchParams).stock;
+export default async function BorrowPage({ searchParams }: { searchParams: Promise<{ stock?: string | string[] }> }) {
+  const raw = (await searchParams).stock;
+  const want = Array.isArray(raw) ? raw[0] : raw;
   const initial = STOCK_RESERVES.find((r) => r.symbol.toLowerCase() === want?.toLowerCase())?.symbol;
   const t = await getT();
   const geoBlocked = isTradingBlocked((await headers()).get(GEO_HEADER));

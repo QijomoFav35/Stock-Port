@@ -347,7 +347,9 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
               <input className="input num" inputMode="decimal" placeholder="0" value={amt} onChange={(e) => setAmt(e.target.value)} disabled={busy} />
             </label>
             <HealthBar h={preview.h} />
-            {preview.debtAfter > 0 && preview.liq > 0 ? (
+            {cf <= 0 ? (
+              <p className="err">{row.reserve.symbol} isn&apos;t accepted as collateral on Aave right now. You can still repay and withdraw.</p>
+            ) : preview.debtAfter > 0 && preview.liq > 0 ? (
               <WorstCase
                 dropPct={Math.max(0, (1 - preview.liq / row.price) * 100)}
                 line={t("worst.single", { sym: row.reserve.symbol, liq: usdN(preview.liq), price: usdN(row.price), min: MIN_HEALTH })}
@@ -369,7 +371,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
                 <button
                   className="btn btn-blue"
                   style={{ width: "100%", height: 54, fontSize: 16 }}
-                  disabled={!attest || busy || depRaw < 0n || amtRaw < 0n || (depRaw === 0n && amtRaw === 0n) || !b.builderCodeConfigured}
+                  disabled={!attest || busy || depRaw < 0n || amtRaw < 0n || (depRaw === 0n && amtRaw === 0n) || (cf <= 0 && depRaw > 0n) || !b.builderCodeConfigured}
                   onClick={() => b.borrow(row, depRaw, amtRaw, attest)}
                 >
                   {busy ? b.step ?? "Working…" : amtRaw > 0n ? `${depRaw > 0n ? "Deposit and borrow" : "Borrow"} ${usdN(Number(amtRaw) / 1e6)}` : "Deposit"}

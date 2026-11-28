@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { formatUnits, parseUnits } from "viem";
 import ConnectButton from "@/components/ConnectButton";
-import { useLoanGuard, type GuardState } from "@/hooks/useLoanGuard";
+import { useLoanGuard, type GuardState, guardStatus, GUARD_STATUS_LABEL } from "@/hooks/useLoanGuard";
 import { GUARD_PREVIEW, LOAN_GUARD } from "@/lib/loanGuard";
 import { basescanAddress } from "@/lib/txGuard";
 
@@ -95,6 +95,7 @@ export default function GuardCard() {
   const reserveOk = reserveAfter >= 1_000_000n;
   const valid = rulesOk && reserveOk;
   const armed = !!g.state && g.state.trigger > 0;
+  const gs = guardStatus(g.state);
   const health = g.state?.health;
   const hasDebt = health !== undefined && health > 0 && health < 100;
 
@@ -116,7 +117,7 @@ export default function GuardCard() {
             <div className="soft" style={{ padding: 18, borderRadius: 18, marginTop: 12, display: "grid", gap: 8, fontSize: 14 }}>
               <div className="rule">
                 <span>Status</span>
-                <span style={{ fontWeight: 600 }}>{armed ? (g.state.needed ? "Acting now" : "Armed") : "Off"}</span>
+                <span style={{ fontWeight: 600 }}>{GUARD_STATUS_LABEL[gs]}</span>
               </div>
               {hasDebt && health !== undefined && (
                 <div className="rule">

@@ -9,6 +9,7 @@
  * The contract enforces the limits itself (agent only, interval, weekend pause, NAV floor), so this code
  * can only pick moves inside them. Env: AUTOPILOT_AGENT_KEY (its own gas wallet, never the Loan Guard keeper key).
  */
+import { publicMessage } from "@/lib/safeError";
 import { createWalletClient, encodeFunctionData, getAddress, http, isAddressEqual, type Address, type Hash, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { base } from "viem/chains";
@@ -235,7 +236,7 @@ async function pass(ap: Address): Promise<PilotRun> {
         entry(d.action, d.reason, { tx: hash });
       } else entry(d.action, d.reason, { tx: hash, error: "reverted" });
     } catch (e) {
-      entry(d.action, d.reason, { error: (e as Error).message.slice(0, 160) });
+      entry(d.action, d.reason, { error: publicMessage(e).slice(0, 160) });
     }
   }
   return save(run);

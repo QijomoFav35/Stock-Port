@@ -51,7 +51,8 @@ export default function PrivacyPage() {
 
       <h2>Cookies and analytics</h2>
       <p>
-        We set one small cookie, <code>sp_geo_blocked</code>, that only says whether trading is available in your region. Your wallet may
+        We set two small cookies: <code>sp_geo_blocked</code>, that only says whether trading is available in your region, and{" "}
+        <code>sp_lang</code>, that remembers the language you picked. Your wallet may
         store its connection in your browser. If page analytics are on, we use a cookieless tool (Umami or Plausible) that counts visits
         without personal data or cross-site tracking.
       </p>

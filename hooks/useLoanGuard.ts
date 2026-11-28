@@ -28,6 +28,25 @@ export type GuardState = {
 };
 type SendCall = { to: Address; data: Hex; label: string };
 
+/**
+ * What a guard can really do right now. protect() needs a trigger, the Aave Giver approval and a reserve,
+ * and the keeper only lists guards holding at least 1 USDC.
+ */
+export type GuardStatus = "off" | "noGiver" | "empty" | "armed" | "acting";
+export function guardStatus(s?: GuardState): GuardStatus {
+  if (!s || s.trigger <= 0) return "off";
+  if (!s.giverApproved) return "noGiver";
+  if (BigInt(s.reserve) < 1_000_000n) return "empty";
+  return s.needed ? "acting" : "armed";
+}
+export const GUARD_STATUS_LABEL: Record<GuardStatus, string> = {
+  off: "Off",
+  noGiver: "Not armed: Aave approval missing",
+  empty: "Not armed: reserve under $1",
+  armed: "Armed",
+  acting: "Acting now",
+};
+
 function assertSafe(c: SendCall, guard: Address) {
   const stop = (why: string): never => {
     throw new Error(`Stopped for your safety: ${why}. Nothing was sent to your wallet.`);

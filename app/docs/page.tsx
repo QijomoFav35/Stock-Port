@@ -82,17 +82,21 @@ export default function DocsPage() {
               loan before Aave liquidates it.
             </p>
             <p>
-              It is non-custodial. Your stocks go into Aave&apos;s contract, never to us. Every transaction is built in your browser, shown to you, and
-              signed by your own wallet.
+              It is non-custodial. Your stocks go into Aave&apos;s contract, never to a Stock Port wallet. Every transaction is built in your browser,
+              shown to you, and signed by your own wallet.
             </p>
           </Sec>
 
           <Sec id="borrow" title="How borrowing works">
             <ol>
-              <li>Pick a stock you hold and how much to deposit. Each stock has a max loan-to-value (LTV) set by Aave, from 55% to 79%.</li>
+              <li>
+                Pick a stock you hold and how much to deposit. Each stock has a collateral factor set by Aave, from 55% to 79%: the loan-to-value at
+                which liquidation starts.
+              </li>
               <li>Pick how much USDC to borrow. We show your health after the loan and the price at which you would be liquidated.</li>
               <li>
-                One confirm deposits the stock, turns it on as collateral and borrows the USDC. Approvals are exact, never unlimited.
+                Confirm. Wallets that support batching do the deposit, collateral switch and borrow in one confirm; others ask you to sign each step.
+                Approvals are exact, never unlimited.
               </li>
             </ol>
             <p>
@@ -112,6 +116,10 @@ export default function DocsPage() {
               It can only do two things with your money: repay your own Aave debt, or send your reserve back to you. It never touches your stock, has no
               owner, no admin key and no upgrade path. You can withdraw the reserve any time.
             </p>
+            <p>
+              Setup includes a one-time approval on Aave that lets Aave&apos;s Giver (a position manager that can only add funds) repay on your behalf.
+              Without it, or with an empty reserve, the guard can&apos;t act, and the site shows it as not armed.
+            </p>
           </Sec>
 
           <Sec id="weekend" title="The weekend gap">
@@ -127,7 +135,7 @@ export default function DocsPage() {
 
           <Sec id="buy" title="Buy and borrow">
             <p>
-              Don&apos;t hold a tokenized stock yet? Spend USDC and in one confirm Stock Port buys the stock (or the Mag 7 basket) on Aerodrome, deposits
+              Don&apos;t hold a tokenized stock yet? Spend USDC and Stock Port buys the stock (or the Mag 7 basket) on Aerodrome, deposits
               it on Aave and borrows against it. Each buy is checked against the Chainlink price with at most 1% slippage, and we deposit only the
               amount the swap guarantees. Anything extra stays in your wallet.
             </p>
@@ -147,8 +155,8 @@ export default function DocsPage() {
                 <b>Stock Port fee: none.</b>
               </li>
               <li>
-                <b>Interest:</b> Aave&apos;s variable USDC borrow rate, paid to Aave lenders. It changes with demand. The current rate is on the{" "}
-                <Link href="/markets">Markets page</Link>.
+                <b>Interest:</b> Aave&apos;s variable USDC borrow rate, paid to Aave lenders. It changes with demand. The base rate is on the{" "}
+                <Link href="/markets">Markets page</Link>. Aave V4 can add a risk premium per position, so your rate can be higher than the base.
               </li>
               <li>
                 <b>Swaps (Buy and borrow only):</b> the Aerodrome pool fee and any price impact, capped by the 1% slippage limit.
@@ -174,7 +182,8 @@ export default function DocsPage() {
               </li>
               <li>
                 <b>Price gaps.</b> The pool price of a tokenized stock can drift away from the real share price, especially when markets are closed or
-                pools are thin. Buys are paused when the gap is over 2%.
+                pools are thin. Buys are paused when the gap is over 2% and a fresh reference price is available. When the reference is stale, as on
+                weekends, that check can&apos;t run.
               </li>
               <li>
                 <b>Smart contracts.</b> Aave V4, Aerodrome, the token contracts, Loan Guard and AutoPilot can all have bugs. Loan Guard and AutoPilot are
@@ -210,7 +219,9 @@ export default function DocsPage() {
 
           <Sec id="faq" title="FAQ">
             <p>
-              <b>Can Stock Port take my stocks?</b> No. They sit in Aave&apos;s contract under your address. We never hold them.
+              <b>Can Stock Port take my stocks?</b> No. For loans they sit in Aave&apos;s contract under your address. If you use AutoPilot, the
+              stocks you put in it sit in the AutoPilot contract, where only your chosen agent can trade them inside your rules, and exit() returns
+              everything to you. No Stock Port wallet ever holds them.
             </p>
             <p>
               <b>Do I need to repay by a date?</b> No. There is no due date. Interest keeps adding up until you repay.

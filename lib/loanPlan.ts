@@ -13,6 +13,7 @@ import { encodeFunctionData, erc20Abi, formatUnits, parseUnits, type Address, ty
 import { publicClient } from "@/lib/publicClient";
 import { withBuilderCode } from "@/lib/attribution";
 import { USDC_BASE } from "@/lib/constants";
+import { getAaveMarkets } from "@/lib/aaveMarkets";
 import { AAVE_ORACLE, AAVE_SPOKE, MIN_HEALTH, RAY, STOCK_RESERVES, USDC_RESERVE, VALUE_SCALE, aaveOracleAbi, spokeAbi, stockReserve } from "@/lib/aave";
 
 export type LoanAction = "borrow" | "topup" | "repay" | "status";
@@ -103,9 +104,13 @@ export async function buildLoanPlan(p: {
       publicClient.readContract({ address: AAVE_SPOKE, abi: spokeAbi, functionName: "getUserSuppliedAssets", args: [reserve.reserveId, wallet] }),
     ]);
     if (deposit > wal) throw new PlanError(`This wallet holds ${formatUnits(wal, 8)} ${reserve.symbol}, less than ${formatUnits(deposit, 8)}.`);
+    // Same live terms as the Borrow page. No live terms, no plan: launch values could overstate health.
+    const live = (await getAaveMarkets().catch(() => [])).find((m) => m.reserveId === reserve.reserveId.toString());
+    if (!live) throw new PlanError("Couldn't read Aave's current terms. Try again in a minute.");
+    if (!live.canUseAsCollateral || live.collateralFactor <= 0) throw new PlanError(`${reserve.symbol} isn't accepted as collateral on Aave right now.`);
     const px = Number(price) / 1e8;
     const idle = status[0] ? 0n : supplied;
-    addWeighted = (Number(deposit + idle) / 1e8) * px * reserve.collateralFactor;
+    addWeighted = (Number(deposit + idle) / 1e8) * px * live.collateralFactor;
     if (deposit > 0n) {
       push(reserve.token, encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [AAVE_SPOKE, deposit] }), `Approve exactly ${formatUnits(deposit, 8)} ${reserve.symbol} to Aave`);
       push(AAVE_SPOKE, encodeFunctionData({ abi: spokeAbi, functionName: "supply", args: [reserve.reserveId, deposit, wallet] }), `Deposit ${formatUnits(deposit, 8)} ${reserve.symbol}`);

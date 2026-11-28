@@ -167,7 +167,8 @@ export function useBorrow(walletClient: WalletClient | undefined, account: Addre
         setMarket({
           usdcAvailable: usdc?.borrowable ?? Math.max(0, Number(usdcSupplied - usdcBorrowed) / 1e6),
           borrowApy: usdc?.borrowApy,
-          factors: Object.fromEntries(apiRows.filter((r) => r.collateralFactor > 0).map((r) => [r.symbol, r.collateralFactor])),
+          // A factor of 0 means Aave turned the stock off as collateral: keep it, never fall back to the launch value.
+          factors: Object.fromEntries(apiRows.map((r) => [r.symbol, r.collateralFactor])),
         });
         setLoadError(undefined);
       } catch (e) {

@@ -44,7 +44,8 @@ function pickConnectors<T extends { id: string; name: string }>(all: readonly T[
  * (No WalletConnect, by choice.)
  */
 const APP_LINKS: { name: string; icon: IconName; href: (url: string) => string }[] = [
-  { name: "MetaMask", icon: "w-metamask", href: (u) => `https://metamask.app.link/dapp/${u.replace(/^https?:\/\//, "")}` },
+  // Host and path only, never the query: MetaMask's link service reads its own parameters from it.
+  { name: "MetaMask", icon: "w-metamask", href: (u) => `https://metamask.app.link/dapp/${encodeURI(new URL(u).host + new URL(u).pathname)}` },
   { name: "Coinbase Wallet", icon: "w-coinbase", href: (u) => `https://go.cb-w.com/dapp?cb_url=${encodeURIComponent(u)}` },
   { name: "Trust Wallet", icon: "ph-wallet", href: (u) => `https://link.trustwallet.com/open_url?coin_id=60&url=${encodeURIComponent(u)}` },
   { name: "Phantom", icon: "w-phantom", href: (u) => `https://phantom.app/ul/browse/${encodeURIComponent(u)}?ref=${encodeURIComponent(new URL(u).origin)}` },
@@ -70,9 +71,10 @@ export default function ConnectButton({ className = "", full = false }: { classN
   const [here, setHere] = useState("");
   const [copied, setCopied] = useState(false);
   useEffect(() => {
-    setHasWallet(typeof window !== "undefined" && !!(window as { ethereum?: unknown }).ethereum);
-    setHere(window.location.href);
-  }, [open]);
+    // A wallet can announce itself (EIP-6963) without setting window.ethereum, so count those too.
+    setHasWallet(!!(window as { ethereum?: unknown }).ethereum || connectors.some((c) => c.id.includes(".")));
+    setHere(window.location.origin + window.location.pathname);
+  }, [open, connectors]);
 
   // A wallet can get stuck half-connected (status "reconnecting" with an address). Offer a clean reset.
   if (!isConnected && address && (status === "reconnecting" || status === "connecting")) {

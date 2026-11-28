@@ -8,7 +8,7 @@ import { useAccount, useWalletClient } from "wagmi";
 import ConnectButton from "@/components/ConnectButton";
 import MarketClock from "@/components/MarketClock";
 import { useBorrow, liquidationPrice } from "@/hooks/useBorrow";
-import { useLoanGuard } from "@/hooks/useLoanGuard";
+import { useLoanGuard, guardStatus, GUARD_STATUS_LABEL } from "@/hooks/useLoanGuard";
 import { AAVE_SPOKE, MIN_HEALTH } from "@/lib/aave";
 import { basescanAddress } from "@/lib/txGuard";
 
@@ -50,7 +50,9 @@ export default function MyLoan() {
   const held = b.rows.filter((r) => r.supplied > 0n);
   const hasLoan = a.debtUsd > 0.005;
   const drop = hasLoan && Number.isFinite(a.health) && a.health > 1 ? (1 - 1 / a.health) * 100 : undefined;
-  const armed = !!g.state && g.state.trigger > 0;
+  const gs = guardStatus(g.state);
+  const armed = gs === "armed" || gs === "acting";
+  const configured = gs !== "off";
   const tone = !hasLoan || a.health >= 1.6 ? "var(--lime)" : a.health >= MIN_HEALTH ? "var(--yellow)" : "var(--red)";
 
   if (!hasLoan && held.length === 0) {
@@ -125,21 +127,22 @@ export default function MyLoan() {
           <div>
             <div className="eyebrow">Loan Guard</div>
             <div style={{ marginTop: 6, fontWeight: 600 }}>
-              {!g.deployed ? "Not available yet" : armed ? (g.state!.needed ? "Acting now" : "Armed") : "Off"}
+              {!g.deployed ? "Not available yet" : GUARD_STATUS_LABEL[gs]}
             </div>
-            {armed && g.state && (
+            {configured && g.state && (
               <div className="num muted" style={{ fontSize: 13, marginTop: 4 }}>
-                Reserve {usd(Number(g.state.reserve) / 1e6)} · repays under health {g.state.trigger.toFixed(2)} (weekends {g.state.weekendTrigger.toFixed(2)}) back to {g.state.target.toFixed(2)}
+                Reserve {usd(Number(g.state.reserve) / 1e6)} · repays under health {g.state.trigger.toFixed(2)}
+                {g.state.weekendTrigger > 0 ? ` (weekends ${g.state.weekendTrigger.toFixed(2)})` : ""} back to {g.state.target.toFixed(2)}
               </div>
             )}
             {!armed && hasLoan && (
               <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
-                Nothing repays for you if the stock drops while you sleep.
+                Nothing repays for you if the stock drops while you sleep. Aave may also add a risk premium to your rate.
               </div>
             )}
           </div>
           <Link href="/borrow#guard" className={`btn btn-sm ${armed ? "btn-ghost" : "btn-blue"}`}>
-            {armed ? "Change guard" : "Turn on Loan Guard"}
+            {armed ? "Change guard" : configured ? "Fix Loan Guard" : "Turn on Loan Guard"}
           </Link>
         </div>
       </div>

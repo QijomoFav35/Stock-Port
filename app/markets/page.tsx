@@ -38,7 +38,8 @@ async function load() {
     const m = aave.find((x) => x.reserveId === r.reserveId.toString());
     const peg = pegs.find((p) => p.symbol === r.symbol);
     const cf = m?.collateralFactor ?? r.collateralFactor;
-    return { symbol: r.symbol, name: t?.name ?? r.symbol, icon: t?.icon_url, peg, cf, collateral: m?.canUseAsCollateral ?? true };
+    // No live terms from Aave: show launch values, say so, and never call the stock open on a guess.
+    return { symbol: r.symbol, name: t?.name ?? r.symbol, icon: t?.icon_url, peg, cf, live: !!m, collateral: m ? m.canUseAsCollateral && cf > 0 : true };
   }).sort((a, b) => (b.peg?.poolUsdc ?? 0) - (a.peg?.poolUsdc ?? 0));
   return { rows, borrowApy: usdc?.borrowApy, borrowable: usdc?.borrowable };
 }
@@ -122,7 +123,7 @@ export default async function MarketsPage() {
                   <Stat label={t("mkt.price")} value={usd(r.peg?.poolPrice)} sub={t("mkt.inPool")} />
                   <Stat label={t("mkt.gap")} value={gap(r.peg)} sub={r.peg?.refPrice ? `NAV ${usd(r.peg.refPrice)}` : undefined} />
                   <Stat label={t("mkt.depth")} value={big(r.peg?.poolUsdc)} sub={t("mkt.depthSub")} />
-                  <Stat label={t("mkt.per100")} value={usd((100 * r.cf) / MIN_HEALTH, 0)} sub={t("mkt.ltv", { pct: (r.cf * 100).toFixed(0) })} />
+                  <Stat label={t("mkt.per100")} value={usd((100 * r.cf) / MIN_HEALTH, 0)} sub={r.live ? t("mkt.ltv", { pct: (r.cf * 100).toFixed(0) }) : "launch value, live terms unavailable"} />
                 </div>
               </div>
             );
