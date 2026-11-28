@@ -7,6 +7,7 @@ import GateHead from "@/components/GateHead";
 import BankrCard from "@/components/BankrCard";
 import MarketClock from "@/components/MarketClock";
 import { STOCK_RESERVES } from "@/lib/aave";
+import { getT } from "@/lib/i18nServer";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
@@ -20,6 +21,7 @@ export const metadata = {
 export default async function BorrowPage({ searchParams }: { searchParams: Promise<{ stock?: string }> }) {
   const want = (await searchParams).stock;
   const initial = STOCK_RESERVES.find((r) => r.symbol.toLowerCase() === want?.toLowerCase())?.symbol;
+  const t = await getT();
   const geoBlocked = isTradingBlocked((await headers()).get(GEO_HEADER));
   return (
     <main className="glowbg">
@@ -27,13 +29,13 @@ export default async function BorrowPage({ searchParams }: { searchParams: Promi
         <GateHead
           page
           gate="A1"
-          label="Borrow"
+          label={t("borrow.label")}
           title={
             <>
-              Borrow against your stocks. <em>Never sell.</em>
+              {t("borrow.title1")} <em>{t("borrow.title2")}</em>
             </>
           }
-          sub="USDC from Aave V4 on Base against 8 tokenized stocks. Your tokenized stocks stay as collateral, and you repay whenever you want."
+          sub={t("borrow.sub")}
         />
         <div className="sec-narrow" style={{ marginBottom: 16 }}>
           <MarketClock />

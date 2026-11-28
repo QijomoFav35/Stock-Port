@@ -1,0 +1,230 @@
+/**
+ * /docs: how Stock Port works, what it costs, what can go wrong, and every contract it touches.
+ */
+import Link from "next/link";
+import type { ReactNode } from "react";
+import GateHead from "@/components/GateHead";
+import { AAVE_SPOKE, MIN_HEALTH, STOCK_RESERVES } from "@/lib/aave";
+import { LOAN_GUARD } from "@/lib/loanGuard";
+import { AUTOPILOT } from "@/lib/autopilotContract";
+import { basescanAddress } from "@/lib/txGuard";
+
+export const metadata = {
+  title: "Docs · Stock Port",
+  description: "How Stock Port works: borrowing USDC against tokenized stocks on Aave V4, Loan Guard, the weekend gap, fees, risks and contracts.",
+};
+
+const SECTIONS = [
+  ["what", "What Stock Port is"],
+  ["borrow", "How borrowing works"],
+  ["guard", "Loan Guard"],
+  ["weekend", "The weekend gap"],
+  ["buy", "Buy and borrow"],
+  ["x", "Borrow from X"],
+  ["fees", "Fees"],
+  ["risks", "Risks"],
+  ["contracts", "Contracts"],
+  ["faq", "FAQ"],
+] as const;
+
+function Sec({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section id={id} className="card pad" style={{ scrollMarginTop: 90 }}>
+      <h2 className="disp" style={{ fontSize: 22, margin: 0 }}>
+        {title}
+      </h2>
+      <div className="docs-body" style={{ marginTop: 10, fontSize: 15, lineHeight: 1.65, color: "var(--g80, #32353d)" }}>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+const Addr = ({ a, label }: { a: string; label: string }) => (
+  <li>
+    {label}:{" "}
+    <a href={basescanAddress(a as `0x${string}`)} target="_blank" rel="noreferrer" className="num" style={{ wordBreak: "break-all" }}>
+      {a}
+    </a>
+  </li>
+);
+
+export default function DocsPage() {
+  const drop = ((1 - 1 / MIN_HEALTH) * 100).toFixed(0);
+  return (
+    <main className="glowbg">
+      <section className="wrap sec-page" style={{ paddingBottom: 64, maxWidth: 820 }}>
+        <GateHead
+          page
+          gate="DOC"
+          label="Docs"
+          title={
+            <>
+              How the port works. <em>In plain words.</em>
+            </>
+          }
+          sub="What happens to your stocks and your USDC, what it costs, and what can go wrong. Live on Base mainnet."
+        />
+
+        <nav aria-label="On this page" className="card pad" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          {SECTIONS.map(([id, label]) => (
+            <a key={id} href={`#${id}`} className="tag" style={{ fontSize: 13, padding: "6px 12px" }}>
+              {label}
+            </a>
+          ))}
+        </nav>
+
+        <div style={{ display: "grid", gap: 16, marginTop: 16 }}>
+          <Sec id="what" title="What Stock Port is">
+            <p>
+              Stock Port lets you borrow USDC against tokenized stocks (NVDAc, AAPLc, TSLAc and others) on Base, without selling them. The loan itself
+              lives on Aave V4. Stock Port builds the transactions, shows you the risk before you sign, and adds Loan Guard, which can repay part of your
+              loan before Aave liquidates it.
+            </p>
+            <p>
+              It is non-custodial. Your stocks go into Aave&apos;s contract, never to us. Every transaction is built in your browser, shown to you, and
+              signed by your own wallet.
+            </p>
+          </Sec>
+
+          <Sec id="borrow" title="How borrowing works">
+            <ol>
+              <li>Pick a stock you hold and how much to deposit. Each stock has a max loan-to-value (LTV) set by Aave, from 55% to 79%.</li>
+              <li>Pick how much USDC to borrow. We show your health after the loan and the price at which you would be liquidated.</li>
+              <li>
+                One confirm deposits the stock, turns it on as collateral and borrows the USDC. Approvals are exact, never unlimited.
+              </li>
+            </ol>
+            <p>
+              <b>Health</b> is your collateral (weighted by LTV) divided by what you owe. Below 1.00, anyone can liquidate part of your position. Stock
+              Port refuses new loans that would leave health under {MIN_HEALTH}, so a new loan can survive about a {drop}% fall before liquidation.
+            </p>
+            <p>You can repay any time, in part or in full, and withdraw your stock when the loan is closed.</p>
+          </Sec>
+
+          <Sec id="guard" title="Loan Guard">
+            <p>
+              Loan Guard is a contract on Base. You park a USDC reserve in it and pick a trigger health, for example 1.25. If your health falls below the
+              trigger, anyone can call it (our keeper, a Bankr agent or you), and it repays just enough of your Aave debt from <i>your own</i> reserve to
+              bring health back to your target.
+            </p>
+            <p>
+              It can only do two things with your money: repay your own Aave debt, or send your reserve back to you. It never touches your stock, has no
+              owner, no admin key and no upgrade path. You can withdraw the reserve any time.
+            </p>
+          </Sec>
+
+          <Sec id="weekend" title="The weekend gap">
+            <p>
+              Tokenized stocks trade onchain all week, but the reference price Aave uses (Chainlink NAV) stops updating when US markets close for the
+              weekend. On Monday it can jump in one step. A loan that looked safe on Friday can be liquidatable at the open, with no warning in between.
+            </p>
+            <p>
+              Loan Guard has a separate, higher <b>weekend trigger</b> that applies from Friday 20:00 UTC to Monday 01:00 UTC and on US market holidays,
+              so it can top up before the open instead of after. The weekend clock on the site shows which window you are in.
+            </p>
+          </Sec>
+
+          <Sec id="buy" title="Buy and borrow">
+            <p>
+              Don&apos;t hold a tokenized stock yet? Spend USDC and in one confirm Stock Port buys the stock (or the Mag 7 basket) on Aerodrome, deposits
+              it on Aave and borrows against it. Each buy is checked against the Chainlink price with at most 1% slippage, and we deposit only the
+              amount the swap guarantees. Anything extra stays in your wallet.
+            </p>
+          </Sec>
+
+          <Sec id="x" title="Borrow from X">
+            <p>
+              With a Bankr account you can post &ldquo;@bankrbot borrow 10 USDC against my NVDAc on Stock Port&rdquo;. Stock Port builds the exact
+              transactions and Bankr signs them from your own Bankr wallet, under the same rules: exact approvals and no new loan under health{" "}
+              {MIN_HEALTH}. Setup is on the <Link href="/borrow#x">Borrow page</Link>.
+            </p>
+          </Sec>
+
+          <Sec id="fees" title="Fees">
+            <ul>
+              <li>
+                <b>Stock Port fee: none.</b>
+              </li>
+              <li>
+                <b>Interest:</b> Aave&apos;s variable USDC borrow rate, paid to Aave lenders. It changes with demand. The current rate is on the{" "}
+                <Link href="/markets">Markets page</Link>.
+              </li>
+              <li>
+                <b>Swaps (Buy and borrow only):</b> the Aerodrome pool fee and any price impact, capped by the 1% slippage limit.
+              </li>
+              <li>
+                <b>Liquidation:</b> if it happens, Aave gives liquidators a bonus paid from your collateral.
+              </li>
+              <li>
+                <b>Gas:</b> Base network fees, usually a few cents.
+              </li>
+            </ul>
+          </Sec>
+
+          <Sec id="risks" title="Risks">
+            <ul>
+              <li>
+                <b>Liquidation.</b> If the stock falls far enough, part of your collateral is sold to repay the loan, plus a fee. You keep the USDC you
+                borrowed.
+              </li>
+              <li>
+                <b>Weekend and holiday gaps.</b> Prices can jump at the open with nothing in between. Loan Guard reduces this risk only if it is armed and
+                has enough reserve.
+              </li>
+              <li>
+                <b>Price gaps.</b> The pool price of a tokenized stock can drift away from the real share price, especially when markets are closed or
+                pools are thin. Buys are paused when the gap is over 2%.
+              </li>
+              <li>
+                <b>Smart contracts.</b> Aave V4, Aerodrome, the token contracts, Loan Guard and AutoPilot can all have bugs. Loan Guard and AutoPilot are
+                new and have not had an external audit.
+              </li>
+              <li>
+                <b>Keepers can be late.</b> Loan Guard needs someone to call it. Anyone can, including our keeper, but no keeper is guaranteed to be on
+                time.
+              </li>
+              <li>
+                <b>No shareholder rights.</b> Tokenized stocks track a reference price. They give no voting rights or ownership in the company.
+              </li>
+              <li>
+                <b>Where you live.</b> Not available in the US, UK or other restricted regions.
+              </li>
+            </ul>
+            <p>Nothing here is investment advice.</p>
+          </Sec>
+
+          <Sec id="contracts" title="Contracts on Base">
+            <ul>
+              <Addr label="Aave V4 Spoke (Coinbase Stocks)" a={AAVE_SPOKE} />
+              {LOAN_GUARD && <Addr label="Loan Guard" a={LOAN_GUARD} />}
+              {AUTOPILOT && <Addr label="AutoPilot" a={AUTOPILOT} />}
+              {STOCK_RESERVES.map((r) => (
+                <Addr key={r.symbol} label={r.symbol} a={r.token} />
+              ))}
+            </ul>
+            <p>
+              Every Stock Port transaction carries our Builder Code, so you can check our real usage on the <Link href="/stats">Stats page</Link>.
+            </p>
+          </Sec>
+
+          <Sec id="faq" title="FAQ">
+            <p>
+              <b>Can Stock Port take my stocks?</b> No. They sit in Aave&apos;s contract under your address. We never hold them.
+            </p>
+            <p>
+              <b>Do I need to repay by a date?</b> No. There is no due date. Interest keeps adding up until you repay.
+            </p>
+            <p>
+              <b>Which wallets work?</b> Base Account, MetaMask, Coinbase Wallet, Rabby, Phantom and others. On a phone, open the site inside your wallet
+              app.
+            </p>
+            <p>
+              <b>Where do I see my loan?</b> On <Link href="/loan">My loan</Link>, after connecting your wallet.
+            </p>
+          </Sec>
+        </div>
+      </section>
+    </main>
+  );
+}

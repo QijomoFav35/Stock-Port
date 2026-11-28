@@ -1115,3 +1115,12 @@ input[type="checkbox"] {
   background: #fff6d6;
   color: #0a0b0d;
 }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

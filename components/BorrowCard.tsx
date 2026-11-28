@@ -7,6 +7,7 @@ import { useBorrow, healthAfter, liquidationPrice, safeBorrowUsd, type StockRow 
 import { AAVE_SPOKE, MIN_HEALTH } from "@/lib/aave";
 import { basescanAddress } from "@/lib/txGuard";
 import { MAX_PORT_USDC, MIN_PORT_USDC } from "@/lib/constants";
+import { useT } from "@/components/LangProvider";
 
 const ATTEST_KEY = "sp_attest_non_us";
 const usdN = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -25,6 +26,7 @@ const BUY_SLIPPAGE_BPS = 100;
 const MAG7 = ["AAPLc", "MSFTc", "GOOGLc", "AMZNc", "METAc", "NVDAc", "TSLAc"];
 
 function AttestBox({ attest, setAttest }: { attest: boolean; setAttest: (v: boolean) => void }) {
+  const t = useT();
   return (
     <label style={{ display: "flex", gap: 10, alignItems: "flex-start", marginTop: 16, fontSize: 14, cursor: "pointer" }}>
       <input
@@ -38,7 +40,7 @@ function AttestBox({ attest, setAttest }: { attest: boolean; setAttest: (v: bool
         }}
         style={{ marginTop: 3 }}
       />
-      I&apos;m not a US person and I&apos;m not in a restricted region.
+      {t("borrow.attest")}
     </label>
   );
 }
@@ -62,13 +64,14 @@ function Result({ b }: { b: { status: string; hashes: string[]; error?: string }
 }
 
 function HealthBar({ h }: { h: number }) {
-  const label = !Number.isFinite(h) ? "No loan" : h >= 1.6 ? "Safe" : h >= MIN_HEALTH ? "Watch" : "At risk";
+  const t = useT();
+  const label = t(!Number.isFinite(h) ? "borrow.noLoan" : h >= 1.6 ? "borrow.safe" : h >= MIN_HEALTH ? "borrow.watch" : "borrow.atRisk");
   const color = !Number.isFinite(h) || h >= 1.6 ? "#B6F569" : h >= MIN_HEALTH ? "#FFD12F" : "#FC401F";
   const fill = !Number.isFinite(h) ? 100 : Math.max(4, Math.min(100, (h - 1) * 100));
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "var(--g60)" }}>
-        <span>Health after this</span>
+        <span>{t("borrow.healthAfter")}</span>
         <span className="num" style={{ color: "var(--ink)", fontWeight: 600 }}>
           {Number.isFinite(h) ? h.toFixed(2) : "∞"} · {label}
         </span>
@@ -82,19 +85,19 @@ function HealthBar({ h }: { h: number }) {
 
 /** Worst case first: how far the stock can fall before Aave liquidates, shown big before you borrow. */
 function WorstCase({ dropPct, line }: { dropPct: number; line: ReactNode }) {
+  const t = useT();
   const tone = dropPct >= 30 ? "var(--lime)" : dropPct >= 20 ? "var(--yellow)" : "var(--red)";
   return (
     <div style={{ border: "1px solid var(--line)", borderLeft: `4px solid ${tone}`, borderRadius: 14, padding: "14px 16px" }}>
-      <div className="eyebrow">Worst case</div>
+      <div className="eyebrow">{t("worst.title")}</div>
       <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap", marginTop: 6 }}>
         <span className="num disp" style={{ fontSize: 32, lineHeight: 1 }}>
           −{dropPct.toFixed(1)}%
         </span>
-        <span style={{ fontSize: 14, color: "var(--g60)" }}>drop until liquidation</span>
+        <span style={{ fontSize: 14, color: "var(--g60)" }}>{t("worst.drop")}</span>
       </div>
       <p style={{ fontSize: 13, color: "var(--g60)", margin: "8px 0 0" }}>
-        {line} You keep the USDC you borrowed. Aave sells part of your collateral to repay the loan, plus a fee.{" "}
-        <a href="#guard">Loan Guard</a> can repay for you before that.
+        {line} {t("worst.tail")} <a href="#guard">{t("worst.guard")}</a>
       </p>
     </div>
   );
@@ -105,6 +108,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
   const b = useBorrow(walletClient, address);
+  const t = useT();
   const [sym, setSym] = useState(initial);
   const [dep, setDep] = useState("");
   const [amt, setAmt] = useState("");
@@ -146,7 +150,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
     const usd = (Number(spendRaw) / 1e6) * (1 - BUY_SLIPPAGE_BPS / 10_000);
     const legs = basket ? MAG7 : [sym];
     const cfOf = (s: string) => b.market?.factors[s] ?? b.rows!.find((r) => r.reserve.symbol === s)?.reserve.collateralFactor ?? 0;
-    const weighted = legs.reduce((t, s) => t + (usd / legs.length) * cfOf(s), 0);
+    const weighted = legs.reduce((sum, s) => sum + (usd / legs.length) * cfOf(s), 0);
     const addDebt = Number(amtRaw) / 1e6;
     return {
       h: healthAfter(b.acct, weighted, 1, addDebt),
@@ -159,7 +163,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
     return (
       <section className="card pad">
         <div className="eyebrow">Borrow</div>
-        <p className="muted" style={{ marginTop: 12 }}>Borrowing isn&apos;t available in your region.</p>
+        <p className="muted" style={{ marginTop: 12 }}>{t("borrow.blocked")}</p>
       </section>
     );
   }
@@ -168,23 +172,21 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
     <section className="card pad">
       <div className="eyebrow">Aave V4 on Base</div>
       <div className="disp card-title">
-        Get USDC. <em>Keep your bags.</em>
+        {t("borrow.card1")} <em>{t("borrow.card2")}</em>
       </div>
       <p className="muted" style={{ fontSize: 14, marginTop: 8 }}>
         {b.market ? (
-          <>
-            {big(b.market.usdcAvailable)} USDC ready to borrow at {pct(b.market.borrowApy)} APY.
-          </>
+          t("borrow.ready", { amount: big(b.market.usdcAvailable), apy: pct(b.market.borrowApy) })
         ) : (
-          "Reading Aave on Base…"
+          t("borrow.reading")
         )}
       </p>
 
       <div role="tablist" aria-label="Where the collateral comes from" style={{ display: "flex", gap: 4, padding: 4, borderRadius: 999, background: "var(--raised)", marginTop: 16 }}>
         {(
           [
-            ["hold", "I hold the stock"],
-            ["buy", "Buy and borrow"],
+            ["hold", t("borrow.hold")],
+            ["buy", t("borrow.buy")],
           ] as const
         ).map(([k, label]) => (
           <button
@@ -248,13 +250,13 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
           </p>
           <div style={{ display: "grid", gap: 12, marginTop: 14 }}>
             <label style={{ fontSize: 13, color: "var(--g60)" }}>
-              Spend USDC (from ${MIN_PORT_USDC} to ${MAX_PORT_USDC})
+              {t("borrow.spend", { min: MIN_PORT_USDC, max: MAX_PORT_USDC })}
               <input className="input num" inputMode="decimal" placeholder="0" value={spend} onChange={(e) => setSpend(e.target.value)} disabled={busy} />
             </label>
             <label style={{ fontSize: 13, color: "var(--g60)" }}>
-              Borrow USDC
+              {t("borrow.borrowUsdc")}
               <button className="linkish" onClick={() => setAmt((Math.floor(buyPreview.room * 100) / 100).toFixed(2))} style={{ marginLeft: 8 }}>
-                Safe max {usdN(buyPreview.room)}
+                {t("borrow.safeMax", { amount: usdN(buyPreview.room) })}
               </button>
               <input className="input num" inputMode="decimal" placeholder="0" value={amt} onChange={(e) => setAmt(e.target.value)} disabled={busy} />
             </label>
@@ -262,7 +264,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
             {buyPreview.debtAfter > 0 && Number.isFinite(buyPreview.h) && buyPreview.h > 1 && (
               <WorstCase
                 dropPct={(1 - 1 / buyPreview.h) * 100}
-                line={<>If all your collateral falls this much together, the loan can be liquidated.</>}
+                line={t("worst.basket")}
               />
             )}
             <div style={{ fontSize: 13, color: "var(--g60)" }}>
@@ -329,18 +331,18 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
 
           <div style={{ display: "grid", gap: 12, marginTop: 16 }}>
             <label style={{ fontSize: 13, color: "var(--g60)" }}>
-              Deposit {row.reserve.symbol}
+              {t("borrow.deposit", { sym: row.reserve.symbol })}
               {address && (
                 <button className="linkish" onClick={() => setDep(formatUnits(row.wallet, 8))} style={{ marginLeft: 8 }}>
-                  Max {qty(row.wallet)}
+                  {t("borrow.max", { qty: qty(row.wallet) })}
                 </button>
               )}
               <input className="input num" inputMode="decimal" placeholder="0" value={dep} onChange={(e) => setDep(e.target.value)} disabled={busy} />
             </label>
             <label style={{ fontSize: 13, color: "var(--g60)" }}>
-              Borrow USDC
+              {t("borrow.borrowUsdc")}
               <button className="linkish" onClick={() => setAmt((Math.floor(preview.room * 100) / 100).toFixed(2))} style={{ marginLeft: 8 }}>
-                Safe max {usdN(preview.room)}
+                {t("borrow.safeMax", { amount: usdN(preview.room) })}
               </button>
               <input className="input num" inputMode="decimal" placeholder="0" value={amt} onChange={(e) => setAmt(e.target.value)} disabled={busy} />
             </label>
@@ -348,16 +350,11 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
             {preview.debtAfter > 0 && preview.liq > 0 ? (
               <WorstCase
                 dropPct={Math.max(0, (1 - preview.liq / row.price) * 100)}
-                line={
-                  <>
-                    If {row.reserve.symbol} falls below <b className="num" style={{ color: "var(--ink)" }}>{usdN(preview.liq)}</b> (now {usdN(row.price)}), the loan
-                    can be liquidated. We stop new loans under health {MIN_HEALTH}.
-                  </>
-                }
+                line={t("worst.single", { sym: row.reserve.symbol, liq: usdN(preview.liq), price: usdN(row.price), min: MIN_HEALTH })}
               />
             ) : (
               <div style={{ fontSize: 13, color: "var(--g60)" }}>
-                {preview.debtAfter > 0 ? <>Your other collateral covers this loan on its own.</> : <>No loan, no liquidation risk.</>}
+                {preview.debtAfter > 0 ? t("borrow.covered") : t("borrow.noRisk")}
               </div>
             )}
           </div>

@@ -5,6 +5,7 @@ import GatesBoard from "@/components/GatesBoard";
 import Icon from "@/components/Icon";
 import type { IconName } from "@/lib/icons";
 import type { ReactNode } from "react";
+import { getT } from "@/lib/i18nServer";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,7 @@ function TokenLogo({ t, size = 40 }: { t?: TokenizedStock; size?: number }) {
 }
 
 export default async function Home() {
+  const t = await getT();
   // The home page only needs the stock list for the ticker. Feature pages load their own data.
   let all: TokenizedStock[] = [];
   try {
@@ -104,21 +106,20 @@ export default async function Home() {
             }}
           >
             <span className="live" />
-            Now boarding <Icon name="net-base" size={14} /> on Base
+            {t("home.boarding")} <Icon name="net-base" size={14} /> {t("home.onBase")}
           </div>
           <h1 className="disp r2" style={{ fontSize: "clamp(46px,7.4vw,84px)", lineHeight: 1.02, margin: "22px 0 0" }}>
-            Your port of entry to <em>Tokenized Stocks.</em>
+            {t("home.title1")} <em>{t("home.title2")}</em>
           </h1>
           <p className="r3 muted" style={{ maxWidth: 620, margin: "22px auto 0", fontSize: 19 }}>
-            Just like an airport, but for stocks. Borrow USDC against your tokenized stocks, and Loan Guard repays before
-            liquidation, even over the weekend. Every rule is enforced onchain, on Base.
+            {t("home.sub")}
           </p>
           <div className="r4" style={{ display: "flex", gap: 12, justifyContent: "center", marginTop: 34, flexWrap: "wrap" }}>
             <a href="#routes" className="btn btn-blue">
-              Explore the port
+              {t("home.cta1")}
             </a>
             <a href="/borrow" className="btn btn-ghost">
-              Borrow against your stocks
+              {t("home.cta2")}
             </a>
           </div>
           <div
@@ -134,7 +135,7 @@ export default async function Home() {
               flexWrap: "wrap",
             }}
           >
-            <span>Works with</span>
+            <span>{t("home.worksWith")}</span>
             <span style={{ display: "inline-flex", gap: 8 }}>
               {WALLETS.map(([icon, name]) => (
                 <span
@@ -179,9 +180,9 @@ export default async function Home() {
       <section className="wrap sec" style={{ paddingBottom: 8 }}>
         <div className="gate-head">
           <h2 className="disp gate-title">
-            The Guard Agent. <em>On duty now.</em>
+            {t("home.guard1")} <em>{t("home.guard2")}</em>
           </h2>
-          <p className="gate-sub">It watches every Aave stock loan on Base and reads the weekend before the market does.</p>
+          <p className="gate-sub">{t("home.guardSub")}</p>
         </div>
         <GuardAgent compact />
       </section>
@@ -189,15 +190,15 @@ export default async function Home() {
       <section className="wrap sec" style={{ paddingBottom: 48 }}>
         <div className="gate-head">
           <h2 className="disp gate-title">
-            How the port works. <em>Non-custodial, end to end.</em>
+            {t("home.how1")} <em>{t("home.how2")}</em>
           </h2>
         </div>
         <div className="steps">
           {(
             [
-              ["ph-wallet", "Connect your wallet", "Base Account, MetaMask, Coinbase Wallet, Rabby or Phantom. Your keys never leave your wallet."],
-              ["ph-arrows-left-right", "Borrow and guard", "Borrow USDC against your stocks, then arm Loan Guard with a USDC reserve. Each move is one review and one signature."],
-              ["ph-eye", "Verify onchain", "Every tx carries our Builder Code and shows up on Basescan. Don't trust, verify."],
+              ["ph-wallet", t("home.s1t"), t("home.s1d")],
+              ["ph-arrows-left-right", t("home.s2t"), t("home.s2d")],
+              ["ph-eye", t("home.s3t"), t("home.s3d")],
             ] as [IconName, string, string][]
           ).map(([icon, title, body]) => (
             <div key={title} className="card pad step">
@@ -214,7 +215,7 @@ export default async function Home() {
       <div className="mbar-pad" />
       <div className="mbar">
         <a href="#routes" className="btn btn-blue">
-          Explore the port
+          {t("home.cta1")}
         </a>
       </div>
     </main>

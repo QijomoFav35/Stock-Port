@@ -1,8 +1,11 @@
 import Link from "next/link";
 import Icon from "@/components/Icon";
 import FeedbackBox from "@/components/FeedbackBox";
+import LangSelect from "@/components/LangSelect";
+import { getT } from "@/lib/i18nServer";
 
-export default function Footer() {
+export default async function Footer() {
+  const t = await getT();
   return (
     <footer style={{ borderTop: "1px solid var(--line)", marginTop: 48 }}>
       <div
@@ -18,21 +21,19 @@ export default function Footer() {
           alignItems: "center",
         }}
       >
-        <span style={{ maxWidth: 720 }}>
-          Not available in the US, UK or other restricted regions. Tokenized stocks track a reference price and grant no
-          shareholder or voting rights in the underlying companies. Reference prices are Chainlink NAV values, not
-          execution prices. Past results don&apos;t predict future ones. Not investment advice.
-        </span>
+        <span style={{ maxWidth: 720 }}>{t("foot.disclaimer")}</span>
         <span style={{ display: "grid", gap: 8, justifyItems: "end" }} className="foot-links">
           <span className="nowrap" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
             <Icon name="net-base" size={16} />
-            Stock Port · built on Base
+            {t("foot.builtOn")}
           </span>
           <span style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
-            <Link href="/privacy">Privacy</Link>
+            <Link href="/docs">Docs</Link>
+            <Link href="/privacy">{t("foot.privacy")}</Link>
             {/* Hidden until FEEDBACK_WEBHOOK_URL is set on the server */}
             {process.env.FEEDBACK_WEBHOOK_URL && <FeedbackBox />}
           </span>
+          <LangSelect />
         </span>
       </div>
     </footer>

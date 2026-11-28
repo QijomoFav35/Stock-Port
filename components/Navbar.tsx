@@ -2,6 +2,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import ConnectButton from "./ConnectButton";
+import { useT } from "./LangProvider";
+import type { Key } from "@/lib/i18n";
 
 export function LogoMark({ size = 30, inverted = false }: { size?: number; inverted?: boolean }) {
   return (
@@ -19,16 +21,18 @@ export function LogoMark({ size = 30, inverted = false }: { size?: number; inver
   );
 }
 
-const LINKS = [
-  { href: "/markets", label: "Markets" },
-  { href: "/borrow", label: "Borrow" },
-  { href: "/baskets", label: "Baskets" },
-  { href: "/stats", label: "Stats" },
-  { href: "/next", label: "What's next" },
+const LINKS: { href: string; label: Key }[] = [
+  { href: "/markets", label: "nav.markets" },
+  { href: "/borrow", label: "nav.borrow" },
+  { href: "/loan", label: "nav.loan" },
+  { href: "/baskets", label: "nav.baskets" },
+  { href: "/stats", label: "nav.stats" },
+  { href: "/next", label: "nav.next" },
 ];
 
 export default function Navbar() {
   const path = usePathname();
+  const t = useT();
   return (
     <nav
       style={{
@@ -49,7 +53,7 @@ export default function Navbar() {
         <div className="navlinks" style={{ display: "flex", alignItems: "center", gap: 30, fontSize: 15, fontWeight: 600 }}>
           {LINKS.map((l) => (
             <Link key={l.href} href={l.href} style={{ color: path === l.href ? "var(--ink)" : "var(--g60)" }}>
-              {l.label}
+              {t(l.label)}
             </Link>
           ))}
           <ConnectButton />
@@ -59,7 +63,7 @@ export default function Navbar() {
       <nav className="mnav" aria-label="Pages">
         {LINKS.map((l) => (
           <Link key={l.href} href={l.href} className={path === l.href ? "on" : undefined} aria-current={path === l.href ? "page" : undefined}>
-            {l.label}
+            {t(l.label)}
           </Link>
         ))}
       </nav>

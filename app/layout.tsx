@@ -5,6 +5,9 @@ import Providers from "./providers";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import Analytics from "@/components/Analytics";
+import { LangProvider } from "@/components/LangProvider";
+import { getLang } from "@/lib/i18nServer";
+import { htmlLang } from "@/lib/i18n";
 
 const montserrat = Montserrat({
   variable: "--font-montserrat",
@@ -54,19 +57,22 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const lang = await getLang();
   return (
-    <html lang="en">
+    <html lang={htmlLang(lang)}>
       <body className={`${montserrat.variable} ${inter.variable} ${cormorant.variable} ${plexMono.variable}`}>
-        <Providers>
-          <Navbar />
-          {children}
-          <Footer />
-        </Providers>
+        <LangProvider lang={lang}>
+          <Providers>
+            <Navbar />
+            {children}
+            <Footer />
+          </Providers>
+        </LangProvider>
         <Analytics />
       </body>
     </html>

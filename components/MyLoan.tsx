@@ -1,0 +1,157 @@
+"use client";
+/**
+ * "My loan": everything about the connected wallet's Aave V4 stock loan in one place.
+ * Read-only. Every action links to the Borrow page, where it is reviewed and signed.
+ */
+import Link from "next/link";
+import { useAccount, useWalletClient } from "wagmi";
+import ConnectButton from "@/components/ConnectButton";
+import MarketClock from "@/components/MarketClock";
+import { useBorrow, liquidationPrice } from "@/hooks/useBorrow";
+import { useLoanGuard } from "@/hooks/useLoanGuard";
+import { AAVE_SPOKE, MIN_HEALTH } from "@/lib/aave";
+import { basescanAddress } from "@/lib/txGuard";
+
+const usd = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const qty = (raw: bigint) => (Number(raw) / 1e8).toLocaleString("en-US", { maximumSignificantDigits: 6 });
+
+function Box({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div className="card pad" style={{ flex: "1 1 180px" }}>
+      <div style={{ fontSize: 11, letterSpacing: ".06em", textTransform: "uppercase", color: "var(--g60)" }}>{label}</div>
+      <div className="num" style={{ fontSize: 22, fontWeight: 600, marginTop: 6 }}>
+        {value}
+      </div>
+      {sub && <div style={{ fontSize: 12, color: "var(--g60)", marginTop: 4 }}>{sub}</div>}
+    </div>
+  );
+}
+
+export default function MyLoan() {
+  const { address } = useAccount();
+  const { data: walletClient } = useWalletClient();
+  const b = useBorrow(walletClient, address);
+  const g = useLoanGuard(walletClient, address);
+
+  if (!address) {
+    return (
+      <div className="card pad" style={{ textAlign: "center" }}>
+        <p className="muted" style={{ marginTop: 0 }}>Connect the wallet that holds your loan. Nothing is signed on this page.</p>
+        <div style={{ maxWidth: 320, margin: "16px auto 0" }}>
+          <ConnectButton full />
+        </div>
+      </div>
+    );
+  }
+  if (b.loadError) return <p className="err">Couldn&apos;t read Aave: {b.loadError}</p>;
+  if (!b.acct || !b.rows) return <div className="card pad muted">Reading your loan on Aave…</div>;
+
+  const a = b.acct;
+  const held = b.rows.filter((r) => r.supplied > 0n);
+  const hasLoan = a.debtUsd > 0.005;
+  const drop = hasLoan && Number.isFinite(a.health) && a.health > 1 ? (1 - 1 / a.health) * 100 : undefined;
+  const armed = !!g.state && g.state.trigger > 0;
+  const tone = !hasLoan || a.health >= 1.6 ? "var(--lime)" : a.health >= MIN_HEALTH ? "var(--yellow)" : "var(--red)";
+
+  if (!hasLoan && held.length === 0) {
+    return (
+      <div className="card pad">
+        <p style={{ marginTop: 0 }}>No Stock Port loan on this wallet yet.</p>
+        <Link href="/borrow" className="btn btn-blue">
+          Borrow against your stocks
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ display: "grid", gap: 16 }}>
+      <MarketClock />
+
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+        <Box label="You owe" value={usd(a.debtUsd)} sub="USDC, grows with interest" />
+        <Box label="Collateral" value={usd(a.collateralUsd)} sub="at Aave's oracle price" />
+        <Box label="Health" value={hasLoan ? a.health.toFixed(2) : "No loan"} sub="Liquidation at 1.00" />
+      </div>
+
+      {drop !== undefined && (
+        <div className="card pad" style={{ borderLeft: `4px solid ${tone}` }}>
+          <div className="eyebrow">Worst case</div>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap", marginTop: 6 }}>
+            <span className="num disp" style={{ fontSize: 32, lineHeight: 1 }}>
+              −{drop.toFixed(1)}%
+            </span>
+            <span className="muted" style={{ fontSize: 14 }}>
+              drop in all your collateral until liquidation
+            </span>
+          </div>
+        </div>
+      )}
+
+      <div className="card pad">
+        <div className="eyebrow">Your collateral</div>
+        <div style={{ display: "grid", gap: 12, marginTop: 12 }}>
+          {held.map((r) => {
+            const cf = b.market?.factors[r.reserve.symbol] ?? r.reserve.collateralFactor;
+            const liq = hasLoan && r.usingAsCollateral ? liquidationPrice(a, r, 0, 0, cf) : 0;
+            return (
+              <div key={r.reserve.symbol} style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between", borderTop: "1px solid var(--line)", paddingTop: 12 }}>
+                <div style={{ minWidth: 140 }}>
+                  <div className="disp" style={{ fontSize: 17 }}>
+                    {r.reserve.symbol}
+                  </div>
+                  <div className="num muted" style={{ fontSize: 13 }}>
+                    {qty(r.supplied)} · {usd((Number(r.supplied) / 1e8) * r.price)}
+                  </div>
+                </div>
+                <div className="num" style={{ fontSize: 13, color: "var(--g60)" }}>
+                  {!r.usingAsCollateral
+                    ? "Deposited, not used as collateral"
+                    : liq > 0
+                      ? `Liquidation if it falls below ${usd(liq)} (now ${usd(r.price)})`
+                      : "Not at risk on its own"}
+                </div>
+                <Link href={`/borrow?stock=${r.reserve.symbol}`} className="btn btn-ghost btn-sm">
+                  Manage
+                </Link>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="card pad">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <div>
+            <div className="eyebrow">Loan Guard</div>
+            <div style={{ marginTop: 6, fontWeight: 600 }}>
+              {!g.deployed ? "Not available yet" : armed ? (g.state!.needed ? "Acting now" : "Armed") : "Off"}
+            </div>
+            {armed && g.state && (
+              <div className="num muted" style={{ fontSize: 13, marginTop: 4 }}>
+                Reserve {usd(Number(g.state.reserve) / 1e6)} · repays under health {g.state.trigger.toFixed(2)} (weekends {g.state.weekendTrigger.toFixed(2)}) back to {g.state.target.toFixed(2)}
+              </div>
+            )}
+            {!armed && hasLoan && (
+              <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
+                Nothing repays for you if the stock drops while you sleep.
+              </div>
+            )}
+          </div>
+          <Link href="/borrow#guard" className={`btn btn-sm ${armed ? "btn-ghost" : "btn-blue"}`}>
+            {armed ? "Change guard" : "Turn on Loan Guard"}
+          </Link>
+        </div>
+      </div>
+
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+        <Link href="/borrow" className="btn btn-blue">
+          Borrow more or repay
+        </Link>
+        <a href={basescanAddress(AAVE_SPOKE)} target="_blank" rel="noreferrer" className="btn btn-ghost">
+          See Aave&apos;s contract
+        </a>
+      </div>
+    </div>
+  );
+}
