@@ -8,6 +8,7 @@
  */
 import { getAddress, type Address } from "viem";
 import { USDC_BASE } from "@/lib/constants";
+import { marketClosed } from "@/lib/marketClock";
 
 export const AAVE_SPOKE = getAddress("0x17905Db0e4A3514467539956c084180616AE7B8D");
 export const AAVE_ORACLE = getAddress("0xabaf048fd7675ea34a84332371ffd5d55e322a47");
@@ -90,3 +91,7 @@ export const RAY = 1e27;
 
 /** We stop new loans that would leave the health factor under this. Aave liquidates below 1.0. */
 export const MIN_HEALTH = 1.3;
+/** Stricter floor for new loans while the US market is closed: the reference price is frozen and can gap at the open. */
+export const WEEKEND_MIN_HEALTH = 1.5;
+/** The health floor for a new loan right now. */
+export const minHealthNow = (ms = Date.now()) => (marketClosed(ms) ? WEEKEND_MIN_HEALTH : MIN_HEALTH);

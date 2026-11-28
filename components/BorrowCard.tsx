@@ -4,7 +4,7 @@ import { useAccount, useWalletClient } from "wagmi";
 import { formatUnits, parseUnits } from "viem";
 import ConnectButton from "@/components/ConnectButton";
 import { useBorrow, healthAfter, liquidationPrice, safeBorrowUsd, type StockRow } from "@/hooks/useBorrow";
-import { AAVE_SPOKE, MIN_HEALTH } from "@/lib/aave";
+import { AAVE_SPOKE, MIN_HEALTH, WEEKEND_MIN_HEALTH } from "@/lib/aave";
 import { basescanAddress } from "@/lib/txGuard";
 import { MAX_PORT_USDC, MIN_PORT_USDC } from "@/lib/constants";
 import { useT } from "@/components/LangProvider";
@@ -268,7 +268,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
               />
             )}
             <div style={{ fontSize: 13, color: "var(--g60)" }}>
-              Max slippage {BUY_SLIPPAGE_BPS / 100}% on each buy, checked against Chainlink NAV. We stop new loans under health {MIN_HEALTH}.
+              Max slippage {BUY_SLIPPAGE_BPS / 100}% on each buy, checked against Chainlink NAV. We stop new loans under health {MIN_HEALTH} ({WEEKEND_MIN_HEALTH} while the US market is closed) and count new stock at the lower of NAV and what you paid.
             </div>
           </div>
           <AttestBox attest={attest} setAttest={setAttest} />

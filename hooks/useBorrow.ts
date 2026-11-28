@@ -33,7 +33,9 @@ import {
   reserveById,
   spokeAbi,
   type AaveReserve,
+  minHealthNow,
 } from "@/lib/aave";
+import { NAV_DRIFT_MAX_PCT } from "@/lib/peg";
 
 export type StockRow = {
   reserve: AaveReserve;
@@ -85,10 +87,10 @@ export function healthAfter(a: Account, addCollUsd: number, cf: number, addDebtU
   return debt <= 0 ? Infinity : weighted / debt;
 }
 
-/** Most USDC you can borrow while keeping health at or above MIN_HEALTH. */
+/** Most USDC you can borrow while keeping health at or above today's floor (stricter while the market is closed). */
 export function safeBorrowUsd(a: Account, addCollUsd: number, cf: number) {
   const weighted = a.collateralUsd * a.avgCollateralFactor + addCollUsd * cf;
-  return Math.max(0, weighted / MIN_HEALTH - a.debtUsd);
+  return Math.max(0, weighted / minHealthNow() - a.debtUsd);
 }
 
 /** Price of this stock at which the account hits health 1.0, other collateral unchanged. 0 = no risk. */
@@ -260,8 +262,9 @@ export function useBorrow(walletClient: WalletClient | undefined, account: Addre
       const addDebt = Number(amount) / 1e6;
       if (deposit > row.wallet) return setError(`You don't hold that much ${r.symbol}.`);
       if (addDebt > market.usdcAvailable) return setError("Not enough USDC left to borrow on Aave right now. Try a smaller amount.");
-      if (addDebt > 0 && healthAfter(acct, addColl + idle, cf, addDebt) < MIN_HEALTH) {
-        return setError(`That would leave your health under ${MIN_HEALTH}. Borrow less or add more stock.`);
+      const floor = minHealthNow();
+      if (addDebt > 0 && healthAfter(acct, addColl + idle, cf, addDebt) < floor) {
+        return setError(`That would leave your health under ${floor}${floor > MIN_HEALTH ? " (the market-closed limit)" : ""}. Borrow less or add more stock.`);
       }
       const calls: SendCall[] = [];
       if (deposit > 0n) {
@@ -332,11 +335,30 @@ export function useBorrow(walletClient: WalletClient | undefined, account: Addre
           return { l, row, min: row ? minOf(row.reserve.token) : 0n };
         });
         if (legs.some((x) => !x.row || x.min === 0n)) throw new Error("One of these stocks can't be used as collateral on Aave.");
-        const addWeighted = legs.reduce((s, x) => s + (Number(x.min) / 1e8) * x.row!.price * (market.factors[x.l.symbol] ?? x.row!.reserve.collateralFactor), 0);
+        // Share price check: each buy's guaranteed minimum must be close to what the spend buys at the reference price (NAV).
+        // On weekends NAV is frozen, so this also stops buying far above the last close.
+        const spentOf = (token: Address) => swaps.filter((x) => isAddressEqual(x.tokenOut, token)).reduce((t, x) => t + x.amountIn, 0n);
+        const tolerance = p.slippageBps / 1e4 + NAV_DRIFT_MAX_PCT / 100;
+        for (const x of legs) {
+          const spentUsd = Number(spentOf(x.row!.reserve.token)) / 1e6;
+          if (x.row!.price <= 0) throw new Error(`No reference price for ${x.l.symbol} right now. Try again later.`);
+          const fair = spentUsd / x.row!.price;
+          if (Number(x.min) / 1e8 < fair * (1 - tolerance)) {
+            throw new Error(`Stopped for your safety: the ${x.l.symbol} buy pays too far above its reference price. Try again later or spend less.`);
+          }
+        }
+        // Count each leg at the lower of its reference value and the USDC actually spent on it, so a frozen weekend
+        // price can never make new collateral look worth more than you paid.
+        const addWeighted = legs.reduce((sum, x) => {
+          const atNav = (Number(x.min) / 1e8) * x.row!.price;
+          const paid = Number(spentOf(x.row!.reserve.token)) / 1e6;
+          return sum + Math.min(atNav, paid) * (market.factors[x.l.symbol] ?? x.row!.reserve.collateralFactor);
+        }, 0);
         const addDebt = Number(p.amount) / 1e6;
         if (addDebt > market.usdcAvailable) throw new Error("Not enough USDC left to borrow on Aave right now. Try a smaller amount.");
-        if (addDebt > 0 && healthAfter(acct, addWeighted, 1, addDebt) < MIN_HEALTH) {
-          throw new Error(`That would leave your health under ${MIN_HEALTH}. Borrow less or buy more.`);
+        const floor = minHealthNow();
+        if (addDebt > 0 && healthAfter(acct, addWeighted, 1, addDebt) < floor) {
+          throw new Error(`That would leave your health under ${floor}${floor > MIN_HEALTH ? " (the market-closed limit)" : ""}. Borrow less or buy more.`);
         }
 
         const calls: SendCall[] = [];

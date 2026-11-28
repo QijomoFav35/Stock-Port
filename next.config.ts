@@ -32,13 +32,44 @@ const optionalX402 = [
 ];
 const STUB = "./lib/stubs/empty.js";
 
-/** Basic hardening for every response. No CSP yet: wallet SDKs load popups and iframes we'd have to list first. */
+const isProd = process.env.NODE_ENV === "production";
+
+/** Script hosts for optional analytics (only added when that analytics is switched on). */
+const analyticsHosts = [
+  process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID ? new URL(process.env.NEXT_PUBLIC_UMAMI_SRC || "https://cloud.umami.is/script.js").origin : "",
+  process.env.NEXT_PUBLIC_PLAUSIBLE_DOMAIN ? "https://plausible.io" : "",
+].filter(Boolean);
+
+/**
+ * Content Security Policy. Scripts only from this site (plus optional analytics). Next.js needs inline scripts
+ * without nonces, and the dev server needs eval. Wallets talk to many RPC and relay hosts, so connect-src allows
+ * any https/wss endpoint; Base Account opens keys.coinbase.com as a popup (not covered by CSP) and may embed it.
+ * Nothing may frame this site, plugins are off, and forms and <base> stay on this origin.
+ */
+const CSP = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"} ${analyticsHosts.join(" ")}`.trim(),
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data:",
+  `connect-src 'self' https: wss:${isProd ? "" : " ws: http://localhost:*"}`,
+  "frame-src 'self' https://keys.coinbase.com https://*.coinbase.com",
+  "worker-src 'self' blob:",
+  "frame-ancestors 'self'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+  ...(isProd ? ["upgrade-insecure-requests"] : []),
+].join("; ");
+
+/** Basic hardening for every response. */
 const SECURITY_HEADERS = [
+  { key: "Content-Security-Policy", value: CSP },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
-  ...(process.env.NODE_ENV === "production" ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }] : []),
+  ...(isProd ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }] : []),
 ];
 
 const nextConfig: NextConfig = {

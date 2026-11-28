@@ -4,7 +4,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import GateHead from "@/components/GateHead";
-import { AAVE_SPOKE, MIN_HEALTH, STOCK_RESERVES } from "@/lib/aave";
+import { AAVE_SPOKE, MIN_HEALTH, STOCK_RESERVES, WEEKEND_MIN_HEALTH } from "@/lib/aave";
+import { NAV_DRIFT_MAX_PCT } from "@/lib/peg";
 import { LOAN_GUARD } from "@/lib/loanGuard";
 import { AUTOPILOT } from "@/lib/autopilotContract";
 import { basescanAddress } from "@/lib/txGuard";
@@ -101,7 +102,7 @@ export default function DocsPage() {
             </ol>
             <p>
               <b>Health</b> is your collateral (weighted by LTV) divided by what you owe. Below 1.00, anyone can liquidate part of your position. Stock
-              Port refuses new loans that would leave health under {MIN_HEALTH}, so a new loan can survive about a {drop}% fall before liquidation.
+              Port refuses new loans that would leave health under {MIN_HEALTH} ({WEEKEND_MIN_HEALTH} while the US market is closed, since the reference price is frozen and can gap at the open), so a new loan can survive about a {drop}% fall before liquidation. With Buy and borrow, each buy must land within slippage plus {NAV_DRIFT_MAX_PCT}% of the reference price, and the new stock counts at the lower of its reference value and the USDC you paid.
             </p>
             <p>You can repay any time, in part or in full, and withdraw your stock when the loan is closed.</p>
           </Sec>
