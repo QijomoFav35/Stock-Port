@@ -4,7 +4,7 @@ import { useAccount, useWalletClient } from "wagmi";
 import { formatUnits, parseUnits } from "viem";
 import ConnectButton from "@/components/ConnectButton";
 import { useLoanGuard, type GuardState, guardStatus, GUARD_STATUS_LABEL } from "@/hooks/useLoanGuard";
-import { GUARD_PREVIEW, LOAN_GUARD } from "@/lib/loanGuard";
+import { GUARD_PRESETS, GUARD_PREVIEW, LOAN_GUARD, type GuardPreset } from "@/lib/loanGuard";
 import { basescanAddress } from "@/lib/txGuard";
 
 const usd = (raw: bigint) => "$" + Number(formatUnits(raw, 6)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -12,12 +12,7 @@ const num = (v: string) => (v.trim() && Number.isFinite(Number(v)) ? Number(v) :
 /** How far collateral can fall before liquidation at a given health factor (debt held constant). */
 const cushion = (hf: number) => Math.round((1 - 1 / hf) * 100);
 
-type Preset = { id: string; name: string; trigger: number; target: number; weekend: number };
-const PRESETS: Preset[] = [
-  { id: "relaxed", name: "Relaxed", trigger: 1.1, target: 1.25, weekend: 1.2 },
-  { id: "balanced", name: "Balanced", trigger: 1.15, target: 1.4, weekend: 1.3 },
-  { id: "tight", name: "Tight", trigger: 1.25, target: 1.6, weekend: 1.45 },
-];
+const PRESETS = GUARD_PRESETS;
 const presetFor = (t: number, tg: number, w: number) => PRESETS.find((p) => p.trigger === t && p.target === tg && p.weekend === w)?.id;
 
 const SAMPLE: GuardState = {
@@ -73,7 +68,7 @@ export default function GuardCard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [g.state?.trigger, g.state?.target, g.state?.weekendTrigger]);
 
-  const pick = (p: Preset) => {
+  const pick = (p: GuardPreset) => {
     setPreset(p.id);
     setTrigger(p.trigger.toFixed(2));
     setTarget(p.target.toFixed(2));

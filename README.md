@@ -10,7 +10,7 @@ Live at **https://www.stockport.pro**
   applies from Friday 20:00 UTC to Monday 01:00 UTC and on NYSE holidays, when NAV is frozen.
 - **AutoPilot:** program your bag (rotate into the 7-day leader, cut losers, at most one move every N days). In Tap mode
   you approve each move. In Auto mode an agent trades your deposit inside limits the contract enforces.
-- **Baskets:** buy Mag 7, AI Bubble, IPO Szn, Port Elon or Crypto Bros from $5, or rotate between them in one tx.
+- **Baskets:** buy Big 7, AI Bubble, IPO Szn, Port Elon or Crypto Bros from $5, or rotate between them in one tx.
 - **/stats:** every Stock Port tx, found onchain by its ERC-8021 Builder Code. Don't trust, verify.
 
 Not available in the US, UK or other restricted regions. Tokenized stocks track a reference price and grant no

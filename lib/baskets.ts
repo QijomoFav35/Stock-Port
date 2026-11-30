@@ -32,8 +32,8 @@ const even = (symbols: string[]): Leg[] => {
 
 export const BASKETS: Basket[] = [
   {
-    id: "mag7",
-    name: "Mag 7",
+    id: "big7",
+    name: "Big 7",
     thesis: "The seven names that carry the S&P. Boring, until it isn't.",
     color: "#0000FF",
     ink: "#FFFFFF",
@@ -80,10 +80,13 @@ export const BASKETS: Basket[] = [
   },
 ];
 
-export const DEFAULT_BASKET_ID = process.env.NEXT_PUBLIC_DEFAULT_BASKET ?? "mag7";
+export const DEFAULT_BASKET_ID = process.env.NEXT_PUBLIC_DEFAULT_BASKET ?? "big7";
+/** Old ids still in shared links. */
+const ALIASES: Record<string, string> = { mag7: "big7" };
 
 export function getBasket(id?: string | null): Basket {
-  const b = BASKETS.find((x) => x.id === id) ?? BASKETS.find((x) => x.id === DEFAULT_BASKET_ID) ?? BASKETS[0];
+  const want = id ? ALIASES[id] ?? id : id;
+  const b = BASKETS.find((x) => x.id === want) ?? BASKETS.find((x) => x.id === DEFAULT_BASKET_ID) ?? BASKETS[0];
   const total = b.legs.reduce((s, l) => s + l.weightBps, 0);
   if (total !== 10_000) throw new Error(`Basket ${b.id} weights sum to ${total}, not 10000`);
   return b;

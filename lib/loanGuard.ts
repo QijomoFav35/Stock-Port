@@ -75,4 +75,12 @@ export const positionManagerAbi = [
   { type: "function", name: "isPositionManager", stateMutability: "view", inputs: [{ type: "address" }, { type: "address" }], outputs: [{ type: "bool" }] },
 ] as const;
 
+export type GuardPreset = { id: string; name: string; trigger: number; target: number; weekend: number };
+/** Shared by the Guard card and the Bankr guard plan. Health numbers: 1.15 = health 1.15. */
+export const GUARD_PRESETS: GuardPreset[] = [
+  { id: "relaxed", name: "Relaxed", trigger: 1.1, target: 1.25, weekend: 1.2 },
+  { id: "balanced", name: "Balanced", trigger: 1.15, target: 1.4, weekend: 1.3 },
+  { id: "tight", name: "Tight", trigger: 1.25, target: 1.6, weekend: 1.45 },
+];
+
 export const hf = (x: number) => BigInt(Math.round(x * 1e4)) * 10n ** 14n;

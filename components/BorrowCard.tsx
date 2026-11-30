@@ -23,7 +23,7 @@ const parse = (v: string, d: number) => {
 };
 
 const BUY_SLIPPAGE_BPS = 100;
-const MAG7 = ["AAPLc", "MSFTc", "GOOGLc", "AMZNc", "METAc", "NVDAc", "TSLAc"];
+const BIG7 = ["AAPLc", "MSFTc", "GOOGLc", "AMZNc", "METAc", "NVDAc", "TSLAc"];
 
 function AttestBox({ attest, setAttest }: { attest: boolean; setAttest: (v: boolean) => void }) {
   const t = useT();
@@ -148,7 +148,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
   const buyPreview = useMemo(() => {
     if (src !== "buy" || !b.acct || !b.rows || spendRaw < 0n || amtRaw < 0n) return undefined;
     const usd = (Number(spendRaw) / 1e6) * (1 - BUY_SLIPPAGE_BPS / 10_000);
-    const legs = basket ? MAG7 : [sym];
+    const legs = basket ? BIG7 : [sym];
     const cfOf = (s: string) => b.market?.factors[s] ?? b.rows!.find((r) => r.reserve.symbol === s)?.reserve.collateralFactor ?? 0;
     const weighted = legs.reduce((sum, s) => sum + (usd / legs.length) * cfOf(s), 0);
     const addDebt = Number(amtRaw) / 1e6;
@@ -215,7 +215,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
             className="btn btn-sm"
             style={{ background: basket ? "var(--blue)" : "#fff", color: basket ? "#fff" : "var(--ink)", border: "1px solid var(--line-hi)", boxShadow: "none" }}
           >
-            Mag 7 basket
+            Big 7 basket
           </button>
         )}
         {(b.rows ?? []).map((r) => {
@@ -289,10 +289,10 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
                   !b.builderCodeConfigured
                 }
                 onClick={() =>
-                  b.buyAndBorrow({ stock: basket ? undefined : sym, basketId: basket ? "mag7" : undefined, spend: spendRaw, amount: amtRaw, slippageBps: BUY_SLIPPAGE_BPS, attestNonUS: attest })
+                  b.buyAndBorrow({ stock: basket ? undefined : sym, basketId: basket ? "big7" : undefined, spend: spendRaw, amount: amtRaw, slippageBps: BUY_SLIPPAGE_BPS, attestNonUS: attest })
                 }
               >
-                {busy ? b.step ?? "Working…" : amtRaw > 0n ? `Buy ${basket ? "Mag 7" : sym} and borrow ${usdN(Number(amtRaw) / 1e6)}` : `Buy ${basket ? "Mag 7" : sym} and deposit`}
+                {busy ? b.step ?? "Working…" : amtRaw > 0n ? `Buy ${basket ? "Big 7" : sym} and borrow ${usdN(Number(amtRaw) / 1e6)}` : `Buy ${basket ? "Big 7" : sym} and deposit`}
               </button>
             )}
           </div>

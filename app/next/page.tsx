@@ -11,11 +11,11 @@ type Item = { tag: "Live" | "Next" | "Soon"; title: string; body: string };
 
 const ITEMS: Item[] = [
   { tag: "Live", title: "Borrow against your stocks", body: "Deposit NVDAc, AAPLc, MSFTc, GOOGLc, AMZNc, METAc, TSLAc or SPCXc and borrow USDC on Aave V4 in one tx. Live health and liquidation price." },
-  { tag: "Live", title: "Themed baskets and Rotate", body: "Buy Mag 7, AI Bubble, Port Elon and more from $5, and rotate between them in one tx." },
+  { tag: "Live", title: "Themed baskets and Rotate", body: "Buy Big 7, AI Bubble, Port Elon and more from $5, and rotate between them in one tx." },
   { tag: LOAN_GUARD ? "Live" : "Next", title: "Loan Guard", body: "A USDC reserve that pays down your Aave loan before liquidation, with a weekend shield for the Monday open. Repay-only contract, no owner, anyone can trigger it." },
   { tag: AUTOPILOT ? "Live" : "Next", title: "AutoPilot", body: "Program your bag: rotate into the 7-day leader, cut losers, pause for the weekend. Approve each move, or let the agent trade inside limits a no-owner contract enforces." },
   { tag: "Live", title: "Buy and borrow in one tx", body: "Spend USDC on a stock, deposit it and borrow against it, all in one confirm." },
-  { tag: "Live", title: "Basket collateral", body: "Buy the whole Mag 7, deposit all seven as one Aave position and borrow against it in one confirm." },
+  { tag: "Live", title: "Basket collateral", body: "Buy the whole Big 7, deposit all seven as one Aave position and borrow against it in one confirm." },
   { tag: "Next", title: "Borrow from X", body: "Ask @bankrbot to open, top up or repay your Stock Port loan from a post." },
 ];
 

@@ -6,6 +6,7 @@ const EXAMPLES = [
   "@bankrbot add 0.02 METAc to my Stock Port loan",
   "@bankrbot how is my Stock Port loan",
   "@bankrbot repay my Stock Port loan",
+  "@bankrbot guard my Stock Port loan with 20 USDC",
 ];
 
 /** Borrow from X: how to use Stock Port loans through Bankr. */
@@ -28,7 +29,7 @@ export default function BankrCard({ site }: { site: string }) {
         Post it. <em>Bankr signs it.</em>
       </div>
       <p className="muted" style={{ fontSize: 14, marginTop: 8 }}>
-        Open, top up, check or repay your Stock Port loan from a post. Stock Port builds the exact Aave txs, and your own Bankr wallet sends them. Same rules
+        Open, top up, check, repay or guard your Stock Port loan from a post. Stock Port builds the exact txs, and your own Bankr wallet sends them. Same rules
         as here: exact approvals, and no new loan under health 1.3.
       </p>
 

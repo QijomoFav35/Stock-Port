@@ -136,7 +136,7 @@ export default function DocsPage() {
 
           <Sec id="buy" title="Buy and borrow">
             <p>
-              Don&apos;t hold a tokenized stock yet? Spend USDC and Stock Port buys the stock (or the Mag 7 basket) on Aerodrome, deposits
+              Don&apos;t hold a tokenized stock yet? Spend USDC and Stock Port buys the stock (or the Big 7 basket) on Aerodrome, deposits
               it on Aave and borrows against it. Each buy is checked against the Chainlink price with at most 1% slippage, and we deposit only the
               amount the swap guarantees. Anything extra stays in your wallet.
             </p>
