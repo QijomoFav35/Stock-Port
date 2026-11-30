@@ -53,6 +53,13 @@ export default function MyLoan() {
   const gs = guardStatus(g.state);
   const armed = gs === "armed" || gs === "acting";
   const configured = gs !== "off";
+  // Same math as the LoanSafety contract: health if the whole guard reserve repaid debt (capped at 99% of debt).
+  const reserveUsd = armed && g.state ? Number(g.state.reserve) / 1e6 : 0;
+  const debtAfterGuard = a.debtUsd - Math.min(reserveUsd, a.debtUsd * 0.99);
+  const healthWithGuard = reserveUsd > 0 && debtAfterGuard > 0 ? (a.health * a.debtUsd) / debtAfterGuard : undefined;
+  const dropWithGuard = healthWithGuard && healthWithGuard > 1 ? (1 - 1 / healthWithGuard) * 100 : undefined;
+  const graded = dropWithGuard ?? drop;
+  const grade = graded === undefined ? undefined : graded >= 25 ? "Safe" : graded >= 12 ? "Watch" : "At risk";
   const tone = !hasLoan || a.health >= 1.6 ? "var(--lime)" : a.health >= MIN_HEALTH ? "var(--yellow)" : "var(--red)";
 
   if (!hasLoan && held.length === 0) {
@@ -78,7 +85,10 @@ export default function MyLoan() {
 
       {drop !== undefined && (
         <div className="card pad" style={{ borderLeft: `4px solid ${tone}` }}>
-          <div className="eyebrow">Worst case</div>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+            <div className="eyebrow">Safety score</div>
+            {grade && <span className="num" style={{ fontSize: 13, fontWeight: 600 }}>{grade}</span>}
+          </div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap", marginTop: 6 }}>
             <span className="num disp" style={{ fontSize: 32, lineHeight: 1 }}>
               −{drop.toFixed(1)}%
@@ -87,6 +97,15 @@ export default function MyLoan() {
               drop in all your collateral until liquidation
             </span>
           </div>
+          {dropWithGuard !== undefined ? (
+            <div className="num" style={{ fontSize: 14, marginTop: 8 }}>
+              −{dropWithGuard.toFixed(1)}% with your Loan Guard reserve repaying
+            </div>
+          ) : (
+            <div className="muted" style={{ fontSize: 13, marginTop: 8 }}>
+              Turn on Loan Guard to widen this.
+            </div>
+          )}
         </div>
       )}
 

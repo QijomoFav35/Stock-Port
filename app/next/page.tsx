@@ -16,7 +16,9 @@ const ITEMS: Item[] = [
   { tag: AUTOPILOT ? "Live" : "Next", title: "AutoPilot", body: "Program your bag: rotate into the 7-day leader, cut losers, pause for the weekend. Approve each move, or let the agent trade inside limits a no-owner contract enforces." },
   { tag: "Live", title: "Buy and borrow in one tx", body: "Spend USDC on a stock, deposit it and borrow against it, all in one confirm." },
   { tag: "Live", title: "Basket collateral", body: "Buy the whole Big 7, deposit all seven as one Aave position and borrow against it in one confirm." },
-  { tag: "Next", title: "Borrow from X", body: "Ask @bankrbot to open, top up or repay your Stock Port loan from a post." },
+  { tag: "Next", title: "Borrow and guard from X", body: "Ask @bankrbot to open, top up, repay or guard your Stock Port loan from a post." },
+  { tag: "Live", title: "Loan Safety Score", body: `How far your stocks can fall before liquidation, with and without your Loan Guard. Open to any app or agent at /api/safety${process.env.NEXT_PUBLIC_LOAN_SAFETY_ADDRESS ? ", and onchain as a read-only, no-owner contract" : ""}.` },
+  { tag: "Soon", title: "Open rescue market", body: "Any agent can rescue a guarded loan and earn a small fee for it, so loans are watched around the clock by more than our robot." },
 ];
 
 const TAG_STYLE: Record<Item["tag"], { background: string; color: string }> = {
