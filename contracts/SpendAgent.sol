@@ -13,8 +13,9 @@ pragma solidity ^0.8.24;
  *  2. Your rules here, readable by anyone:
  *     - agent: the one address that may spend for you (0 = nobody)
  *     - minHealth: Aave health must stay at or above this after every payment (never below 1.30,
- *       or 1.50 while the US market is closed and prices can gap at the open)
- *     - maxPerPay and dailyCap: USDC limits per payment and per UTC day
+ *       or 1.50 while the US market is closed and prices can gap at the open, and always at least
+ *       0.05 above your Loan Guard trigger, so a payment can never be what makes the guard spend your reserve)
+ *     - maxPerPay and dailyCap: USDC limits per payment and per UTC day (the day resets at 00:00 UTC)
  *     - payees: who may be paid. Your own wallet is always allowed.
  *
  * What the agent can do: call spend(user, payee, amount, memo). That borrows `amount` USDC for that user and
@@ -22,7 +23,9 @@ pragma solidity ^0.8.24;
  * What it can't do: sell or move your stocks (there is no such function), withdraw collateral, touch your Loan
  * Guard reserve, pay anyone you didn't approve, go over your limits, or push your health under your floor.
  * Loan Guard keeps watching the loan as usual and repays from your own reserve if prices drop.
- * No owner, no admin key, no upgrade path.
+ * No owner, no admin key, no upgrade path. USDC sent to this contract directly (not through spend) can't be
+ * recovered by anyone. The weekend and holiday window comes from LoanGuard, whose holiday list runs to the end
+ * of 2027; after that, set minHealth to 1.50 or more to keep the stricter floor on holidays.
  */
 
 interface IERC20 {
@@ -52,6 +55,7 @@ interface ITaker {
 
 interface ILoanGuard {
     function isWeekendWindow(uint256 ts) external pure returns (bool);
+    function activeTrigger(address user) external view returns (uint256 trigger, bool weekend);
 }
 
 contract SpendAgent {
@@ -64,6 +68,8 @@ contract SpendAgent {
     uint256 public constant MIN_HEALTH = 1.3e18;
     uint256 public constant WEEKEND_MIN_HEALTH = 1.5e18;
     uint256 public constant MAX_PAYEES = 20;
+    /// A payment must leave health at least this far above the user's active Loan Guard trigger.
+    uint256 public constant GUARD_MARGIN = 0.05e18;
 
     struct Rules {
         address agent;
@@ -185,11 +191,19 @@ contract SpendAgent {
 
     // ---------------------------------------------------------------- views
 
-    /// The health floor that applies right now: the user's own, but never under 1.30 (1.50 while the market is closed).
-    function minHealthNow(address user) public view returns (uint256) {
-        uint256 base = GUARD.isWeekendWindow(block.timestamp) ? WEEKEND_MIN_HEALTH : MIN_HEALTH;
+    /// The health floor that applies right now: the user's own, but never under 1.30 (1.50 while the market is
+    /// closed), and never within GUARD_MARGIN of the user's active Loan Guard trigger, so spending can't make the
+    /// guard repay from its reserve.
+    function minHealthNow(address user) public view returns (uint256 floor) {
+        floor = GUARD.isWeekendWindow(block.timestamp) ? WEEKEND_MIN_HEALTH : MIN_HEALTH;
         uint256 own = rules[user].minHealth;
-        return own > base ? own : base;
+        if (own > floor) floor = own;
+        try GUARD.activeTrigger(user) returns (uint256 trigger, bool) {
+            if (trigger > 0 && trigger + GUARD_MARGIN > floor) floor = trigger + GUARD_MARGIN;
+        } catch {
+            // Loan Guard unreadable: keep the floor above the highest trigger LoanGuard allows.
+            if (floor < 3e18 + GUARD_MARGIN) floor = 3e18 + GUARD_MARGIN;
+        }
     }
 
     /// USDC the agent could still spend today under the rules and Aave's allowance (ignores the health check).

@@ -201,62 +201,77 @@ const dollars = (s: string, what: string) => {
   return v;
 };
 
-/** Switch on or update. Sends only what's missing: Taker approval, allowance, rules, new payees. */
+/** Switch on or update. Sends only what changed. Order: rules and payees first, then Aave's limit last, so an
+ *  old agent can never use a fresh limit before the new rules are in place.
+ *  payees: the full list wanted (removed ones are taken off). Leave undefined to keep the list as it is.
+ *  allowance: only sent when given. on: keeps the current on/off state unless set. */
 export async function buildSpendSetup(p: {
   wallet: Address;
   agent: Address;
   minHealth: number;
   maxPerPay: string;
   dailyCap: string;
-  allowance: string;
+  allowance?: string;
   payees?: Address[];
+  on?: boolean;
 }): Promise<SpendPlan> {
   const agentAddr = need();
   const { wallet } = p;
   if (!Number.isFinite(p.minHealth) || p.minHealth < 1.3 || p.minHealth > 10) throw new PlanError("Lowest health must be between 1.30 and 10.");
   const maxPerPay = dollars(p.maxPerPay, "Max per payment");
   const dailyCap = dollars(p.dailyCap, "Daily limit");
-  const allowance = dollars(p.allowance, "Total borrow limit");
+  const allowance = p.allowance === undefined ? undefined : dollars(p.allowance, "Total borrow limit");
   if (dailyCap < maxPerPay) throw new PlanError("The daily limit must be at least the max per payment.");
-  if (allowance < maxPerPay) throw new PlanError("The total borrow limit must be at least the max per payment.");
-  const payees = [...new Set((p.payees ?? []).map((a) => getAddress(a)))].filter((a) => !isAddressEqual(a, wallet));
-  if (payees.length > 20) throw new PlanError("At most 20 payees.");
-  if (payees.some((a) => isAddressEqual(a, agentAddr))) throw new PlanError("The Spend Agent contract can't be a payee.");
+  if (allowance !== undefined && allowance < maxPerPay) throw new PlanError("The total borrow limit must be at least the max per payment.");
+  const wanted = p.payees === undefined ? undefined : [...new Set(p.payees.map((a) => getAddress(a)))].filter((a) => !isAddressEqual(a, wallet));
+  if (wanted?.some((a) => isAddressEqual(a, agentAddr))) throw new PlanError("The Spend Agent contract can't be a payee.");
 
-  const [ready, existing, current] = await Promise.all([
+  const [ready, existing, current, rules, guard] = await Promise.all([
     publicClient.readContract({ address: agentAddr, abi: spendAgentAbi, functionName: "ready", args: [wallet] }),
     publicClient.readContract({ address: agentAddr, abi: spendAgentAbi, functionName: "payees", args: [wallet] }),
     publicClient.readContract({ address: AAVE_SPOKE, abi: spokeAbi, functionName: "getUserAccountData", args: [wallet] }),
+    publicClient.readContract({ address: agentAddr, abi: spendAgentAbi, functionName: "rules", args: [wallet] }),
+    LOAN_GUARD ? publicClient.readContract({ address: LOAN_GUARD, abi: loanGuardAbi, functionName: "guards", args: [wallet] }) : undefined,
   ]);
   if (!ready[0] || !ready[1]) throw new PlanError("Aave hasn't switched on its Taker for this market, so the Spend Agent can't borrow yet.");
   if (Number(current[3]) <= 0) throw new PlanError("Supply stocks as collateral on /borrow first. The agent borrows against them.");
+  const firstTime = rules[2] === 0n;
+  if ((firstTime || !ready[2]) && allowance === undefined) throw new PlanError("Set a total borrow limit (allowance) for the first setup.");
+  // Spending must stay clear of Loan Guard, or payments would end up funded from the guard reserve.
+  if (guard && guard[1] > 0n) {
+    const top = Number(guard[1] > guard[3] ? guard[1] : guard[3]) / 1e18;
+    if (p.minHealth < top + 0.05) throw new PlanError(`Lowest health must be at least ${(top + 0.05).toFixed(2)}, just above your Loan Guard trigger (${top.toFixed(2)}).`);
+  }
+
+  const adds = wanted ? wanted.filter((a) => !existing.some((e) => isAddressEqual(e, a))) : [];
+  const removes = wanted ? existing.filter((e) => !wanted.some((a) => isAddressEqual(a, e))) : [];
+  if (existing.length - removes.length + adds.length > 20) throw new PlanError("At most 20 payees.");
+  const on = p.on ?? (firstTime ? true : rules[1]);
 
   const txs: AgentTx[] = [];
   const push = (to: Address, data: Hex, description: string) => txs.push({ to, data: withBuilderCode(data), value: "0", chainId: 8453, description });
+  push(
+    agentAddr,
+    encodeFunctionData({ abi: spendAgentAbi, functionName: "setRules", args: [p.agent, on, hf(p.minHealth), maxPerPay, dailyCap] }),
+    `Your rules: ${on ? "on" : "paused"}, agent ${p.agent}, health stays at or above ${p.minHealth.toFixed(2)}, at most $${formatUnits(maxPerPay, 6)} per payment and $${formatUnits(dailyCap, 6)} per UTC day`,
+  );
+  for (const a of removes) push(agentAddr, encodeFunctionData({ abi: spendAgentAbi, functionName: "setPayee", args: [a, false] }), `Remove payee ${a}`);
+  for (const a of adds) push(agentAddr, encodeFunctionData({ abi: spendAgentAbi, functionName: "setPayee", args: [a, true] }), `Allow payments to ${a}`);
   if (!ready[2]) {
-    push(AAVE_SPOKE, encodeFunctionData({ abi: positionManagerAbi, functionName: "setUserPositionManager", args: [TAKER, true] }), "Let Aave's Taker borrow for you, only up to the limit you set next");
+    push(AAVE_SPOKE, encodeFunctionData({ abi: positionManagerAbi, functionName: "setUserPositionManager", args: [TAKER, true] }), "Let Aave's Taker borrow for you, only up to the limit you set");
   }
-  if (ready[3] !== allowance) {
+  if (allowance !== undefined && ready[3] !== allowance) {
     push(
       TAKER,
       encodeFunctionData({ abi: takerAbi, functionName: "approveBorrow", args: [AAVE_SPOKE, USDC_RESERVE.reserveId, agentAddr, allowance] }),
       `Aave limit: the Spend Agent may borrow at most $${formatUnits(allowance, 6)} USDC in total`,
     );
   }
-  push(
-    agentAddr,
-    encodeFunctionData({ abi: spendAgentAbi, functionName: "setRules", args: [p.agent, true, hf(p.minHealth), maxPerPay, dailyCap] }),
-    `Your rules: health stays at or above ${p.minHealth.toFixed(2)}, at most $${formatUnits(maxPerPay, 6)} per payment and $${formatUnits(dailyCap, 6)} a day`,
-  );
-  for (const a of payees) {
-    if (existing.some((e) => isAddressEqual(e, a))) continue;
-    push(agentAddr, encodeFunctionData({ abi: spendAgentAbi, functionName: "setPayee", args: [a, true] }), `Allow payments to ${a}`);
-  }
   return {
     ok: true,
     wallet,
     transactions: txs,
-    summary: `Switch on the Spend Agent. It may borrow USDC against your stocks only to pay you or your approved payees, at most $${formatUnits(maxPerPay, 6)} a payment and $${formatUnits(dailyCap, 6)} a day, never past $${formatUnits(allowance, 6)} in total, and never if health would fall under ${p.minHealth.toFixed(2)}. It can't sell your stocks.`,
+    summary: `${on ? "Spend Agent on" : "Spend Agent paused"}. It may borrow USDC against your stocks only to pay you or your approved payees, at most $${formatUnits(maxPerPay, 6)} a payment and $${formatUnits(dailyCap, 6)} per UTC day${allowance !== undefined ? `, never past $${formatUnits(allowance, 6)} in total` : ""}, and never if health would fall under ${p.minHealth.toFixed(2)}. It can't sell your stocks.`,
   };
 }
 
@@ -290,11 +305,14 @@ export async function buildSpendPay(p: { wallet: Address; agent: Address; payee:
   };
 }
 
-export async function buildSpendStop(wallet: Address): Promise<SpendPlan> {
+/** Switch off, set Aave's limit to $0, and (optionally) take back Aave's Taker permission entirely. */
+export async function buildSpendStop(wallet: Address, revokeTaker = false): Promise<SpendPlan> {
   const agentAddr = need();
-  const data = withBuilderCode(encodeFunctionData({ abi: spendAgentAbi, functionName: "stop" }));
-  const txs: AgentTx[] = [{ to: agentAddr, data, value: "0", chainId: 8453, description: "Stop the Spend Agent" }];
-  const allowance = await publicClient.readContract({ address: TAKER, abi: takerAbi, functionName: "borrowAllowance", args: [AAVE_SPOKE, USDC_RESERVE.reserveId, wallet, agentAddr] });
+  const txs: AgentTx[] = [{ to: agentAddr, data: withBuilderCode(encodeFunctionData({ abi: spendAgentAbi, functionName: "stop" })), value: "0", chainId: 8453, description: "Stop the Spend Agent" }];
+  const [allowance, takerOn] = await Promise.all([
+    publicClient.readContract({ address: TAKER, abi: takerAbi, functionName: "borrowAllowance", args: [AAVE_SPOKE, USDC_RESERVE.reserveId, wallet, agentAddr] }),
+    publicClient.readContract({ address: AAVE_SPOKE, abi: positionManagerAbi, functionName: "isPositionManager", args: [wallet, TAKER] }),
+  ]);
   if (allowance > 0n) {
     txs.push({
       to: TAKER,
@@ -304,5 +322,14 @@ export async function buildSpendStop(wallet: Address): Promise<SpendPlan> {
       description: "Set the Aave borrow limit for the Spend Agent to $0",
     });
   }
-  return { ok: true, wallet, transactions: txs, summary: "Stop the Spend Agent and set its Aave borrow limit to $0." };
+  if (revokeTaker && takerOn) {
+    txs.push({
+      to: AAVE_SPOKE,
+      data: withBuilderCode(encodeFunctionData({ abi: positionManagerAbi, functionName: "setUserPositionManager", args: [TAKER, false] })),
+      value: "0",
+      chainId: 8453,
+      description: "Take back Aave's Taker permission on your account",
+    });
+  }
+  return { ok: true, wallet, transactions: txs, summary: `Stop the Spend Agent and set its Aave borrow limit to $0${revokeTaker ? ", and take back Aave's Taker permission" : ""}.` };
 }

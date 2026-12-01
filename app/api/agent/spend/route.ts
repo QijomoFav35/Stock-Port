@@ -3,7 +3,8 @@
  *
  * Spend Agent for agents and the /agent page: pay with your stocks without selling them.
  *  - status: rules, LTV, room left, recent payments, and what a 10/20/30% drop would do
- *  - setup:  &agent=0x…&minHealth=1.7&maxPerPay=20&dailyCap=50&allowance=200&payees=0x…,0x…
+ *  - setup:  &agent=0x…&minHealth=1.7&maxPerPay=20&dailyCap=50[&allowance=200][&payees=0x…,0x…][&on=1]
+ *            payees is the full list (omit to keep it); allowance only when changing Aave's limit
  *  - pay:    &agent=0x…&payee=0x…&usdc=5&memo=x402 call   (the agent sends the returned tx)
  *  - stop:   switch it off and set the Aave limit to $0
  * Read-only: it signs and sends nothing. Same region handling as /api/bankr/loan.
@@ -32,6 +33,8 @@ const Query = z.object({
   payee: addr.optional(),
   usdc: money.optional(),
   memo: z.string().max(64).optional(),
+  on: z.enum(["0", "1"]).optional(),
+  revokeTaker: z.enum(["0", "1"]).optional(),
 });
 
 const CORS = { "access-control-allow-origin": "*", "cache-control": "no-store" };
@@ -53,11 +56,11 @@ export async function GET(req: NextRequest) {
   const wallet = norm(q.wallet);
   try {
     if (q.action === "status") return NextResponse.json(await getSpendStatus(wallet), { headers: CORS });
-    if (q.action === "stop") return NextResponse.json(await buildSpendStop(wallet), { headers: CORS });
+    if (q.action === "stop") return NextResponse.json(await buildSpendStop(wallet, q.revokeTaker === "1"), { headers: CORS });
     if (q.action === "setup") {
-      if (!q.minHealth || !q.maxPerPay || !q.dailyCap || !q.allowance) throw new PlanError("Setup needs minHealth, maxPerPay, dailyCap and allowance.");
-      const payees = (q.payees ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-      if (payees.some((p) => !/^0x[a-fA-F0-9]{40}$/.test(p))) throw new PlanError("Payees must be 0x addresses separated by commas.");
+      if (!q.minHealth || !q.maxPerPay || !q.dailyCap) throw new PlanError("Setup needs minHealth, maxPerPay and dailyCap (and allowance the first time).");
+      const payees = q.payees === undefined ? undefined : q.payees.split(",").map((s) => s.trim()).filter(Boolean);
+      if (payees?.some((p) => !/^0x[a-fA-F0-9]{40}$/.test(p))) throw new PlanError("Payees must be 0x addresses separated by commas.");
       const plan = await buildSpendSetup({
         wallet,
         agent: q.agent ? norm(q.agent) : wallet,
@@ -65,7 +68,8 @@ export async function GET(req: NextRequest) {
         maxPerPay: q.maxPerPay,
         dailyCap: q.dailyCap,
         allowance: q.allowance,
-        payees: payees.map(norm),
+        payees: payees?.map(norm),
+        on: q.on === undefined ? undefined : q.on === "1",
       });
       return NextResponse.json(plan, { headers: CORS });
     }

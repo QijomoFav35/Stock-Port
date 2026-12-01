@@ -87,7 +87,7 @@ GET ${SITE}/api/agent/spend with:
 - wallet: the requesting user's own Bankr wallet only
 - action: one of
   - status: rules, LTV, room left today, recent payments and what a 10/20/30% drop would do. No transactions.
-  - setup: switch it on or change rules. minHealth (at least 1.3), maxPerPay, dailyCap, allowance (total, dollars), payees (0x addresses, commas). agent defaults to this wallet.
+  - setup: switch it on or change rules. minHealth (at least 1.3), maxPerPay, dailyCap, allowance (Aave total limit in dollars, needed the first time, leave out to keep it), payees (the full list of 0x addresses, commas; leave out to keep the list). agent defaults to this wallet. Payments always stop above the wallet's Loan Guard trigger.
   - pay: payee (0x…), usdc (dollars), memo (what for, short). Borrows and pays in one transaction.
   - stop: switch it off and set its Aave limit to $0.
 

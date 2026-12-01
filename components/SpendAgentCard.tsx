@@ -6,10 +6,11 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { isAddress, type Address } from "viem";
+import { getAddress, isAddress, parseUnits, type Address } from "viem";
 import { useAccount, useWalletClient } from "wagmi";
 import ConnectButton from "@/components/ConnectButton";
-import { useSpendAgent } from "@/hooks/useSpendAgent";
+import { useSpendAgent, type SpendExpect } from "@/hooks/useSpendAgent";
+import { hf } from "@/lib/loanGuard";
 import { SPEND_AGENT, SPEND_PRESETS, TAKER, type SpendPreset } from "@/lib/spendAgent";
 import { basescanAddress, basescanTx } from "@/lib/txGuard";
 
@@ -39,6 +40,7 @@ export default function SpendAgentCard() {
   const [maxPerPay, setMaxPerPay] = useState("20");
   const [dailyCap, setDailyCap] = useState("50");
   const [allowance, setAllowance] = useState("200");
+  const [allowanceTouched, setAllowanceTouched] = useState(false);
   const [agent, setAgent] = useState("");
   const [payees, setPayees] = useState("");
   const [payTo, setPayTo] = useState("");
@@ -53,6 +55,7 @@ export default function SpendAgentCard() {
     setMaxPerPay(String(st.rules.maxPerPayUsd));
     setDailyCap(String(st.rules.dailyCapUsd));
     setAllowance(String(Math.max(st.allowanceUsd, st.rules.maxPerPayUsd)));
+    setAllowanceTouched(false);
     setAgent(st.rules.agent ?? "");
     setPayees(st.rules.payees.join(", "));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -64,6 +67,7 @@ export default function SpendAgentCard() {
     setMaxPerPay(String(p.maxPerPay));
     setDailyCap(String(p.dailyCap));
     setAllowance(String(p.allowance));
+    setAllowanceTouched(true);
   };
 
   if (!s.deployed) {
@@ -90,21 +94,41 @@ export default function SpendAgentCard() {
   const payeeList = payees.split(",").map((x) => x.trim()).filter(Boolean);
   const payeesOk = payeeList.every((p) => isAddress(p));
   const mh = Number(minHealth);
-  const formOk = agentOk && payeesOk && mh >= 1.3 && mh <= 10 && Number(maxPerPay) > 0 && Number(dailyCap) >= Number(maxPerPay) && Number(allowance) >= Number(maxPerPay);
+  const money = (x: string) => /^\d+(\.\d{1,6})?$/.test(x.trim()) && Number(x) > 0 && Number(x) <= 1000;
+  const formOk =
+    agentOk && payeesOk && mh >= 1.3 && mh <= 10 && money(maxPerPay) && money(dailyCap) && money(allowance) && Number(dailyCap) >= Number(maxPerPay) && Number(allowance) >= Number(maxPerPay);
   const takerOn = st.ready.takerActive && st.ready.takerRegistered;
   const noCollateral = st.collateralUsd <= 0;
   const youAreAgent = st.rules?.agent && address && st.rules.agent.toLowerCase() === address.toLowerCase();
 
-  const setupQuery = () =>
-    new URLSearchParams({
+  // Aave's limit is only re-sent the first time, or when the user changed it (so saving rules doesn't refill it).
+  const sendAllowance = !st.rules || !st.ready.userApproved || allowanceTouched;
+  const setup = (on: boolean) => {
+    const agentAddr = getAddress(agent.trim() || address);
+    const q: Record<string, string> = {
       action: "setup",
-      agent: agent.trim() || address,
+      agent: agentAddr,
       minHealth: String(mh),
       maxPerPay: maxPerPay.trim(),
       dailyCap: dailyCap.trim(),
-      allowance: allowance.trim(),
       payees: payeeList.join(","),
-    }).toString();
+      on: on ? "1" : "0",
+    };
+    if (sendAllowance) q.allowance = allowance.trim();
+    const expect: SpendExpect = {
+      kind: "setup",
+      agent: agentAddr,
+      on,
+      minHealth: hf(mh),
+      maxPerPay: parseUnits(maxPerPay.trim(), 6),
+      dailyCap: parseUnits(dailyCap.trim(), 6),
+      allowance: sendAllowance ? parseUnits(allowance.trim(), 6) : undefined,
+      payees: payeeList.map((a) => getAddress(a)).filter((a) => a.toLowerCase() !== address.toLowerCase()),
+    };
+    return s.run(new URLSearchParams(q).toString(), expect);
+  };
+  const stopAll = (revokeTaker: boolean) =>
+    s.run(new URLSearchParams({ action: "stop", ...(revokeTaker ? { revokeTaker: "1" } : {}) }).toString(), { kind: "stop", revokeTaker });
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
@@ -170,7 +194,7 @@ export default function SpendAgentCard() {
                 <button key={p.id} type="button" role="radio" aria-checked={preset === p.id} className={`preset${preset === p.id ? " on" : ""}`} disabled={busy} onClick={() => pick(p)}>
                   <span className="preset-name">{p.name}</span>
                   <span className="preset-body">
-                    Up to ${p.maxPerPay} a payment, ${p.dailyCap} a day, ${p.allowance} in total. Health stays at or above {p.minHealth.toFixed(2)}.
+                    Up to ${p.maxPerPay} a payment, ${p.dailyCap} per UTC day, ${p.allowance} in total. Health stays at or above {p.minHealth.toFixed(2)}.
                   </span>
                 </button>
               ))}
@@ -191,7 +215,7 @@ export default function SpendAgentCard() {
                 }} disabled={busy} />
               </label>
               <label className="field">
-                Daily limit ($)
+                Daily limit, per UTC day ($)
                 <input className="input num" inputMode="decimal" value={dailyCap} onChange={(e) => {
                   setDailyCap(e.target.value);
                   setPreset(undefined);
@@ -202,6 +226,7 @@ export default function SpendAgentCard() {
               Total borrow limit on Aave ($)
               <input className="input num" inputMode="decimal" value={allowance} onChange={(e) => {
                   setAllowance(e.target.value);
+                  setAllowanceTouched(true);
                   setPreset(undefined);
                 }} disabled={busy} />
             </label>
@@ -215,12 +240,27 @@ export default function SpendAgentCard() {
             </label>
             {!formOk && <p className="err">Lowest health 1.30 to 10, daily and total limits at least the max per payment, and valid 0x addresses.</p>}
             <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
-              <button className="btn btn-blue" style={{ width: "100%", height: 54, fontSize: 16 }} disabled={!formOk || busy || noCollateral} onClick={() => s.run(setupQuery())}>
-                {busy ? s.step ?? "Working…" : st.rules ? "Save rules" : "Switch on Spend Agent"}
+              <button
+                className="btn btn-blue"
+                style={{ width: "100%", height: 54, fontSize: 16 }}
+                disabled={!formOk || busy || noCollateral}
+                onClick={() => setup(st.rules ? st.rules.on : true)}
+              >
+                {busy ? s.step ?? "Working…" : !st.rules ? "Switch on Spend Agent" : st.rules.on ? "Save rules" : "Save rules (stays paused)"}
               </button>
-              {st.rules?.on && (
-                <button className="btn btn-ghost" disabled={busy} onClick={() => s.run("action=stop")}>
+              {st.rules && !st.rules.on && (
+                <button className="btn btn-ghost" disabled={!formOk || busy || noCollateral} onClick={() => setup(true)}>
+                  Switch the agent back on
+                </button>
+              )}
+              {st.rules && (st.rules.on || st.allowanceUsd > 0) && (
+                <button className="btn btn-ghost" disabled={busy} onClick={() => stopAll(false)}>
                   Stop the agent and set its Aave limit to $0
+                </button>
+              )}
+              {st.ready.userApproved && (
+                <button type="button" className="linkish" style={{ fontSize: 13 }} disabled={busy} onClick={() => stopAll(true)}>
+                  Stop everything and take back Aave&apos;s Taker permission
                 </button>
               )}
             </div>
@@ -252,10 +292,16 @@ export default function SpendAgentCard() {
           <button
             className="btn btn-blue"
             style={{ width: "100%", height: 50, marginTop: 12 }}
-            disabled={busy || !(payTo.trim() === "" || isAddress(payTo.trim())) || !(Number(payAmt) > 0)}
-            onClick={() =>
-              s.run(new URLSearchParams({ action: "pay", agent: address, payee: (payTo.trim() || address) as Address, usdc: payAmt.trim(), memo }).toString())
-            }
+            disabled={busy || !(payTo.trim() === "" || isAddress(payTo.trim())) || !money(payAmt)}
+            onClick={() => {
+              if (!money(payAmt)) return;
+              const payee = getAddress((payTo.trim() || address) as Address);
+              s.run(new URLSearchParams({ action: "pay", agent: address, payee, usdc: payAmt.trim(), memo }).toString(), {
+                kind: "pay",
+                payee,
+                amount: parseUnits(payAmt.trim(), 6),
+              });
+            }}
           >
             {busy ? s.step ?? "Working…" : `Borrow and pay ${payAmt ? "$" + payAmt : ""}`}
           </button>
@@ -306,7 +352,9 @@ export default function SpendAgentCard() {
           contract
         </a>
         ) and your rules in the Spend Agent. It can only borrow USDC and pay you or your approved payees. It has no way to sell or move your stocks or
-        touch your Loan Guard reserve. No owner, no admin key, not upgradeable.
+        touch your Loan Guard reserve: payments always stop above your guard&apos;s trigger. No owner, no admin key, not upgradeable. Allowing Aave&apos;s
+        Taker also means a signed Aave permit could move your collateral, so never sign an Aave &quot;withdraw permit&quot; you didn&apos;t ask for, and use the
+        last button above to take the permission back when you&apos;re done.
         {SPEND_AGENT && (
           <>
             {" "}
