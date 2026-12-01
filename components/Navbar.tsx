@@ -1,22 +1,24 @@
 "use client";
 import Link from "next/link";
+import { useId } from "react";
 import { usePathname } from "next/navigation";
 import ConnectButton from "./ConnectButton";
 import { useT } from "./LangProvider";
 import type { Key } from "@/lib/i18n";
 
 export function LogoMark({ size = 30, inverted = false }: { size?: number; inverted?: boolean }) {
-  // Stock Port SP: the P bowl wraps around the S.
-  const tile = inverted ? "#fff" : "#0000FF";
-  const s = inverted ? "#0000FF" : "#fff";
+  // Stock Port tail fin: an airline tail whose front edge is a rising price line.
+  const id = useId().replace(/:/g, "");
   return (
-    <svg width={size} height={size} viewBox="0 0 200 200" aria-hidden="true">
-      <rect width="200" height="200" rx="46" fill={tile} />
-      <g transform="translate(100 100) scale(.78) translate(-107 -125)" fill="none" strokeWidth="24">
-        <path d="M150 50 H78 A22 22 0 0 0 78 94 H118 A22 22 0 0 1 118 138 H44" stroke={s} strokeLinecap="round" />
-        <path d="M170 98 V116 A52 52 0 0 1 118 168 H52" stroke="#FEA8CD" />
-        <path d="M52 156 V212" stroke="#FEA8CD" />
-      </g>
+    <svg width={size} height={size} viewBox="20 20 166 166" aria-hidden="true">
+      <defs>
+        <mask id={`fin${id}`} maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200">
+          <rect width="200" height="200" fill="#fff" />
+          <path d="M40 200 L130 0" stroke="#000" strokeWidth="7" />
+          <path d="M70 200 L160 0" stroke="#000" strokeWidth="7" />
+        </mask>
+      </defs>
+      <path d="M34 176 L62 128 L76 140 L102 90 L114 100 L136 30 H172 L146 176 Z" fill={inverted ? "#fff" : "#0000FF"} mask={`url(#fin${id})`} />
     </svg>
   );
 }
