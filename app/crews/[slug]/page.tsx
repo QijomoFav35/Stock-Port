@@ -2,9 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAddress, type Address } from "viem";
 import GateHead from "@/components/GateHead";
-import SquadActions from "@/components/SquadActions";
+import CrewActions from "@/components/CrewActions";
 import { publicClient } from "@/lib/publicClient";
-import { SQUADS, squadId, squadPortsAbi, isSlug } from "@/lib/squads";
+import { CREWS, crewId, crewPortsAbi, isSlug } from "@/lib/crews";
 import { LOAN_GUARD, loanGuardAbi } from "@/lib/loanGuard";
 import { getBasket } from "@/lib/baskets";
 
@@ -15,23 +15,23 @@ type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
   return {
-    title: `${slug} squad · Stock Port`,
-    description: `The ${slug} squad holds a stock basket together on Base and borrows against it with Loan Guard on. Join with one tx.`,
+    title: `${slug} crew · Stock Port`,
+    description: `The ${slug} crew holds a stock basket together on Base and borrows against it with Loan Guard on. Join with one tx.`,
   };
 }
 
 const short = (a: Address) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
-export default async function SquadPage({ params }: Props) {
+export default async function CrewPage({ params }: Props) {
   const { slug } = await params;
-  if (!isSlug(slug) || !SQUADS) notFound();
-  const id = squadId(slug);
-  const c = await publicClient.readContract({ address: SQUADS, abi: squadPortsAbi, functionName: "squad", args: [id] }).catch(() => undefined);
+  if (!isSlug(slug) || !CREWS) notFound();
+  const id = crewId(slug);
+  const c = await publicClient.readContract({ address: CREWS, abi: crewPortsAbi, functionName: "crew", args: [id] }).catch(() => undefined);
   if (!c || c[4] === 0n) notFound();
   const [, basketId, creator, memberCount] = c;
   const basket = getBasket(basketId);
   const members = (
-    await publicClient.readContract({ address: SQUADS, abi: squadPortsAbi, functionName: "membersOf", args: [id, 0n, 100n] }).catch(() => [] as readonly Address[])
+    await publicClient.readContract({ address: CREWS, abi: crewPortsAbi, functionName: "membersOf", args: [id, 0n, 100n] }).catch(() => [] as readonly Address[])
   ).map((a) => getAddress(a));
   const shielded = new Set<Address>();
   if (LOAN_GUARD && members.length) {
@@ -43,7 +43,7 @@ export default async function SquadPage({ params }: Props) {
     });
   }
   const sorted = [...members].sort((a, b) => Number(shielded.has(b)) - Number(shielded.has(a)));
-  const xText = encodeURIComponent(`The ${slug} squad holds ${basket.name} on Base and borrows against it with Loan Guard on. Join the squad:`);
+  const xText = encodeURIComponent(`The ${slug} crew holds ${basket.name} on Base and borrows against it with Loan Guard on. Join the crew:`);
 
   return (
     <main className="glowbg">
@@ -51,7 +51,7 @@ export default async function SquadPage({ params }: Props) {
         <GateHead
           page
           gate="C2"
-          label="Squad"
+          label="Crew"
           title={
             <>
               {slug} <em>holds {basket.name}.</em>
@@ -87,7 +87,7 @@ export default async function SquadPage({ params }: Props) {
                 <div key={m} className="rule" style={{ minHeight: 40 }}>
                   <a className="num" href={`https://basescan.org/address/${m}`} target="_blank" rel="noreferrer">
                     {short(m)}
-                    {m === creator ? " · started the squad" : ""}
+                    {m === creator ? " · started the crew" : ""}
                   </a>
                   {shielded.has(m) ? <span className="chip-up">Weekend Shield</span> : <span className="muted">no Loan Guard yet</span>}
                 </div>
@@ -97,29 +97,29 @@ export default async function SquadPage({ params }: Props) {
           </div>
           <div style={{ display: "grid", gap: 20 }}>
             <div className="card" style={{ padding: 22 }}>
-              <h2 className="card-title" style={{ marginTop: 0 }}>Join the squad</h2>
-              <SquadActions mode={{ kind: "squad", slug, basket: basket.id }} />
+              <h2 className="card-title" style={{ marginTop: 0 }}>Join the crew</h2>
+              <CrewActions mode={{ kind: "crew", slug, basket: basket.id }} />
             </div>
             <div className="card" style={{ padding: 22 }}>
-              <h2 className="card-title" style={{ marginTop: 0 }}>Shill your squad</h2>
-              <p style={{ fontSize: 14 }}>Share this page in your community chat. Every holder with Loan Guard on moves the squad up the leaderboard.</p>
+              <h2 className="card-title" style={{ marginTop: 0 }}>Onboard your crew</h2>
+              <p style={{ fontSize: 14 }}>Share this page in your community chat. Every holder with Loan Guard on moves the crew up the leaderboard.</p>
               <a
                 className="btn btn-ghost"
                 style={{ marginTop: 8 }}
                 target="_blank"
                 rel="noreferrer"
-                href={`https://x.com/intent/post?text=${xText}&url=${encodeURIComponent(`https://www.stockport.pro/squads/${slug}`)}`}
+                href={`https://x.com/intent/post?text=${xText}&url=${encodeURIComponent(`https://www.stockport.pro/crews/${slug}`)}`}
               >
                 Post it on X
               </a>
               <p style={{ fontSize: 13, marginTop: 12 }}>
-                <Link href="/squads">See the squad leaderboard</Link>
+                <Link href="/crews">See the crew leaderboard</Link>
               </p>
             </div>
           </div>
         </div>
         <p className="muted" style={{ fontSize: 12, marginTop: 20 }}>
-          Squads are open to anyone and are not endorsed by Stock Port. Tokenized stocks track a reference price and give no shareholder rights. Not
+          Crews are open to anyone and are not endorsed by Stock Port. Tokenized stocks track a reference price and give no shareholder rights. Not
           available in the US, UK or other restricted regions. Not financial advice.
         </p>
       </section>

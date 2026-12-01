@@ -1,20 +1,20 @@
 /**
- * Squads (contracts/Squads.sol): a meme community opens a port, picks the stock basket its
+ * Crews (contracts/Crews.sol): a meme community opens a port, picks the stock basket its
  * members hold, and members join onchain. Client-safe: address, ABI and the slug rules.
  */
 import { getAddress, isAddress, keccak256, toBytes, type Address, type Hex } from "viem";
 
-const raw = process.env.NEXT_PUBLIC_SQUADS_ADDRESS ?? "";
-export const SQUADS: Address | undefined = isAddress(raw) ? getAddress(raw) : undefined;
+const raw = process.env.NEXT_PUBLIC_CREWS_ADDRESS ?? "";
+export const CREWS: Address | undefined = isAddress(raw) ? getAddress(raw) : undefined;
 
-export const squadPortsAbi = [
-  { type: "function", name: "createSquad", stateMutability: "nonpayable", inputs: [{ type: "string", name: "slug" }, { type: "string", name: "basket" }], outputs: [{ type: "bytes32" }] },
+export const crewPortsAbi = [
+  { type: "function", name: "createCrew", stateMutability: "nonpayable", inputs: [{ type: "string", name: "slug" }, { type: "string", name: "basket" }], outputs: [{ type: "bytes32" }] },
   { type: "function", name: "join", stateMutability: "nonpayable", inputs: [{ type: "bytes32", name: "id" }], outputs: [] },
   { type: "function", name: "leave", stateMutability: "nonpayable", inputs: [], outputs: [] },
-  { type: "function", name: "squadCount", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
+  { type: "function", name: "crewCount", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
   {
     type: "function",
-    name: "squadAt",
+    name: "crewAt",
     stateMutability: "view",
     inputs: [{ type: "uint256" }],
     outputs: [
@@ -28,7 +28,7 @@ export const squadPortsAbi = [
   },
   {
     type: "function",
-    name: "squad",
+    name: "crew",
     stateMutability: "view",
     inputs: [{ type: "bytes32" }],
     outputs: [
@@ -39,7 +39,7 @@ export const squadPortsAbi = [
       { type: "uint64", name: "createdAt" },
     ],
   },
-  { type: "function", name: "squadOf", stateMutability: "view", inputs: [{ type: "address" }], outputs: [{ type: "bytes32" }] },
+  { type: "function", name: "crewOf", stateMutability: "view", inputs: [{ type: "address" }], outputs: [{ type: "bytes32" }] },
   {
     type: "function",
     name: "membersOf",
@@ -59,4 +59,4 @@ export const toSlug = (s: string) =>
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 24);
-export const squadId = (slug: string): Hex => keccak256(toBytes(slug));
+export const crewId = (slug: string): Hex => keccak256(toBytes(slug));
