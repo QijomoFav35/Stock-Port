@@ -118,7 +118,7 @@ export default function BasketDesk({
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontWeight: 600 }}>
                       <span>{l.symbol}</span>
-                      <span className="num">{s?.nav ? usd(s.nav) : "—"}</span>
+                      <span className="num">{s?.nav ? usd(s.nav) : "n/a"}</span>
                     </div>
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13, color: "var(--g60)", alignItems: "center" }}>
                       <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>

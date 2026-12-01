@@ -54,7 +54,7 @@ export async function buildGuardPlan(p: {
   const [reserve, trig, target, weekend] = g;
   const debtUsd = Number(acct[4]) / RAY / VALUE_SCALE;
   const healthNow = debtUsd > 0 ? Math.round((Number(acct[2]) / 1e18) * 100) / 100 : null;
-  const armed = trig > 0n && giverOk && reserve > 0n;
+  const armed = trig > 0n && giverOk && reserve >= MIN_FUND;
   const base = {
     wallet,
     armed,
@@ -71,7 +71,7 @@ export async function buildGuardPlan(p: {
       ? "Loan Guard is off for this wallet."
       : `Loan Guard is ${armed ? "on" : "set but not ready"}: repays from a $${base.reserveUsd.toFixed(2)} reserve when health falls under ${base.trigger}` +
         `${base.weekendTrigger ? ` (${base.weekendTrigger} while the US market is closed)` : ""}, back up to ${base.target}.` +
-        `${!giverOk ? " Aave's Giver isn't allowed to repay yet." : ""}${reserve === 0n ? " The reserve is empty." : ""}`;
+        `${!giverOk ? " Aave's Giver isn't allowed to repay yet." : ""}${reserve < MIN_FUND ? " The reserve is under $1, so the guard robot skips it." : ""}`;
     return { ok: true, ...base, transactions: [], summary: healthNow ? `${summary} Health now ${healthNow}.` : summary };
   }
 
@@ -88,6 +88,7 @@ export async function buildGuardPlan(p: {
     return { ok: true, ...base, transactions: txs, summary: `Take $${formatUnits(amt, 6)} USDC back to this wallet. Reserve after: $${formatUnits(reserve - amt, 6)}.` };
   }
 
+  if (p.usdc && p.usdc.trim().toLowerCase() === "all") throw new PlanError("Say a dollar amount, e.g. usdc=20. \"all\" only works for withdraw.");
   const fund = p.usdc ? parseUnits(p.usdc.trim(), 6) : 0n;
   if (action === "fund" && fund === 0n) throw new PlanError("Say how much USDC to add, e.g. usdc=20.");
   if (action === "fund" && trig === 0n) throw new PlanError("Loan Guard is off for this wallet. Switch it on first (action=arm).");
@@ -113,7 +114,7 @@ export async function buildGuardPlan(p: {
   const preset = GUARD_PRESETS.find((x) => x.id === (p.preset ?? "balanced").toLowerCase()) ?? GUARD_PRESETS[1];
   const reserveAfter = formatUnits(reserve + fund, 6);
   const summary = action === "arm"
-    ? `Switch on Loan Guard (${preset.name}): if health falls under ${preset.trigger} (${preset.weekend} while the US market is closed), it repays from your $${reserveAfter} reserve back up to ${preset.target}. It never sells your stock, and you can take the reserve back any time.`
+    ? `Switch on Loan Guard (${preset.name}): if health falls under ${preset.trigger} (${preset.weekend} while the US market is closed), it repays from your $${reserveAfter} reserve back up to ${preset.target}. It never sells your stock, and you can take back whatever it hasn't used.`
     : `Add $${formatUnits(fund, 6)} to your Loan Guard reserve. Reserve after: $${reserveAfter}.`;
   return { ok: true, ...base, transactions: txs, summary };
 

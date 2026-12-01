@@ -20,10 +20,10 @@ export const metadata = {
   description: "Every tokenized stock you can borrow USDC against on Base: live price, gap to the real share price, pool depth and how much you can borrow per $100.",
 };
 
-const usd = (n?: number, d = 2) => (n === undefined || !Number.isFinite(n) ? "—" : "$" + n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }));
+const usd = (n?: number, d = 2) => (n === undefined || !Number.isFinite(n) ? "n/a" : "$" + n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const big = (n?: number) =>
-  n === undefined || !Number.isFinite(n) ? "—" : "$" + (n >= 1e6 ? (n / 1e6).toFixed(2) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : n.toFixed(0));
-const gap = (p?: PegHealth) => (p?.spreadPct === undefined ? "—" : `${p.spreadPct > 0 ? "+" : ""}${p.spreadPct.toFixed(2)}%`);
+  n === undefined || !Number.isFinite(n) ? "n/a" : "$" + (n >= 1e6 ? (n / 1e6).toFixed(2) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : n.toFixed(0));
+const gap = (p?: PegHealth) => (p?.spreadPct === undefined ? "n/a" : `${p.spreadPct > 0 ? "+" : ""}${p.spreadPct.toFixed(2)}%`);
 
 async function load() {
   const [tokens, aave] = await Promise.all([
@@ -81,7 +81,7 @@ export default async function MarketsPage() {
             <Stat label={t("mkt.ready")} value={big(borrowable)} />
           </div>
           <div className="card pad" style={{ flex: "1 1 200px" }}>
-            <Stat label={t("mkt.rate")} value={borrowApy === undefined ? "—" : (borrowApy * 100).toFixed(2) + "% APY"} sub={t("mkt.rateSub")} />
+            <Stat label={t("mkt.rate")} value={borrowApy === undefined ? "n/a" : (borrowApy * 100).toFixed(2) + "% APY"} sub={t("mkt.rateSub")} />
           </div>
           <div className="card pad" style={{ flex: "1 1 200px" }}>
             <Stat label={t("mkt.floor")} value={`Health ${MIN_HEALTH}`} sub={t("mkt.floorSub", { pct: dropToLiquidation.toFixed(0) })} />

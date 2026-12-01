@@ -63,8 +63,10 @@ export const isPortTx = (hash: Hex) => g.__usage?.txs.has(hash) ?? false;
 export const STATS_FROM_BLOCK = process.env.STATS_FROM_BLOCK ? BigInt(process.env.STATS_FROM_BLOCK) : undefined;
 
 async function watchList(): Promise<Address[]> {
-  const all = await listTokenizedStocks().catch(() => [] as Awaited<ReturnType<typeof listTokenizedStocks>>);
+  const all = await listTokenizedStocks();
   const stocks = all.filter((t) => (UNIVERSE as readonly string[]).includes(t.symbol)).map((t) => getAddress(t.contract_address));
+  // Without the stock list we'd skip every basket buy for good, so fail and let the next request retry.
+  if (stocks.length === 0) throw new Error("tokenized stock list unavailable");
   return [...stocks, AAVE_SPOKE, ...(LOAN_GUARD ? [LOAN_GUARD] : []), ...(AUTOPILOT ? [AUTOPILOT] : [])];
 }
 
@@ -76,7 +78,7 @@ function carriesCode(input: Hex): boolean {
 }
 
 async function inspect(hash: Hex, emitters: Set<string>, block: bigint, st: State) {
-  const tx = await publicClient.getTransaction({ hash });
+  const tx = await logsClient.getTransaction({ hash });
   if (!carriesCode(tx.input)) return;
   const kind: UsageKind =
     LOAN_GUARD && emitters.has(LOAN_GUARD.toLowerCase())
@@ -91,7 +93,7 @@ async function inspect(hash: Hex, emitters: Set<string>, block: bigint, st: Stat
   let wallet: Address = tx.from;
   const viaEntryPoint = !!tx.to && ENTRYPOINTS.has(tx.to.toLowerCase());
   if (viaEntryPoint || agentContract) {
-    const rc = await publicClient.getTransactionReceipt({ hash });
+    const rc = await logsClient.getTransactionReceipt({ hash });
     // A keeper top-up or agent rebalance is sent by the agent wallet, but it counts for the user it acted for.
     const guardLog = agentContract ? rc.logs.find((l) => l.address.toLowerCase() === agentContract.toLowerCase() && l.topics[1]) : undefined;
     const op = rc.logs.find((l) => l.topics[0] === USER_OP_EVENT && l.topics[2]);
@@ -144,16 +146,29 @@ async function scan(st: State) {
       e.emitters.add(l.address.toLowerCase());
       byTx.set(l.transactionHash, e);
     }
+    // Check each tx once; a failed read is retried on the next pass, already-checked ones are skipped.
     const items = [...byTx.entries()];
-    try {
-      for (let i = 0; i < items.length; i += 10) {
-        await Promise.all(items.slice(i, i + 10).map(([h, e]) => inspect(h, e.emitters, e.block, st)));
+    let failed = false;
+    for (let i = 0; i < items.length; i += 10) {
+      if (Date.now() - started >= BUDGET_MS) {
+        failed = true;
+        break;
       }
-    } catch (e) {
-      st.lastError = (e as Error).message?.slice(0, 160) ?? "rpc error";
-      return; // redo this range next time; txs already counted are keyed by hash, so nothing doubles
+      const batch = items.slice(i, i + 10);
+      const res = await Promise.allSettled(batch.map(([h, e]) => inspect(h, e.emitters, e.block, st)));
+      res.forEach((r, j) => {
+        if (r.status === "fulfilled") st.seen.add(batch[j][0]);
+        else {
+          failed = true;
+          st.lastError = String((r.reason as Error)?.message ?? r.reason).slice(0, 160);
+        }
+      });
     }
-    for (const [h] of items) st.seen.add(h);
+    if (failed) {
+      // Busy range or rate limit: try a smaller range next time so it can finish.
+      if (step > MIN_STEP) st.step = step / 2n < MIN_STEP ? MIN_STEP : step / 2n;
+      return;
+    }
     st.cursor = to + 1n;
     st.lastError = undefined;
   }

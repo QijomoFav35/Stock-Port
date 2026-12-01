@@ -115,7 +115,7 @@ export default function DocsPage() {
             </p>
             <p>
               It can only do two things with your money: repay your own Aave debt, or send your reserve back to you. It never touches your stock, has no
-              owner, no admin key and no upgrade path. You can withdraw the reserve any time.
+              owner, no admin key and no upgrade path. You can withdraw whatever the guard hasn't used yet.
             </p>
             <p>
               Setup includes a one-time approval on Aave that lets Aave&apos;s Giver (a position manager that can only add funds) repay on your behalf.

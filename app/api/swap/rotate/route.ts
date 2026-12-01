@@ -18,8 +18,8 @@ export const dynamic = "force-dynamic";
 
 const Body = z.object({
   taker: z.string().regex(/^0x[a-fA-F0-9]{40}$/),
-  from: z.enum(BASKET_IDS),
-  to: z.enum(BASKET_IDS),
+  from: z.preprocess((v) => (v === "mag7" ? "big7" : v), z.enum(BASKET_IDS)),
+  to: z.preprocess((v) => (v === "mag7" ? "big7" : v), z.enum(BASKET_IDS)),
   attestNonUS: z.literal(true),
   slippageBps: z.number().int().min(10).max(500).optional(),
 });

@@ -335,6 +335,12 @@ export function useBorrow(walletClient: WalletClient | undefined, account: Addre
           return { l, row, min: row ? minOf(row.reserve.token) : 0n };
         });
         if (legs.some((x) => !x.row || x.min === 0n)) throw new Error("One of these stocks can't be used as collateral on Aave.");
+        // Every swap must buy one of the listed legs, each listed once, so no USDC goes somewhere unchecked.
+        if (new Set(q.legs.map((l) => l.symbol)).size !== q.legs.length) throw new Error("Stopped for your safety: the quote listed a stock twice.");
+        if (p.stock && (q.legs.length !== 1 || q.legs[0].symbol !== p.stock)) throw new Error("Stopped for your safety: the quote is for a different stock.");
+        if (swaps.some((x) => !legs.some((l) => isAddressEqual(l.row!.reserve.token, x.tokenOut)))) {
+          throw new Error("Stopped for your safety: a swap buys a token you didn't pick.");
+        }
         // Share price check: each buy's guaranteed minimum must be close to what the spend buys at the reference price (NAV).
         // On weekends NAV is frozen, so this also stops buying far above the last close.
         const spentOf = (token: Address) => swaps.filter((x) => isAddressEqual(x.tokenOut, token)).reduce((t, x) => t + x.amountIn, 0n);

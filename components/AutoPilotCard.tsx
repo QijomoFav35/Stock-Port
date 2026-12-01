@@ -249,7 +249,7 @@ export default function AutoPilotCard({
           <label className="ap-rule">
             <span style={{ marginLeft: 26 }}>
               Max slippage vs NAV
-              <input className="input num ap-num" inputMode="decimal" value={slippage} onChange={(e) => setSlippage(e.target.value)} />% per swap (up to {AP_MAX_SLIPPAGE_PCT}%)
+              <input className="input num ap-num" inputMode="decimal" value={slippage} onChange={(e) => setSlippage(e.target.value)} />% per swap (up to {AP_MAX_SLIPPAGE_PCT}%). A rotation is a sell then a buy, so the worst case is about twice this.
             </span>
           </label>
         )}

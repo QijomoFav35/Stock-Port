@@ -26,7 +26,7 @@ const Body = z.object({
   slippageBps: z.number().int().min(10).max(500).optional(),
   provider: z.enum(["aerodrome", "o1", "0x"]).optional(),
   purpose: z.enum(["port", "dust"]).optional(),
-  basketId: z.enum(BASKET_IDS).optional(),
+  basketId: z.preprocess((v) => (v === "mag7" ? "big7" : v), z.enum(BASKET_IDS)).optional(),
   /** Buy one stock instead of a basket (used by Buy and borrow). Must be an Aave V4 collateral stock. */
   stock: z.enum(STOCK_RESERVES.map((r) => r.symbol) as [string, ...string[]]).optional(),
 });

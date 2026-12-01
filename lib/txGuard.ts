@@ -100,6 +100,7 @@ export function checkSwapCall(provider: Provider, call: Call, account: Address) 
     if (!isAddressEqual(p.recipient, account)) throw new UnsafeTransactionError("the stock would be sent to another address");
     if (!isAddressEqual(p.tokenIn, USDC_BASE)) throw new UnsafeTransactionError("the swap would spend a token other than USDC");
     if (p.amountOutMinimum === 0n) throw new UnsafeTransactionError("the swap had no price protection");
+    if (!isTokenizedStock(p.tokenOut)) throw new UnsafeTransactionError("the swap would buy something other than a tokenized stock");
   } else if (provider === "0x") {
     if (!isAddressEqual(call.to, KNOWN_CONTRACTS.zeroExAllowanceHolder.address)) {
       throw new UnsafeTransactionError("a swap pointed at an unknown contract");

@@ -79,15 +79,21 @@ export async function getSafetyScore(wallet: Address): Promise<SafetyScore> {
   ]);
   const debtUsd = Number(acct[4]) / RAY / VALUE_SCALE;
   const reserveUsd = g ? Number(g[0]) / 1e6 : 0;
-  const guardArmed = !!g && g[1] > 0n && g[0] > 0n && giverOk;
+  const guardArmed = !!g && g[1] > 0n && g[0] >= 1_000_000n && giverOk;
   const closed = marketClosed(Date.now());
   if (debtUsd <= 0) {
     return { grade: "No loan", marketClosed: closed, guardArmed, health: null, healthWithGuard: null, dropBufferPct: 100, dropBufferWithGuardPct: 100, reserveUsd, debtUsd: 0, source: "computed" };
   }
   const health = Number(acct[2]) / 1e18;
-  const weighted = health * debtUsd;
-  const repay = guardArmed ? Math.min(reserveUsd, debtUsd * 0.99) : 0;
-  const healthWithGuard = weighted / (debtUsd - repay);
+  // Same rule as contracts/LoanSafety.sol: the guard only helps a gap if it acts before it, so it counts only
+  // when health is already under the trigger that applies now, and only up to the user's target.
+  const trigger = g ? Number(closed && g[3] > 0n ? g[3] : g[1]) / 1e18 : 0;
+  const target = g ? Number(g[2]) / 1e18 : 0;
+  let healthWithGuard = health;
+  if (guardArmed && health < trigger) {
+    const h = Math.min((health * debtUsd) / (debtUsd - Math.min(reserveUsd, debtUsd * 0.99)), target);
+    if (h > health) healthWithGuard = h;
+  }
   const dropBufferPct = buffer(health);
   const dropBufferWithGuardPct = buffer(healthWithGuard);
   return {

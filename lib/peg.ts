@@ -2,7 +2,9 @@
 import type { Address } from "viem";
 
 /** Refuse buys when the pool is further than this from the reference (NAV), in %. */
-export const NAV_DRIFT_MAX_PCT = Number(process.env.NEXT_PUBLIC_NAV_DRIFT_MAX_PCT || 2);
+const drift = Number(process.env.NEXT_PUBLIC_NAV_DRIFT_MAX_PCT || 2);
+/** Max gap between pool price and NAV we accept, in percent. A malformed env value falls back to 2, never to "no check". */
+export const NAV_DRIFT_MAX_PCT = Number.isFinite(drift) && drift > 0 && drift <= 20 ? drift : 2;
 /** Set NEXT_PUBLIC_NAV_DRIFT_MAX_PCT=0 to turn the guard off (chips still show the spread). */
 export const DRIFT_GUARD_ON = Number.isFinite(NAV_DRIFT_MAX_PCT) && NAV_DRIFT_MAX_PCT > 0;
 /** Show "Watch" from here up to the max. */

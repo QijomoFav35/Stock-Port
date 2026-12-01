@@ -5,7 +5,7 @@
 import { ImageResponse } from "next/og";
 import type { NextRequest } from "next/server";
 import { getShareData, parseTxParam } from "@/lib/share";
-import { BASKETS } from "@/lib/baskets";
+import { findBasket } from "@/lib/baskets";
 
 export const revalidate = 3600;
 
@@ -14,8 +14,8 @@ const fmtShares = (n: number) => (n >= 1 ? n.toFixed(3) : n.toPrecision(3));
 export async function GET(req: NextRequest) {
   const hashes = parseTxParam(req.nextUrl.searchParams.get("tx"));
   const dust = req.nextUrl.searchParams.get("dust") === "1";
-  const basket = BASKETS.find((b) => b.id === req.nextUrl.searchParams.get("b"));
-  const from = BASKETS.find((b) => b.id === req.nextUrl.searchParams.get("from"));
+  const basket = findBasket(req.nextUrl.searchParams.get("b"));
+  const from = findBasket(req.nextUrl.searchParams.get("from"));
   const rotated = !!(basket && from);
   const data = await getShareData(hashes).catch(() => null);
 

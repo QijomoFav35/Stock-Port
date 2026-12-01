@@ -84,6 +84,13 @@ export const DEFAULT_BASKET_ID = process.env.NEXT_PUBLIC_DEFAULT_BASKET ?? "big7
 /** Old ids still in shared links. */
 const ALIASES: Record<string, string> = { mag7: "big7" };
 
+/** Find a basket by id, following old ids (mag7 -> big7). Undefined if unknown. */
+export function findBasket(id?: string | null): Basket | undefined {
+  if (!id) return undefined;
+  const want = ALIASES[id] ?? id;
+  return BASKETS.find((x) => x.id === want);
+}
+
 export function getBasket(id?: string | null): Basket {
   const want = id ? ALIASES[id] ?? id : id;
   const b = BASKETS.find((x) => x.id === want) ?? BASKETS.find((x) => x.id === DEFAULT_BASKET_ID) ?? BASKETS[0];

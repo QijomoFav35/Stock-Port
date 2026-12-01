@@ -10,6 +10,7 @@ import MarketClock from "@/components/MarketClock";
 import { useBorrow, liquidationPrice } from "@/hooks/useBorrow";
 import { useLoanGuard, guardStatus, GUARD_STATUS_LABEL } from "@/hooks/useLoanGuard";
 import { AAVE_SPOKE, MIN_HEALTH } from "@/lib/aave";
+import { marketClosed } from "@/lib/marketClock";
 import { basescanAddress } from "@/lib/txGuard";
 
 const usd = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -53,10 +54,15 @@ export default function MyLoan() {
   const gs = guardStatus(g.state);
   const armed = gs === "armed" || gs === "acting";
   const configured = gs !== "off";
-  // Same math as the LoanSafety contract: health if the whole guard reserve repaid debt (capped at 99% of debt).
+  // Same rule as the LoanSafety contract: a gap at the open can jump past any trigger, so the guard only widens
+  // the buffer when health is already under the trigger that applies now, and only up to the target.
   const reserveUsd = armed && g.state ? Number(g.state.reserve) / 1e6 : 0;
-  const debtAfterGuard = a.debtUsd - Math.min(reserveUsd, a.debtUsd * 0.99);
-  const healthWithGuard = reserveUsd > 0 && debtAfterGuard > 0 ? (a.health * a.debtUsd) / debtAfterGuard : undefined;
+  const activeTrigger = g.state ? (marketClosed(Date.now()) && g.state.weekendTrigger > 0 ? g.state.weekendTrigger : g.state.trigger) : 0;
+  let healthWithGuard: number | undefined;
+  if (reserveUsd > 0 && hasLoan && a.health < activeTrigger && g.state) {
+    const full = (a.health * a.debtUsd) / (a.debtUsd - Math.min(reserveUsd, a.debtUsd * 0.99));
+    healthWithGuard = Math.max(a.health, Math.min(full, g.state.target));
+  }
   const dropWithGuard = healthWithGuard && healthWithGuard > 1 ? (1 - 1 / healthWithGuard) * 100 : undefined;
   const graded = dropWithGuard ?? drop;
   const grade = graded === undefined ? undefined : graded >= 25 ? "Safe" : graded >= 12 ? "Watch" : "At risk";
@@ -99,11 +105,13 @@ export default function MyLoan() {
           </div>
           {dropWithGuard !== undefined ? (
             <div className="num" style={{ fontSize: 14, marginTop: 8 }}>
-              −{dropWithGuard.toFixed(1)}% with your Loan Guard reserve repaying
+              −{dropWithGuard.toFixed(1)}% once your Loan Guard repays (your health is under its trigger now)
             </div>
           ) : (
             <div className="muted" style={{ fontSize: 13, marginTop: 8 }}>
-              Turn on Loan Guard to widen this.
+              {armed
+                ? "Loan Guard steps in when health falls under your trigger. A sudden gap at the open can skip past it, so this is the number to watch."
+                : "Turn on Loan Guard to repay part of the loan before the gap."}
             </div>
           )}
         </div>

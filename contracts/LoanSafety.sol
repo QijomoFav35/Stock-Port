@@ -14,8 +14,13 @@ pragma solidity ^0.8.24;
  * LoanGuard.
  *
  * Math: Aave health = (collateral value x collateral factor) / debt. Liquidation starts under 1.00, so
- * collateral can lose (1 - 1/health) of its value first. With the guard, we assume the whole reserve
- * repays debt (capped at 99% of debt, the most Aave's Giver accepts) and recompute health.
+ * collateral can lose (1 - 1/health) of its value first.
+ *
+ * With the guard we are deliberately strict, because a price gap at the open can jump past every trigger:
+ * the guard only helps a gap if it acts BEFORE it, i.e. when health is already under the trigger that applies
+ * right now (the stricter weekend one while the market is closed). Then it repays up to the user's target,
+ * limited by the reserve (and 99% of debt, the most Aave's Giver accepts). Otherwise the buffer is the same
+ * as without the guard. A reserve under 1 USDC doesn't count: the keeper list ignores it.
  */
 
 interface ISpokeView {
@@ -52,6 +57,8 @@ contract LoanSafety {
     uint256 private constant RAY = 1e27;
     /// Account values are USD scaled by 1e26; USDC has 6 decimals.
     uint256 private constant USDC_TO_VALUE = 1e20;
+    /// Same as LoanGuard.MIN_RESERVE: smaller reserves never reach the keeper list.
+    uint256 private constant MIN_RESERVE = 1e6;
 
     /// Grades: NO_LOAN, SAFE (buffer >= 25%), WATCH (>= 12%), AT_RISK (under 12%).
     uint8 public constant NO_LOAN = 0;
@@ -64,9 +71,9 @@ contract LoanSafety {
     struct Score {
         uint8 grade; // graded on the buffer with the guard if it is armed, else without
         bool marketClosed; // US market closed: prices are frozen and can gap at the next open
-        bool guardArmed; // trigger set, Aave's Giver approved, reserve above 0
+        bool guardArmed; // trigger set, Aave's Giver approved, reserve at least 1 USDC
         uint256 health; // Aave health now, 1e18 = 1.00 (max uint if no debt)
-        uint256 healthWithGuard; // health if the whole reserve repaid debt
+        uint256 healthWithGuard; // health once the guard has done what it would do right now (see Math above)
         uint256 dropBufferBps; // how far collateral can fall before liquidation, no guard
         uint256 dropBufferWithGuardBps; // same, after the guard reserve repays
         uint256 activeTrigger; // the guard trigger that applies right now (0 if off)
@@ -77,9 +84,9 @@ contract LoanSafety {
     function score(address user) public view returns (Score memory s) {
         (, uint256 avgCf, uint256 hf, uint256 collValue, uint256 debtRay,,) = SPOKE.getUserAccountData(user);
         s.marketClosed = GUARD.isWeekendWindow(block.timestamp);
-        (uint128 reserve, uint64 trigger,,,) = GUARD.guards(user);
+        (uint128 reserve, uint64 trigger, uint64 target,,) = GUARD.guards(user);
         s.reserveUsdc = reserve;
-        s.guardArmed = trigger > 0 && reserve > 0 && SPOKE.isPositionManager(user, GIVER);
+        s.guardArmed = trigger > 0 && reserve >= MIN_RESERVE && SPOKE.isPositionManager(user, GIVER);
         if (trigger > 0) (s.activeTrigger,) = GUARD.activeTrigger(user);
 
         uint256 debtValue = debtRay / RAY; // USD * 1e26
@@ -95,22 +102,35 @@ contract LoanSafety {
         s.health = hf;
         s.dropBufferBps = _buffer(hf);
 
-        uint256 weighted = (collValue * avgCf) / WAD; // USD * 1e26
-        uint256 repay = s.guardArmed ? uint256(reserve) * USDC_TO_VALUE : 0;
-        uint256 maxRepay = (debtValue * 99) / 100;
-        if (repay > maxRepay) repay = maxRepay;
-        uint256 debtAfter = debtValue - repay;
-        s.healthWithGuard = (weighted * WAD) / debtAfter;
+        s.healthWithGuard = (s.guardArmed && hf < s.activeTrigger)
+            ? _guardHealth(hf, (collValue * avgCf) / WAD, debtValue, reserve, target)
+            : hf;
         s.dropBufferWithGuardBps = _buffer(s.healthWithGuard);
-
-        uint256 b = s.guardArmed ? s.dropBufferWithGuardBps : s.dropBufferBps;
-        s.grade = b >= SAFE_BPS ? SAFE : b >= WATCH_BPS ? WATCH : AT_RISK;
+        s.grade = _grade(s.guardArmed ? s.dropBufferWithGuardBps : s.dropBufferBps);
     }
 
     /// Scores for many wallets in one call, for boards and agents.
     function scores(address[] calldata users) external view returns (Score[] memory out) {
         out = new Score[](users.length);
         for (uint256 i; i < users.length; ++i) out[i] = score(users[i]);
+    }
+
+    /// Health after the guard repays from `reserve` (USDC, 6 decimals), capped at 99% of debt and at `target`.
+    /// `weighted` and `debtValue` are USD scaled by 1e26.
+    function _guardHealth(uint256 hf, uint256 weighted, uint256 debtValue, uint256 reserve, uint256 target)
+        private
+        pure
+        returns (uint256 h)
+    {
+        uint256 repay = reserve * USDC_TO_VALUE;
+        if (repay > (debtValue * 99) / 100) repay = (debtValue * 99) / 100;
+        h = (weighted * WAD) / (debtValue - repay);
+        if (h > target) h = target; // the guard stops at the user's target
+        if (h < hf) h = hf;
+    }
+
+    function _grade(uint256 bufferBps) private pure returns (uint8) {
+        return bufferBps >= SAFE_BPS ? SAFE : bufferBps >= WATCH_BPS ? WATCH : AT_RISK;
     }
 
     /// Share of collateral value that can be lost before health reaches 1.00, in basis points.

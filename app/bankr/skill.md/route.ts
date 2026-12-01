@@ -55,7 +55,7 @@ Only submit from the same wallet you passed as wallet. Wait for each one to conf
 
 ## 4. Loan Guard ("guard my loan")
 
-Loan Guard repays part of the loan from a USDC reserve the user parks in it, when health falls under their trigger (stricter while the US market is closed). It never sells stock, and the user can take the reserve back any time.
+Loan Guard repays part of the loan from a USDC reserve the user parks in it, when health falls under their trigger (stricter while the US market is closed). It never sells stock, and the user can take back whatever it hasn't used.
 
 GET ${SITE}/api/bankr/guard with:
 
