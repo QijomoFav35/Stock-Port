@@ -6,16 +6,11 @@ import { useT } from "./LangProvider";
 import type { Key } from "@/lib/i18n";
 
 export function LogoMark({ size = 30, inverted = false }: { size?: number; inverted?: boolean }) {
-  const bg = inverted ? "#fff" : "#0000FF";
-  const fg = inverted ? "#0000FF" : "#fff";
-  // The Dock: three containers stacked like a rising chart. The pink one is the one you borrow against.
+  // Placeholder tile until the final logo is picked.
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <rect width="64" height="64" rx="16" fill={bg} />
-      <rect x="8" y="38" width="22" height="14" rx="3" fill={fg} />
-      <rect x="21" y="24" width="22" height="14" rx="3" fill={fg} opacity=".85" />
-      <rect x="34" y="10" width="22" height="14" rx="3" fill="#FEA8CD" />
-      <rect x="6" y="55" width="52" height="3" rx="1.5" fill={fg} />
+      <rect width="64" height="64" rx="16" fill={inverted ? "#fff" : "#0000FF"} />
+      <rect x="22" y="22" width="20" height="20" rx="5" fill={inverted ? "#0000FF" : "#fff"} />
     </svg>
   );
 }

@@ -29,7 +29,6 @@ export default async function Footer() {
           </span>
           <span style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
             <Link href="/docs">Docs</Link>
-            <Link href="/brand-kit">Brand kit</Link>
             <Link href="/privacy">{t("foot.privacy")}</Link>
             {/* Hidden until FEEDBACK_WEBHOOK_URL is set on the server */}
             {process.env.FEEDBACK_WEBHOOK_URL && <FeedbackBox />}
