@@ -13,7 +13,6 @@ import type { ReadCard } from "@/lib/readCards";
 
 export type MarketRead = { cards: ReadCard[]; asOf: number };
 
-const pct = (x: number, d = 1) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(d)}%`;
 const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "");
 
 let fgCache: { at: number; v?: { value: number; label: string } } | undefined;
@@ -47,82 +46,102 @@ export async function getMarketRead(now = Date.now()): Promise<MarketRead | unde
   const n = baskets.length;
   const avg7 = baskets.reduce((s, b) => s + b.d7, 0) / n;
 
-  // 1 · Mood
-  const mood = up * 3 >= n * 2 && avg7 > 0 ? "on" : up * 3 <= n ? "off" : "mixed";
+  // Every card is written so a 10-year-old gets it from the headline alone. Words change with the numbers.
+  const p1 = (x: number) => `${(Math.abs(x) * 100).toFixed(1)}%`;
+
+  // 1 · This week: are stocks up or down?
+  const mood = up * 3 >= n * 2 && avg7 > 0 ? "up" : up * 3 <= n && avg7 < 0 ? "down" : "flat";
+  const moodHead =
+    mood === "up"
+      ? avg7 >= 0.03
+        ? "Stocks had a strong week"
+        : "Stocks are up this week"
+      : mood === "down"
+        ? avg7 <= -0.03
+          ? "Stocks had a rough week"
+          : "Stocks are down this week"
+        : "Stocks went sideways this week";
+  const avgWords = avg7 >= 0 ? `gained ${p1(avg7)}` : `lost ${p1(avg7)}`;
   cards.push({
     kind: "mood",
-    tone: mood === "on" ? "green" : mood === "off" ? "red" : "white",
-    tag: mood === "on" ? "▲ Market mood" : mood === "off" ? "▼ Market mood" : "◆ Market mood",
-    headline: mood === "on" ? "Risk on" : mood === "off" ? "Risk off" : "Mixed",
-    line:
-      mood === "mixed"
-        ? `${up} of ${n} baskets are green this week, ${pct(avg7)} on average. No clear trend.`
-        : `${up === 1 ? "Only 1" : up} of ${n} baskets ${up === 1 ? "is" : "are"} green this week, ${pct(avg7)} on average.`,
-    source: "Onchain prices, live",
-    share: `${mood === "on" ? "Risk on" : mood === "off" ? "Risk off" : "Mixed week"} for tokenized stocks on @base: ${up} of ${n} baskets green, ${pct(avg7)} on average over 7 days. Read live on Stock Port.`,
+    tone: mood === "up" ? "green" : mood === "down" ? "red" : "white",
+    tag: "This week",
+    headline: moodHead,
+    line: `${up} of our ${n} stock baskets went up in the last 7 days. On average they ${avgWords}.`,
+    source: "Live prices from Base",
+    share: `${moodHead}: ${up} of ${n} tokenized stock baskets went up in the last 7 days and on average they ${avgWords}. Live onchain on @base with Stock Port.`,
   });
 
-  // 2 · Hottest basket
-  const why = leader.read[0]?.split(". ")[0];
+  // 2 · Best basket this week
+  const why = leader.read[0]?.split(". ")[0]?.replace(" did the most over 7 days", " helped the most");
+  const allDown = leader.d7 < 0;
+  const hotHead = allDown ? `Every basket fell. ${leader.name} fell the least` : `${leader.name} is up ${p1(leader.d7)} this week`;
   cards.push({
     kind: "hot",
     tone: "blue",
-    tag: "Hottest basket",
-    headline: `${leader.name} ${pct(leader.d7)}`,
-    line: `Leading all baskets over 7 days, and ${pct(leader.d30)} over 30.${why ? ` ${why}.` : ""}`,
-    source: "Onchain prices",
-    share: `${leader.name} is the hottest tokenized stock basket on @base this week: ${pct(leader.d7)} in 7 days, ${pct(leader.d30)} in 30. Tracked onchain on Stock Port.`,
+    tag: "Best basket this week",
+    headline: hotHead,
+    line: allDown
+      ? `${leader.name} lost only ${p1(leader.d7)} in 7 days, less than any other basket.`
+      : `No other basket did better in the last 7 days.${why ? ` ${why}.` : ""}`,
+    source: "Live prices from Base",
+    share: allDown
+      ? `Every tokenized stock basket fell this week. ${leader.name} fell the least, only ${p1(leader.d7)}. Live onchain on @base with Stock Port.`
+      : `${leader.name} is the best tokenized stock basket this week, up ${p1(leader.d7)} in 7 days. Live onchain on @base with Stock Port.`,
     cta: { href: `/baskets?basket=${leader.id}`, label: `See ${leader.name}` },
   });
 
-  // 3 · Rotation (only when there is a real gap)
+  // 3 · Switch idea (only when one basket clearly beat another)
   const spread = leader.d7 - laggard.d7;
   if (spread >= 0.03 && leader.d30 > 0 && leader.id !== laggard.id) {
     cards.push({
       kind: "rotation",
       tone: "yellow",
-      tag: "⇄ Rotation signal",
-      headline: `${laggard.name} into ${leader.name}`,
-      line: `${(spread * 100).toFixed(1)} point gap this week, and ${leader.name} is up over the month too. One tx to switch.`,
-      source: "Rule-based, not advice",
-      share: `Rotation signal on @base: ${laggard.name} into ${leader.name}. ${(spread * 100).toFixed(1)} point gap this week and ${leader.name} is green on the month too. Rule-based, NFA.`,
-      cta: { href: `/baskets?mode=rotate&basket=${leader.id}&from=${laggard.id}`, label: "Rotate now" },
+      tag: "Switch idea",
+      headline: `${leader.name} beat ${laggard.name} by ${p1(spread)} this week`,
+      line: `Holding ${laggard.name}? You can switch to ${leader.name} in one step. ${leader.name} is also up over the last 30 days. This looks back, it can't see the future.`,
+      source: "Based on the last 7 and 30 days",
+      share: `${leader.name} beat ${laggard.name} by ${p1(spread)} this week. Switching between tokenized stock baskets takes one step on @base with Stock Port. Not financial advice.`,
+      cta: { href: `/baskets?mode=rotate&basket=${leader.id}&from=${laggard.id}`, label: "Switch now" },
     });
   }
 
-  // 4 · Weekend gap
+  // 4 · Weekend warning
   const closed = marketClosed(now);
   const hours = Math.max(1, Math.round(untilFlip(now) / 3600_000));
+  const when = hours >= 48 ? `${Math.round(hours / 24)} days` : `${hours} hours`;
   cards.push({
     kind: "weekend",
     tone: "cerulean",
-    tag: "Weekend gap",
-    headline: closed ? `Opens in ${hours}h` : `Close in ${hours}h`,
+    tag: closed ? "Markets are closed" : "Weekend warning",
+    headline: closed ? `US stock markets open again in ${when}` : `US stock markets close in ${when}`,
     line: closed
-      ? "US markets are closed. Prices can gap at the open. Keep Loan Guard on until then."
-      : "US markets shut for the weekend at Friday's close. Prices can gap at the Monday open. Guard your loan first.",
-    source: "US market clock",
+      ? "When they open, prices can jump up or down all at once. If you borrowed against your stocks, keep Loan Guard on until then."
+      : "They stay shut all weekend. On Monday prices can jump up or down all at once. If you borrowed against your stocks, turn on Loan Guard first.",
+    source: "US market hours",
     share: closed
-      ? `US markets reopen in ${hours}h and tokenized stocks can gap at the open. My loan on @base is guarded with Stock Port.`
-      : `US markets close in ${hours}h and tokenized stocks can gap by Monday. Guard your loan before the weekend on @base with Stock Port.`,
-    cta: { href: "/loan", label: "Guard my loan" },
+      ? `US stock markets open again in ${when}, and prices can jump at the open. My loan against tokenized stocks on @base is protected with Stock Port.`
+      : `US stock markets close in ${when} and stay shut all weekend. Prices can jump on Monday. Protect your loan against tokenized stocks on @base with Stock Port.`,
+    cta: { href: "/loan", label: "Turn on Loan Guard" },
   });
 
-  // 5 · Fear & Greed
+  // 5 · Crypto mood (Fear & Greed)
   if (fg) {
+    const v = fg.value;
+    const feel = v < 25 ? "very scared" : v < 45 ? "scared" : v <= 55 ? "calm" : v <= 75 ? "greedy" : "very greedy";
     cards.push({
       kind: "fear",
       tone: "white",
-      tag: "Fear & Greed",
-      headline: `${fg.value} · ${fg.label}`,
-      line: fg.value < 45 ? "Crypto traders are scared right now." : fg.value > 55 ? "Crypto traders are greedy right now." : "Crypto traders are on the fence.",
-      source: "alternative.me, daily",
-      share: `Crypto Fear & Greed is ${fg.value} (${fg.label}). Tokenized stocks on @base, read live on Stock Port.`,
-      meter: Math.min(100, Math.max(0, fg.value)),
+      tag: "Crypto mood today",
+      headline: `Crypto traders are ${feel} (${v} out of 100)`,
+      line: "0 means very scared, 100 means very greedy. This is the Fear & Greed score that crypto traders check every day.",
+      source: "Updated daily",
+      share: `Crypto traders are ${feel} today: Fear & Greed is ${v} out of 100. Tokenized stocks on @base, live on Stock Port.`,
+      meter: Math.min(100, Math.max(0, v)),
     });
   }
 
-  // 6 · Earn now
+  // 6 · Extra income on Aave
   const earners = baskets.filter((b) => b.earnShare > 0).sort((a, b) => b.earnApy / b.earnShare - a.earnApy / a.earnShare);
   const e: BasketPulse | undefined = earners[0];
   if (e && e.earnApy > 0) {
@@ -130,11 +149,11 @@ export async function getMarketRead(now = Date.now()): Promise<MarketRead | unde
     cards.push({
       kind: "earn",
       tone: "lime",
-      tag: "$ Earn now",
-      headline: `${(apy * 100).toFixed(1)}% a year`,
-      line: `Supply ${e.name} on Aave and earn USDC on top of the price move${e.earnShare < 0.99 ? ` (on ${Math.round(e.earnShare * 100)}% of the basket)` : ""}.${e.earnEnds ? ` Round ends ${day(e.earnEnds)}.` : ""}`,
-      source: "Aave, live",
-      share: `Supplying ${e.name} on Aave pays about ${(apy * 100).toFixed(1)}% a year in USDC right now, on top of the price move. Tokenized stocks on @base via Stock Port. NFA.`,
+      tag: "Extra income",
+      headline: `Earn ${(apy * 100).toFixed(1)}% a year on ${e.name}`,
+      line: `Lend your ${e.name} stocks on Aave and get paid in USDC, on top of any price gain${e.earnShare < 0.99 ? ` (${Math.round(e.earnShare * 100)}% of the basket earns this)` : ""}.${e.earnEnds ? ` This reward ends ${day(e.earnEnds)}.` : ""}`,
+      source: "Live from Aave",
+      share: `Lending ${e.name} tokenized stocks on Aave pays about ${(apy * 100).toFixed(1)}% a year in USDC right now, on top of any price gain. On @base via Stock Port. Not financial advice.`,
     });
   }
 

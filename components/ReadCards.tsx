@@ -43,16 +43,16 @@ function Card({ c, onShare, compact = false }: { c: ReadCard; onShare?: () => vo
       }}
     >
       <span style={{ alignSelf: "flex-start", fontWeight: 700, fontSize: 12, padding: "5px 10px", borderRadius: 999, background: t.chip }}>{c.tag}</span>
-      <div style={{ fontFamily: "var(--font-montserrat), sans-serif", fontWeight: 800, fontSize: compact ? 24 : 32, lineHeight: 1.05, letterSpacing: -0.5 }}>{c.headline}</div>
+      <div style={{ fontFamily: "var(--font-montserrat), sans-serif", fontWeight: 800, fontSize: compact ? 22 : 26, lineHeight: 1.15, letterSpacing: -0.5 }}>{c.headline}</div>
       {c.meter !== undefined && (
         <div>
           <div style={{ position: "relative", height: 10, borderRadius: 999, background: "linear-gradient(90deg,#FC401F,#FFD12F 50%,#66C800)", margin: "6px 0 4px" }}>
             <i style={{ position: "absolute", top: -5, left: `calc(${c.meter}% - 3px)`, width: 6, height: 20, borderRadius: 3, background: "#0A0B0D" }} />
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, opacity: 0.7 }}>
-            <span>Extreme fear</span>
-            <span>Neutral</span>
-            <span>Extreme greed</span>
+            <span>0 very scared</span>
+            <span>50 calm</span>
+            <span>100 very greedy</span>
           </div>
         </div>
       )}
