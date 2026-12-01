@@ -1,30 +1,20 @@
 /**
- * Market read: a short, data-driven thesis for the week, built only from numbers we can show.
- * - Mood: how many baskets are up over 7 days, plus the crypto Fear & Greed index (alternative.me, free, no key).
- * - Leader and laggard: best and worst basket over 7 days, with their 30 day trend.
- * - Rotation idea: only when the gap between leader and laggard is wide and the leader's month is also positive.
- * - Weekend: US markets close Friday 20:00 UTC, and prices can gap at the Monday open.
+ * Market read: a set of live signal cards, built only from numbers we can show.
+ * Sources, all live:
+ * - Base onchain: Chainlink reference prices for every tokenized stock (lib/leaderboard.ts, refreshed every 15 min).
+ * - Aave: supply rewards and USDC borrow cost from Aave's API (lib/aaveYield.ts, every 5 min).
+ * - Crypto Fear & Greed index from alternative.me (free, no key; changes daily, checked every 30 min).
+ * - US market clock (lib/marketClock.ts) for the weekend gap.
  * No AI, no price targets, labelled not financial advice.
  */
 import { getBasketPulse, type BasketPulse } from "@/lib/basketPulse";
 import { marketClosed, untilFlip } from "@/lib/marketClock";
+import type { ReadCard } from "@/lib/readCards";
 
-export type MarketRead = {
-  mood: "Risk on" | "Mixed" | "Risk off";
-  up: number;
-  of: number;
-  avg7: number;
-  fearGreed?: { value: number; label: string };
-  leader: Pick<BasketPulse, "id" | "name" | "d7" | "d30">;
-  laggard: Pick<BasketPulse, "id" | "name" | "d7" | "d30">;
-  rotate?: { from: string; fromName: string; to: string; toName: string; spread: number };
-  bestEarn?: { id: string; name: string; apy: number };
-  weekend: { closed: boolean; hours: number };
-  lines: string[];
-  asOf: number;
-};
+export type MarketRead = { cards: ReadCard[]; asOf: number };
 
 const pct = (x: number, d = 1) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(d)}%`;
+const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "");
 
 let fgCache: { at: number; v?: { value: number; label: string } } | undefined;
 async function fearGreed(): Promise<{ value: number; label: string } | undefined> {
@@ -49,42 +39,110 @@ async function fearGreed(): Promise<{ value: number; label: string } | undefined
 export async function getMarketRead(now = Date.now()): Promise<MarketRead | undefined> {
   const [{ baskets, asOf }, fg] = await Promise.all([getBasketPulse(), fearGreed()]);
   if (baskets.length < 2) return undefined;
+  const cards: ReadCard[] = [];
   const sorted = [...baskets].sort((a, b) => b.d7 - a.d7);
   const leader = sorted[0];
   const laggard = sorted[sorted.length - 1];
   const up = baskets.filter((b) => b.d7 > 0).length;
-  const avg7 = baskets.reduce((s, b) => s + b.d7, 0) / baskets.length;
-  const mood: MarketRead["mood"] = up * 3 >= baskets.length * 2 && avg7 > 0 ? "Risk on" : up * 3 <= baskets.length ? "Risk off" : "Mixed";
+  const n = baskets.length;
+  const avg7 = baskets.reduce((s, b) => s + b.d7, 0) / n;
+
+  // 1 · Mood
+  const mood = up * 3 >= n * 2 && avg7 > 0 ? "on" : up * 3 <= n ? "off" : "mixed";
+  cards.push({
+    kind: "mood",
+    tone: mood === "on" ? "green" : mood === "off" ? "red" : "white",
+    tag: mood === "on" ? "▲ Market mood" : mood === "off" ? "▼ Market mood" : "◆ Market mood",
+    headline: mood === "on" ? "Risk on" : mood === "off" ? "Risk off" : "Mixed",
+    line:
+      mood === "mixed"
+        ? `${up} of ${n} baskets are green this week, ${pct(avg7)} on average. No clear trend.`
+        : `${up === 1 ? "Only 1" : up} of ${n} baskets ${up === 1 ? "is" : "are"} green this week, ${pct(avg7)} on average.`,
+    source: "Onchain prices, live",
+    share: `${mood === "on" ? "Risk on" : mood === "off" ? "Risk off" : "Mixed week"} for tokenized stocks on @base: ${up} of ${n} baskets green, ${pct(avg7)} on average over 7 days. Read live on Stock Port.`,
+  });
+
+  // 2 · Hottest basket
+  const why = leader.read[0]?.split(". ")[0];
+  cards.push({
+    kind: "hot",
+    tone: "blue",
+    tag: "Hottest basket",
+    headline: `${leader.name} ${pct(leader.d7)}`,
+    line: `Leading all baskets over 7 days, and ${pct(leader.d30)} over 30.${why ? ` ${why}.` : ""}`,
+    source: "Onchain prices",
+    share: `${leader.name} is the hottest tokenized stock basket on @base this week: ${pct(leader.d7)} in 7 days, ${pct(leader.d30)} in 30. Tracked onchain on Stock Port.`,
+    cta: { href: `/baskets?basket=${leader.id}`, label: `See ${leader.name}` },
+  });
+
+  // 3 · Rotation (only when there is a real gap)
   const spread = leader.d7 - laggard.d7;
-  const rotate =
-    spread >= 0.03 && leader.d30 > 0 && leader.id !== laggard.id
-      ? { from: laggard.id, fromName: laggard.name, to: leader.id, toName: leader.name, spread }
-      : undefined;
-  const earners = baskets.filter((b) => b.earnShare > 0).map((b) => ({ id: b.id, name: b.name, apy: b.earnApy }));
-  const bestEarn = earners.sort((a, b) => b.apy - a.apy)[0];
+  if (spread >= 0.03 && leader.d30 > 0 && leader.id !== laggard.id) {
+    cards.push({
+      kind: "rotation",
+      tone: "yellow",
+      tag: "⇄ Rotation signal",
+      headline: `${laggard.name} into ${leader.name}`,
+      line: `${(spread * 100).toFixed(1)} point gap this week, and ${leader.name} is up over the month too. One tx to switch.`,
+      source: "Rule-based, not advice",
+      share: `Rotation signal on @base: ${laggard.name} into ${leader.name}. ${(spread * 100).toFixed(1)} point gap this week and ${leader.name} is green on the month too. Rule-based, NFA.`,
+      cta: { href: `/baskets?mode=rotate&basket=${leader.id}&from=${laggard.id}`, label: "Rotate now" },
+    });
+  }
+
+  // 4 · Weekend gap
   const closed = marketClosed(now);
-  const hours = Math.round(untilFlip(now) / 3600_000);
+  const hours = Math.max(1, Math.round(untilFlip(now) / 3600_000));
+  cards.push({
+    kind: "weekend",
+    tone: "cerulean",
+    tag: "Weekend gap",
+    headline: closed ? `Opens in ${hours}h` : `Close in ${hours}h`,
+    line: closed
+      ? "US markets are closed. Prices can gap at the open. Keep Loan Guard on until then."
+      : "US markets shut for the weekend at Friday's close. Prices can gap at the Monday open. Guard your loan first.",
+    source: "US market clock",
+    share: closed
+      ? `US markets reopen in ${hours}h and tokenized stocks can gap at the open. My loan on @base is guarded with Stock Port.`
+      : `US markets close in ${hours}h and tokenized stocks can gap by Monday. Guard your loan before the weekend on @base with Stock Port.`,
+    cta: { href: "/loan", label: "Guard my loan" },
+  });
 
-  const lines: string[] = [];
-  lines.push(
-    `${up} of ${baskets.length} baskets are up this week, ${pct(avg7)} on average.` +
-      (fg ? ` Crypto Fear & Greed reads ${fg.value} (${fg.label}).` : ""),
-  );
-  lines.push(`${leader.name} leads at ${pct(leader.d7)} (30 days ${pct(leader.d30)}). ${laggard.name} trails at ${pct(laggard.d7)}.`);
-  lines.push(
-    rotate
-      ? `Momentum idea: rotate from ${laggard.name} to ${leader.name}. The gap between them is ${(spread * 100).toFixed(1)} points this week, and ${leader.name} is up over 30 days too.`
-      : `No clear rotation: the baskets moved within ${(spread * 100).toFixed(1)} points of each other, or the leader's month is still red.`,
-  );
-  if (bestEarn && bestEarn.apy > 0) lines.push(`${bestEarn.name} earns the most on Aave right now, about ${(bestEarn.apy * 100).toFixed(1)}% a year in USDC on the whole basket.`);
-  lines.push(
-    closed
-      ? `US markets are closed. They reopen in about ${hours} hours, and prices can gap at the open. If you have a loan, keep Loan Guard on.`
-      : hours <= 48
-        ? `US markets close in about ${hours} hours for the weekend, and prices can gap by Monday. If you have a loan, turn on Loan Guard before then.`
-        : `US markets are open. The next weekend close is in about ${hours} hours.`,
-  );
+  // 5 · Fear & Greed
+  if (fg) {
+    cards.push({
+      kind: "fear",
+      tone: "white",
+      tag: "Fear & Greed",
+      headline: `${fg.value} · ${fg.label}`,
+      line: fg.value < 45 ? "Crypto traders are scared right now." : fg.value > 55 ? "Crypto traders are greedy right now." : "Crypto traders are on the fence.",
+      source: "alternative.me, daily",
+      share: `Crypto Fear & Greed is ${fg.value} (${fg.label}). Tokenized stocks on @base, read live on Stock Port.`,
+      meter: Math.min(100, Math.max(0, fg.value)),
+    });
+  }
 
-  const pick = (b: BasketPulse) => ({ id: b.id, name: b.name, d7: b.d7, d30: b.d30 });
-  return { mood, up, of: baskets.length, avg7, fearGreed: fg, leader: pick(leader), laggard: pick(laggard), rotate, bestEarn, weekend: { closed, hours }, lines, asOf };
+  // 6 · Earn now
+  const earners = baskets.filter((b) => b.earnShare > 0).sort((a, b) => b.earnApy / b.earnShare - a.earnApy / a.earnShare);
+  const e: BasketPulse | undefined = earners[0];
+  if (e && e.earnApy > 0) {
+    const apy = e.earnApy / e.earnShare;
+    cards.push({
+      kind: "earn",
+      tone: "lime",
+      tag: "$ Earn now",
+      headline: `${(apy * 100).toFixed(1)}% a year`,
+      line: `Supply ${e.name} on Aave and earn USDC on top of the price move${e.earnShare < 0.99 ? ` (on ${Math.round(e.earnShare * 100)}% of the basket)` : ""}.${e.earnEnds ? ` Round ends ${day(e.earnEnds)}.` : ""}`,
+      source: "Aave, live",
+      share: `Supplying ${e.name} on Aave pays about ${(apy * 100).toFixed(1)}% a year in USDC right now, on top of the price move. Tokenized stocks on @base via Stock Port. NFA.`,
+    });
+  }
+
+  return { cards, asOf };
+}
+
+export async function getReadCard(kind: string): Promise<{ card: ReadCard; asOf: number } | undefined> {
+  const r = await getMarketRead().catch(() => undefined);
+  const card = r?.cards.find((c) => c.kind === kind);
+  return card && r ? { card, asOf: r.asOf } : undefined;
 }
