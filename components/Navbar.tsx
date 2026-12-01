@@ -13,7 +13,7 @@ export function LogoMark({ size = 30, inverted = false }: { size?: number; inver
       <path d="M7 26V14a9 9 0 0 1 18 0v12" fill="none" stroke={inverted ? "#0000FF" : "#fff"} strokeWidth="2.6" strokeLinecap="round" />
       <rect x="11.2" y="17" width="2.4" height="6" rx=".6" fill={inverted ? "#0000FF" : "#fff"} />
       <rect x="14.8" y="14.5" width="2.4" height="8.5" rx=".6" fill={inverted ? "#0000FF" : "#fff"} />
-      <rect x="18.4" y="12" width="2.4" height="11" rx=".6" fill={inverted ? "#0000FF" : "#fff"} />
+      <rect x="18.4" y="12" width="2.4" height="11" rx=".6" fill="#FEA8CD" />
     </svg>
   );
 }
