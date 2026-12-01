@@ -13,7 +13,7 @@ const INK = "#0A0B0D";
 
 function Wordmark({ color, size = 30 }: { color: string; size?: number }) {
   return (
-    <span className="nowrap" style={{ fontFamily: "var(--font-montserrat), sans-serif", fontWeight: 700, letterSpacing: ".3em", fontSize: size, color }}>
+    <span className="nowrap" style={{ fontFamily: "var(--font-montserrat), sans-serif", fontWeight: 800, letterSpacing: ".06em", fontSize: size, color }}>
       STOCK PORT
     </span>
   );
@@ -29,17 +29,16 @@ export default function BrandKit() {
           Brand kit
         </h1>
         <p className="muted" style={{ maxWidth: 640, fontSize: 17, marginTop: 12 }}>
-          Every part of the mark is something Stock Port does. The arch is the port of entry to Tokenized Stocks. The three candles inside are your stocks,
-          the last one rising. The ring of 24 dots is the market clock: stocks now trade 23 hours a day, so 23 dots are lit and one is open. That open dot is
-          the gap when the market is closed, the hours Loan Guard watches your loan.
+          The mark is called The Dock. A port is where containers come in, so each container is a stock you brought onchain. Stacked, they climb like a
+          chart. The pink one on top is the one you borrow against: you keep the stock and take out USDC instead of selling.
         </p>
 
         <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", marginTop: 28 }}>
           {(
             [
-              ["The arch", "Your port of entry. Borrow, buy and guard, all through one gate."],
-              ["The candles", "Your stocks stay yours. You borrow against them instead of selling."],
-              ["The open dot", "The market gap. Loan Guard repays part of your loan before it."],
+              ["The dock", "Your port of entry to Tokenized Stocks. Everything lands here."],
+              ["The containers", "Your stocks, stacked and climbing. They stay in your wallet or on Aave."],
+              ["The pink one", "The stock you borrow against. USDC out, stock kept."],
             ] as const
           ).map(([t, d]) => (
             <div key={t} className="card" style={{ padding: 20 }}>
@@ -53,15 +52,15 @@ export default function BrandKit() {
 
         <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 420px), 1fr))", marginTop: 16 }}>
           <div style={{ ...panel(BLUE), display: "flex", alignItems: "center", gap: 20, flexWrap: "wrap" }}>
-            <Emblem size={104} title="Stock Port emblem on blue" />
+            <Emblem size={96} title="Stock Port mark on blue" />
             <Wordmark color="#fff" />
           </div>
           <div style={{ ...panel("#fff"), display: "flex", alignItems: "center", gap: 20, flexWrap: "wrap" }}>
-            <Emblem size={104} fg={BLUE} bg="#fff" accent={BLUE} title="Stock Port emblem on white" />
+            <Emblem size={96} fg={BLUE} cut="#fff" title="Stock Port mark on white" />
             <Wordmark color={INK} />
           </div>
           <div style={{ ...panel(BLUE), textAlign: "center" }}>
-            <Emblem size={200} title="Stock Port emblem, stacked" />
+            <Emblem size={190} title="Stock Port mark, stacked" />
             <div style={{ marginTop: 16 }}>
               <Wordmark color="#fff" size={28} />
             </div>
