@@ -25,6 +25,7 @@ const LINKS: { href: string; label: Key }[] = [
   { href: "/markets", label: "nav.markets" },
   { href: "/borrow", label: "nav.borrow" },
   { href: "/loan", label: "nav.loan" },
+  { href: "/agent", label: "nav.agent" },
   { href: "/baskets", label: "nav.baskets" },
   { href: "/stats", label: "nav.stats" },
   { href: "/next", label: "nav.next" },

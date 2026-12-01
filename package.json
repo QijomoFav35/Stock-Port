@@ -14,6 +14,7 @@
     "guard:sim": "node scripts/simulate-guard.mjs",
     "autopilot:build": "npx -y solc@0.8.24 --optimize --bin --abi -o build contracts/AutoPilot.sol",
     "safety:build": "npx -y solc@0.8.24 --optimize --bin --abi -o build contracts/LoanSafety.sol",
+    "spend:build": "npx -y solc@0.8.24 --optimize --bin --abi -o build contracts/SpendAgent.sol",
     "autopilot:sim": "node scripts/simulate-autopilot.mjs"
   },
   "dependencies": {

@@ -9,6 +9,7 @@ export const dynamic = "force-static";
 
 const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
 const GUARD = process.env.NEXT_PUBLIC_LOAN_GUARD_ADDRESS || "(not set on this site)";
+const SPEND = process.env.NEXT_PUBLIC_SPEND_AGENT_ADDRESS || "(not set on this site)";
 
 const SKILL = `---
 name: stock-port-loans
@@ -77,7 +78,28 @@ Examples:
 
 Read and submit the response exactly as in steps 2 and 3. Every call goes to the Aave V4 Spoke (only to let Aave's Giver repay for this wallet), to Loan Guard at ${GUARD}, or is an exact-amount USDC approve to Loan Guard.
 
-## 5. Reply
+## 5. Spend Agent ("pay with my stocks")
+
+The Spend Agent pays for things (an x402 call, a fee, a bill) by borrowing the exact USDC against the user's stocks on Aave V4, instead of selling. It only works inside rules the user wrote onchain: lowest health after a payment, max per payment, daily limit, approved payees, and a total borrow limit set on Aave itself. It never sells stock.
+
+GET ${SITE}/api/agent/spend with:
+
+- wallet: the requesting user's own Bankr wallet only
+- action: one of
+  - status: rules, LTV, room left today, recent payments and what a 10/20/30% drop would do. No transactions.
+  - setup: switch it on or change rules. minHealth (at least 1.3), maxPerPay, dailyCap, allowance (total, dollars), payees (0x addresses, commas). agent defaults to this wallet.
+  - pay: payee (0x…), usdc (dollars), memo (what for, short). Borrows and pays in one transaction.
+  - stop: switch it off and set its Aave limit to $0.
+
+Examples:
+- "let my stocks pay for my agent, up to 20 USDC a day" -> action=setup&minHealth=1.7&maxPerPay=5&dailyCap=20&allowance=100
+- "pay 3 USDC to 0xabc… from my stocks" -> action=pay&payee=0xabc…&usdc=3&memo=payment
+- "how much can my stocks still pay today" -> action=status
+- "stop paying with my stocks" -> action=stop
+
+Read and submit the response exactly as in steps 2 and 3. Every call goes to the Aave V4 Spoke (only to allow Aave's Taker), to Aave's Taker 0x8481204E528735aF2F3391AD98f36E757A56D695 (only the borrow limit for the Spend Agent), or to the Spend Agent at ${SPEND}. If the response says refused, tell the user why (for example health would fall under their floor) and do not retry with a bigger amount.
+
+## 6. Reply
 
 Reply with the summary, the new health and the BaseScan links. After a borrow, offer to switch on Loan Guard. Health under 1.0 means liquidation. Remind the user that tokenized stocks track a reference price, grant no shareholder rights, and are not available in the US, UK or other restricted regions.
 `;
