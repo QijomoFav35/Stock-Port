@@ -6,11 +6,17 @@ import { useT } from "./LangProvider";
 import type { Key } from "@/lib/i18n";
 
 export function LogoMark({ size = 30, inverted = false }: { size?: number; inverted?: boolean }) {
-  // Placeholder tile until the final logo is picked.
+  // Stock Port SP: the P bowl wraps around the S.
+  const tile = inverted ? "#fff" : "#0000FF";
+  const s = inverted ? "#0000FF" : "#fff";
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <rect width="64" height="64" rx="16" fill={inverted ? "#fff" : "#0000FF"} />
-      <rect x="22" y="22" width="20" height="20" rx="5" fill={inverted ? "#0000FF" : "#fff"} />
+    <svg width={size} height={size} viewBox="0 0 200 200" aria-hidden="true">
+      <rect width="200" height="200" rx="46" fill={tile} />
+      <g transform="translate(100 100) scale(.78) translate(-107 -125)" fill="none" strokeWidth="24">
+        <path d="M150 50 H78 A22 22 0 0 0 78 94 H118 A22 22 0 0 1 118 138 H44" stroke={s} strokeLinecap="round" />
+        <path d="M170 98 V116 A52 52 0 0 1 118 168 H52" stroke="#FEA8CD" />
+        <path d="M52 156 V212" stroke="#FEA8CD" />
+      </g>
     </svg>
   );
 }
