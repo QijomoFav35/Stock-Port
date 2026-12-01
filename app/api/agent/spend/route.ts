@@ -5,7 +5,7 @@
  *  - status: rules, LTV, room left, recent payments, and what a 10/20/30% drop would do
  *  - setup:  &agent=0x…&minHealth=1.7&maxPerPay=20&dailyCap=50[&allowance=200][&payees=0x…,0x…][&on=1]
  *            payees is the full list (omit to keep it); allowance only when changing Aave's limit
- *  - pay:    &agent=0x…&payee=0x…&usdc=5&memo=x402 call   (the agent sends the returned tx)
+ *  - pay:    &agent=0x…&payee=0x…&usdc=5&memo=api call   (the agent sends the returned tx)
  *  - stop:   switch it off and set the Aave limit to $0
  * Read-only: it signs and sends nothing. Same region handling as /api/bankr/loan.
  */

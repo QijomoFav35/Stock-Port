@@ -27,7 +27,6 @@
   --font-sans: var(--font-inter);
   --font-display: var(--font-montserrat);
   --font-mono: var(--font-plex-mono);
-  --font-serif: var(--font-cormorant);
 }
 
 html {
@@ -66,9 +65,9 @@ a:hover {
   color: var(--blue);
 }
 .wordmark {
-  font-family: var(--font-cormorant), Georgia, serif;
-  font-weight: 600;
-  letter-spacing: 0.3em;
+  font-family: var(--font-montserrat), system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   font-size: 18px;
   color: var(--ink);

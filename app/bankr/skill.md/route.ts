@@ -80,7 +80,7 @@ Read and submit the response exactly as in steps 2 and 3. Every call goes to the
 
 ## 5. Spend Agent ("pay with my stocks")
 
-The Spend Agent pays for things (an x402 call, a fee, a bill) by borrowing the exact USDC against the user's stocks on Aave V4, instead of selling. It only works inside rules the user wrote onchain: lowest health after a payment, max per payment, daily limit, approved payees, and a total borrow limit set on Aave itself. It never sells stock.
+The Spend Agent pays for things (a paid API call, a fee, a bill) by borrowing the exact USDC against the user's stocks on Aave V4, instead of selling. It only works inside rules the user wrote onchain: lowest health after a payment, max per payment, daily limit, approved payees, and a total borrow limit set on Aave itself. It never sells stock.
 
 GET ${SITE}/api/agent/spend with:
 
@@ -101,7 +101,7 @@ Read and submit the response exactly as in steps 2 and 3. Every call goes to the
 
 ## 6. Reply
 
-Reply with the summary, the new health and the BaseScan links. After a borrow, offer to switch on Loan Guard. Health under 1.0 means liquidation. Remind the user that tokenized stocks track a reference price, grant no shareholder rights, and are not available in the US, UK or other restricted regions.
+Reply with the summary, the new health and the BaseScan links. After a borrow, offer to switch on Loan Guard. Health under 1.0 means liquidation. Remind the user that tokenized stocks track a reference price, grant no shareholder rights, and are not available in the US, UK or other restricted regions. End every reply with: Not financial advice.
 `;
 
 export function GET() {

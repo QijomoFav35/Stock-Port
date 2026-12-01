@@ -32,7 +32,22 @@ const MAX_BATCH = 20;
 type RpcReq = { jsonrpc?: unknown; id?: unknown; method?: unknown; params?: unknown };
 const rpcError = (id: unknown, code: number, message: string) => ({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
 
+/** Only our own pages may use the proxy: same-origin fetches, or an Origin that matches this host. */
+function fromOurSite(req: NextRequest): boolean {
+  if (req.headers.get("sec-fetch-site") === "same-origin") return true;
+  const origin = req.headers.get("origin");
+  if (!origin) return false;
+  try {
+    const host = new URL(origin).host;
+    const site = process.env.NEXT_PUBLIC_SITE_URL ? new URL(process.env.NEXT_PUBLIC_SITE_URL).host : "";
+    return host === req.headers.get("host") || host === req.nextUrl.host || (site !== "" && (host === site || host === "www." + site || "www." + host === site));
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(req: NextRequest) {
+  if (!fromOurSite(req)) return NextResponse.json(rpcError(null, -32600, "Not allowed"), { status: 403 });
   const upstream = process.env.BASE_RPC_URL || PUBLIC_RPC;
   const raw = await req.text();
   if (raw.length > MAX_BODY) return NextResponse.json(rpcError(null, -32600, "Request too large"), { status: 413 });

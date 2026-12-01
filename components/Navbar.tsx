@@ -7,26 +7,23 @@ import type { Key } from "@/lib/i18n";
 
 export function LogoMark({ size = 30, inverted = false }: { size?: number; inverted?: boolean }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true">
-      <rect width="28" height="28" rx="8" fill={inverted ? "#fff" : "#0000FF"} />
-      <path
-        d="M8 18.5l4.5-4.5 3 3L20 12.5M16.5 12.5H20V16"
-        fill="none"
-        stroke={inverted ? "#0000FF" : "#fff"}
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    // The port arch (your way in) with three rising candles inside it.
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="9" fill={inverted ? "#fff" : "#0000FF"} />
+      <path d="M7 26V14a9 9 0 0 1 18 0v12" fill="none" stroke={inverted ? "#0000FF" : "#fff"} strokeWidth="2.6" strokeLinecap="round" />
+      <rect x="11.2" y="17" width="2.4" height="6" rx=".6" fill={inverted ? "#0000FF" : "#fff"} />
+      <rect x="14.8" y="14.5" width="2.4" height="8.5" rx=".6" fill={inverted ? "#0000FF" : "#fff"} />
+      <rect x="18.4" y="12" width="2.4" height="11" rx=".6" fill={inverted ? "#0000FF" : "#fff"} />
     </svg>
   );
 }
 
 const LINKS: { href: string; label: Key }[] = [
-  { href: "/markets", label: "nav.markets" },
   { href: "/borrow", label: "nav.borrow" },
   { href: "/loan", label: "nav.loan" },
   { href: "/agent", label: "nav.agent" },
   { href: "/baskets", label: "nav.baskets" },
+  { href: "/crews", label: "nav.crews" },
   { href: "/stats", label: "nav.stats" },
 ];
 

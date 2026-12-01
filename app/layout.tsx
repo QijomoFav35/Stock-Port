@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Cormorant_Garamond, IBM_Plex_Mono, Inter, Montserrat } from "next/font/google";
+import { IBM_Plex_Mono, Inter, Montserrat } from "next/font/google";
 import "./globals.css";
 import Providers from "./providers";
 import Navbar from "@/components/Navbar";
@@ -20,14 +20,6 @@ const montserrat = Montserrat({
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
-});
-
-/** Wordmark only: one weight, latin subset, not preloaded so it never blocks the first paint. */
-const cormorant = Cormorant_Garamond({
-  variable: "--font-cormorant",
-  subsets: ["latin"],
-  weight: ["600"],
-  preload: false,
 });
 
 const plexMono = IBM_Plex_Mono({
@@ -65,7 +57,7 @@ export default async function RootLayout({
   const lang = await getLang();
   return (
     <html lang={htmlLang(lang)}>
-      <body className={`${montserrat.variable} ${inter.variable} ${cormorant.variable} ${plexMono.variable}`}>
+      <body className={`${montserrat.variable} ${inter.variable} ${plexMono.variable}`}>
         <LangProvider lang={lang}>
           <Providers>
             <Navbar />

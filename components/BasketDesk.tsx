@@ -5,6 +5,7 @@ import PortCard from "@/components/PortCard";
 import RotateCard from "@/components/RotateCard";
 import AutoPilotCard from "@/components/AutoPilotCard";
 import PegChip from "@/components/PegChip";
+import BasketPulse from "@/components/BasketPulse";
 import type { Basket } from "@/lib/baskets";
 import type { PegHealth } from "@/lib/peg";
 
@@ -137,6 +138,7 @@ export default function BasketDesk({
             ))}
           </div>
         </div>
+        <BasketPulse id={basket.id} />
         {side}
         </div>
 

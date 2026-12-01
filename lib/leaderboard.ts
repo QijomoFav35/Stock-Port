@@ -86,8 +86,8 @@ async function runSearches(searches: Search[]) {
   }
 }
 
-export type BasketRow = { id: string; name: string; color: string; ink: string; d1: number; d7: number };
-export type StockMove = { symbol: string; d1: number; d7: number };
+export type BasketRow = { id: string; name: string; color: string; ink: string; d1: number; d7: number; d30: number };
+export type StockMove = { symbol: string; d1: number; d7: number; d30: number };
 export type Leaderboard = { baskets: BasketRow[]; stocks: StockMove[]; asOf: number };
 
 let cache: { at: number; value: Leaderboard } | undefined;
@@ -113,7 +113,7 @@ async function compute(): Promise<Leaderboard> {
     batchSize: BATCH_BYTES,
   });
 
-  const rows: { sym: string; now: bigint; d1: Search; d7: Search }[] = [];
+  const rows: { sym: string; now: bigint; d1: Search; d7: Search; d30: Search }[] = [];
   feeds.forEach((f, i) => {
     const l = latest[i];
     if (l.status !== "success" || l.result[1] <= 0n) return console.warn(`[leaderboard] ${f.sym}: no latest round`);
@@ -124,13 +124,13 @@ async function compute(): Promise<Leaderboard> {
       Number(updatedAt) <= ts
         ? { feed: f.feed, phase, ts, lo: agg, hi: agg + 1n, loAnswer: answer } // no update since ts
         : { feed: f.feed, phase, ts, lo: 0n, hi: agg };
-    rows.push({ sym: f.sym, now: answer, d1: mk(nowS - 86_400), d7: mk(nowS - 7 * 86_400) });
+    rows.push({ sym: f.sym, now: answer, d1: mk(nowS - 86_400), d7: mk(nowS - 7 * 86_400), d30: mk(nowS - 30 * 86_400) });
   });
 
-  await runSearches(rows.flatMap((r) => [r.d1, r.d7]));
+  await runSearches(rows.flatMap((r) => [r.d1, r.d7, r.d30]));
 
   // Feed younger than the window: compare with its first round in this phase.
-  const firsts = rows.flatMap((r) => [r.d1, r.d7]).filter((s) => s.loAnswer === undefined);
+  const firsts = rows.flatMap((r) => [r.d1, r.d7, r.d30]).filter((s) => s.loAnswer === undefined);
   if (firsts.length) {
     const res = await publicClient.multicall({
       contracts: firsts.map((s) => ({ address: s.feed, abi: roundAbi, functionName: "getRoundData" as const, args: [(s.phase << 64n) | 1n] as const })),
@@ -144,19 +144,21 @@ async function compute(): Promise<Leaderboard> {
   }
 
   const move = (now: bigint, then?: bigint) => (then && then > 0n ? Number(now) / Number(then) - 1 : 0);
-  const moves: StockMove[] = rows.map((r) => ({ symbol: r.sym, d1: move(r.now, r.d1.loAnswer), d7: move(r.now, r.d7.loAnswer) }));
+  const moves: StockMove[] = rows.map((r) => ({ symbol: r.sym, d1: move(r.now, r.d1.loAnswer), d7: move(r.now, r.d7.loAnswer), d30: move(r.now, r.d30.loAnswer) }));
 
   const by = new Map(moves.map((m) => [m.symbol, m]));
   const baskets = BASKETS.map((bk) => {
     let d1 = 0;
     let d7 = 0;
+    let d30 = 0;
     for (const l of bk.legs) {
       const m = by.get(l.symbol);
       if (!m) continue;
       d1 += (l.weightBps / 10_000) * m.d1;
       d7 += (l.weightBps / 10_000) * m.d7;
+      d30 += (l.weightBps / 10_000) * m.d30;
     }
-    return { id: bk.id, name: bk.name, color: bk.color, ink: bk.ink, d1, d7 };
+    return { id: bk.id, name: bk.name, color: bk.color, ink: bk.ink, d1, d7, d30 };
   }).sort((x, y) => y.d7 - x.d7);
   return { baskets, stocks: moves.sort((x, y) => y.d1 - x.d1), asOf: Date.now() };
 }
