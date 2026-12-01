@@ -2,96 +2,96 @@
 pragma solidity 0.8.24;
 
 /**
- * Crew Ports: a meme community opens a "port" on Base, picks the stock basket its members hold,
- * and members join onchain. One crew per wallet at a time. No owner, no admin key, no fees, not upgradeable.
+ * Squads: a memecoin community starts a squad on Base, picks the stock basket its members hold,
+ * and members join onchain. One squad per wallet at a time. No owner, no admin key, no fees, not upgradeable.
  *
- * The contract only records who is in which crew. It never holds or moves tokens.
- * The Stock Port crew board reads it and ranks crews by members who hold the basket with Loan Guard on.
+ * The contract only records who is in which squad. It never holds or moves tokens.
+ * The Stock Port squad leaderboard reads it and ranks squads by members who hold the basket with Loan Guard on.
  */
-contract CrewPorts {
-    struct Crew {
-        string slug; // 3 to 24 chars, a-z 0-9 and "-", also the crew's URL: stockport.pro/crews/<slug>
+contract Squads {
+    struct Squad {
+        string slug; // 3 to 24 chars, a-z 0-9 and "-", also the squad's URL: stockport.pro/squads/<slug>
         string basket; // 1 to 24 chars, a-z 0-9 and "-", a Stock Port basket id
         address creator;
         uint32 members;
         uint64 createdAt;
     }
 
-    uint256 public constant MAX_CREWS = 10_000;
+    uint256 public constant MAX_SQUADS = 10_000;
 
-    bytes32[] private crewIds;
-    mapping(bytes32 => Crew) private crews;
+    bytes32[] private squadIds;
+    mapping(bytes32 => Squad) private squads;
     mapping(bytes32 => address[]) private memberList;
-    mapping(address => bytes32) public crewOf;
+    mapping(address => bytes32) public squadOf;
     mapping(address => uint256) private memberIndex; // position in memberList + 1, 0 = not a member
 
-    event CrewCreated(bytes32 indexed id, string slug, string basket, address indexed creator);
-    event Joined(address indexed wallet, bytes32 indexed crew);
-    event Left(address indexed wallet, bytes32 indexed crew);
+    event SquadCreated(bytes32 indexed id, string slug, string basket, address indexed creator);
+    event Joined(address indexed wallet, bytes32 indexed squad);
+    event Left(address indexed wallet, bytes32 indexed squad);
 
     error BadSlug();
     error BadBasket();
-    error CrewExists();
-    error NoSuchCrew();
-    error AlreadyInCrew();
-    error NotInCrew();
-    error TooManyCrews();
+    error SquadExists();
+    error NoSuchSquad();
+    error AlreadyInSquad();
+    error NotInSquad();
+    error TooManySquads();
 
     function idOf(string calldata slug) public pure returns (bytes32) {
         return keccak256(bytes(slug));
     }
 
-    /// Opens a new crew and joins it (leaving your current crew, if any).
-    function createCrew(string calldata slug, string calldata basket) external returns (bytes32 id) {
+    /// Opens a new squad and joins it (leaving your current squad, if any).
+    function createSquad(string calldata slug, string calldata basket) external returns (bytes32 id) {
         if (!_valid(bytes(slug), 3)) revert BadSlug();
         if (!_valid(bytes(basket), 1)) revert BadBasket();
-        if (crewIds.length >= MAX_CREWS) revert TooManyCrews();
+        if (squadIds.length >= MAX_SQUADS) revert TooManySquads();
         id = keccak256(bytes(slug));
-        if (crews[id].createdAt != 0) revert CrewExists();
-        crews[id] = Crew({slug: slug, basket: basket, creator: msg.sender, members: 0, createdAt: uint64(block.timestamp)});
-        crewIds.push(id);
-        emit CrewCreated(id, slug, basket, msg.sender);
+        if (squads[id].createdAt != 0) revert SquadExists();
+        squads[id] = Squad({slug: slug, basket: basket, creator: msg.sender, members: 0, createdAt: uint64(block.timestamp)});
+        squadIds.push(id);
+        emit SquadCreated(id, slug, basket, msg.sender);
         _join(id);
     }
 
-    /// Joins a crew. If you are in another crew you move over.
+    /// Joins a squad. If you are in another squad you move over.
     function join(bytes32 id) external {
-        if (crews[id].createdAt == 0) revert NoSuchCrew();
-        if (crewOf[msg.sender] == id) revert AlreadyInCrew();
+        if (squads[id].createdAt == 0) revert NoSuchSquad();
+        if (squadOf[msg.sender] == id) revert AlreadyInSquad();
         _join(id);
     }
 
     function leave() external {
-        if (crewOf[msg.sender] == bytes32(0)) revert NotInCrew();
+        if (squadOf[msg.sender] == bytes32(0)) revert NotInSquad();
         _leave();
     }
 
     // ---- views ----
 
-    function crewCount() external view returns (uint256) {
-        return crewIds.length;
+    function squadCount() external view returns (uint256) {
+        return squadIds.length;
     }
 
-    function crewAt(uint256 i)
+    function squadAt(uint256 i)
         external
         view
         returns (bytes32 id, string memory slug, string memory basket, address creator, uint32 members, uint64 createdAt)
     {
-        id = crewIds[i];
-        Crew storage c = crews[id];
+        id = squadIds[i];
+        Squad storage c = squads[id];
         return (id, c.slug, c.basket, c.creator, c.members, c.createdAt);
     }
 
-    function crew(bytes32 id)
+    function squad(bytes32 id)
         external
         view
         returns (string memory slug, string memory basket, address creator, uint32 members, uint64 createdAt)
     {
-        Crew storage c = crews[id];
+        Squad storage c = squads[id];
         return (c.slug, c.basket, c.creator, c.members, c.createdAt);
     }
 
-    /// Members of a crew, `count` from `start` (clipped to the list).
+    /// Members of a squad, `count` from `start` (clipped to the list).
     function membersOf(bytes32 id, uint256 start, uint256 count) external view returns (address[] memory out) {
         address[] storage list = memberList[id];
         if (start >= list.length) return new address[](0);
@@ -103,16 +103,16 @@ contract CrewPorts {
     // ---- internal ----
 
     function _join(bytes32 id) private {
-        if (crewOf[msg.sender] != bytes32(0)) _leave();
-        crewOf[msg.sender] = id;
+        if (squadOf[msg.sender] != bytes32(0)) _leave();
+        squadOf[msg.sender] = id;
         memberList[id].push(msg.sender);
         memberIndex[msg.sender] = memberList[id].length;
-        crews[id].members += 1;
+        squads[id].members += 1;
         emit Joined(msg.sender, id);
     }
 
     function _leave() private {
-        bytes32 id = crewOf[msg.sender];
+        bytes32 id = squadOf[msg.sender];
         address[] storage list = memberList[id];
         uint256 idx = memberIndex[msg.sender] - 1;
         address last = list[list.length - 1];
@@ -120,8 +120,8 @@ contract CrewPorts {
         memberIndex[last] = idx + 1;
         list.pop();
         delete memberIndex[msg.sender];
-        delete crewOf[msg.sender];
-        crews[id].members -= 1;
+        delete squadOf[msg.sender];
+        squads[id].members -= 1;
         emit Left(msg.sender, id);
     }
 

@@ -1,5 +1,5 @@
 "use client";
-/** Dev only: deploy CrewPorts to Base from the connected wallet. Run `npm run crews:build` first. */
+/** Dev only: deploy Squads to Base from the connected wallet. Run `npm run squads:build` first. */
 import { useState } from "react";
 import { useAccount, useChainId, useConfig, useWalletClient } from "wagmi";
 import { getWalletClient } from "wagmi/actions";
@@ -14,7 +14,7 @@ import { publicClient } from "@/lib/publicClient";
  */
 const CREATE2_FACTORY = "0x4e59b44847b379578588920cA78FbF26c0B4956C";
 
-export default function DeployCrews() {
+export default function DeploySquads() {
   const { address } = useAccount();
   const chainId = useChainId();
   const { data: walletData } = useWalletClient();
@@ -36,7 +36,7 @@ export default function DeployCrews() {
     }
     setOut("Loading bytecode…");
     try {
-      const r = await fetch("/api/deploy-crews").then((x) => x.json());
+      const r = await fetch("/api/deploy-squads").then((x) => x.json());
       if (!r.bytecode) throw new Error(r.error ?? "No bytecode");
       setOut("Confirm the deploy in your wallet…");
       const bytecode = r.bytecode as Hex;
@@ -48,7 +48,7 @@ export default function DeployCrews() {
       const code = rec.status === "success" ? await publicClient.getCode({ address: contractAddress }) : undefined;
       if (!code || code === "0x") throw new Error(`Deploy failed in tx ${hash}`);
       setOut(
-        `Deployed.\n\nAdd these to .env.local and Render:\nNEXT_PUBLIC_CREW_PORTS_ADDRESS=${contractAddress}\n\nhttps://basescan.org/tx/${hash}`,
+        `Deployed.\n\nAdd these to .env.local and Render:\nNEXT_PUBLIC_SQUADS_ADDRESS=${contractAddress}\n\nhttps://basescan.org/tx/${hash}`,
       );
     } catch (e) {
       setOut((e as Error).message);
@@ -59,9 +59,9 @@ export default function DeployCrews() {
 
   return (
     <main style={{ padding: "40px 16px", maxWidth: 640, margin: "0 auto" }}>
-      <h1 className="disp" style={{ fontSize: 28 }}>Deploy Crew Ports</h1>
+      <h1 className="disp" style={{ fontSize: 28 }}>Deploy Squads</h1>
       <p className="muted" style={{ marginTop: 8, fontSize: 14 }}>
-        Local dev only. Deploys contracts/CrewPorts.sol from build/ to Base mainnet with your connected wallet. It has no owner, so the deployer gets no
+        Local dev only. Deploys contracts/Squads.sol from build/ to Base mainnet with your connected wallet. It has no owner, so the deployer gets no
         special rights.
       </p>
       <div style={{ marginTop: 20 }}>

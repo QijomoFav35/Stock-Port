@@ -23,7 +23,7 @@ const LINKS: { href: string; label: Key }[] = [
   { href: "/loan", label: "nav.loan" },
   { href: "/agent", label: "nav.agent" },
   { href: "/baskets", label: "nav.baskets" },
-  { href: "/crews", label: "nav.crews" },
+  { href: "/squads", label: "nav.squads" },
   { href: "/stats", label: "nav.stats" },
 ];
 
