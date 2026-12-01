@@ -10,7 +10,8 @@
  * Anyone can repeat this with a block explorer, so the numbers can't be faked. State lives in server memory and is
  * rebuilt from the chain after a restart.
  */
-import { getAddress, type Address, type Hex } from "viem";
+import { createPublicClient, fallback, getAddress, http, type Address, type Hex, type Log } from "viem";
+import { base } from "viem/chains";
 import { publicClient } from "@/lib/publicClient";
 import { AAVE_SPOKE } from "@/lib/aave";
 import { LOAN_GUARD } from "@/lib/loanGuard";
@@ -29,8 +30,17 @@ const ENTRYPOINTS = new Set(
 /** keccak256("UserOperationEvent(bytes32,address,address,uint256,bool,uint256,uint256)"), same in v0.6 and v0.7. */
 const USER_OP_EVENT = "0x49628fd1471006c1482da88028e9ce4dbb080b815c9b0344d39e5a8e6ec1419f";
 
-const STEP = 2000n; // blocks per getLogs call
+const STEP = 2000n; // largest getLogs range we try
+const MIN_STEP = 10n; // some free RPC plans only allow 10 blocks per getLogs call
 const BUDGET_MS = 8000; // max scan time per request, the rest continues on the next one
+
+/**
+ * Log scans can use their own RPC (STATS_RPC_URL, server only), so a provider that allows wide getLogs ranges
+ * can carry the stats without touching the main RPC. Falls back to the normal client.
+ */
+const logsClient = process.env.STATS_RPC_URL
+  ? createPublicClient({ chain: base, transport: fallback([http(process.env.STATS_RPC_URL), http("https://mainnet.base.org")]) })
+  : publicClient;
 
 type State = {
   from: bigint;
@@ -40,6 +50,10 @@ type State = {
   seen: Set<Hex>; // every tx hash already checked, attributed or not
   watch?: Address[];
   running?: Promise<void>;
+  /** Range that last worked, so we don't restart at STEP and fail again on every request. */
+  step?: bigint;
+  okRuns?: number;
+  lastError?: string;
 };
 const g = globalThis as unknown as { __usage?: State };
 
@@ -49,7 +63,7 @@ export const isPortTx = (hash: Hex) => g.__usage?.txs.has(hash) ?? false;
 export const STATS_FROM_BLOCK = process.env.STATS_FROM_BLOCK ? BigInt(process.env.STATS_FROM_BLOCK) : undefined;
 
 async function watchList(): Promise<Address[]> {
-  const all = await listTokenizedStocks();
+  const all = await listTokenizedStocks().catch(() => [] as Awaited<ReturnType<typeof listTokenizedStocks>>);
   const stocks = all.filter((t) => (UNIVERSE as readonly string[]).includes(t.symbol)).map((t) => getAddress(t.contract_address));
   return [...stocks, AAVE_SPOKE, ...(LOAN_GUARD ? [LOAN_GUARD] : []), ...(AUTOPILOT ? [AUTOPILOT] : [])];
 }
@@ -87,20 +101,41 @@ async function inspect(hash: Hex, emitters: Set<string>, block: bigint, st: Stat
   st.txs.set(hash, { hash, kind, wallet, block: Number(block) });
 }
 
+/**
+ * One scan pass. Never throws: on any RPC trouble it keeps what it has, notes the error, and the next request
+ * continues from the same block. A range is only marked done once every tx in it was checked.
+ */
 async function scan(st: State) {
   const started = Date.now();
-  st.watch ??= await watchList();
-  st.head = await publicClient.getBlockNumber();
-  let step = STEP;
+  try {
+    st.watch ??= await watchList();
+    st.head = await logsClient.getBlockNumber();
+  } catch (e) {
+    st.lastError = (e as Error).message?.slice(0, 160) ?? "rpc error";
+    return;
+  }
+  let step = st.step ?? STEP;
   while (st.cursor <= st.head && Date.now() - started < BUDGET_MS) {
     const to = st.cursor + step - 1n > st.head ? st.head : st.cursor + step - 1n;
-    const logs = await publicClient.getLogs({ address: st.watch, fromBlock: st.cursor, toBlock: to }).catch((e: unknown) => {
-      if (step > 100n) return null; // provider refused the range, retry smaller
-      throw e;
-    });
-    if (!logs) {
-      step /= 2n;
-      continue;
+    let logs: Log[];
+    try {
+      logs = await logsClient.getLogs({ address: st.watch, fromBlock: st.cursor, toBlock: to });
+    } catch (e) {
+      st.lastError = (e as Error).message?.slice(0, 160) ?? "rpc error";
+      if (step > MIN_STEP) {
+        step = step / 2n < MIN_STEP ? MIN_STEP : step / 2n; // provider refused the range, retry smaller
+        st.step = step;
+        st.okRuns = 0;
+        continue;
+      }
+      return; // rate limited even at the smallest range: try again on the next request
+    }
+    // Widen again after a run of successes, in case the refusal was a short rate limit.
+    st.okRuns = (st.okRuns ?? 0) + 1;
+    if (st.okRuns >= 5 && step < STEP) {
+      step = step * 2n > STEP ? STEP : step * 2n;
+      st.step = step;
+      st.okRuns = 0;
     }
     const byTx = new Map<Hex, { emitters: Set<string>; block: bigint }>();
     for (const l of logs) {
@@ -110,11 +145,17 @@ async function scan(st: State) {
       byTx.set(l.transactionHash, e);
     }
     const items = [...byTx.entries()];
-    for (let i = 0; i < items.length; i += 10) {
-      await Promise.all(items.slice(i, i + 10).map(([h, e]) => inspect(h, e.emitters, e.block, st)));
+    try {
+      for (let i = 0; i < items.length; i += 10) {
+        await Promise.all(items.slice(i, i + 10).map(([h, e]) => inspect(h, e.emitters, e.block, st)));
+      }
+    } catch (e) {
+      st.lastError = (e as Error).message?.slice(0, 160) ?? "rpc error";
+      return; // redo this range next time; txs already counted are keyed by hash, so nothing doubles
     }
     for (const [h] of items) st.seen.add(h);
     st.cursor = to + 1n;
+    st.lastError = undefined;
   }
 }
 
@@ -127,6 +168,8 @@ export type UsageSummary = {
   wallets?: number;
   byKind?: Record<UsageKind, number>;
   recent?: { hash: Hex; kind: UsageKind; wallet: string; block: number; ago: number }[];
+  /** True while the last pass stopped on an RPC error (rate limit). Counts so far are still real. */
+  stalled?: boolean;
 };
 
 const mask = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
@@ -152,6 +195,7 @@ export async function getUsage(): Promise<UsageSummary> {
     wallets: new Set(list.map((t) => t.wallet.toLowerCase())).size,
     byKind,
     // Base makes a block every 2 seconds, close enough for "how long ago".
+    stalled: !!st.lastError,
     recent: list.slice(0, 12).map((t) => ({ hash: t.hash, kind: t.kind, wallet: mask(t.wallet), block: t.block, ago: Number(st.head - BigInt(t.block)) * 2000 })),
   };
 }
