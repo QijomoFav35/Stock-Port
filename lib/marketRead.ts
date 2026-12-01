@@ -8,6 +8,8 @@
  * No AI, no price targets, labelled not financial advice.
  */
 import { getBasketPulse, type BasketPulse } from "@/lib/basketPulse";
+import { getLeaderboard } from "@/lib/leaderboard";
+import { BASKETS } from "@/lib/baskets";
 import { marketClosed, untilFlip } from "@/lib/marketClock";
 import type { ReadCard } from "@/lib/readCards";
 
@@ -36,7 +38,7 @@ async function fearGreed(): Promise<{ value: number; label: string } | undefined
 }
 
 export async function getMarketRead(now = Date.now()): Promise<MarketRead | undefined> {
-  const [{ baskets, asOf }, fg] = await Promise.all([getBasketPulse(), fearGreed()]);
+  const [{ baskets, asOf }, fg, board] = await Promise.all([getBasketPulse(), fearGreed(), getLeaderboard().catch(() => undefined)]);
   if (baskets.length < 2) return undefined;
   const cards: ReadCard[] = [];
   const sorted = [...baskets].sort((a, b) => b.d7 - a.d7);
@@ -48,6 +50,30 @@ export async function getMarketRead(now = Date.now()): Promise<MarketRead | unde
 
   // Every card is written so a 10-year-old gets it from the headline alone. Words change with the numbers.
   const p1 = (x: number) => `${(Math.abs(x) * 100).toFixed(1)}%`;
+
+  // 0 · Right now: the biggest single-stock move in the last 24 hours, straight from the onchain price feeds.
+  const closedNow = marketClosed(now);
+  const movers = (board?.stocks ?? []).filter((s) => Number.isFinite(s.d1)).sort((a, b) => Math.abs(b.d1) - Math.abs(a.d1));
+  const top = movers[0];
+  if (top && Math.abs(top.d1) >= 0.001) {
+    const sym = top.symbol.replace(/c$/, "");
+    const inB = BASKETS.filter((b) => b.legs.some((l) => l.symbol === top.symbol)).map((b) => b.name);
+    const upNow = top.d1 > 0;
+    const others = movers.slice(1, 3).map((s) => `${s.symbol.replace(/c$/, "")} ${s.d1 >= 0 ? "+" : "-"}${p1(s.d1)}`);
+    cards.push({
+      kind: "now",
+      tone: upNow ? "green" : "red",
+      tag: closedNow ? "Last trading day" : "Right now",
+      headline: `${sym} is ${upNow ? "up" : "down"} ${p1(top.d1)} in the last 24 hours`,
+      line:
+        `That's the biggest move of any stock we track${closedNow ? " before markets closed" : " today"}.` +
+        (inB.length ? ` It's in ${inB.join(" and ")}.` : "") +
+        (others.length ? ` Next biggest: ${others.join(", ")}.` : ""),
+      source: "Live prices from Base",
+      share: `${sym} is ${upNow ? "up" : "down"} ${p1(top.d1)} in the last 24 hours, the biggest move among tokenized stocks on @base. Live onchain on Stock Port.`,
+      cta: inB.length ? { href: `/baskets?basket=${BASKETS.find((b) => b.name === inB[0])!.id}`, label: `See ${inB[0]}` } : undefined,
+    });
+  }
 
   // 1 · This week: are stocks up or down?
   const mood = up * 3 >= n * 2 && avg7 > 0 ? "up" : up * 3 <= n && avg7 < 0 ? "down" : "flat";
@@ -61,13 +87,14 @@ export async function getMarketRead(now = Date.now()): Promise<MarketRead | unde
           ? "Stocks had a rough week"
           : "Stocks are down this week"
         : "Stocks went sideways this week";
+  const upToday = baskets.filter((b) => b.d1 > 0).length;
   const avgWords = avg7 >= 0 ? `gained ${p1(avg7)}` : `lost ${p1(avg7)}`;
   cards.push({
     kind: "mood",
     tone: mood === "up" ? "green" : mood === "down" ? "red" : "white",
     tag: "This week",
     headline: moodHead,
-    line: `${up} of our ${n} stock baskets went up in the last 7 days. On average they ${avgWords}.`,
+    line: `${up} of our ${n} stock baskets went up in the last 7 days. On average they ${avgWords}. Today ${upToday} of ${n} are up.`,
     source: "Live prices from Base",
     share: `${moodHead}: ${up} of ${n} tokenized stock baskets went up in the last 7 days and on average they ${avgWords}. Live onchain on @base with Stock Port.`,
   });
@@ -99,7 +126,7 @@ export async function getMarketRead(now = Date.now()): Promise<MarketRead | unde
       tone: "yellow",
       tag: "Switch idea",
       headline: `${leader.name} beat ${laggard.name} by ${p1(spread)} this week`,
-      line: `Holding ${laggard.name}? You can switch to ${leader.name} in one step. ${leader.name} is also up over the last 30 days. This looks back, it can't see the future.`,
+      line: `Holding ${laggard.name}? You can switch to ${leader.name} in one step. Today so far: ${leader.name} ${leader.d1 >= 0 ? "+" : "-"}${p1(leader.d1)}, ${laggard.name} ${laggard.d1 >= 0 ? "+" : "-"}${p1(laggard.d1)}. This looks back, it can't see the future.`,
       source: "Based on the last 7 and 30 days",
       share: `${leader.name} beat ${laggard.name} by ${p1(spread)} this week. Switching between tokenized stock baskets takes one step on @base with Stock Port. Not financial advice.`,
       cta: { href: `/baskets?mode=rotate&basket=${leader.id}&from=${laggard.id}`, label: "Switch now" },

@@ -140,10 +140,44 @@ function ShareModal({ c, onClose }: { c: ReadCard; onClose: () => void }) {
   );
 }
 
-export default function ReadCards({ cards }: { cards: ReadCard[] }) {
+function ago(ms: number) {
+  const m = Math.max(0, Math.round(ms / 60_000));
+  return m < 1 ? "just now" : m === 1 ? "1 minute ago" : m < 60 ? `${m} minutes ago` : `${Math.round(m / 60)} hours ago`;
+}
+
+export default function ReadCards({ cards: first, asOf: firstAt }: { cards: ReadCard[]; asOf: number }) {
   const [open, setOpen] = useState<ReadCard | null>(null);
+  const [cards, setCards] = useState(first);
+  const [asOf, setAsOf] = useState(firstAt);
+  const [now, setNow] = useState(firstAt);
+  // Keep the cards live while the page is open: re-read every minute, and tick the "updated" label.
+  useEffect(() => {
+    setNow(Date.now());
+    let dead = false;
+    const pull = async () => {
+      if (document.hidden) return;
+      try {
+        const j = await (await fetch("/api/market-read", { cache: "no-store" })).json();
+        if (!dead && j.ok && Array.isArray(j.cards)) {
+          setCards(j.cards);
+          setAsOf(j.asOf);
+        }
+      } catch {}
+    };
+    const poll = setInterval(pull, 60_000);
+    const tick = setInterval(() => setNow(Date.now()), 15_000);
+    return () => {
+      dead = true;
+      clearInterval(poll);
+      clearInterval(tick);
+    };
+  }, []);
   return (
     <>
+      <div className="muted" style={{ fontSize: 13, margin: "-4px 0 12px", display: "flex", alignItems: "center", gap: 8 }}>
+        <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 999, background: "var(--green)", display: "inline-block" }} />
+        Live. Prices updated {ago(now - asOf)}. The cards rewrite themselves as the market moves.
+      </div>
       <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>
         {cards.map((c) => (
           <Card key={c.kind} c={c} onShare={() => setOpen(c)} />

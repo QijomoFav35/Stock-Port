@@ -92,7 +92,7 @@ export type Leaderboard = { baskets: BasketRow[]; stocks: StockMove[]; asOf: num
 
 let cache: { at: number; value: Leaderboard } | undefined;
 let inflight: Promise<Leaderboard> | undefined;
-const TTL = 15 * 60_000;
+const TTL = 5 * 60_000;
 
 async function compute(): Promise<Leaderboard> {
   const all = await listTokenizedStocks();
