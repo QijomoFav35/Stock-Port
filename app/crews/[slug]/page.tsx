@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAddress, type Address } from "viem";
 import GateHead from "@/components/GateHead";
@@ -112,7 +113,7 @@ export default async function CrewPage({ params }: Props) {
                 Post it on X
               </a>
               <p style={{ fontSize: 13, marginTop: 12 }}>
-                <a href="/crews">See the crew board</a>
+                <Link href="/crews">See the crew board</Link>
               </p>
             </div>
           </div>

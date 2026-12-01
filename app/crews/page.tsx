@@ -1,3 +1,4 @@
+import Link from "next/link";
 import GateHead from "@/components/GateHead";
 import CrewActions from "@/components/CrewActions";
 import { getCrewBoard, type CrewBoard } from "@/lib/crewBoard";
@@ -66,7 +67,7 @@ export default async function CrewsPage() {
                         {i + 1}
                       </td>
                       <td>
-                        <a href={`/crews/${c.slug}`}>{c.slug}</a>
+                        <Link href={`/crews/${c.slug}`}>{c.slug}</Link>
                       </td>
                       <td>{c.basketName}</td>
                       <td className="num" style={{ textAlign: "right" }}>
@@ -104,9 +105,9 @@ export default async function CrewsPage() {
                 Stocks don&apos;t trade from Friday&apos;s close to Sunday night, so a weekend drop can hit your loan all at once on Monday. Members with Loan
                 Guard on at Friday&apos;s close earn the Weekend Shield on their crew page, and every shielded member moves the crew up the board.
               </p>
-              <a href="/borrow" className="btn btn-ghost" style={{ marginTop: 8 }}>
+              <Link href="/borrow" className="btn btn-ghost" style={{ marginTop: 8 }}>
                 Switch on Loan Guard
-              </a>
+              </Link>
             </div>
           </div>
         </div>
