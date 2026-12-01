@@ -28,7 +28,6 @@ const LINKS: { href: string; label: Key }[] = [
   { href: "/agent", label: "nav.agent" },
   { href: "/baskets", label: "nav.baskets" },
   { href: "/stats", label: "nav.stats" },
-  { href: "/next", label: "nav.next" },
 ];
 
 export default function Navbar() {
