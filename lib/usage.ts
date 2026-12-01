@@ -38,7 +38,7 @@ const BUDGET_MS = 8000; // max scan time per request, the rest continues on the 
  * Log scans can use their own RPC (STATS_RPC_URL, server only), so a provider that allows wide getLogs ranges
  * can carry the stats without touching the main RPC. Falls back to the normal client.
  */
-const logsClient = process.env.STATS_RPC_URL
+export const logsClient = process.env.STATS_RPC_URL
   ? createPublicClient({ chain: base, transport: fallback([http(process.env.STATS_RPC_URL), http("https://mainnet.base.org")]) })
   : publicClient;
 
@@ -185,6 +185,8 @@ export type UsageSummary = {
   recent?: { hash: Hex; kind: UsageKind; wallet: string; block: number; ago: number }[];
   /** True while the last pass stopped on an RPC error (rate limit). Counts so far are still real. */
   stalled?: boolean;
+  /** Stock Port txs and wallets in the last 24 hours (43,200 Base blocks). */
+  last24h?: { txs: number; wallets: number; byKind: Record<UsageKind, number> };
 };
 
 const mask = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
@@ -211,6 +213,13 @@ export async function getUsage(): Promise<UsageSummary> {
     byKind,
     // Base makes a block every 2 seconds, close enough for "how long ago".
     stalled: !!st.lastError,
+    last24h: (() => {
+      const floor = Number(st.head) - 43_200;
+      const day = list.filter((t) => t.block > floor);
+      const k: Record<UsageKind, number> = { trade: 0, borrow: 0, guard: 0, autopilot: 0 };
+      for (const t of day) k[t.kind]++;
+      return { txs: day.length, wallets: new Set(day.map((t) => t.wallet.toLowerCase())).size, byKind: k };
+    })(),
     recent: list.slice(0, 12).map((t) => ({ hash: t.hash, kind: t.kind, wallet: mask(t.wallet), block: t.block, ago: Number(st.head - BigInt(t.block)) * 2000 })),
   };
 }

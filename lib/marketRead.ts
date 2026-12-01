@@ -10,6 +10,15 @@
 import { getBasketPulse, type BasketPulse } from "@/lib/basketPulse";
 import { getLeaderboard } from "@/lib/leaderboard";
 import { BASKETS } from "@/lib/baskets";
+import { getEcoPulse, type EcoPulse } from "@/lib/ecoPulse";
+import { getUsage, type UsageSummary } from "@/lib/usage";
+
+/** Wait at most `ms` for slow onchain scans; they keep running in the background and the next visit gets the result. */
+function within<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
+  return Promise.race([p.catch(() => undefined), new Promise<undefined>((r) => setTimeout(() => r(undefined), ms))]);
+}
+const usd = (x: number) => (x >= 1e6 ? `$${(x / 1e6).toFixed(1)}M` : x >= 1e3 ? `$${Math.round(x / 1e3)}K` : `$${Math.round(x)}`);
+const num = (x: number) => x.toLocaleString("en-US");
 import { marketClosed, untilFlip } from "@/lib/marketClock";
 import type { ReadCard } from "@/lib/readCards";
 
@@ -38,7 +47,13 @@ async function fearGreed(): Promise<{ value: number; label: string } | undefined
 }
 
 export async function getMarketRead(now = Date.now()): Promise<MarketRead | undefined> {
-  const [{ baskets, asOf }, fg, board] = await Promise.all([getBasketPulse(), fearGreed(), getLeaderboard().catch(() => undefined)]);
+  const [{ baskets, asOf }, fg, board, eco, usage] = await Promise.all([
+    getBasketPulse(),
+    fearGreed(),
+    getLeaderboard().catch(() => undefined),
+    within<EcoPulse>(getEcoPulse(), 2500),
+    within<UsageSummary>(getUsage(), 2500),
+  ]);
   if (baskets.length < 2) return undefined;
   const cards: ReadCard[] = [];
   const sorted = [...baskets].sort((a, b) => b.d7 - a.d7);
@@ -50,6 +65,54 @@ export async function getMarketRead(now = Date.now()): Promise<MarketRead | unde
 
   // Every card is written so a 10-year-old gets it from the headline alone. Words change with the numbers.
   const p1 = (x: number) => `${(Math.abs(x) * 100).toFixed(1)}%`;
+
+  // A · Onchain today: every tokenized stock transfer on Base in the last 24 hours (shown once the full day is read).
+  if (eco?.ready && eco.transfers > 0) {
+    cards.push({
+      kind: "flow",
+      tone: "blue",
+      tag: "Onchain today",
+      headline: `${usd(eco.usd)} of tokenized stocks moved on Base in 24 hours`,
+      line: `${num(eco.transfers)} transfers by ${num(eco.wallets)} wallets.${eco.top ? ` ${eco.top.symbol} moved the most, about ${usd(eco.top.usd)}.` : ""}`,
+      source: "Read from Base, every transfer",
+      share: `${usd(eco.usd)} of tokenized stocks moved on @base in the last 24 hours: ${num(eco.transfers)} transfers by ${num(eco.wallets)} wallets${eco.top ? `, led by ${eco.top.symbol}` : ""}. Read live onchain on Stock Port.`,
+    });
+  }
+
+  // B · Aave today: txs on the Aave V4 spoke where tokenized stocks are lent and borrowed.
+  if (eco?.ready && eco.aaveTxs > 0) {
+    cards.push({
+      kind: "aave",
+      tone: "white",
+      tag: "Aave today",
+      headline: `${num(eco.aaveTxs)} Aave moves on tokenized stocks in 24 hours`,
+      line: `${num(eco.aaveWallets)} wallets lent, borrowed, repaid or withdrew against their stocks on Aave on Base.`,
+      source: "Read from Base, Aave's own contract",
+      share: `${num(eco.aaveTxs)} Aave moves on tokenized stocks on @base in the last 24 hours, by ${num(eco.aaveWallets)} wallets. Borrow against your stocks with Stock Port.`,
+      cta: { href: "/borrow", label: "Borrow against stocks" },
+    });
+  }
+
+  // C · On Stock Port today: our own txs, verified onchain by Builder Code.
+  const day = usage?.configured ? usage.last24h : undefined;
+  if (day && day.txs > 0) {
+    const parts = [
+      day.byKind.trade ? `${day.byKind.trade} buys and switches` : "",
+      day.byKind.borrow ? `${day.byKind.borrow} loans` : "",
+      day.byKind.guard ? `${day.byKind.guard} Loan Guard actions` : "",
+      day.byKind.autopilot ? `${day.byKind.autopilot} AutoPilot moves` : "",
+    ].filter(Boolean);
+    cards.push({
+      kind: "port",
+      tone: "cerulean",
+      tag: "On Stock Port today",
+      headline: `${num(day.wallets)} ${day.wallets === 1 ? "wallet" : "wallets"} made ${num(day.txs)} ${day.txs === 1 ? "move" : "moves"} on Stock Port in 24 hours`,
+      line: `${parts.join(", ")}. Every one is checked onchain, nothing is self-reported.`,
+      source: "Read from Base, Builder Code txs",
+      share: `${num(day.wallets)} wallets made ${num(day.txs)} moves on Stock Port in the last 24 hours, all verified onchain on @base.`,
+      cta: { href: "/stats", label: "See onchain stats" },
+    });
+  }
 
   // 0 · Right now: the biggest single-stock move in the last 24 hours, straight from the onchain price feeds.
   const closedNow = marketClosed(now);
