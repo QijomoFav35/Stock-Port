@@ -5,6 +5,7 @@ import { loadStockData } from "@/lib/stockData";
 import BasketDesk from "@/components/BasketDesk";
 import Guardrails from "@/components/Guardrails";
 import GateHead from "@/components/GateHead";
+import MarketRead from "@/components/MarketRead";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +34,9 @@ export default async function BasketsPage({ searchParams }: { searchParams: Prom
           sub="Buy a themed basket from $5 in USDC, see what it returned and what Aave pays on it today, then switch themes in one tx."
         />
         {error && <p className="err">Prices unavailable right now: {error}</p>}
+        <MarketRead />
         <BasketDesk
+          key={`${initial.id}-${typeof sp.mode === "string" ? sp.mode : ""}-${typeof sp.from === "string" ? sp.from : ""}`}
           baskets={BASKETS}
           initialId={initial.id}
           stocks={stocks}

@@ -52,6 +52,8 @@ export default function BasketDesk({
   useEffect(() => {
     const m = new URLSearchParams(window.location.search).get("mode");
     if (m === "rotate") setMode("rotate");
+    const f = new URLSearchParams(window.location.search).get("from");
+    if (m === "rotate" && f) setRotateFrom(f);
     if (m === "autopilot") setMode("auto");
   }, []);
   const basket = baskets.find((b) => b.id === id) ?? baskets[0];
