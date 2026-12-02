@@ -47,7 +47,7 @@ export default function FeedbackBox() {
           </label>
           <textarea id="fb" className="input" rows={3} maxLength={1000} value={msg} onChange={(e) => setMsg(e.target.value)} disabled={state === "sending"} />
           <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-            <button aria-busy={Boolean(sending) || undefined} type="button" className="btn btn-blue btn-sm" disabled={msg.trim().length < 3 || state === "sending"} onClick={send}>
+            <button aria-busy={state === "sending" || undefined} type="button" className="btn btn-blue btn-sm" disabled={msg.trim().length < 3 || state === "sending"} onClick={send}>
               {state === "sending" ? "Sending…" : "Send"}
             </button>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>
