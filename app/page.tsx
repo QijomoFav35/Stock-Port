@@ -120,6 +120,11 @@ export default async function Home() {
               {t("home.cta2")}
             </a>
           </div>
+          <p className="r4" style={{ marginTop: 16 }}>
+            <a href="/learn" className="gate-help">
+              New to stocks? Start with Learn
+            </a>
+          </p>
           <div
             className="r4"
             style={{

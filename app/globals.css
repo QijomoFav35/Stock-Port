@@ -1337,7 +1337,7 @@ body {
     bottom: 0;
     z-index: 40;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 0;
     overflow: visible;
     padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
@@ -1356,7 +1356,7 @@ body {
     border-radius: 12px;
     background: transparent;
     color: var(--g60);
-    font-size: 11px;
+    font-size: clamp(9.5px, 2.9vw, 11px);
     font-weight: 600;
     min-width: 0;
     white-space: nowrap;
@@ -1821,4 +1821,56 @@ a.card:active,
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+/* ==== Learn ==== */
+.learn-lvl {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--g60);
+  margin: 0 0 12px;
+  text-align: center;
+}
+.learn-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+}
+.learn-card {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  color: inherit;
+}
+.learn-min {
+  font-size: 12px;
+}
+.learn-title {
+  font-size: clamp(17px, 4.2vw, 19px);
+  line-height: 1.25;
+}
+.learn-body {
+  display: grid;
+  gap: 22px;
+  font-size: clamp(16px, 4vw, 17px);
+  line-height: 1.6;
+}
+.learn-body h2 {
+  font-size: clamp(19px, 5vw, 22px);
+  margin: 0 0 8px;
+}
+.learn-body p {
+  margin: 0 0 10px;
+}
+.learn-cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.learn-cta .btn {
+  flex: 1 1 220px;
+  justify-content: center;
+  text-align: center;
 }

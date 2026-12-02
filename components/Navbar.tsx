@@ -25,16 +25,17 @@ export function LogoMark({ size = 30, inverted = false }: { size?: number; inver
   );
 }
 
-const LINKS: { href: string; label: Key; icon: IconName }[] = [
+const LINKS: { href: string; label: Key; short?: Key; icon: IconName }[] = [
   { href: "/dashboard", label: "nav.loan", icon: "ph-chart-line-up" },
   { href: "/baskets", label: "nav.baskets", icon: "ph-scales" },
   { href: "/borrow", label: "nav.borrow", icon: "ph-wallet" },
   { href: "/crews", label: "nav.crews", icon: "ph-sparkle" },
-  { href: "/agent", label: "nav.agent", icon: "ph-robot" },
+  { href: "/agent", label: "nav.agent", short: "nav.agentShort", icon: "ph-robot" },
+  { href: "/learn", label: "nav.learn", icon: "ph-book" },
 ];
 
 /** Dashboard covers its tabs (positions, activity). */
-const isOn = (path: string, href: string) => path === href || (href === "/dashboard" && path.startsWith("/dashboard/"));
+const isOn = (path: string, href: string) => path === href || ((href === "/dashboard" || href === "/learn") && path.startsWith(href + "/"));
 
 export default function Navbar() {
   const path = usePathname();
@@ -64,7 +65,7 @@ export default function Navbar() {
         {LINKS.map((l) => (
           <Link key={l.href} href={l.href} className={isOn(path, l.href) ? "on" : undefined} aria-current={isOn(path, l.href) ? "page" : undefined}>
             <Icon name={l.icon} size={22} />
-            <span>{t(l.label)}</span>
+            <span>{t(l.short ?? l.label)}</span>
           </Link>
         ))}
       </nav>
