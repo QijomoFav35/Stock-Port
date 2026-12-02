@@ -132,22 +132,22 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
   }
 
   // C · On Stock Port today: our own txs, verified onchain by Builder Code.
-  const day = usage?.configured ? usage.last24h : undefined;
-  if (day && day.txs > 0) {
+  const today = usage?.configured ? usage.last24h : undefined;
+  if (today && today.txs > 0) {
     const parts = [
-      day.byKind.trade ? `${day.byKind.trade} buys and switches` : "",
-      day.byKind.borrow ? `${day.byKind.borrow} loans` : "",
-      day.byKind.guard ? `${day.byKind.guard} Loan Guard actions` : "",
-      day.byKind.autopilot ? `${day.byKind.autopilot} AutoPilot moves` : "",
+      today.byKind.trade ? `${today.byKind.trade} buys and switches` : "",
+      today.byKind.borrow ? `${today.byKind.borrow} loans` : "",
+      today.byKind.guard ? `${today.byKind.guard} Loan Guard actions` : "",
+      today.byKind.autopilot ? `${today.byKind.autopilot} AutoPilot moves` : "",
     ].filter(Boolean);
     cards.push({
       kind: "port",
       tone: "cerulean",
       tag: "On Stock Port today",
-      headline: `${num(day.wallets)} ${day.wallets === 1 ? "wallet" : "wallets"} made ${num(day.txs)} ${day.txs === 1 ? "move" : "moves"} on Stock Port in 24 hours`,
+      headline: `${num(today.wallets)} ${today.wallets === 1 ? "wallet" : "wallets"} made ${num(today.txs)} ${today.txs === 1 ? "move" : "moves"} on Stock Port in 24 hours`,
       line: `${parts.join(", ")}. Every one is checked onchain, nothing is self-reported.`,
       source: "Read from Base, Builder Code txs",
-      share: `${num(day.wallets)} wallets made ${num(day.txs)} moves on Stock Port in the last 24 hours, all verified onchain on @base.`,
+      share: `${num(today.wallets)} wallets made ${num(today.txs)} moves on Stock Port in the last 24 hours, all verified onchain on @base.`,
       cta: { href: "/stats", label: "See onchain stats" },
     });
   }
