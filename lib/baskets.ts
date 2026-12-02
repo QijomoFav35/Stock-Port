@@ -58,7 +58,7 @@ export const BASKETS: Basket[] = [
   {
     id: "port-elon",
     name: "Port Elon",
-    thesis: "Cars, rockets, satellites. One guy's whole bag.",
+    thesis: "Cars, rockets, satellites.",
     color: "#FC401F",
     ink: "#FFFFFF",
     legs: [
