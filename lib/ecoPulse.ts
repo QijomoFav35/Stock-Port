@@ -17,7 +17,7 @@ const WINDOW = 43_200n; // 24 hours of Base blocks (one every 2 seconds)
 const STEP = 2000n;
 const MIN_STEP = 10n;
 const BUDGET_MS = 7000;
-const PARALLEL = 4; // block ranges read at the same time; cuts the first 24 hour fill about 4x
+const PARALLEL = 2; // block ranges read at the same time; halves the first 24 hour fill without tripping RPC rate limits
 const TRANSFER = parseAbiItem("event Transfer(address indexed from, address indexed to, uint256 value)");
 const ZERO = "0x0000000000000000000000000000000000000000";
 

@@ -11,18 +11,22 @@ import type { PegHealth } from "@/lib/peg";
 
 export type StockInfo = { symbol: string; name: string; icon?: string; nav?: number; address?: string; decimals?: number };
 
-const LEG_COLORS = ["#0000FF", "#3C8AFF", "#FEA8CD", "#FFD12F", "#B6F569", "#66C800", "#FC401F"];
+const LEG_COLORS = ["#0000FF", "#3C8AFF", "#FFD12F", "#66C800", "#B6F569", "#FC401F"];
 const usd = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-function Logo({ s, size = 40 }: { s?: StockInfo; size?: number }) {
+/** Stock logo, served from our own /api/stock-icon route. If it can't load, a colored badge with the ticker. */
+function Logo({ s, size = 40, color = "#0000FF" }: { s?: StockInfo; size?: number; color?: string }) {
+  const [broken, setBroken] = useState(false);
+  const ticker = (s?.symbol ?? "?").replace(/c$/, "");
+  const light = color === "#FFD12F" || color === "#B6F569";
   return (
-    <span className="logo" style={{ width: size, height: size, flex: "none" }}>
-      {s?.icon ? (
+    <span className="logo" style={{ width: size, height: size, flex: "none", background: s?.icon && !broken ? "#fff" : color, border: "1px solid var(--line)" }}>
+      {s?.icon && !broken ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={s.icon} alt="" />
+        <img src={s.icon} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} />
       ) : (
-        <span className="num" style={{ fontSize: size * 0.32 }}>
-          {s?.symbol.slice(0, 2) ?? "?"}
+        <span className="num" style={{ fontSize: size * (ticker.length > 3 ? 0.26 : 0.32), fontWeight: 700, color: light ? "#0A0B0D" : "#fff" }}>
+          {ticker.slice(0, 4)}
         </span>
       )}
     </span>
@@ -91,16 +95,17 @@ export default function BasketDesk({
         })}
       </div>
 
+      {/* Two separate boxes side by side, same height: the basket (with its live numbers) and the trade box. */}
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 360px), 1fr))",
           gap: 24,
-          alignItems: "start",
+          alignItems: "stretch",
         }}
       >
-        <div style={{ display: "grid", gap: 24 }}>
-        <div className="card pad">
+        <div style={{ display: "flex", flexDirection: "column", gap: 24, minWidth: 0 }}>
+        <div className="card pad" style={{ flex: 1 }}>
           <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
             <span style={{ width: 14, height: 14, borderRadius: 7, background: basket.color, flex: "none" }} />
             <div className="eyebrow">Basket · {basket.legs.length} stocks</div>
@@ -113,11 +118,11 @@ export default function BasketDesk({
           </p>
 
           <div style={{ display: "grid", gap: 14, marginTop: 20, paddingTop: 18, borderTop: "1px solid var(--line)" }}>
-            {basket.legs.map((l) => {
+            {basket.legs.map((l, i) => {
               const s = stocks[l.symbol];
               return (
                 <div key={l.symbol} style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                  <Logo s={s ?? { symbol: l.symbol, name: l.symbol }} size={36} />
+                  <Logo s={s ?? { symbol: l.symbol, name: l.symbol }} size={36} color={LEG_COLORS[i % LEG_COLORS.length]} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontWeight: 600 }}>
                       <span>{l.symbol}</span>
@@ -139,12 +144,12 @@ export default function BasketDesk({
               <span key={l.symbol} style={{ flex: l.weightBps, background: LEG_COLORS[i % LEG_COLORS.length] }} />
             ))}
           </div>
+          <BasketPulse id={basket.id} />
         </div>
-        <BasketPulse id={basket.id} />
         {side}
         </div>
 
-        <div style={{ display: "grid", gap: 12 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
           <div role="tablist" aria-label="Buy or rotate" style={{ display: "flex", gap: 4, padding: 4, borderRadius: 999, background: "var(--raised)" }}>
             {(["buy", "rotate", "auto"] as const).map((m) => (
               <button
@@ -169,6 +174,7 @@ export default function BasketDesk({
               </button>
             ))}
           </div>
+          <div style={{ flex: 1, display: "grid" }}>
           {mode === "buy" ? (
             <PortCard key={basket.id} geoBlocked={geoBlocked} basket={{ id: basket.id, name: basket.name }} />
           ) : mode === "rotate" ? (
@@ -185,6 +191,7 @@ export default function BasketDesk({
               }}
             />
           )}
+          </div>
         </div>
       </div>
     </div>

@@ -16,6 +16,8 @@ export type BasketPulse = {
   d1: number;
   d7: number;
   d30: number;
+  /** Share of the basket with a readable price history. 0 = no numbers right now (UI shows a dash, never 0%). */
+  covered: number;
   rank7: number;
   of: number;
   earnApy: number; // weighted over the whole basket
@@ -56,12 +58,13 @@ const pct = (x: number, d = 1) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(d)}%`
 export async function getBasketPulse(): Promise<{ baskets: BasketPulse[]; asOf: number; yield?: AaveYield }> {
   const [board, yld] = await Promise.all([getLeaderboard(), getAaveYield().catch(() => undefined)]);
   const by = new Map(board.stocks.map((s) => [s.symbol, s]));
-  const ranked = [...board.baskets].sort((a, b) => b.d7 - a.d7);
+  const ranked = board.baskets.filter((b) => b.covered > 0).sort((a, b) => b.d7 - a.d7);
   const baskets = BASKETS.map((bk) => {
     const row = board.baskets.find((r) => r.id === bk.id);
     const d1 = row?.d1 ?? 0;
     const d7 = row?.d7 ?? 0;
     const d30 = row?.d30 ?? 0;
+    const covered = row?.covered ?? 0;
     let earnApy = 0;
     let earnShare = 0;
     const ends: string[] = [];
@@ -102,6 +105,7 @@ export async function getBasketPulse(): Promise<{ baskets: BasketPulse[]; asOf: 
       d1,
       d7,
       d30,
+      covered,
       rank7,
       of: ranked.length,
       earnApy,

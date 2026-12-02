@@ -17,7 +17,7 @@ export const isLang = (v: unknown): v is Lang => LANGS.some((l) => l.code === v)
 const en = {
   "nav.markets": "Markets",
   "nav.borrow": "Borrow",
-  "nav.loan": "My loan",
+  "nav.loan": "Dashboard",
   "nav.agent": "Spend Agent",
   "nav.crews": "Crews",
   "nav.baskets": "Baskets",
@@ -130,7 +130,7 @@ type Dict = Partial<Record<Key, string>>;
 const fr: Dict = {
   "nav.markets": "Marchés",
   "nav.borrow": "Emprunter",
-  "nav.loan": "Mon prêt",
+  "nav.loan": "Tableau de bord",
   "nav.agent": "Agent de paiement",
   "nav.crews": "Crews",
   "nav.baskets": "Paniers",
@@ -233,7 +233,7 @@ const fr: Dict = {
 const es: Dict = {
   "nav.markets": "Mercados",
   "nav.borrow": "Pedir prestado",
-  "nav.loan": "Mi préstamo",
+  "nav.loan": "Panel",
   "nav.agent": "Agente de pagos",
   "nav.crews": "Crews",
   "nav.baskets": "Cestas",
@@ -336,7 +336,7 @@ const es: Dict = {
 const pt: Dict = {
   "nav.markets": "Mercados",
   "nav.borrow": "Empréstimo",
-  "nav.loan": "Meu empréstimo",
+  "nav.loan": "Painel",
   "nav.agent": "Agente de pagamentos",
   "nav.crews": "Crews",
   "nav.baskets": "Cestas",
@@ -439,7 +439,7 @@ const pt: Dict = {
 const zh: Dict = {
   "nav.markets": "市场",
   "nav.borrow": "借款",
-  "nav.loan": "我的贷款",
+  "nav.loan": "仪表盘",
   "nav.agent": "支付代理",
   "nav.crews": "社群",
   "nav.baskets": "组合",

@@ -40,6 +40,30 @@ type Search = {
   loAnswer?: bigint;
 };
 
+type Call = { address: Address; abi: typeof roundAbi; functionName: "getRoundData" | "latestRoundData"; args?: readonly [bigint] };
+type CallResult = { status: "success"; result: readonly [bigint, bigint, bigint, bigint, bigint] } | { status: "failure"; error: Error };
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Multicall that retries the reads that failed. A rate-limited RPC fails a whole chunk at once, and without a retry
+ * every stock in it would read as "no change". Two retries, with a short pause between them.
+ */
+async function readAll(contracts: Call[]): Promise<CallResult[]> {
+  const out = (await publicClient.multicall({ contracts: contracts as never, allowFailure: true, batchSize: BATCH_BYTES })) as unknown as CallResult[];
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const failed = out.map((r, i) => (r.status === "failure" ? i : -1)).filter((i) => i >= 0);
+    if (!failed.length) break;
+    await sleep(600 * (attempt + 1));
+    const again = (await publicClient
+      .multicall({ contracts: failed.map((i) => contracts[i]) as never, allowFailure: true, batchSize: BATCH_BYTES })
+      .catch(() => undefined)) as unknown as CallResult[] | undefined;
+    again?.forEach((r, k) => {
+      if (r.status === "success") out[failed[k]] = r;
+    });
+  }
+  return out;
+}
+
 /** Up to PROBES evenly spaced rounds strictly between lo and hi. */
 function probesFor(s: Search): bigint[] {
   const gap = s.hi - s.lo;
@@ -58,7 +82,7 @@ async function runSearches(searches: Search[]) {
     const contracts = plan.flatMap(({ s, rounds }) =>
       rounds.map((r) => ({ address: s.feed, abi: roundAbi, functionName: "getRoundData" as const, args: [(s.phase << 64n) | r] as const })),
     );
-    const res = await publicClient.multicall({ contracts, allowFailure: true, batchSize: BATCH_BYTES });
+    const res = await readAll(contracts);
     let k = 0;
     let progressed = false;
     for (const { s, rounds } of plan) {
@@ -86,11 +110,12 @@ async function runSearches(searches: Search[]) {
   }
 }
 
-export type BasketRow = { id: string; name: string; color: string; ink: string; d1: number; d7: number; d30: number };
+/** `covered`: share of the basket (0..1) with a real price history right now. 0 means we could not read it: show nothing, not 0%. */
+export type BasketRow = { id: string; name: string; color: string; ink: string; d1: number; d7: number; d30: number; covered: number };
 export type StockMove = { symbol: string; d1: number; d7: number; d30: number };
 export type Leaderboard = { baskets: BasketRow[]; stocks: StockMove[]; asOf: number };
 
-let cache: { at: number; value: Leaderboard } | undefined;
+let cache: { at: number; value: Leaderboard; ttl: number } | undefined;
 let inflight: Promise<Leaderboard> | undefined;
 const TTL = 5 * 60_000;
 
@@ -107,11 +132,7 @@ async function compute(): Promise<Leaderboard> {
   );
   const feeds = found.filter((x): x is FeedRow => !!x);
 
-  const latest = await publicClient.multicall({
-    contracts: feeds.map((f) => ({ address: f.feed, abi: roundAbi, functionName: "latestRoundData" as const })),
-    allowFailure: true,
-    batchSize: BATCH_BYTES,
-  });
+  const latest = await readAll(feeds.map((f) => ({ address: f.feed, abi: roundAbi, functionName: "latestRoundData" as const })));
 
   const rows: { sym: string; now: bigint; d1: Search; d7: Search; d30: Search }[] = [];
   feeds.forEach((f, i) => {
@@ -132,43 +153,54 @@ async function compute(): Promise<Leaderboard> {
   // Feed younger than the window: compare with its first round in this phase.
   const firsts = rows.flatMap((r) => [r.d1, r.d7, r.d30]).filter((s) => s.loAnswer === undefined);
   if (firsts.length) {
-    const res = await publicClient.multicall({
-      contracts: firsts.map((s) => ({ address: s.feed, abi: roundAbi, functionName: "getRoundData" as const, args: [(s.phase << 64n) | 1n] as const })),
-      allowFailure: true,
-      batchSize: BATCH_BYTES,
-    });
+    const res = await readAll(firsts.map((s) => ({ address: s.feed, abi: roundAbi, functionName: "getRoundData" as const, args: [(s.phase << 64n) | 1n] as const })));
     firsts.forEach((s, i) => {
       const x = res[i];
       if (x.status === "success" && x.result[1] > 0n) s.loAnswer = x.result[1];
     });
   }
 
-  const move = (now: bigint, then?: bigint) => (then && then > 0n ? Number(now) / Number(then) - 1 : 0);
-  const moves: StockMove[] = rows.map((r) => ({ symbol: r.sym, d1: move(r.now, r.d1.loAnswer), d7: move(r.now, r.d7.loAnswer), d30: move(r.now, r.d30.loAnswer) }));
+  // A stock whose history we could not read is left out, never counted as "no change".
+  const move = (now: bigint, then?: bigint) => (then && then > 0n ? Number(now) / Number(then) - 1 : undefined);
+  const moves: StockMove[] = [];
+  for (const r of rows) {
+    const [d1, d7, d30] = [move(r.now, r.d1.loAnswer), move(r.now, r.d7.loAnswer), move(r.now, r.d30.loAnswer)];
+    if (d1 === undefined || d7 === undefined || d30 === undefined) {
+      console.warn(`[leaderboard] ${r.sym}: price history not readable right now`);
+      continue;
+    }
+    moves.push({ symbol: r.sym, d1, d7, d30 });
+  }
 
   const by = new Map(moves.map((m) => [m.symbol, m]));
   const baskets = BASKETS.map((bk) => {
     let d1 = 0;
     let d7 = 0;
     let d30 = 0;
+    let covered = 0;
     for (const l of bk.legs) {
       const m = by.get(l.symbol);
       if (!m) continue;
-      d1 += (l.weightBps / 10_000) * m.d1;
-      d7 += (l.weightBps / 10_000) * m.d7;
-      d30 += (l.weightBps / 10_000) * m.d30;
+      const w = l.weightBps / 10_000;
+      d1 += w * m.d1;
+      d7 += w * m.d7;
+      d30 += w * m.d30;
+      covered += w;
     }
-    return { id: bk.id, name: bk.name, color: bk.color, ink: bk.ink, d1, d7, d30 };
+    // Scale up to the part we could read, so a missing stock doesn't drag the basket toward 0%.
+    const k = covered > 0 ? 1 / covered : 0;
+    return { id: bk.id, name: bk.name, color: bk.color, ink: bk.ink, d1: d1 * k, d7: d7 * k, d30: d30 * k, covered };
   }).sort((x, y) => y.d7 - x.d7);
   return { baskets, stocks: moves.sort((x, y) => y.d1 - x.d1), asOf: Date.now() };
 }
 
-/** Cached 15 min per server process; concurrent callers share one computation. */
+/** Cached 5 min per server process (30 seconds if some stocks could not be read); concurrent callers share one computation. */
 export async function getLeaderboard(): Promise<Leaderboard> {
-  if (cache && Date.now() - cache.at < TTL) return cache.value;
+  if (cache && Date.now() - cache.at < cache.ttl) return cache.value;
   inflight ??= compute()
     .then((value) => {
-      cache = { at: Date.now(), value };
+      const complete = value.stocks.length >= UNIVERSE.length;
+      cache = { at: Date.now(), value, ttl: complete ? TTL : 30_000 };
       return value;
     })
     .finally(() => {

@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
-const PAGES = ["", "/markets", "/borrow", "/loan", "/agent", "/crews", "/docs", "/baskets", "/stats", "/privacy"];
+const PAGES = ["", "/markets", "/borrow", "/dashboard", "/agent", "/crews", "/docs", "/baskets", "/stats", "/privacy"];
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();

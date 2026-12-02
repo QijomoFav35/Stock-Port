@@ -25,12 +25,14 @@ export function LogoMark({ size = 30, inverted = false }: { size?: number; inver
 
 const LINKS: { href: string; label: Key }[] = [
   { href: "/borrow", label: "nav.borrow" },
-  { href: "/loan", label: "nav.loan" },
+  { href: "/dashboard", label: "nav.loan" },
   { href: "/agent", label: "nav.agent" },
   { href: "/baskets", label: "nav.baskets" },
   { href: "/crews", label: "nav.crews" },
-  { href: "/stats", label: "nav.stats" },
 ];
+
+/** Dashboard covers your positions and the onchain stats page. */
+const isOn = (path: string, href: string) => path === href || (href === "/dashboard" && path === "/stats");
 
 export default function Navbar() {
   const path = usePathname();
@@ -54,7 +56,7 @@ export default function Navbar() {
         </Link>
         <div className="navlinks" style={{ display: "flex", alignItems: "center", gap: 30, fontSize: 15, fontWeight: 600 }}>
           {LINKS.map((l) => (
-            <Link key={l.href} href={l.href} style={{ color: path === l.href ? "var(--ink)" : "var(--g60)" }}>
+            <Link key={l.href} href={l.href} style={{ color: isOn(path, l.href) ? "var(--ink)" : "var(--g60)" }}>
               {t(l.label)}
             </Link>
           ))}
@@ -64,7 +66,7 @@ export default function Navbar() {
       {/* Phones: the links above are hidden, so show them as a swipeable row. */}
       <nav className="mnav" aria-label="Pages">
         {LINKS.map((l) => (
-          <Link key={l.href} href={l.href} className={path === l.href ? "on" : undefined} aria-current={path === l.href ? "page" : undefined}>
+          <Link key={l.href} href={l.href} className={isOn(path, l.href) ? "on" : undefined} aria-current={isOn(path, l.href) ? "page" : undefined}>
             {t(l.label)}
           </Link>
         ))}

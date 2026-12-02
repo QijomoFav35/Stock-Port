@@ -151,7 +151,7 @@ async function pass(ap: Address): Promise<PilotRun> {
   const eligible = new Set(
     BASKETS.filter((b) => b.legs.every((l) => bySym.has(l.symbol) && prices.has(l.symbol)) && b.legs.every((l) => (UNIVERSE as readonly string[]).includes(l.symbol))).map((b) => b.id),
   );
-  const board = (await getLeaderboard()).baskets.filter((b) => eligible.has(b.id));
+  const board = (await getLeaderboard()).baskets.filter((b) => eligible.has(b.id) && b.covered > 0);
 
   for (const { user, pilot } of mine) {
     const entry = (action: PilotEntry["action"], text: string, extra: Partial<PilotEntry> = {}) =>

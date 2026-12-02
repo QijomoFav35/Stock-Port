@@ -1,6 +1,7 @@
 import GateHead from "@/components/GateHead";
 import UsageBoard from "@/components/UsageBoard";
 import GuardLog from "@/components/GuardLog";
+import DashTabs from "@/components/DashTabs";
 
 export const metadata = {
   title: "Port traffic · Stock Port",
@@ -22,6 +23,7 @@ export default function StatsPage() {
           }
           sub="We count only txs on Base that carry the Stock Port Builder Code. Nothing self-reported: every row links to Basescan."
         />
+        <DashTabs on="/stats" />
         <div className="card pad">
           <div className="eyebrow">All routes</div>
           <div style={{ marginTop: 14 }}>

@@ -85,13 +85,15 @@ export async function getMarketRead(): Promise<MarketRead | undefined> {
 export const warmMarketRead = rebuild;
 
 async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined> {
-  const [{ baskets, asOf }, fg, board, eco, usage] = await Promise.all([
+  const [pulse, fg, board, eco, usage] = await Promise.all([
     getBasketPulse(),
     fearGreed(),
     getLeaderboard().catch(() => undefined),
     within<EcoPulse>(getEcoPulse(), 1500),
     within<UsageSummary>(getUsage(), 1500),
   ]);
+  const baskets = pulse.baskets.filter((b) => b.covered > 0);
+  const asOf = pulse.asOf;
   if (baskets.length < 2) return undefined;
   const cards: ReadCard[] = [];
   const sorted = [...baskets].sort((a, b) => b.d7 - a.d7);
@@ -250,7 +252,7 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
     share: closed
       ? `US stock markets open again in ${when}, and prices can jump at the open. My loan against tokenized stocks on @base is protected with Stock Port.`
       : `US stock markets close in ${when} and stay shut all weekend. Prices can jump on Monday. Protect your loan against tokenized stocks on @base with Stock Port.`,
-    cta: { href: "/loan", label: "Turn on Loan Guard" },
+    cta: { href: "/dashboard", label: "Turn on Loan Guard" },
   });
 
   // 5 · Crypto mood (Fear & Greed)

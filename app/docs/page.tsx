@@ -232,7 +232,7 @@ export default function DocsPage() {
               app.
             </p>
             <p>
-              <b>Where do I see my loan?</b> On <Link href="/loan">My loan</Link>, after connecting your wallet.
+              <b>Where do I see my loan?</b> On the <Link href="/dashboard">Dashboard</Link>, after connecting your wallet.
             </p>
           </Sec>
         </div>

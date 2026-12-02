@@ -32,7 +32,7 @@ export async function loadStockData({ withPeg = true }: { withPeg?: boolean } = 
   const stocks: Record<string, StockInfo> = {};
   for (const sym of UNIVERSE) {
     const t = bySymbol.get(sym);
-    if (t) stocks[sym] = { symbol: sym, name: t.name, icon: t.icon_url, nav: t.nav_price, address: t.contract_address, decimals: t.decimals };
+    if (t) stocks[sym] = { symbol: sym, name: t.name, icon: t.icon_url ? `/api/stock-icon/${sym}` : undefined, nav: t.nav_price, address: t.contract_address, decimals: t.decimals };
   }
   return { all, peg, stocks, pegBy: Object.fromEntries(peg.map((p) => [p.symbol, p])), error };
 }
