@@ -66,8 +66,21 @@ async function get<T>(path: string, schema: z.ZodType<T>, revalidate = 300): Pro
   return schema.parse(body);
 }
 
-/** All listed tokens (follows pagination). Cached 5 min. */
+const lastGood = globalThis as unknown as { __tsList?: TokenizedStock[] };
+
+/** All listed tokens (follows pagination). Cached 5 min. If Coinbase can't be reached, the last list that loaded is used. */
 export async function listTokenizedStocks(): Promise<TokenizedStock[]> {
+  try {
+    const list = await fetchAllTokens();
+    lastGood.__tsList = list;
+    return list;
+  } catch (e) {
+    if (lastGood.__tsList?.length) return lastGood.__tsList;
+    throw e;
+  }
+}
+
+async function fetchAllTokens(): Promise<TokenizedStock[]> {
   const out: TokenizedStock[] = [];
   let pageToken: string | undefined;
   for (let i = 0; i < 20; i++) {
