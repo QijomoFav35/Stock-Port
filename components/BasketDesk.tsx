@@ -59,10 +59,18 @@ export default function BasketDesk({
     const f = new URLSearchParams(window.location.search).get("from");
     if (m === "rotate" && f) setRotateFrom(f);
     if (m === "autopilot") setMode("auto");
+    // Links from the Market read cards end in #desk: bring the basket into view instead of the page top.
+    if (window.location.hash === "#desk") {
+      requestAnimationFrame(() => document.getElementById("desk")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }
   }, []);
   const basket = baskets.find((b) => b.id === id) ?? baskets[0];
   const pick = (next: string) => {
     setId(next);
+    // On phones the basket box sits below the picker: keep it in view.
+    if (window.matchMedia("(max-width: 720px)").matches) {
+      requestAnimationFrame(() => document.getElementById("desk")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }
     try {
       const u = new URL(window.location.href);
       u.searchParams.set("basket", next);
@@ -71,7 +79,7 @@ export default function BasketDesk({
   };
 
   return (
-    <div style={{ display: "grid", gap: 24 }}>
+    <div id="desk" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 24, scrollMarginTop: "var(--nav-h)" }}>
       <div role="tablist" aria-label="Baskets" className="chiprow">
         {baskets.map((b) => {
           const on = b.id === basket.id;
@@ -117,7 +125,7 @@ export default function BasketDesk({
             {basket.thesis}
           </p>
 
-          <div style={{ display: "grid", gap: 14, marginTop: 20, paddingTop: 18, borderTop: "1px solid var(--line)" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14, marginTop: 20, paddingTop: 18, borderTop: "1px solid var(--line)" }}>
             {basket.legs.map((l, i) => {
               const s = stocks[l.symbol];
               return (
@@ -128,8 +136,8 @@ export default function BasketDesk({
                       <span>{l.symbol}</span>
                       <span className="num">{s?.nav ? usd(s.nav) : "n/a"}</span>
                     </div>
-                    <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13, color: "var(--g60)", alignItems: "center" }}>
-                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: "4px 8px", fontSize: 13, color: "var(--g60)", alignItems: "center", flexWrap: "wrap" }}>
+                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0, flex: "1 1 140px" }}>
                         {(l.weightBps / 100).toFixed(l.weightBps % 100 ? 1 : 0)}% · {s?.name ?? ""}
                       </span>
                       <PegChip peg={peg[l.symbol]} compact />

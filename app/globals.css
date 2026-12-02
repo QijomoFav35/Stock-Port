@@ -1245,3 +1245,79 @@ textarea {
     padding-right: 14px;
   }
 }
+
+/* ---- Overflow guards (iPhone Safari): nothing may widen the page ---- */
+:root {
+  --nav-h: 80px;
+}
+@media (max-width: 720px) {
+  :root {
+    --nav-h: 124px; /* top bar + the swipeable page row */
+  }
+}
+html,
+body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+/* Grid children default to min-width:auto, so one long line can stretch a whole column past the screen. */
+[style*="display:grid"] > *,
+[style*="display: grid"] > *,
+.steps > *,
+.readgrid > * {
+  min-width: 0;
+}
+.readgrid > * {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .readgrid > * {
+    scroll-snap-align: start;
+  }
+  .readgrid {
+    scroll-padding-left: 16px;
+  }
+}
+
+/* ---- FAQ ---- */
+.faq {
+  max-width: 760px;
+  margin: 0 auto;
+  display: grid;
+  gap: 10px;
+}
+.faq details {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+  padding: 0 clamp(16px, 4vw, 22px);
+}
+.faq summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 16px 28px 16px 0;
+  font-weight: 600;
+  font-size: 16px;
+  position: relative;
+}
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+.faq summary::after {
+  content: "+";
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 22px;
+  font-weight: 400;
+  color: var(--g60);
+}
+.faq details[open] summary::after {
+  content: "\2212";
+}
+.faq details p {
+  margin: 0 0 16px;
+  color: var(--g80);
+  font-size: 15px;
+}

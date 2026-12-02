@@ -24,11 +24,11 @@ export function LogoMark({ size = 30, inverted = false }: { size?: number; inver
 }
 
 const LINKS: { href: string; label: Key }[] = [
-  { href: "/borrow", label: "nav.borrow" },
   { href: "/dashboard", label: "nav.loan" },
-  { href: "/agent", label: "nav.agent" },
   { href: "/baskets", label: "nav.baskets" },
+  { href: "/borrow", label: "nav.borrow" },
   { href: "/crews", label: "nav.crews" },
+  { href: "/agent", label: "nav.agent" },
 ];
 
 /** Dashboard covers its tabs (positions, activity). */

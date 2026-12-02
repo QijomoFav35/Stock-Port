@@ -178,7 +178,7 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
         (others.length ? ` Next biggest: ${others.join(", ")}.` : ""),
       source: "Live prices from Base",
       share: `${sym} is ${upNow ? "up" : "down"} ${p1(top.d1)} in the last 24 hours, the biggest move among tokenized stocks on @base. Live onchain on Stock Port.`,
-      cta: inB.length ? { href: `/baskets?basket=${BASKETS.find((b) => b.name === inB[0])!.id}`, label: `See ${inB[0]}` } : undefined,
+      cta: inB.length ? { href: `/baskets?basket=${BASKETS.find((b) => b.name === inB[0])!.id}#desk`, label: `See ${inB[0]}` } : undefined,
     });
   }
 
@@ -222,7 +222,7 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
     share: allDown
       ? `Every tokenized stock basket fell this week. ${leader.name} fell the least, only ${p1(leader.d7)}. Live onchain on @base with Stock Port.`
       : `${leader.name} is the best tokenized stock basket this week, up ${p1(leader.d7)} in 7 days. Live onchain on @base with Stock Port.`,
-    cta: { href: `/baskets?basket=${leader.id}`, label: `See ${leader.name}` },
+    cta: { href: `/baskets?basket=${leader.id}#desk`, label: `See ${leader.name}` },
   });
 
   // 3 · Switch idea (only when one basket clearly beat another)
@@ -236,7 +236,7 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
       line: `Holding ${laggard.name}? You can switch to ${leader.name} in one step. Today so far: ${leader.name} ${leader.d1 >= 0 ? "+" : "-"}${p1(leader.d1)}, ${laggard.name} ${laggard.d1 >= 0 ? "+" : "-"}${p1(laggard.d1)}. This looks back, it can't see the future.`,
       source: "Based on the last 7 and 30 days",
       share: `${leader.name} beat ${laggard.name} by ${p1(spread)} this week. Switching between tokenized stock baskets takes one step on @base with Stock Port. Not financial advice.`,
-      cta: { href: `/baskets?mode=rotate&basket=${leader.id}&from=${laggard.id}`, label: "Switch now" },
+      cta: { href: `/baskets?mode=rotate&basket=${leader.id}&from=${laggard.id}#desk`, label: "Switch now" },
     });
   }
 

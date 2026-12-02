@@ -6,6 +6,7 @@ import Icon from "@/components/Icon";
 import type { IconName } from "@/lib/icons";
 import type { ReactNode } from "react";
 import { getT } from "@/lib/i18nServer";
+import Faq from "@/components/Faq";
 
 export const dynamic = "force-dynamic";
 
@@ -115,10 +116,10 @@ export default async function Home() {
             {t("home.sub")}
           </p>
           <div className="r4" style={{ display: "flex", gap: 12, justifyContent: "center", marginTop: 34, flexWrap: "wrap" }}>
-            <a href="/borrow" className="btn btn-blue">
+            <a href="/baskets" className="btn btn-blue">
               {t("home.cta1")}
             </a>
-            <a href="/baskets?basket=big7" className="btn btn-ghost">
+            <a href="/borrow" className="btn btn-ghost">
               {t("home.cta2")}
             </a>
           </div>
@@ -212,9 +213,11 @@ export default async function Home() {
         </div>
       </section>
 
+      <Faq />
+
       <div className="mbar-pad" />
       <div className="mbar">
-        <a href="#routes" className="btn btn-blue">
+        <a href="/baskets" className="btn btn-blue">
           {t("home.cta1")}
         </a>
       </div>
