@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getAddress, type Address } from "viem";
 import GateHead from "@/components/GateHead";
 import CrewActions from "@/components/CrewActions";
+import CrewTreasury from "@/components/CrewTreasury";
 import { publicClient } from "@/lib/publicClient";
 import { CREWS, crewId, crewPortsAbi, isSlug } from "@/lib/crews";
 import { LOAN_GUARD, loanGuardAbi } from "@/lib/loanGuard";
@@ -16,7 +17,7 @@ export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
   return {
     title: `${slug} crew · Stock Port`,
-    description: `The ${slug} crew holds a stock basket together on Base and borrows against it with Loan Guard on. Join with one tx.`,
+    description: `The ${slug} crew turns its coin fees into a stock basket that earns on Aave, and borrows USDC against it instead of selling. Join with one tx.`,
   };
 }
 
@@ -95,7 +96,11 @@ export default async function CrewPage({ params }: Props) {
               {Number(memberCount) > members.length && <div className="muted">and {Number(memberCount) - members.length} more</div>}
             </div>
           </div>
-          <div style={{ display: "grid", gap: 20 }}>
+          <div style={{ display: "grid", gap: 20, minWidth: 0 }}>
+            <div className="card" style={{ padding: 22, minWidth: 0 }}>
+              <h2 className="card-title" style={{ marginTop: 0 }}>Crew treasury</h2>
+              <CrewTreasury crewId={id} basketId={basket.id} creator={getAddress(creator)} />
+            </div>
             <div className="card" style={{ padding: 22 }}>
               <h2 className="card-title" style={{ marginTop: 0 }}>Join the crew</h2>
               <CrewActions mode={{ kind: "crew", slug, basket: basket.id }} />

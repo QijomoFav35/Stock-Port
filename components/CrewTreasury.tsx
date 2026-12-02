@@ -1,0 +1,337 @@
+"use client";
+/**
+ * A crew's stock treasury: coin fees come in, pay down the loan, then buy the basket on Aave.
+ * Anyone can press Invest; only the crew Safe can borrow (we hand it the call to paste into Safe).
+ */
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useAccount, useWalletClient } from "wagmi";
+import { base } from "viem/chains";
+import { encodeFunctionData, formatUnits, getAddress, isAddress, parseUnits, zeroAddress, type Address, type Hash, type Hex } from "viem";
+import ConnectButton from "@/components/ConnectButton";
+import { withBuilderCode } from "@/lib/attribution";
+import { publicClient } from "@/lib/publicClient";
+import { isUserRejection, shortError } from "@/lib/walletCaps";
+import { reserveById } from "@/lib/aave";
+import { TREASURY_FACTORY, treasuryFactoryAbi, treasuryAbi, feedAbi, safeAbi, treasuryLegs } from "@/lib/crewTreasury";
+
+type State = {
+  treasury: Address;
+  safe: Address;
+  legs: { symbol: string; amount: number; usd: number }[];
+  debt: number;
+  health: number;
+  floor: number;
+  idleUsdc: number;
+  idleWeth: number;
+};
+
+const usd = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: n < 100 ? 2 : 0 })}`;
+
+export default function CrewTreasury({ crewId, basketId, creator }: { crewId: Hex; basketId: string; creator: Address }) {
+  const { address } = useAccount();
+  const { data: walletClient } = useWalletClient();
+  const [state, setState] = useState<State | null>();
+  const [tick, setTick] = useState(0);
+  const [step, setStep] = useState<string>();
+  const [error, setError] = useState<string>();
+  const [hash, setHash] = useState<Hash>();
+
+  useEffect(() => {
+    if (!TREASURY_FACTORY) return;
+    let live = true;
+    (async () => {
+      const t = await publicClient.readContract({ address: TREASURY_FACTORY!, abi: treasuryFactoryAbi, functionName: "treasuryOf", args: [crewId] });
+      if (t === zeroAddress) return live && setState(null);
+      const [safe, legs, pos, floor] = await Promise.all([
+        publicClient.readContract({ address: t, abi: treasuryAbi, functionName: "safe" }),
+        publicClient.readContract({ address: t, abi: treasuryAbi, functionName: "basket" }),
+        publicClient.readContract({ address: t, abi: treasuryAbi, functionName: "position" }),
+        publicClient.readContract({ address: t, abi: treasuryAbi, functionName: "healthFloor" }),
+      ]);
+      const prices = await Promise.all(
+        legs.map((l) => publicClient.readContract({ address: l.feed, abi: feedAbi, functionName: "latestRoundData" }).then((r) => Number(r[1]) / 10 ** l.feedDecimals).catch(() => 0)),
+      );
+      if (!live) return;
+      setState({
+        treasury: t,
+        safe,
+        legs: legs.map((l, i) => {
+          const amount = Number(formatUnits(pos[0][i] ?? 0n, l.decimals));
+          return { symbol: reserveById(BigInt(l.reserveId))?.symbol ?? l.token.slice(0, 8), amount, usd: amount * prices[i] };
+        }),
+        debt: Number(formatUnits(pos[1], 6)),
+        health: pos[2] > 10n ** 30n ? Infinity : Number(formatUnits(pos[2], 18)),
+        floor: Number(formatUnits(floor, 18)),
+        idleUsdc: Number(formatUnits(pos[3], 6)),
+        idleWeth: Number(formatUnits(pos[4], 18)),
+      });
+    })().catch(() => live && setState(undefined));
+    return () => {
+      live = false;
+    };
+  }, [crewId, tick]);
+
+  const send = useCallback(
+    async (to: Address, data: Hex) => {
+      setError(undefined);
+      setHash(undefined);
+      try {
+        if (!walletClient || !address) throw new Error("Connect a wallet first");
+        if ((await walletClient.getChainId()) !== base.id) await walletClient.switchChain({ id: base.id });
+        setStep("Confirm in your wallet");
+        const h = await walletClient.sendTransaction({ account: address, chain: base, to, data: withBuilderCode(data) });
+        setStep("Waiting for Base confirmation");
+        const r = await publicClient.waitForTransactionReceipt({ hash: h });
+        if (r.status !== "success") throw new Error(`The transaction reverted (${h}).`);
+        setHash(h);
+        setTick((x) => x + 1);
+      } catch (e) {
+        if (!isUserRejection(e)) setError(shortError(e));
+      } finally {
+        setStep(undefined);
+      }
+    },
+    [walletClient, address],
+  );
+
+  if (!TREASURY_FACTORY) return <p className="muted" style={{ fontSize: 14 }}>Crew treasuries open as soon as the treasury contract is live.</p>;
+  if (state === undefined) return <p className="muted" style={{ fontSize: 14 }}>Reading the treasury…</p>;
+
+  const status = (
+    <>
+      {step && <p className="muted" style={{ fontSize: 14 }}>{step}…</p>}
+      {error && <p className="err">{error}</p>}
+      {hash && (
+        <p style={{ fontSize: 14 }}>
+          Done.{" "}
+          <a href={`https://basescan.org/tx/${hash}`} target="_blank" rel="noreferrer">
+            See it on Basescan
+          </a>
+        </p>
+      )}
+    </>
+  );
+
+  if (state === null) return <OpenTreasury crewId={crewId} basketId={basketId} creator={creator} address={address} busy={!!step} send={send} status={status} />;
+
+  const value = state.legs.reduce((s, l) => s + l.usd, 0);
+  const canInvest = state.idleUsdc >= 5 || (state.debt > 0 && state.idleUsdc > 0);
+  return (
+    <div style={{ display: "grid", gap: 16, minWidth: 0 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10 }}>
+        {(
+          [
+            ["Basket", usd(value)],
+            ["Loan", usd(state.debt)],
+            ["Health", state.health === Infinity ? "No loan" : state.health.toFixed(2)],
+          ] as const
+        ).map(([k, v]) => (
+          <div key={k} className="soft" style={{ padding: "10px 12px", borderRadius: 14, minWidth: 0 }}>
+            <div className="muted" style={{ fontSize: 12 }}>
+              {k}
+            </div>
+            <div className="num" style={{ fontSize: "clamp(16px, 4.6vw, 22px)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              {v}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="muted" style={{ fontSize: 13 }}>
+        {state.legs.map((l) => `${l.symbol} ${l.amount.toLocaleString("en-US", { maximumFractionDigits: 4 })}`).join(" · ")}
+      </div>
+      <div style={{ fontSize: 14 }}>
+        Fees waiting: <b className="num">{usd(state.idleUsdc)}</b> USDC
+        {state.idleWeth > 0 && (
+          <>
+            {" "}
+            and <b className="num">{state.idleWeth.toFixed(5)}</b> WETH
+          </>
+        )}
+      </div>
+      {!address ? (
+        <ConnectButton full />
+      ) : (
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <button
+            className="btn btn-blue"
+            style={{ flex: "1 1 160px" }}
+            disabled={!!step || !canInvest}
+            onClick={() => send(state.treasury, encodeFunctionData({ abi: treasuryAbi, functionName: "invest" }))}
+          >
+            {state.debt > 0 ? "Repay and invest fees" : "Invest fees"}
+          </button>
+          {state.idleWeth > 0 && (
+            <button
+              className="btn btn-ghost"
+              style={{ flex: "1 1 160px" }}
+              disabled={!!step}
+              onClick={() => send(state.treasury, encodeFunctionData({ abi: treasuryAbi, functionName: "harvestWeth" }))}
+            >
+              Swap WETH fees to USDC
+            </button>
+          )}
+        </div>
+      )}
+      {status}
+      <FeeAddress treasury={state.treasury} />
+      <SafeBorrow treasury={state.treasury} safe={state.safe} floor={state.floor} />
+    </div>
+  );
+}
+
+function FeeAddress({ treasury }: { treasury: Address }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="soft" style={{ padding: 14, borderRadius: 14, minWidth: 0 }}>
+      <div className="muted" style={{ fontSize: 12 }}>Fee address</div>
+      <div className="num" style={{ fontSize: 13, overflowWrap: "anywhere", marginTop: 4 }}>
+        {treasury}
+      </div>
+      <p className="muted" style={{ fontSize: 13, margin: "8px 0 10px" }}>
+        Set this as your coin&apos;s fee or reward recipient on Clanker, Bankr or Zora. USDC and WETH fees land here.
+      </p>
+      <button
+        className="btn btn-ghost"
+        style={{ height: 40 }}
+        onClick={() => {
+          navigator.clipboard?.writeText(treasury).then(() => setCopied(true), () => undefined);
+        }}
+      >
+        {copied ? "Copied" : "Copy address"}
+      </button>
+    </div>
+  );
+}
+
+function SafeBorrow({ treasury, safe, floor }: { treasury: Address; safe: Address; floor: number }) {
+  const [amount, setAmount] = useState("");
+  const [to, setTo] = useState("");
+  const [copied, setCopied] = useState(false);
+  let data: Hex | undefined;
+  try {
+    if (Number(amount) > 0 && isAddress(to)) data = encodeFunctionData({ abi: treasuryAbi, functionName: "borrow", args: [parseUnits(amount, 6), getAddress(to)] });
+  } catch {
+    data = undefined;
+  }
+  return (
+    <details className="soft" style={{ padding: "0 14px", borderRadius: 14 }}>
+      <summary style={{ cursor: "pointer", padding: "12px 0", fontWeight: 600, fontSize: 14 }}>Borrow USDC from the crew Safe</summary>
+      <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
+        Only the crew Safe can borrow. The contract refuses any loan that would push health under {floor.toFixed(2)}. Fill this in, then paste the
+        call into the Safe Transaction Builder and collect the signatures.
+      </p>
+      <div style={{ display: "grid", gap: 8 }}>
+        <input className="input" inputMode="decimal" placeholder="USDC amount" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} />
+        <input className="input" placeholder="Send to (0x…)" value={to} onChange={(e) => setTo(e.target.value.trim())} />
+      </div>
+      {data && (
+        <div style={{ fontSize: 13, margin: "10px 0", display: "grid", gap: 6, minWidth: 0 }}>
+          <div>
+            To: <span className="num" style={{ overflowWrap: "anywhere" }}>{treasury}</span>
+          </div>
+          <div>Value: 0</div>
+          <div className="num" style={{ overflowWrap: "anywhere" }}>Data: {data}</div>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <button className="btn btn-ghost" style={{ height: 40 }} onClick={() => navigator.clipboard?.writeText(data!).then(() => setCopied(true), () => undefined)}>
+              {copied ? "Copied" : "Copy data"}
+            </button>
+            <a className="btn btn-blue" style={{ height: 40 }} href={`https://app.safe.global/apps/open?safe=base:${safe}&appUrl=https%3A%2F%2Fapps-portal.safe.global%2Ftx-builder`} target="_blank" rel="noreferrer">
+              Open the Safe
+            </a>
+          </div>
+        </div>
+      )}
+      <div style={{ height: 12 }} />
+    </details>
+  );
+}
+
+function OpenTreasury({
+  crewId,
+  basketId,
+  creator,
+  address,
+  busy,
+  send,
+  status,
+}: {
+  crewId: Hex;
+  basketId: string;
+  creator: Address;
+  address: Address | undefined;
+  busy: boolean;
+  send: (to: Address, data: Hex) => Promise<void>;
+  status: ReactNode;
+}) {
+  const [safe, setSafe] = useState("");
+  const [check, setCheck] = useState<string>();
+  const { legs, fallback } = treasuryLegs(basketId);
+  const ok = isAddress(safe);
+
+  useEffect(() => {
+    setCheck(undefined);
+    if (!isAddress(safe)) return;
+    let live = true;
+    Promise.all([
+      publicClient.readContract({ address: getAddress(safe), abi: safeAbi, functionName: "getThreshold" }),
+      publicClient.readContract({ address: getAddress(safe), abi: safeAbi, functionName: "getOwners" }),
+    ])
+      .then(([t, o]) => live && setCheck(`${t} of ${o.length} Safe on Base`))
+      .catch(() => live && setCheck("not a Safe on Base"));
+    return () => {
+      live = false;
+    };
+  }, [safe]);
+
+  const plan = (
+    <ul style={{ fontSize: 14, paddingLeft: 18, margin: "0 0 12px", display: "grid", gap: 6 }}>
+      <li>Your coin&apos;s fees flow to one address.</li>
+      <li>Anyone presses Invest: fees pay down the crew loan first, then buy {legs.map((l) => `${l.symbol} ${(l.weightBps / 100).toFixed(0)}%`).join(", ")} on Aave, where it keeps earning.</li>
+      <li>The crew Safe can borrow USDC against it instead of selling, with a health floor the contract enforces.</li>
+    </ul>
+  );
+
+  if (!address) return (
+    <>
+      {plan}
+      <ConnectButton full />
+    </>
+  );
+  if (getAddress(address) !== getAddress(creator))
+    return (
+      <>
+        {plan}
+        <p className="muted" style={{ fontSize: 14 }}>The person who started this crew can open its treasury.</p>
+      </>
+    );
+
+  return (
+    <div style={{ display: "grid", gap: 10, minWidth: 0 }}>
+      {plan}
+      {fallback && <p className="muted" style={{ fontSize: 13 }}>This crew&apos;s basket can&apos;t back an Aave loan yet, so the treasury holds Big 7.</p>}
+      <input className="input" placeholder="Crew Safe address (0x…)" value={safe} onChange={(e) => setSafe(e.target.value.trim())} />
+      {check && <p className={check.startsWith("not") ? "err" : "muted"} style={{ fontSize: 13, margin: 0 }}>{check}</p>}
+      <p className="muted" style={{ fontSize: 13, margin: 0 }}>
+        No Safe yet? Create one at <a href="https://app.safe.global/new-safe/create?chain=base" target="_blank" rel="noreferrer">app.safe.global</a> with a few crew
+        members as signers. The Safe can&apos;t be changed later.
+      </p>
+      <button
+        className="btn btn-blue"
+        disabled={busy || !ok || !check || check.startsWith("not")}
+        onClick={() =>
+          send(
+            TREASURY_FACTORY!,
+            encodeFunctionData({
+              abi: treasuryFactoryAbi,
+              functionName: "create",
+              args: [crewId, getAddress(safe), legs.map((l) => l.token), legs.map((l) => l.weightBps)],
+            }),
+          )
+        }
+      >
+        Open the crew treasury
+      </button>
+      {status}
+    </div>
+  );
+}
