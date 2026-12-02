@@ -1,46 +1,58 @@
 # Stock Port
 
-Borrow USDC against your tokenized stocks on Base, and let agents protect and rotate your bag inside rules you set onchain.
+**Borrow USDC against your tokenized stocks on Base, and a guard repays the loan before a weekend gap can liquidate it.**
 
-Live at **https://www.stockport.pro**
+> **[Open the live app](https://www.stockport.pro)** · **[Onchain stats](https://www.stockport.pro/stats)**: every Stock Port tx, found by its Builder Code, no wallet needed.
+> **[Markets](https://www.stockport.pro/markets)**: every stock you can borrow against, with live rates and limits, no wallet needed.
+<!-- DEMO VIDEO: add the X post link here once the 90-second demo is posted. -->
 
-- **Borrow:** deposit NVDAc, AAPLc, MSFTc, GOOGLc, AMZNc, METAc, TSLAc or SPCXc on Aave V4 and borrow USDC in one tx.
-- **Loan Guard:** you fund a USDC reserve and set your triggers. The Guard Agent watches every Aave V4 stock loan, projects
-  health at the Monday open from live pool prices, and calls `protect()` to repay before liquidation. A higher trigger
-  applies from Friday 20:00 UTC to Monday 01:00 UTC and on NYSE holidays, when NAV is frozen.
-- **AutoPilot:** program your bag (rotate into the 7-day leader, cut losers, at most one move every N days). In Tap mode
-  you approve each move. In Auto mode an agent trades your deposit inside limits the contract enforces.
-- **Baskets:** buy Big 7, AI Bubble, IPO Szn, Port Elon or Crypto Bros from $5, or rotate between them in one tx.
-- **/stats:** every Stock Port tx, found onchain by its ERC-8021 Builder Code. Don't trust, verify.
+Tokenized stocks trade onchain 24/7. The real market does not. From Friday's close to Monday's open the reference
+price is frozen, and when the market opens the price can jump. An Aave loan against a stock that gaps down on Monday
+gets liquidated before its owner wakes up.
+
+Stock Port is built around that gap:
+
+1. **Borrow.** Deposit NVDAc, AAPLc, MSFTc, GOOGLc, AMZNc, METAc, TSLAc or SPCXc on Aave V4 and borrow USDC in one tx.
+2. **Loan Guard.** You fund a small USDC reserve and set a trigger. A keeper projects your health at the Monday open
+   from live pool prices and calls `protect()`, which repays from *your own* reserve before liquidation. A stricter
+   trigger applies from Friday 20:00 UTC to Monday 01:00 UTC and on NYSE holidays.
+3. **Rules in the contract, not in our server.** The guard can only repay your debt from your reserve. It can't
+   withdraw, trade, or touch anyone else. You can withdraw any time.
 
 Not available in the US, UK or other restricted regions. Tokenized stocks track a reference price and grant no
 shareholder rights.
 
-## Why weekends matter
+## Why this needs Base
 
-Tokenized stocks trade onchain 24/7, but the real stock market does not. From December 6, 2026 US stocks trade
-23 hours a day, 5 days a week, so the weekend is the one big gap left.
+| Base piece | How Stock Port uses it |
+|---|---|
+| **Coinbase tokenized stocks** (`TSLAc`, `NVDAc`, ...) | The collateral. Stock list, decimals and NAV feeds come from Coinbase's Tokenized Stocks API |
+| **Aave V4 stock market** (Spoke `0x1790…7B8D`) | Supply stock as collateral, borrow USDC, repay. Loan Guard and Spend Agent act on the same position |
+| **Chainlink stock NAV feeds** | Every buy has a minimum output set from NAV, buys pause when a pool trades over 2% off NAV, and new stock counts at the lower of NAV value and USDC paid |
+| **Aerodrome Slipstream** | Spot swaps straight on the pool, no aggregator, payout always to your wallet |
+| **Builder Codes (ERC-8021)** | Attached to every tx per call. `/stats` finds Stock Port activity onchain by this code, so our numbers can be checked |
+| **Base Account** | Passkey smart wallet, so a first-time user can borrow without installing an extension |
 
-1. **On weekends the app is extra careful.** The market is closed and prices can jump when it opens. So while the market
-   is closed, new loans must keep a bigger safety cushion: health 1.5 instead of 1.3. You can borrow a bit less
-   against the same stock than on a weekday.
-2. **On weekends the app may refuse a buy.** The official reference price (Chainlink NAV) stays at Friday's close. If the
-   onchain price has moved too far from it, the app stops the buy so you don't overpay. New stock bought with
-   Buy and borrow also counts as collateral at the lower of its reference value and the USDC you paid.
-3. **Loan Guard watches over the gap.** It projects your loan's health at the Monday open and repays from your own
-   USDC reserve before liquidation, with a higher trigger while the market is closed.
+Two things we learned building it, which shaped the design:
+
+- **The reference price stops on weekends, but the pool price doesn't.** So a weekend loan can't rely on NAV alone.
+  New loans need health 1.5 instead of 1.3 while the market is closed, the guard projects from pool prices, and
+  buys are refused when the pool drifts too far from Friday's close.
+- **A `dataSuffix` set on the wallet config never reaches connected-wallet txs** (wagmi #5248). Builder Codes are
+  attached to each call instead, or most txs would be invisible to `/stats`.
 
 ## Contracts
 
-Both have no owner, no admin key and no upgrade path. Both are deployed on Base with source verified on Basescan:
-
-- LoanGuard: [0xF04B9E6ec8DF41C9445a658b7b69A08E91F19164](https://basescan.org/address/0xF04B9E6ec8DF41C9445a658b7b69A08E91F19164#code)
-- AutoPilot: [0x08Fe7734de2C6EF29766a281ce2e1BA0106fF299](https://basescan.org/address/0x08Fe7734de2C6EF29766a281ce2e1BA0106fF299#code)
+All deployed on Base. No owner, no admin key, no upgrade path.
 
 | Contract | What it enforces |
-| --- | --- |
-| `contracts/LoanGuard.sol` | Anyone can call `protect(user)`, but it only repays that user's Aave V4 debt from their own reserve, only below their trigger, only up to their target health. Withdraw anytime. |
-| `contracts/AutoPilot.sol` | Only the agent you pick can trade, only USDC to the stocks fixed at deploy and back, one pinned pool per stock, sells then buys with each stock once, at most one rebalance per day (or your interval), never while markets are closed, every swap within your slippage cap (max 3%) of Chainlink NAV. `exit()` returns everything. |
+|---|---|
+| [LoanGuard](https://basescan.org/address/0xF04B9E6ec8DF41C9445a658b7b69A08E91F19164#code) | Anyone may call `protect(user)`, but it only repays that user's Aave V4 debt from their own reserve, only below their trigger, only up to their target health. Withdraw any time |
+| [LoanSafety](https://basescan.org/address/0xfCf83AB5f7B342E819A7a71673eF5Fafd2Ba4254#code) | Read-only. How far a stock can drop before liquidation, with and without the guard, graded Safe / Watch / At risk |
+| [SpendAgent](https://basescan.org/address/0x38ff15D4b61e4CE4B6F4b786e8Df370aa74638C0#code) | An AI agent you pick can pay approved addresses by borrowing exactly that amount against your stocks. Per-payment and daily caps, health floor kept above your guard trigger, no function that sells or moves stock |
+| [AutoPilot](https://basescan.org/address/0x08Fe7734de2C6EF29766a281ce2e1BA0106fF299#code) | Only your chosen agent trades, only between USDC and the stocks fixed at deploy, at most one rebalance per interval, never while the market is closed, each swap within your slippage cap of NAV. `exit()` returns everything |
+| [Crews](https://basescan.org/address/0xD321f682c743dEC488361866273f3e42f37Cd80c#code) | A community starts a crew and picks a basket. Records membership only, never holds tokens |
+| [CrewTreasuryFactory](https://basescan.org/address/0x2f3B0b0153Ce0B0313F20E773E5F923352D3ED0B#code) | One vault per crew, controlled by the crew's Safe. Fees repay the loan first, then buy the basket on Aave. Borrowing needs the Safe and keeps health at 1.6 or more (2.0 while the market is closed) |
 
 Simulations against live Base state (no deploy, no funds):
 
@@ -49,19 +61,31 @@ npm run guard:build && npm run guard:sim
 npm run autopilot:build && npm run autopilot:sim
 ```
 
+<!-- REAL RUNS: after the first real loan, add a table here: Borrow, Loan Guard armed, $1 Spend Agent payment, each with its Basescan tx link. -->
+
+## Also built
+
+- **Baskets:** Big 7, AI Bubble, IPO Szn, Port Elon, Crypto Bros. Buy from $5 or rotate between them in one tx.
+- **Spend Agent** (`/agent`): give an AI agent a USDC budget backed by your stocks, inside onchain limits.
+- **Crews** (`/crews`): memecoin communities pick a basket and rank by members holding it with Loan Guard on.
+- **Bankr:** "borrow against my stocks" and "guard my loan" from Bankr, via `/bankr/skill.md`.
+- **Market insights:** live cards on the baskets, built from onchain and Aave data.
+
 ## Safety in the app
 
-- `lib/txGuard.ts`: every call is checked before the wallet opens. Exact approvals only (never infinite), known contracts
-  only, Aerodrome buys must pay out to your wallet with a Chainlink-based minimum.
-- `lib/peg.ts`, `lib/pegHealth.ts`: buys pause when a pool trades more than 2% off its Chainlink NAV.
-- `lib/aave.ts` `minHealthNow()`: new loans need health 1.3, or 1.5 while the US market is closed (`lib/marketClock.ts`).
-- `hooks/useBorrow.ts`: Buy and borrow checks each buy's guaranteed minimum against the reference price and counts new
-  stock at the lower of NAV value and USDC paid.
-- `next.config.ts`: Content-Security-Policy and other security headers on every response.
-- `lib/sponsorPolicy.ts`: gas sponsorship only for calls into Stock Port's own routes, with gas caps.
-- `middleware.ts`, `lib/geo.ts`, `lib/rateLimit.ts`: country check on every request, per-IP rate limits.
-- `/api/rpc`: read-only RPC proxy, so the RPC key never reaches the browser.
-- Swaps use Aerodrome Slipstream directly. o1 and 0x routes are off unless `NEXT_PUBLIC_ENABLE_AGGREGATOR_ROUTES=1`.
+- `lib/txGuard.ts`: every call is checked before the wallet opens. Exact approvals only (never infinite), known contracts only.
+- `lib/aave.ts` `minHealthNow()`: new loans need health 1.3, or 1.5 while the US market is closed.
+- `middleware.ts`, `lib/geo.ts`, `lib/rateLimit.ts`: country check and per-IP rate limits on every request.
+- `/api/rpc`: read-only RPC proxy, so the RPC key never reaches the browser. The browser falls back to the public Base RPC.
+- `next.config.ts`: Content-Security-Policy and security headers on every response.
+
+## Known limits
+
+- Loan Guard repays only from the reserve you fund. If the gap is bigger than your reserve can cover, the loan can still be liquidated.
+- The keeper runs every 5 minutes from one server. `protect()` is open to anyone, so another keeper can step in, but we run only one.
+- Stock pools on Aerodrome are thin (tens of thousands of USDC). Large buys move the price, so the app caps slippage and sizes small.
+- The NYSE holiday list in the contracts runs to the end of 2027.
+- The contracts have had internal reviews, not a third-party audit.
 
 ## Run
 
@@ -71,4 +95,4 @@ npm install
 npm run dev
 ```
 
-Deploy and rollback steps, env vars and cron jobs: `docs/LAUNCH.md`.
+Deploy, env vars and cron jobs: `docs/LAUNCH.md`.
