@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { IBM_Plex_Mono, Inter, Montserrat } from "next/font/google";
 import "./globals.css";
 import Providers from "./providers";
+import NavProgress from "@/components/NavProgress";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import Analytics from "@/components/Analytics";
@@ -61,6 +62,7 @@ export default async function RootLayout({
         <LangProvider lang={lang}>
           <Providers>
             <Navbar />
+            <NavProgress />
             {children}
             <Footer />
           </Providers>

@@ -1646,3 +1646,176 @@ body {
   height: 100%;
   object-fit: cover;
 }
+
+/* ==== Motion: things answer when you touch them ==== */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+:root {
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Hover: a small spring lift. Press: a quick squash. */
+.btn,
+a.card,
+.readgrid > *,
+.chiprow > button,
+.chiprow > a,
+.board-row,
+.faq details,
+.firstrun-steps li,
+.tag,
+.steps > * {
+  transition: transform 0.35s var(--spring), box-shadow 0.25s ease, background 0.2s ease, color 0.2s ease;
+  will-change: transform;
+}
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    transform: translateY(-3px);
+  }
+  a.card:hover,
+  .readgrid > *:hover,
+  .steps > *:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 18px 40px -18px rgba(10, 11, 13, 0.22);
+  }
+  .chiprow > button:hover,
+  .chiprow > a:hover,
+  .tag:hover,
+  .firstrun-steps li:hover {
+    transform: translateY(-2px);
+  }
+  .board-row:hover {
+    transform: translateX(4px);
+  }
+  .faq details:hover {
+    transform: translateY(-2px);
+  }
+  .topbar .navlinks a {
+    display: inline-block;
+    transition: transform 0.35s var(--spring), color 0.15s;
+  }
+  .topbar .navlinks a:hover {
+    transform: translateY(-2px);
+  }
+}
+.btn:active:not(:disabled),
+a.card:active,
+.readgrid > *:active,
+.chiprow > button:active,
+.chiprow > a:active,
+.tag:active,
+.board-row:active,
+.mnav a:active,
+.term-i:active,
+.firstrun-x:active,
+.topbar .navlinks a:active,
+.faq summary:active {
+  transform: scale(0.95);
+  transition-duration: 0.08s;
+}
+.mnav a {
+  transition: transform 0.3s var(--spring), color 0.15s;
+}
+.mnav a.on svg {
+  animation: tabpop 0.45s var(--spring);
+}
+@keyframes tabpop {
+  0% {
+    transform: scale(0.7);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Busy buttons show a spinner, so a tap never looks ignored */
+.btn:disabled[aria-busy="true"]::before,
+.btn.is-busy::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Page change: a bar runs across the top at once, then the fin pulses if the page takes a moment */
+.navbar-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  height: 3px;
+  width: 100%;
+  background: linear-gradient(90deg, #3c8aff, #fff, #3c8aff);
+  transform-origin: left;
+  animation: navbar 2.4s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+  box-shadow: 0 0 10px rgba(60, 138, 255, 0.8);
+}
+@keyframes navbar {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.9);
+  }
+}
+.page-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.72);
+  animation: fadein 0.2s ease;
+}
+.page-loader-inline {
+  position: static;
+  min-height: 60vh;
+  background: none;
+}
+.page-loader-mark {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 28px;
+  background: #fff;
+  box-shadow: 0 20px 50px -20px rgba(0, 0, 255, 0.45);
+  animation: finpulse 1s ease-in-out infinite;
+}
+@keyframes finpulse {
+  0%,
+  100% {
+    transform: scale(0.86);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+}
+@keyframes fadein {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* People who ask their device for less motion get none of this */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

@@ -109,7 +109,7 @@ export default function CrewActions({ mode }: { mode: Mode }) {
             ))}
           </select>
         </label>
-        <button className="btn btn-blue" style={{ height: 50 }} disabled={!ok || busy} onClick={go}>
+        <button aria-busy={Boolean(busy) || undefined} className="btn btn-blue" style={{ height: 50 }} disabled={!ok || busy} onClick={go}>
           {tx.step ?? "Start the crew"}
         </button>
         <p className="muted" style={{ fontSize: 12 }}>
@@ -144,7 +144,7 @@ export default function CrewActions({ mode }: { mode: Mode }) {
         </>
       ) : (
         <>
-          <button
+          <button aria-busy={Boolean(busy) || undefined}
             className="btn btn-blue"
             style={{ height: 50 }}
             disabled={busy}

@@ -218,7 +218,7 @@ export default function GuardCard() {
           {rulesOk && !reserveOk && <p className="err" role="alert">Add at least 1 USDC to the reserve so the Guard Agent can repay for you.</p>}
 
           <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
-            <button
+            <button aria-busy={Boolean(busy) || undefined}
               className="btn btn-blue"
               style={{ width: "100%", height: 54, fontSize: 16 }}
               disabled={!valid || busy || !g.builderCodeConfigured}
@@ -227,7 +227,7 @@ export default function GuardCard() {
               {busy ? g.step ?? "Working…" : armed ? "Update guard" : "Turn on Loan Guard"}
             </button>
             {g.state && g.state.reserve > 0n && (
-              <button className="btn btn-ghost" disabled={busy} onClick={() => g.withdrawReserve(g.state!.reserve)}>
+              <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={busy} onClick={() => g.withdrawReserve(g.state!.reserve)}>
                 Withdraw {usd(g.state.reserve)} reserve
               </button>
             )}

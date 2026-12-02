@@ -243,7 +243,7 @@ export default function SpendAgentCard() {
             </label>
             {!formOk && <p className="err" role="alert">Lowest health 1.30 to 10, daily and total limits at least the max per payment, and valid 0x addresses.</p>}
             <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
-              <button
+              <button aria-busy={Boolean(busy) || undefined}
                 className="btn btn-blue"
                 style={{ width: "100%", height: 54, fontSize: 16 }}
                 disabled={!formOk || busy || noCollateral}
@@ -252,12 +252,12 @@ export default function SpendAgentCard() {
                 {busy ? s.step ?? "Working…" : !st.rules ? "Switch on Spend Agent" : st.rules.on ? "Save rules" : "Save rules (stays paused)"}
               </button>
               {st.rules && !st.rules.on && (
-                <button className="btn btn-ghost" disabled={!formOk || busy || noCollateral} onClick={() => setup(true)}>
+                <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={!formOk || busy || noCollateral} onClick={() => setup(true)}>
                   Switch the agent back on
                 </button>
               )}
               {st.rules && (st.rules.on || st.allowanceUsd > 0) && (
-                <button className="btn btn-ghost" disabled={busy} onClick={() => stopAll(false)}>
+                <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={busy} onClick={() => stopAll(false)}>
                   Stop the agent and set its Aave limit to $0
                 </button>
               )}
@@ -292,7 +292,7 @@ export default function SpendAgentCard() {
               <input className="input" maxLength={31} value={memo} onChange={(e) => setMemo(e.target.value)} disabled={busy} />
             </label>
           </div>
-          <button
+          <button aria-busy={Boolean(busy) || undefined}
             className="btn btn-blue"
             style={{ width: "100%", height: 50, marginTop: 12 }}
             disabled={busy || !(payTo.trim() === "" || isAddress(payTo.trim())) || !money(payAmt)}

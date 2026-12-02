@@ -96,7 +96,7 @@ export default function ConnectButton({ className = "", full = false }: { classN
 
   return (
     <div className={className} style={{ position: "relative", width: full ? "100%" : undefined }}>
-      <button
+      <button aria-busy={Boolean(isPending) || undefined}
         onClick={() => setOpen((o) => !o)}
         disabled={isPending}
         className={`btn btn-blue ${full ? "" : "btn-sm"}`}

@@ -306,7 +306,7 @@ export default function AutoPilotCard({
                   </button>
                   {isOn && (
                     <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-                      <button
+                      <button aria-busy={Boolean(busy) || undefined}
                         className="btn"
                         style={{ flex: 1 }}
                         disabled={busy || !slipOk}
@@ -314,13 +314,13 @@ export default function AutoPilotCard({
                       >
                         Pause agent
                       </button>
-                      <button className="btn" style={{ flex: 1 }} disabled={busy || insideUsd <= 0} onClick={() => ap.exit()}>
+                      <button aria-busy={Boolean(busy) || undefined} className="btn" style={{ flex: 1 }} disabled={busy || insideUsd <= 0} onClick={() => ap.exit()}>
                         Withdraw everything
                       </button>
                     </div>
                   )}
                   {!isOn && insideUsd > 0 && (
-                    <button className="btn" style={{ width: "100%", marginTop: 8 }} disabled={busy} onClick={() => ap.exit()}>
+                    <button aria-busy={Boolean(busy) || undefined} className="btn" style={{ width: "100%", marginTop: 8 }} disabled={busy} onClick={() => ap.exit()}>
                       Withdraw everything
                     </button>
                   )}

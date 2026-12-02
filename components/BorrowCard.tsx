@@ -190,7 +190,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
             ["buy", t("borrow.buy")],
           ] as const
         ).map(([k, label]) => (
-          <button
+          <button aria-busy={Boolean(busy) || undefined}
             key={k}
             role="tab"
             aria-selected={src === k}
@@ -210,7 +210,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
         {src === "buy" && (
-          <button
+          <button aria-busy={Boolean(busy) || undefined}
             onClick={() => setBasket(true)}
             disabled={busy}
             className="btn btn-sm"
@@ -223,7 +223,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
           const on = !basket && r.reserve.symbol === sym;
           const f = b.market?.factors[r.reserve.symbol] ?? r.reserve.collateralFactor;
           return (
-            <button
+            <button aria-busy={Boolean(busy) || undefined}
               key={r.reserve.symbol}
               onClick={() => {
                 setSym(r.reserve.symbol);
@@ -277,7 +277,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
             {!address ? (
               <ConnectButton full />
             ) : (
-              <button
+              <button aria-busy={Boolean(busy) || undefined}
                 className="btn btn-blue"
                 style={{ width: "100%", height: 54, fontSize: 16 }}
                 disabled={
@@ -371,7 +371,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
               <ConnectButton full />
             ) : (
               <>
-                <button
+                <button aria-busy={Boolean(busy) || undefined}
                   className="btn btn-blue"
                   style={{ width: "100%", height: 54, fontSize: 16 }}
                   disabled={!attest || busy || depRaw < 0n || amtRaw < 0n || (depRaw === 0n && amtRaw === 0n) || (cf <= 0 && depRaw > 0n) || !b.builderCodeConfigured}
@@ -380,7 +380,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
                   {busy ? b.step ?? "Working…" : amtRaw > 0n ? `${depRaw > 0n ? "Deposit and borrow" : "Borrow"} ${usdN(Number(amtRaw) / 1e6)}` : "Deposit"}
                 </button>
                 {(b.acct.debtRaw > 0n || row.supplied > 0n) && (
-                  <button className="btn btn-ghost" disabled={!attest || busy} onClick={() => b.repayAndWithdraw(row, attest)}>
+                  <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={!attest || busy} onClick={() => b.repayAndWithdraw(row, attest)}>
                     {b.acct.debtRaw > 0n ? `Repay ${usdN(b.acct.debtUsd)} and withdraw ${row.reserve.symbol}` : `Withdraw ${row.reserve.symbol}`}
                   </button>
                 )}

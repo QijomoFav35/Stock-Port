@@ -113,7 +113,7 @@ export default function RotateCard({
             const on = b.id === from?.id;
             const v = value[b.id] ?? 0;
             return (
-              <button
+              <button aria-busy={Boolean(busy) || undefined}
                 key={b.id}
                 onClick={() => setFromId(b.id)}
                 disabled={busy || r.status === "review"}
@@ -206,7 +206,7 @@ export default function RotateCard({
             {!address ? (
               <ConnectButton full />
             ) : (
-              <button
+              <button aria-busy={Boolean(busy) || undefined}
                 onClick={() => from && r.rotate(from.id, to.id, attest)}
                 disabled={!attest || busy || !from || !r.builderCodeConfigured || (value[from.id] ?? 0) <= 0}
                 className="btn btn-blue"

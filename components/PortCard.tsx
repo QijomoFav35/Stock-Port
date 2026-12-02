@@ -166,7 +166,7 @@ export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; 
           <ReviewPanel plan={plan} onConfirm={confirm} onCancel={cancel} />
         ) : (
           <>
-            <button
+            <button aria-busy={Boolean(busy) || undefined}
               onClick={() => port(amount, { attestNonUS: attest, review: true, basketId: basket.id }).catch(() => {})}
               disabled={!attest || !validAmount || busy || !builderCodeConfigured}
               className="btn btn-blue"

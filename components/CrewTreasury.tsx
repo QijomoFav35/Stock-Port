@@ -153,7 +153,7 @@ export default function CrewTreasury({ crewId, basketId, creator }: { crewId: He
         <ConnectButton full />
       ) : (
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <button
+          <button aria-busy={Boolean(!!step) || undefined}
             className="btn btn-blue"
             style={{ flex: "1 1 160px" }}
             disabled={!!step || !canInvest}
@@ -162,7 +162,7 @@ export default function CrewTreasury({ crewId, basketId, creator }: { crewId: He
             {state.debt > 0 ? "Repay and invest fees" : "Invest fees"}
           </button>
           {state.idleWeth > 0 && (
-            <button
+            <button aria-busy={Boolean(!!step) || undefined}
               className="btn btn-ghost"
               style={{ flex: "1 1 160px" }}
               disabled={!!step}
@@ -316,7 +316,7 @@ function OpenTreasury({
         No Safe yet? Create one at <a href="https://app.safe.global/new-safe/create?chain=base" target="_blank" rel="noreferrer">app.safe.global</a> with a few crew
         members as signers. The Safe can&apos;t be changed later.
       </p>
-      <button
+      <button aria-busy={Boolean(busy) || undefined}
         className="btn btn-blue"
         disabled={busy || !ok || !check || check.startsWith("not")}
         onClick={() =>
