@@ -70,7 +70,7 @@ export default function CrewActions({ mode }: { mode: Mode }) {
       </a>
     </p>
   );
-  const err = tx.error && <p className="err">{tx.error}</p>;
+  const err = tx.error && <p className="err" role="alert">{tx.error}</p>;
 
   if (mode.kind === "create") {
     const slug = toSlug(name);

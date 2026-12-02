@@ -200,7 +200,7 @@ export default function ConnectButton({ className = "", full = false }: { classN
         </div>
       )}
       {error && (
-        <p className="err" style={{ marginTop: 6, fontSize: 12 }}>
+        <p className="err" role="alert" style={{ marginTop: 6, fontSize: 12 }}>
           {/already connected/i.test(error.message) ? "Your wallet is already connected. Refresh the page." : error.message.split("\n")[0]}
         </p>
       )}

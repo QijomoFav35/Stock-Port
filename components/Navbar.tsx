@@ -42,24 +42,16 @@ export default function Navbar() {
   return (
     <>
     <nav
-      style={{
-        position: "sticky",
-        top: 0,
-        zIndex: 20,
-        background: "rgba(255,255,255,.82)",
-        backdropFilter: "saturate(180%) blur(20px)",
-        WebkitBackdropFilter: "saturate(180%) blur(20px)",
-        borderBottom: "1px solid var(--line)",
-      }}
+      className="topbar"
     >
       <div className="wrap" style={{ height: 68, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
-        <Link href="/" style={{ display: "flex", alignItems: "center", gap: 12, color: "var(--ink)" }}>
-          <LogoMark />
+        <Link href="/" style={{ display: "flex", alignItems: "center", gap: 12, color: "#fff" }}>
+          <LogoMark inverted />
           <span className="wordmark nowrap">Stock Port</span>
         </Link>
         <div className="navlinks" style={{ display: "flex", alignItems: "center", gap: 30, fontSize: 15, fontWeight: 600 }}>
           {LINKS.map((l) => (
-            <Link key={l.href} href={l.href} style={{ color: isOn(path, l.href) ? "var(--ink)" : "var(--g60)" }}>
+            <Link key={l.href} href={l.href} className={isOn(path, l.href) ? "on" : undefined} aria-current={isOn(path, l.href) ? "page" : undefined}>
               {t(l.label)}
             </Link>
           ))}
@@ -72,7 +64,7 @@ export default function Navbar() {
         {LINKS.map((l) => (
           <Link key={l.href} href={l.href} className={isOn(path, l.href) ? "on" : undefined} aria-current={isOn(path, l.href) ? "page" : undefined}>
             <Icon name={l.icon} size={22} />
-            <span>{l.label === "nav.agent" ? "Agent" : t(l.label)}</span>
+            <span>{t(l.label)}</span>
           </Link>
         ))}
       </nav>

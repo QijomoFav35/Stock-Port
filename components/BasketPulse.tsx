@@ -2,6 +2,7 @@
 /** Three live numbers for the picked basket, shown inside the basket box: past 7 days, earn on Aave now, borrow USDC. */
 import { useEffect, useState } from "react";
 import type { BasketPulse as Pulse } from "@/lib/basketPulse";
+import Term from "@/components/Term";
 
 const pct = (x: number, d = 1) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(d)}%`;
 const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "");
@@ -23,7 +24,7 @@ function Tile({ label, value, note, tone }: { label: string; value: string; note
   return (
     <div style={{ minWidth: 0 }}>
       <div className="muted" style={{ fontSize: 13 }}>
-        {label}
+        <Term label={label} />
       </div>
       <div className="num" style={{ fontSize: "clamp(18px, 5vw, 24px)", lineHeight: 1.2, marginTop: 2, color: tone === "up" ? "#66C800" : tone === "down" ? "#FC401F" : undefined }}>
         {value}

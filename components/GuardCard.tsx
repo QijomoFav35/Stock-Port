@@ -214,8 +214,8 @@ export default function GuardCard() {
             Add USDC to the reserve
             <input className="input num" inputMode="decimal" placeholder="0" value={fund} onChange={(e) => setFund(e.target.value)} disabled={busy} />
           </label>
-          {!rulesOk && <p className="err">Trigger must be at least 1.02, target above trigger (max 3), weekend between them.</p>}
-          {rulesOk && !reserveOk && <p className="err">Add at least 1 USDC to the reserve so the Guard Agent can repay for you.</p>}
+          {!rulesOk && <p className="err" role="alert">Trigger must be at least 1.02, target above trigger (max 3), weekend between them.</p>}
+          {rulesOk && !reserveOk && <p className="err" role="alert">Add at least 1 USDC to the reserve so the Guard Agent can repay for you.</p>}
 
           <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
             <button
@@ -247,7 +247,7 @@ export default function GuardCard() {
               ))}
             </div>
           )}
-          {g.error && <p className="err">{g.error}</p>}
+          {g.error && <p className="err" role="alert">{g.error}</p>}
         </>
       )}
       <p style={{ fontSize: 12, color: "var(--g60)", marginTop: 16 }}>

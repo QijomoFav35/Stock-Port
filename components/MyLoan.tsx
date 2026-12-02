@@ -12,6 +12,7 @@ import { useLoanGuard, guardStatus, GUARD_STATUS_LABEL } from "@/hooks/useLoanGu
 import { AAVE_SPOKE, MIN_HEALTH } from "@/lib/aave";
 import { marketClosed } from "@/lib/marketClock";
 import { basescanAddress } from "@/lib/txGuard";
+import Term from "@/components/Term";
 
 const usd = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const qty = (raw: bigint) => (Number(raw) / 1e8).toLocaleString("en-US", { maximumSignificantDigits: 6 });
@@ -19,7 +20,9 @@ const qty = (raw: bigint) => (Number(raw) / 1e8).toLocaleString("en-US", { maxim
 function Box({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="card pad" style={{ flex: "1 1 180px" }}>
-      <div style={{ fontSize: 11, letterSpacing: ".06em", textTransform: "uppercase", color: "var(--g60)" }}>{label}</div>
+      <div style={{ fontSize: 11, letterSpacing: ".06em", textTransform: "uppercase", color: "var(--g60)" }}>
+        <Term label={label} />
+      </div>
       <div className="num" style={{ fontSize: 22, fontWeight: 600, marginTop: 6 }}>
         {value}
       </div>
@@ -44,7 +47,7 @@ export default function MyLoan() {
       </div>
     );
   }
-  if (b.loadError) return <p className="err">Couldn&apos;t read Aave: {b.loadError}</p>;
+  if (b.loadError) return <p className="err" role="alert">Couldn&apos;t read Aave: {b.loadError}</p>;
   if (!b.acct || !b.rows) return <div className="card pad muted">Reading your loan on Aave…</div>;
 
   const a = b.acct;

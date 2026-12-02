@@ -1375,3 +1375,247 @@ body {
     display: none !important;
   }
 }
+
+/* ---- Top bar: its own solid Base Blue, nothing shows through while scrolling ---- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--blue);
+  color: #fff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+.topbar .wordmark {
+  color: #fff;
+}
+.topbar .navlinks a {
+  color: rgba(255, 255, 255, 0.72);
+  transition: color 0.15s;
+}
+.topbar .navlinks a:hover,
+.topbar .navlinks a.on {
+  color: #fff;
+}
+.topbar .navlinks a.on {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 8px;
+}
+.topbar .btn-blue,
+.topbar .btn-ghost {
+  background: #fff;
+  color: var(--blue);
+  box-shadow: none;
+}
+.topbar .btn-ghost {
+  color: var(--ink);
+}
+.topbar a:focus-visible,
+.topbar button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+/* Phone tab bar: solid too */
+@media (max-width: 720px) {
+  .mnav {
+    background: #fff;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: 0 -4px 16px rgba(10, 11, 13, 0.06);
+  }
+}
+
+/* ---- Page headers: centered, the label pill hugs its word ---- */
+.gate-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.gate-tag {
+  justify-content: center;
+  gap: 0;
+  padding: 7px 16px;
+  font-family: var(--font-plex-mono), ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  line-height: 1;
+  width: auto;
+  max-width: 100%;
+}
+.gate-title,
+.gate-sub {
+  width: 100%;
+}
+
+/* ---- Term: a label with a tap-to-explain "i" ---- */
+.term {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.term-i {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--g60);
+  font: 600 10px var(--font-plex-mono), ui-monospace, monospace;
+  text-transform: none;
+  letter-spacing: 0;
+  cursor: pointer;
+  flex: none;
+}
+.term-i::before {
+  content: "";
+  position: absolute;
+  inset: -12px;
+}
+.term-i {
+  position: relative;
+}
+.term-i:hover,
+.term-i[aria-expanded="true"] {
+  background: var(--blue);
+  color: #fff;
+}
+.term-i:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.term-pop {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 8px);
+  left: 0;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 32px));
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: #fff;
+  font: 400 13px/1.45 var(--font-inter), system-ui, sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 8px 24px rgba(10, 11, 13, 0.18);
+}
+
+@media (max-width: 720px) {
+  .term-pop {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    top: auto;
+    bottom: calc(84px + env(safe-area-inset-bottom));
+    width: auto;
+    max-width: none;
+    font-size: 14px;
+    padding: 14px 16px;
+    z-index: 60;
+  }
+}
+
+/* ---- "How it works" under page headers ---- */
+.gate-help {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--blue);
+}
+.gate-help::after {
+  content: "\2192";
+}
+
+/* ---- First-visit guide ---- */
+.firstrun {
+  max-width: 980px;
+  margin: 0 auto 28px;
+  padding: clamp(16px, 4vw, 22px);
+}
+.firstrun-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 16px;
+}
+.firstrun-x {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--g80);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  flex: none;
+}
+.firstrun-steps {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+.firstrun-steps li {
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+}
+.firstrun-n {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--blue);
+  color: #fff;
+  font-size: 13px;
+  flex: none;
+}
+.firstrun-t {
+  font-weight: 600;
+  font-size: 15px;
+}
+.firstrun-steps p {
+  margin: 4px 0 6px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.firstrun-steps a {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* ---- Phone tab labels: full words, wrap to two lines when narrow ---- */
+@media (max-width: 720px) {
+  .mnav a {
+    white-space: normal;
+  }
+  .mnav a span {
+    display: block;
+    text-align: center;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* ---- One rhythm for spacing: cards share padding and radius ---- */
+.card.pad,
+.soft.pad {
+  padding: clamp(16px, 4vw, 24px);
+}

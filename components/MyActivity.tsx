@@ -56,7 +56,7 @@ export default function MyActivity() {
       </div>
     );
   }
-  if (err && !data) return <p className="err">Couldn&apos;t read your activity right now. Try again in a minute.</p>;
+  if (err && !data) return <p className="err" role="alert">Couldn&apos;t read your activity right now. Try again in a minute.</p>;
   if (!data) return <div className="card pad muted">Reading your txs on Base…</div>;
   if (!data.configured) return <div className="card pad muted">Activity isn&apos;t available on this server yet.</div>;
 

@@ -59,14 +59,25 @@ export default function BasketDesk({
     const f = new URLSearchParams(window.location.search).get("from");
     if (m === "rotate" && f) setRotateFrom(f);
     if (m === "autopilot") setMode("auto");
+    // No basket in the link: open the one you looked at last time.
+    if (!new URLSearchParams(window.location.search).get("basket")) {
+      try {
+        const last = localStorage.getItem("sp-last-basket");
+        if (last && baskets.some((b) => b.id === last)) setId(last);
+      } catch {}
+    }
     // Links from the Market read cards end in #desk: bring the basket into view instead of the page top.
     if (window.location.hash === "#desk") {
       requestAnimationFrame(() => document.getElementById("desk")?.scrollIntoView({ behavior: "smooth", block: "start" }));
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const basket = baskets.find((b) => b.id === id) ?? baskets[0];
   const pick = (next: string) => {
     setId(next);
+    try {
+      localStorage.setItem("sp-last-basket", next);
+    } catch {}
     // On phones the basket box sits below the picker: keep it in view.
     if (window.matchMedia("(max-width: 720px)").matches) {
       requestAnimationFrame(() => document.getElementById("desk")?.scrollIntoView({ behavior: "smooth", block: "start" }));

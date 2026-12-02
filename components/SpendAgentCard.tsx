@@ -13,6 +13,7 @@ import { useSpendAgent, type SpendExpect } from "@/hooks/useSpendAgent";
 import { hf } from "@/lib/loanGuard";
 import { SPEND_AGENT, SPEND_PRESETS, TAKER, type SpendPreset } from "@/lib/spendAgent";
 import { basescanAddress, basescanTx } from "@/lib/txGuard";
+import Term from "@/components/Term";
 
 const usd = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
@@ -20,7 +21,9 @@ const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 function Row({ k, v }: { k: string; v: ReactNode }) {
   return (
     <div className="rule">
-      <span>{k}</span>
+      <span>
+        <Term label={k} />
+      </span>
       <span className="num" style={{ textAlign: "right" }}>
         {v}
       </span>
@@ -87,7 +90,7 @@ export default function SpendAgentCard() {
       </div>
     );
   }
-  if (s.loadError) return <p className="err">Couldn&apos;t read the Spend Agent: {s.loadError}</p>;
+  if (s.loadError) return <p className="err" role="alert">Couldn&apos;t read the Spend Agent: {s.loadError}</p>;
   if (!st) return <div className="card pad muted">Reading your loan and rules…</div>;
 
   const agentOk = agent.trim() === "" || isAddress(agent.trim());
@@ -184,7 +187,7 @@ export default function SpendAgentCard() {
       <div className="card pad">
         <div className="eyebrow">Your rules</div>
         {!takerOn ? (
-          <p className="err" style={{ marginTop: 12 }}>
+          <p className="err" role="alert" style={{ marginTop: 12 }}>
             Aave hasn&apos;t switched on its Taker for this market yet, so nothing can be borrowed through it. Your stocks are untouched.
           </p>
         ) : (
@@ -238,7 +241,7 @@ export default function SpendAgentCard() {
               Approved payees, separated by commas. Your own wallet is always allowed.
               <input className="input num" placeholder="0x…, 0x…" value={payees} onChange={(e) => setPayees(e.target.value)} disabled={busy} />
             </label>
-            {!formOk && <p className="err">Lowest health 1.30 to 10, daily and total limits at least the max per payment, and valid 0x addresses.</p>}
+            {!formOk && <p className="err" role="alert">Lowest health 1.30 to 10, daily and total limits at least the max per payment, and valid 0x addresses.</p>}
             <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
               <button
                 className="btn btn-blue"
@@ -318,7 +321,7 @@ export default function SpendAgentCard() {
           ))}
         </div>
       )}
-      {s.error && <p className="err">{s.error}</p>}
+      {s.error && <p className="err" role="alert">{s.error}</p>}
 
       {/* 5. Payments */}
       <div className="card pad">

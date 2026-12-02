@@ -8,6 +8,7 @@ import { AAVE_SPOKE, MIN_HEALTH, WEEKEND_MIN_HEALTH } from "@/lib/aave";
 import { basescanAddress } from "@/lib/txGuard";
 import { MAX_PORT_USDC, MIN_PORT_USDC } from "@/lib/constants";
 import { useT } from "@/components/LangProvider";
+import Term from "@/components/Term";
 
 const ATTEST_KEY = "sp_attest_non_us";
 const usdN = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -58,7 +59,7 @@ function Result({ b }: { b: { status: string; hashes: string[]; error?: string }
           ))}
         </div>
       )}
-      {b.error && <p className="err">{b.error}</p>}
+      {b.error && <p className="err" role="alert">{b.error}</p>}
     </>
   );
 }
@@ -238,7 +239,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
           );
         })}
       </div>
-      {b.loadError && <p className="err" style={{ marginTop: 16 }}>Couldn&apos;t read Aave: {b.loadError}</p>}
+      {b.loadError && <p className="err" role="alert" style={{ marginTop: 16 }}>Couldn&apos;t read Aave: {b.loadError}</p>}
 
       {src === "buy" && b.acct && buyPreview && (
         <>
@@ -304,7 +305,9 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
         <>
           <div className="soft" style={{ padding: 18, borderRadius: 18, marginTop: 16, display: "grid", gap: 8, fontSize: 14 }}>
             <div className="rule">
-              <span>{row.reserve.symbol} NAV (Chainlink)</span>
+              <span>
+                <Term label="NAV">{row.reserve.symbol} NAV (Chainlink)</Term>
+              </span>
               <span className="num">{usdN(row.price)}</span>
             </div>
             <div className="rule">
@@ -348,7 +351,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
             </label>
             <HealthBar h={preview.h} />
             {cf <= 0 ? (
-              <p className="err">{row.reserve.symbol} isn&apos;t accepted as collateral on Aave right now. You can still repay and withdraw.</p>
+              <p className="err" role="alert">{row.reserve.symbol} isn&apos;t accepted as collateral on Aave right now. You can still repay and withdraw.</p>
             ) : preview.debtAfter > 0 && preview.liq > 0 ? (
               <WorstCase
                 dropPct={Math.max(0, (1 - preview.liq / row.price) * 100)}

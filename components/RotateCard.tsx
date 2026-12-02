@@ -223,7 +223,7 @@ export default function RotateCard({
           </div>
         </>
       )}
-      {r.error && <p className="err">{r.error}</p>}
+      {r.error && <p className="err" role="alert">{r.error}</p>}
     </section>
   );
 }

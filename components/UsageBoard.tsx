@@ -37,7 +37,7 @@ export default function UsageBoard() {
     };
   }, []);
 
-  if (err && !u) return <p className="err">Couldn&apos;t read the chain right now. Try again in a minute.</p>;
+  if (err && !u) return <p className="err" role="alert">Couldn&apos;t read the chain right now. Try again in a minute.</p>;
   if (!u) return <p className="muted">Reading Base…</p>;
   if (!u.configured) return <p className="muted">Usage tracking starts at launch.</p>;
 

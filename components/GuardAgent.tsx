@@ -72,7 +72,7 @@ export default function GuardAgent({ compact = false }: { compact?: boolean }) {
       </div>
 
       {!r && !failed && <p className="muted" style={{ marginTop: 14 }}>The agent is reading Base…</p>}
-      {!r && failed && <p className="err">Couldn&apos;t reach the agent right now.</p>}
+      {!r && failed && <p className="err" role="alert">Couldn&apos;t reach the agent right now.</p>}
 
       {r && (
         <>

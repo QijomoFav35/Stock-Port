@@ -13,6 +13,7 @@ import { USDC_BASE } from "@/lib/constants";
 import type { Basket } from "@/lib/baskets";
 import type { BasketRow, Leaderboard } from "@/lib/leaderboard";
 import type { StockInfo } from "@/components/BasketDesk";
+import Term from "@/components/Term";
 
 const RULES_KEY = (a: string) => `sp_autopilot_rules_${a.toLowerCase()}`;
 const LAST_KEY = (a: string) => `sp_autopilot_last_${a.toLowerCase()}`;
@@ -248,7 +249,7 @@ export default function AutoPilotCard({
         {mode === "auto" && (
           <label className="ap-rule">
             <span style={{ marginLeft: 26 }}>
-              Max slippage vs NAV
+              <Term label="Max slippage">Max slippage vs NAV</Term>
               <input className="input num ap-num" inputMode="decimal" value={slippage} onChange={(e) => setSlippage(e.target.value)} />% per swap (up to {AP_MAX_SLIPPAGE_PCT}%). A rotation is a sell then a buy, so the worst case is about twice this.
             </span>
           </label>
@@ -290,11 +291,11 @@ export default function AutoPilotCard({
                       USDC {insideUsd < AP_MIN_DEPOSIT_USDC ? `(at least ${AP_MIN_DEPOSIT_USDC} to start)` : "(optional)"}
                     </span>
                   </label>
-                  {geoBlocked && <p className="err">Trading isn&apos;t available in your region.</p>}
-                  {!agentAddr && <p className="err">The agent isn&apos;t running yet. Try again soon.</p>}
-                  {depositRaw < 0n && <p className="err">Enter a valid USDC amount.</p>}
-                  {depositRaw > (ap.state?.walletUsdc ?? 0n) && <p className="err">That&apos;s more USDC than your wallet holds.</p>}
-                  {!slipOk && <p className="err">Slippage must be between 0.1% and {AP_MAX_SLIPPAGE_PCT}%.</p>}
+                  {geoBlocked && <p className="err" role="alert">Trading isn&apos;t available in your region.</p>}
+                  {!agentAddr && <p className="err" role="alert">The agent isn&apos;t running yet. Try again soon.</p>}
+                  {depositRaw < 0n && <p className="err" role="alert">Enter a valid USDC amount.</p>}
+                  {depositRaw > (ap.state?.walletUsdc ?? 0n) && <p className="err" role="alert">That&apos;s more USDC than your wallet holds.</p>}
+                  {!slipOk && <p className="err" role="alert">Slippage must be between 0.1% and {AP_MAX_SLIPPAGE_PCT}%.</p>}
                   <button
                     className="btn btn-blue"
                     style={{ width: "100%", marginTop: 12 }}
@@ -323,7 +324,7 @@ export default function AutoPilotCard({
                       Withdraw everything
                     </button>
                   )}
-                  {ap.error && <p className="err">{ap.error}</p>}
+                  {ap.error && <p className="err" role="alert">{ap.error}</p>}
                   {ap.status === "success" && ap.hashes[0] && (
                     <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>
                       Done.{" "}

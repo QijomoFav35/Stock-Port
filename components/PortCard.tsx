@@ -156,7 +156,7 @@ export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; 
       </label>
 
       {!builderCodeConfigured && (
-        <p className="err">Builder Code missing (NEXT_PUBLIC_BASE_BUILDER_CODE). Sending disabled.</p>
+        <p className="err" role="alert">Builder Code missing (NEXT_PUBLIC_BASE_BUILDER_CODE). Sending disabled.</p>
       )}
 
       <div style={{ marginTop: 12 }}>
@@ -181,7 +181,7 @@ export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; 
         )}
       </div>
 
-      {error && <p className="err">{error}</p>}
+      {error && <p className="err" role="alert">{error}</p>}
       <SafetyNote />
     </section>
   );

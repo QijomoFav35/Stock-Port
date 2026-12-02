@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Crews · Stock Port",
   description:
-    "Start a crew for your memecoin community on Base, pick the stock basket you all hold, and climb the leaderboard with diamond hands. Volume doesn't count.",
+    "Start a crew for your memecoin community on Base, pick the stock basket you all hold, and turn your coin's fees into a stock treasury that earns on Aave. Volume doesn't count.",
 };
 
 export default async function CrewsPage() {
@@ -32,13 +32,13 @@ export default async function CrewsPage() {
               Your meme crew, <em>backed by stocks.</em>
             </>
           }
-          sub="Launchpads already pay memecoin holders in stocks. Crews is what your community does next: pick one stock basket, hold it together, and borrow USDC against it instead of selling. The leaderboard ranks crews by diamond hands, never by volume."
+          sub="Your coin's fees buy a stock basket that keeps earning on Aave. When the crew needs cash, its Safe borrows USDC against the basket instead of selling. The leaderboard ranks crews by members with Loan Guard on, never by volume."
         />
 
         <div style={{ display: "grid", gap: 20, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", alignItems: "start" }}>
           <div className="card" style={{ padding: 22 }}>
             <h2 className="card-title" style={{ marginTop: 0 }}>Crew leaderboard</h2>
-            {error && <p className="err">{error}</p>}
+            {error && <p className="err" role="alert">{error}</p>}
             {!error && board.crews.length === 0 && (
               <p className="muted" style={{ fontSize: 14 }}>
                 {board.live ? "No crews yet. Start the first one for your community." : "Crews open as soon as the Crews contract is live."}
@@ -52,8 +52,8 @@ export default async function CrewsPage() {
                     <th style={{ padding: "6px 0" }}>#</th>
                     <th>Crew</th>
                     <th>Basket</th>
-                    <th title="Holders with Loan Guard on: they borrow against the basket instead of selling it" style={{ textAlign: "right" }}>
-                      Diamond hands
+                    <th title="Members with Loan Guard on: they borrow against the basket instead of selling it" style={{ textAlign: "right" }}>
+                      Loan Guard on
                     </th>
                     <th title="Members holding at least $1 of the basket" style={{ textAlign: "right" }}>
                       Holders
@@ -87,8 +87,8 @@ export default async function CrewsPage() {
               </div>
             )}
             <p className="muted" style={{ fontSize: 12, marginTop: 14 }}>
-              Read live from Base. Diamond hands = Loan Guard on with at least $1 in reserve. Holders = at least $1 of the crew&apos;s basket in the wallet, or
-              diamond hands. {CREWS && (
+              Read live from Base. Loan Guard on = at least $1 in the Loan Guard reserve. Holders = at least $1 of the crew&apos;s basket in the wallet, or
+              Loan Guard on. {CREWS && (
                 <a href={`https://basescan.org/address/${CREWS}#events`} target="_blank" rel="noreferrer">
                   Every join is public on Basescan.
                 </a>
@@ -102,11 +102,10 @@ export default async function CrewsPage() {
               <CrewActions mode={{ kind: "create" }} />
             </div>
             <div className="card" style={{ padding: 22 }}>
-              <h2 className="card-title" style={{ marginTop: 0 }}>Weekend Shield</h2>
+              <h2 className="card-title" style={{ marginTop: 0 }}>Loan Guard</h2>
               <p style={{ fontSize: 14, lineHeight: 1.5 }}>
-                Stocks don&apos;t trade from Friday&apos;s close to Sunday night, so a weekend drop can hit your loan all at once on Monday. Holders with Loan
-                Guard on at Friday&apos;s close get the Weekend Shield badge on their crew page, and every diamond-hands holder moves the crew up the
-                leaderboard.
+                Stocks don&apos;t trade from Friday&apos;s close to Sunday night, so a weekend drop can hit your loan all at once on Monday. Loan Guard repays
+                part of your loan from a USDC reserve before that happens. Every member with Loan Guard on moves the crew up the leaderboard.
               </p>
               <Link href="/borrow" className="btn btn-ghost" style={{ marginTop: 8 }}>
                 Switch on Loan Guard

@@ -13,6 +13,7 @@ import { publicClient } from "@/lib/publicClient";
 import { isUserRejection, shortError } from "@/lib/walletCaps";
 import { reserveById } from "@/lib/aave";
 import { TREASURY_FACTORY, treasuryFactoryAbi, treasuryAbi, feedAbi, safeAbi, treasuryLegs } from "@/lib/crewTreasury";
+import Term from "@/components/Term";
 
 type State = {
   treasury: Address;
@@ -99,8 +100,8 @@ export default function CrewTreasury({ crewId, basketId, creator }: { crewId: He
 
   const status = (
     <>
-      {step && <p className="muted" style={{ fontSize: 14 }}>{step}…</p>}
-      {error && <p className="err">{error}</p>}
+      {step && <p className="muted" role="status" style={{ fontSize: 14 }}>{step}…</p>}
+      {error && <p className="err" role="alert">{error}</p>}
       {hash && (
         <p style={{ fontSize: 14 }}>
           Done.{" "}
@@ -128,7 +129,7 @@ export default function CrewTreasury({ crewId, basketId, creator }: { crewId: He
         ).map(([k, v]) => (
           <div key={k} className="soft" style={{ padding: "10px 12px", borderRadius: 14, minWidth: 0 }}>
             <div className="muted" style={{ fontSize: 12 }}>
-              {k}
+              <Term label={k} />
             </div>
             <div className="num" style={{ fontSize: "clamp(16px, 4.6vw, 22px)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
               {v}

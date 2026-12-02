@@ -66,7 +66,7 @@ export default async function CrewPage({ params }: Props) {
               {(
                 [
                   ["Members", Number(memberCount)],
-                  ["Diamond hands", shielded.size],
+                  ["Loan Guard on", shielded.size],
                 ] as const
               ).map(([k, v]) => (
                 <div key={k}>
@@ -90,7 +90,7 @@ export default async function CrewPage({ params }: Props) {
                     {short(m)}
                     {m === creator ? " · started the crew" : ""}
                   </a>
-                  {shielded.has(m) ? <span className="chip-up">Weekend Shield</span> : <span className="muted">no Loan Guard yet</span>}
+                  {shielded.has(m) ? <span className="chip-up">Loan Guard on</span> : <span className="muted">no Loan Guard yet</span>}
                 </div>
               ))}
               {Number(memberCount) > members.length && <div className="muted">and {Number(memberCount) - members.length} more</div>}

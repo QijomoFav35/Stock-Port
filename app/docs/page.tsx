@@ -4,6 +4,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import GateHead from "@/components/GateHead";
+import DocsSearch from "@/components/DocsSearch";
 import { AAVE_SPOKE, MIN_HEALTH, STOCK_RESERVES, WEEKEND_MIN_HEALTH } from "@/lib/aave";
 import { NAV_DRIFT_MAX_PCT } from "@/lib/peg";
 import { LOAN_GUARD } from "@/lib/loanGuard";
@@ -21,6 +22,9 @@ const SECTIONS = [
   ["guard", "Loan Guard"],
   ["weekend", "The weekend gap"],
   ["buy", "Buy and borrow"],
+  ["baskets", "Baskets"],
+  ["crews", "Crews"],
+  ["agent", "Spend Agent"],
   ["x", "Borrow from X"],
   ["fees", "Fees"],
   ["risks", "Risks"],
@@ -30,7 +34,7 @@ const SECTIONS = [
 
 function Sec({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section id={id} className="card pad" style={{ scrollMarginTop: 90 }}>
+    <section id={id} data-doc className="card pad" style={{ scrollMarginTop: "var(--nav-h)" }}>
       <h2 className="disp" style={{ fontSize: 22, margin: 0 }}>
         {title}
       </h2>
@@ -74,6 +78,7 @@ export default function DocsPage() {
             </a>
           ))}
         </nav>
+        <DocsSearch />
 
         <div style={{ display: "grid", gap: 16, marginTop: 16 }}>
           <Sec id="what" title="What Stock Port is">
@@ -139,6 +144,42 @@ export default function DocsPage() {
               Don&apos;t hold a tokenized stock yet? Spend USDC and Stock Port buys the stock (or the Big 7 basket) on Aerodrome, deposits
               it on Aave and borrows against it. Each buy is checked against the Chainlink price with at most 1% slippage, and we deposit only the
               amount the swap guarantees. Anything extra stays in your wallet.
+            </p>
+          </Sec>
+
+          <Sec id="baskets" title="Baskets">
+            <p>
+              A basket is a themed set of tokenized stocks, like Big 7 or IPO Szn, with fixed weights. Buying one swaps your USDC into every stock in
+              one transaction, from $5. Each swap must fill within the max slippage of the stock&apos;s Chainlink reference price, or it cancels.
+            </p>
+            <p>
+              Rotate sells one basket and buys another in one go. AutoPilot can rotate for you under rules you set onchain: how often, how much
+              slippage, and when to cut a loser. The stocks stay yours, in your wallet or in Aave under your address.
+            </p>
+          </Sec>
+
+          <Sec id="crews" title="Crews">
+            <p>
+              A crew is a coin community with a shared stock treasury. Set the treasury address as your coin&apos;s fee or reward recipient on
+              Clanker, Bankr or Zora. USDC and WETH fees land there.
+            </p>
+            <p>
+              Anyone can press Invest. The fees first pay down the crew&apos;s loan, then buy the crew&apos;s basket and deposit it on Aave, where
+              it earns. Only the crew&apos;s Safe (a multisig chosen when the treasury opens) can borrow USDC or take stock out, and the contract
+              refuses anything that would leave health under 1.60, or 2.00 while US markets are closed. Nobody else, including Stock Port, can
+              move the treasury.
+            </p>
+            <p>
+              To borrow: open the crew page, fill in the amount and the address, copy the call, paste it into the Safe Transaction Builder, and
+              collect the signatures.
+            </p>
+          </Sec>
+
+          <Sec id="agent" title="Spend Agent">
+            <p>
+              Spend Agent lets an agent you choose pay approved addresses by borrowing USDC against your stocks, inside limits you set: per payment,
+              per day, and a health floor. It can&apos;t move your stocks, withdraw collateral, or pay anyone you didn&apos;t approve. Switch it off
+              any time.
             </p>
           </Sec>
 

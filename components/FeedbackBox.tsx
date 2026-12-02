@@ -54,7 +54,7 @@ export default function FeedbackBox() {
               Close
             </button>
           </div>
-          {err && <p className="err">{err}</p>}
+          {err && <p className="err" role="alert">{err}</p>}
         </>
       )}
     </div>
