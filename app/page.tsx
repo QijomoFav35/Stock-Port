@@ -215,12 +215,6 @@ export default async function Home() {
 
       <Faq />
 
-      <div className="mbar-pad" />
-      <div className="mbar">
-        <a href="/baskets" className="btn btn-blue">
-          {t("home.cta1")}
-        </a>
-      </div>
     </main>
   );
 }

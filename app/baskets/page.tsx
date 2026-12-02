@@ -35,9 +35,6 @@ export default async function BasketsPage({ searchParams }: { searchParams: Prom
           sub="Buy a themed basket from $5 in USDC, see what it returned and what Aave pays on it today, then switch themes in one tx."
         />
         {error && <p className="err">Prices unavailable right now: {error}</p>}
-        <Suspense fallback={null}>
-          <MarketRead />
-        </Suspense>
         <BasketDesk
           key={`${initial.id}-${typeof sp.mode === "string" ? sp.mode : ""}-${typeof sp.from === "string" ? sp.from : ""}`}
           baskets={BASKETS}
@@ -46,6 +43,11 @@ export default async function BasketsPage({ searchParams }: { searchParams: Prom
           peg={pegBy}
           geoBlocked={geoBlocked}
         />
+        <div style={{ marginTop: 40 }}>
+          <Suspense fallback={null}>
+            <MarketRead />
+          </Suspense>
+        </div>
         <div style={{ marginTop: 24 }}>
           <Guardrails />
         </div>

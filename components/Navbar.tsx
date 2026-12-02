@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useId } from "react";
 import { usePathname } from "next/navigation";
 import ConnectButton from "./ConnectButton";
+import Icon from "./Icon";
+import type { IconName } from "@/lib/icons";
 import { useT } from "./LangProvider";
 import type { Key } from "@/lib/i18n";
 
@@ -23,12 +25,12 @@ export function LogoMark({ size = 30, inverted = false }: { size?: number; inver
   );
 }
 
-const LINKS: { href: string; label: Key }[] = [
-  { href: "/dashboard", label: "nav.loan" },
-  { href: "/baskets", label: "nav.baskets" },
-  { href: "/borrow", label: "nav.borrow" },
-  { href: "/crews", label: "nav.crews" },
-  { href: "/agent", label: "nav.agent" },
+const LINKS: { href: string; label: Key; icon: IconName }[] = [
+  { href: "/dashboard", label: "nav.loan", icon: "ph-chart-line-up" },
+  { href: "/baskets", label: "nav.baskets", icon: "ph-scales" },
+  { href: "/borrow", label: "nav.borrow", icon: "ph-wallet" },
+  { href: "/crews", label: "nav.crews", icon: "ph-sparkle" },
+  { href: "/agent", label: "nav.agent", icon: "ph-robot" },
 ];
 
 /** Dashboard covers its tabs (positions, activity). */
@@ -38,6 +40,7 @@ export default function Navbar() {
   const path = usePathname();
   const t = useT();
   return (
+    <>
     <nav
       style={{
         position: "sticky",
@@ -63,14 +66,16 @@ export default function Navbar() {
           <ConnectButton />
         </div>
       </div>
-      {/* Phones: the links above are hidden, so show them as a swipeable row. */}
+    </nav>
+      {/* Phones: the links above are hidden, so show them as a bottom tab bar, in thumb reach. */}
       <nav className="mnav" aria-label="Pages">
         {LINKS.map((l) => (
           <Link key={l.href} href={l.href} className={isOn(path, l.href) ? "on" : undefined} aria-current={isOn(path, l.href) ? "page" : undefined}>
-            {t(l.label)}
+            <Icon name={l.icon} size={22} />
+            <span>{l.label === "nav.agent" ? "Agent" : t(l.label)}</span>
           </Link>
         ))}
       </nav>
-    </nav>
+    </>
   );
 }

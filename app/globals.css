@@ -1321,3 +1321,57 @@ body {
   color: var(--g80);
   font-size: 15px;
 }
+
+/* ---- Phone bottom tab bar (replaces the pill row) ---- */
+@media (max-width: 720px) {
+  :root {
+    --nav-h: 76px;
+  }
+  .mnav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+    overflow: visible;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    border-top: 1px solid var(--line);
+  }
+  .mnav a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 6px 0;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--g60);
+    font-size: 11px;
+    font-weight: 600;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  .mnav a span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mnav a.on {
+    background: transparent;
+    color: var(--blue);
+  }
+  body {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+  .mbar,
+  .mbar-pad {
+    display: none !important;
+  }
+}

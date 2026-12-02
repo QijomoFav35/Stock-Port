@@ -5,6 +5,7 @@ const usd = (n: number) => "$" + n.toFixed(2);
 /** "+0.3% vs NAV · Healthy". Pool price vs the Chainlink reference, from lib/pegHealth.ts. */
 export default function PegChip({ peg, compact = false }: { peg?: PegHealth; compact?: boolean }) {
   const status = peg?.status ?? "unknown";
+  if (status === "unknown") return null;
   const spread = spreadText(peg);
   const title =
     peg?.poolPrice && peg.refPrice ? `Pool ${usd(peg.poolPrice)} vs NAV ${usd(peg.refPrice)}` : "Pool price vs NAV unavailable";

@@ -5,13 +5,13 @@ import type { ReactNode } from "react";
  * `page` renders the title as the page's h1 (feature pages); otherwise it is a section h2.
  */
 export default function GateHead({
-  gate,
   label,
   title,
   sub,
   page = false,
 }: {
-  gate: string;
+  /** Route code, no longer shown. */
+  gate?: string;
   label: string;
   title: ReactNode;
   sub?: ReactNode;
@@ -21,7 +21,6 @@ export default function GateHead({
   return (
     <div className={`gate-head${page ? " gate-head-page" : ""}`}>
       <div className="gate-tag">
-        <span className="num gate-code">{gate}</span>
         <span>{label}</span>
       </div>
       <Title className="disp gate-title">{title}</Title>
