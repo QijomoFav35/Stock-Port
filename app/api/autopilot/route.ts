@@ -8,10 +8,9 @@ import { publicClient } from "@/lib/publicClient";
 import { AUTOPILOT, autoPilotAbi } from "@/lib/autopilotContract";
 import { agentAddress, pilotLog } from "@/lib/autopilotAgent";
 import { logAndMask } from "@/lib/safeError";
+import { shortAddr as short } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
-
-const short = (a: Address) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 export async function GET(req: NextRequest) {
   const agent = agentAddress();

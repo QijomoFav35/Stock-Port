@@ -10,7 +10,6 @@ export const LOAN_GUARD: Address | undefined = isAddress(raw) ? getAddress(raw) 
 export const GUARD_PREVIEW = process.env.NEXT_PUBLIC_GUARD_PREVIEW === "1" && !LOAN_GUARD;
 export const GIVER = getAddress("0x9E81c2fDE4E34CAB3AB1667ca3c932dBAED95F08");
 /** Block the guard was deployed in, so the keeper and Agent log only scan from there. */
-export const LOAN_GUARD_FROM_BLOCK = BigInt(process.env.NEXT_PUBLIC_LOAN_GUARD_FROM_BLOCK || "0");
 
 export const loanGuardAbi = [
   { type: "function", name: "configure", stateMutability: "nonpayable", inputs: [{ type: "uint256", name: "trigger" }, { type: "uint256", name: "target" }, { type: "uint256", name: "weekendTrigger" }], outputs: [] },

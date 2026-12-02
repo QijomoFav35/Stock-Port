@@ -13,8 +13,8 @@ import { AAVE_SPOKE, MIN_HEALTH } from "@/lib/aave";
 import { marketClosed } from "@/lib/marketClock";
 import { basescanAddress } from "@/lib/txGuard";
 import Term from "@/components/Term";
+import { usd } from "@/lib/format";
 
-const usd = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const qty = (raw: bigint) => (Number(raw) / 1e8).toLocaleString("en-US", { maximumSignificantDigits: 6 });
 
 function Box({ label, value, sub }: { label: string; value: string; sub?: string }) {

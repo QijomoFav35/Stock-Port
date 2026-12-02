@@ -48,7 +48,7 @@ export default function DeployAutoPilot() {
       const code = rec.status === "success" ? await publicClient.getCode({ address: contractAddress }) : undefined;
       if (!code || code === "0x") throw new Error(`Deploy failed in tx ${hash}`);
       setOut(
-        `Deployed.\n\nAdd these to .env.local and Render:\nNEXT_PUBLIC_AUTOPILOT_ADDRESS=${contractAddress}\nNEXT_PUBLIC_AUTOPILOT_FROM_BLOCK=${rec.blockNumber}\n\nhttps://basescan.org/tx/${hash}`,
+        `Deployed.\n\nAdd these to .env.local and Render:\nNEXT_PUBLIC_AUTOPILOT_ADDRESS=${contractAddress}\n\nhttps://basescan.org/tx/${hash}`,
       );
     } catch (e) {
       setOut((e as Error).message);

@@ -7,8 +7,7 @@ import { useEffect, useState } from "react";
 import { useAccount, useConnect, useDisconnect } from "wagmi";
 import Icon from "@/components/Icon";
 import type { IconName } from "@/lib/icons";
-
-const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+import { shortAddr as short } from "@/lib/format";
 
 /** Wallets we list, in this order. Anything else an extension announces is hidden. */
 const WALLET_ORDER: { key: string; match: (id: string, name: string) => boolean }[] = [

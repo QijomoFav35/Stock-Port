@@ -10,7 +10,7 @@ import { getAddress, type Address, type Hex } from "viem";
 import { publicClient } from "@/lib/publicClient";
 import { CREWS, crewPortsAbi } from "@/lib/crews";
 import { LOAN_GUARD, loanGuardAbi } from "@/lib/loanGuard";
-import { BASKETS, getBasket } from "@/lib/baskets";
+import { getBasket } from "@/lib/baskets";
 import { listTokenizedStocks } from "@/lib/tokenizedStocks";
 
 export type CrewRow = {
@@ -119,4 +119,3 @@ export async function getCrewBoard(): Promise<CrewBoard> {
   return inflight;
 }
 
-export const BASKET_CHOICES = BASKETS.map((b) => ({ id: b.id, name: b.name }));

@@ -19,6 +19,7 @@ import { AUTOPILOT } from "@/lib/autopilotContract";
 import { UNIVERSE } from "@/lib/baskets";
 import { listTokenizedStocks } from "@/lib/tokenizedStocks";
 import { DATA_SUFFIX, hasBuilderCode } from "@/lib/attribution";
+import { shortAddr as mask } from "@/lib/format";
 
 export type UsageKind = "trade" | "borrow" | "guard" | "autopilot";
 export type UsageTx = { hash: Hex; kind: UsageKind; wallet: Address; block: number };
@@ -188,8 +189,6 @@ export type UsageSummary = {
   /** Stock Port txs and wallets in the last 24 hours (43,200 Base blocks). */
   last24h?: { txs: number; wallets: number; byKind: Record<UsageKind, number> };
 };
-
-const mask = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 export async function getUsage(): Promise<UsageSummary> {
   if (STATS_FROM_BLOCK === undefined || !DATA_SUFFIX) return { configured: false };

@@ -8,11 +8,11 @@ import PegChip from "@/components/PegChip";
 import BasketPulse from "@/components/BasketPulse";
 import type { Basket } from "@/lib/baskets";
 import type { PegHealth } from "@/lib/peg";
+import { usd } from "@/lib/format";
 
 export type StockInfo = { symbol: string; name: string; icon?: string; nav?: number; address?: string; decimals?: number };
 
 const LEG_COLORS = ["#0000FF", "#3C8AFF", "#FFD12F", "#66C800", "#B6F569", "#FC401F"];
-const usd = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Stock logo, stored in this site (public/stock-icons). If it can't load, a colored badge with the ticker. */
 function Logo({ s, size = 40, color = "#0000FF" }: { s?: StockInfo; size?: number; color?: string }) {

@@ -8,10 +8,9 @@ import { publicClient } from "@/lib/publicClient";
 import { LOAN_GUARD, loanGuardAbi } from "@/lib/loanGuard";
 import { keeperLog, listGuardedUsers } from "@/lib/guardKeeper";
 import { logAndMask } from "@/lib/safeError";
+import { shortAddr as mask } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
-
-const mask = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 export async function GET() {
   if (!LOAN_GUARD) return NextResponse.json({ deployed: false });

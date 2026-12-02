@@ -14,9 +14,7 @@ import { hf } from "@/lib/loanGuard";
 import { SPEND_AGENT, SPEND_PRESETS, TAKER, type SpendPreset } from "@/lib/spendAgent";
 import { basescanAddress, basescanTx } from "@/lib/txGuard";
 import Term from "@/components/Term";
-
-const usd = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+import { usd, shortAddr as short } from "@/lib/format";
 
 function Row({ k, v }: { k: string; v: ReactNode }) {
   return (

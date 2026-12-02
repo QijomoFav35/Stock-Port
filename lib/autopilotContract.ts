@@ -5,14 +5,13 @@
  * slippage cap. It never trades while US markets are closed, waits at least a day between trades, uses one pinned
  * pool per stock, and allows each stock once per rebalance (sells, then buys). Withdraw or exit() any time.
  *
- * Set NEXT_PUBLIC_AUTOPILOT_ADDRESS (and NEXT_PUBLIC_AUTOPILOT_FROM_BLOCK) after deploying from /deploy-autopilot.
+ * Set NEXT_PUBLIC_AUTOPILOT_ADDRESS after deploying from /deploy-autopilot.
  */
 import { getAddress, isAddress, type Address } from "viem";
 import type { AutoRules } from "@/lib/autopilot";
 
 const raw = process.env.NEXT_PUBLIC_AUTOPILOT_ADDRESS ?? "";
 export const AUTOPILOT: Address | undefined = isAddress(raw) ? getAddress(raw) : undefined;
-export const AUTOPILOT_FROM_BLOCK = BigInt(process.env.NEXT_PUBLIC_AUTOPILOT_FROM_BLOCK || "0");
 
 /** Same limits as the contract. */
 export const AP_MAX_SLIPPAGE_PCT = 3;

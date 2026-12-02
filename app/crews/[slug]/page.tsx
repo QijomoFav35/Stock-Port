@@ -8,6 +8,7 @@ import { publicClient } from "@/lib/publicClient";
 import { CREWS, crewId, crewPortsAbi, isSlug } from "@/lib/crews";
 import { LOAN_GUARD, loanGuardAbi } from "@/lib/loanGuard";
 import { getBasket } from "@/lib/baskets";
+import { shortAddr as short } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -20,8 +21,6 @@ export async function generateMetadata({ params }: Props) {
     description: `The ${slug} crew turns its coin fees into a stock basket that earns on Aave, and borrows USDC against it instead of selling. Join with one tx.`,
   };
 }
-
-const short = (a: Address) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 export default async function CrewPage({ params }: Props) {
   const { slug } = await params;

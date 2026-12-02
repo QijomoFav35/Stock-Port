@@ -14,23 +14,3 @@ export const MIN_PORT_USDC = 5;
 export const MIN_DUST_PORT_USDC = 1;
 /** Guess: per-port cap to limit damage while liquidity is unproven. Tune after first mainnet tests. */
 export const MAX_PORT_USDC = Number(process.env.NEXT_PUBLIC_MAX_PORT_USDC ?? 500);
-
-/**
- * Agent basket as "SYMBOL:weightBps,...". Coinbase tokenized stocks on Base use a `c`
- * suffix (TSLAc, AMDc, GOOGLc), not the `x` suffix in the brief (that is another issuer).
- * Default picks the three tickers reported with live USDC pools and the most DEX volume
- * (NVDAc, GOOGLc, METAc; researched 2026-11-22). Re-check with a real $5 quote per leg.
- */
-export const DEFAULT_BASKET = process.env.NEXT_PUBLIC_BASKET ?? "NVDAc:3400,GOOGLc:3300,METAc:3300";
-
-export function parseBasket(spec = DEFAULT_BASKET): { symbol: string; weightBps: number }[] {
-  const legs = spec.split(",").map((p) => {
-    const [symbol, w] = p.trim().split(":");
-    return { symbol, weightBps: Number(w) };
-  });
-  const total = legs.reduce((s, l) => s + l.weightBps, 0);
-  if (legs.length === 0 || total !== 10_000 || legs.some((l) => !l.symbol || !(l.weightBps > 0))) {
-    throw new Error(`Invalid basket spec "${spec}": weights must be positive and sum to 10000 bps`);
-  }
-  return legs;
-}

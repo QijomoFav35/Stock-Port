@@ -21,6 +21,7 @@ import { listTokenizedStocks } from "@/lib/tokenizedStocks";
 import { getPegHealth } from "@/lib/pegHealth";
 import { keeperLog } from "@/lib/guardKeeper";
 import { marketClosed, untilFlip } from "@/lib/marketClock";
+import { shortAddr as mask } from "@/lib/format";
 
 // --- borrower discovery from Spoke logs ---
 const SPOKE_FROM_BLOCK = BigInt(process.env.AAVE_SPOKE_FROM_BLOCK || "59900000");
@@ -81,7 +82,6 @@ export type AgentReport = {
   log: AgentLogLine[];
 };
 
-const mask = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const CACHE_MS = 60_000;
 const WATCH_BELOW = 1.5; // show loans whose projected health is under this
 

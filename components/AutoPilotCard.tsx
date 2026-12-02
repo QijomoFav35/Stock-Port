@@ -14,6 +14,7 @@ import type { Basket } from "@/lib/baskets";
 import type { BasketRow, Leaderboard } from "@/lib/leaderboard";
 import type { StockInfo } from "@/components/BasketDesk";
 import Term from "@/components/Term";
+import { usd } from "@/lib/format";
 
 const RULES_KEY = (a: string) => `sp_autopilot_rules_${a.toLowerCase()}`;
 const LAST_KEY = (a: string) => `sp_autopilot_last_${a.toLowerCase()}`;
@@ -25,7 +26,6 @@ const read = <T,>(k: string, fallback: T): T => {
     return fallback;
   }
 };
-const usd = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const sameRules = (a: AutoRules, b: AutoRules) =>
   a.autoRotate === b.autoRotate &&
   a.cutLosers === b.cutLosers &&
