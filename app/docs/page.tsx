@@ -83,9 +83,9 @@ export default function DocsPage() {
         <div style={{ display: "grid", gap: 16, marginTop: 16 }}>
           <Sec id="what" title="What Stock Port is">
             <p>
-              Stock Port lets you borrow USDC against tokenized stocks (NVDAc, AAPLc, TSLAc and others) on Base, without selling them. The loan itself
-              lives on Aave V4. Stock Port builds the transactions, shows you the risk before you sign, and adds Loan Guard, which can repay part of your
-              loan before Aave liquidates it.
+              Stock Port is your terminal for tokenized stocks on Base: one simple place to do everything with them. Buy your first stock or a
+              themed basket from $5. Earn on what you hold by lending it on Aave. Borrow USDC against it without selling, with Loan Guard watching the
+              loan. Give an AI agent a budget backed by your stocks, or build a stock treasury with your crew. More gates open as we build.
             </p>
             <p>
               It is non-custodial. Your stocks go into Aave&apos;s contract, never to a Stock Port wallet. Every transaction is built in your browser,

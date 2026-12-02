@@ -1,16 +1,31 @@
 # Stock Port
 
-**Borrow USDC against your tokenized stocks on Base, and a guard repays the loan before a weekend gap can liquidate it.**
+**Your terminal for Tokenized Stocks on Base. Buy your first stock from $5, earn on what you hold, borrow without selling, and put your agents and your crew to work, in one simple app.**
 
 > **[Open the live app](https://www.stockport.pro)** · **[Onchain stats](https://www.stockport.pro/stats)**: every Stock Port tx, found by its Builder Code, no wallet needed.
 > **[Markets](https://www.stockport.pro/markets)**: every stock you can borrow against, with live rates and limits, no wallet needed.
 <!-- DEMO VIDEO: add the X post link here once the 90-second demo is posted. -->
 
+Tokenized stocks are becoming one of the biggest stories in crypto, but using them today means juggling Aave, DEX pools,
+price feeds and wallets. Stock Port puts it all behind one clean front door, like an airport terminal: every gate is a
+different thing you can do with your stocks.
+
+| Gate | What you do there |
+|---|---|
+| **Baskets** | Buy Big 7, AI Bubble, IPO Szn, Port Elon or Crypto Bros from $5, or rotate between them in one tx |
+| **Earn** | Lend your stocks on Aave and collect the live incentive, shown before you deposit |
+| **Borrow + Loan Guard** | Borrow USDC against your stocks without selling. A guard repays before a weekend gap can liquidate you |
+| **Spend Agent** | Give an AI agent a USDC budget backed by your stocks, inside limits set onchain |
+| **Crews** | A memecoin community picks a basket and turns its fees into a shared stock treasury |
+| **Market insights** | Plain-language cards on what moved this week, built from live data |
+
+### The gate we went deepest on: the weekend gap
+
 Tokenized stocks trade onchain 24/7. The real market does not. From Friday's close to Monday's open the reference
 price is frozen, and when the market opens the price can jump. An Aave loan against a stock that gaps down on Monday
 gets liquidated before its owner wakes up.
 
-Stock Port is built around that gap:
+For anyone who borrows, Stock Port is built around that gap:
 
 1. **Borrow.** Deposit NVDAc, AAPLc, MSFTc, GOOGLc, AMZNc, METAc, TSLAc or SPCXc on Aave V4 and borrow USDC in one tx.
 2. **Loan Guard.** You fund a small USDC reserve and set a trigger. A keeper projects your health at the Monday open
@@ -63,13 +78,7 @@ npm run autopilot:build && npm run autopilot:sim
 
 <!-- REAL RUNS: after the first real loan, add a table here: Borrow, Loan Guard armed, $1 Spend Agent payment, each with its Basescan tx link. -->
 
-## Also built
-
-- **Baskets:** Big 7, AI Bubble, IPO Szn, Port Elon, Crypto Bros. Buy from $5 or rotate between them in one tx.
-- **Spend Agent** (`/agent`): give an AI agent a USDC budget backed by your stocks, inside onchain limits.
-- **Crews** (`/crews`): memecoin communities pick a basket and rank by members holding it with Loan Guard on.
-- **Bankr:** "borrow against my stocks" and "guard my loan" from Bankr, via `/bankr/skill.md`.
-- **Market insights:** live cards on the baskets, built from onchain and Aave data.
+**Bankr:** "borrow against my stocks" and "guard my loan" also work from Bankr, via `/bankr/skill.md`.
 
 ## Safety in the app
 
