@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { UNIVERSE } from "@/lib/baskets";
 import { listTokenizedStocks, type TokenizedStock } from "@/lib/tokenizedStocks";
 import GuardAgent from "@/components/GuardAgent";
@@ -121,9 +122,9 @@ export default async function Home() {
             </a>
           </div>
           <p className="r4" style={{ marginTop: 16 }}>
-            <a href="/learn" className="gate-help">
+            <Link href="/learn" className="gate-help">
               New to stocks? Start with Learn
-            </a>
+            </Link>
           </p>
           <div
             className="r4"
