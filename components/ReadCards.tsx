@@ -96,11 +96,11 @@ function ShareModal({ c, onClose }: { c: ReadCard; onClose: () => void }) {
       aria-modal="true"
       aria-label="Share this card"
       onClick={onClose}
-      style={{ position: "fixed", inset: 0, background: "rgba(10,11,13,0.45)", display: "grid", placeItems: "center", zIndex: 60, padding: 16 }}
+      className="sheet-back"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        style={{ background: "#fff", borderRadius: 22, padding: 20, width: "min(460px, 100%)", display: "flex", flexDirection: "column", gap: 12, boxShadow: "0 20px 60px rgba(0,0,40,0.18)" }}
+        className="sheet"
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <strong style={{ fontSize: 16 }}>Share this card</strong>
@@ -178,7 +178,7 @@ export default function ReadCards({ cards: first, asOf: firstAt }: { cards: Read
         <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 999, background: "var(--green)", display: "inline-block" }} />
         Live. Prices updated {ago(now - asOf)}. The cards rewrite themselves as the market moves.
       </div>
-      <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>
+      <div className="readgrid">
         {cards.map((c) => (
           <Card key={c.kind} c={c} onShare={() => setOpen(c)} />
         ))}

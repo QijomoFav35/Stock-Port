@@ -25,7 +25,7 @@ function Tile({ label, value, note, tone }: { label: string; value: string; note
       <div className="muted" style={{ fontSize: 13 }}>
         {label}
       </div>
-      <div className="num" style={{ fontSize: 24, lineHeight: 1.2, marginTop: 2, color: tone === "up" ? "#66C800" : tone === "down" ? "#FC401F" : undefined }}>
+      <div className="num" style={{ fontSize: "clamp(18px, 5vw, 24px)", lineHeight: 1.2, marginTop: 2, color: tone === "up" ? "#66C800" : tone === "down" ? "#FC401F" : undefined }}>
         {value}
       </div>
       <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
@@ -63,7 +63,7 @@ export default function BasketPulse({ id }: { id: string }) {
         </p>
       ) : (
         <>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 16 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12 }}>
             {p.covered > 0 ? (
               <Tile label="Past 7 days" value={pct(p.d7)} note={`30 days: ${pct(p.d30)}`} tone={p.d7 >= 0 ? "up" : "down"} />
             ) : (

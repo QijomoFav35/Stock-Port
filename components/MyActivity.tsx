@@ -63,7 +63,7 @@ export default function MyActivity() {
   const total = data.txs.length;
   return (
     <div className="card pad">
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 16, textAlign: "center" }}>
         {(Object.keys(LABEL) as UsageKind[]).map((k) => (
           <div key={k}>
             <div className="muted" style={{ fontSize: 13 }}>
@@ -88,7 +88,7 @@ export default function MyActivity() {
                 href={`https://basescan.org/tx/${t.hash}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 14, color: "var(--ink)" }}
+                style={{ display: "flex", justifyContent: "space-between", gap: "4px 12px", flexWrap: "wrap", fontSize: 14, color: "var(--ink)", padding: "6px 0" }}
               >
                 <span style={{ fontWeight: 600 }}>{LABEL[t.kind]}</span>
                 <span className="num muted">

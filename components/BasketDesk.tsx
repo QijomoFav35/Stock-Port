@@ -72,7 +72,7 @@ export default function BasketDesk({
 
   return (
     <div style={{ display: "grid", gap: 24 }}>
-      <div role="tablist" aria-label="Baskets" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+      <div role="tablist" aria-label="Baskets" className="chiprow">
         {baskets.map((b) => {
           const on = b.id === basket.id;
           return (
