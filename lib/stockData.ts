@@ -1,3 +1,4 @@
+import { stockIcon } from "@/lib/stockIcons";
 /** Server-side loaders shared by the pages that show tokenized stock data. */
 import { UNIVERSE } from "@/lib/baskets";
 import { listTokenizedStocks, type TokenizedStock } from "@/lib/tokenizedStocks";
@@ -32,7 +33,7 @@ export async function loadStockData({ withPeg = true }: { withPeg?: boolean } = 
   const stocks: Record<string, StockInfo> = {};
   for (const sym of UNIVERSE) {
     const t = bySymbol.get(sym);
-    if (t) stocks[sym] = { symbol: sym, name: t.name, icon: t.icon_url ? `/api/stock-icon/${sym}` : undefined, nav: t.nav_price, address: t.contract_address, decimals: t.decimals };
+    if (t) stocks[sym] = { symbol: sym, name: t.name, icon: stockIcon(sym), nav: t.nav_price, address: t.contract_address, decimals: t.decimals };
   }
   return { all, peg, stocks, pegBy: Object.fromEntries(peg.map((p) => [p.symbol, p])), error };
 }

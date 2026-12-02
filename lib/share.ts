@@ -1,3 +1,4 @@
+import { stockIcon } from "@/lib/stockIcons";
 /**
  * Share card data, read straight from Base so nobody can share a fake buy.
  * Given the tx hashes of one port (or dust sweep + port), we find the stock tokens that arrived,
@@ -47,7 +48,7 @@ export async function getShareData(hashes: Hash[]): Promise<ShareData | null> {
     const s = byAddr.get(addr)!;
     // B20 transfer amounts are raw units; shares = raw * multiplier (multiplier is de-scaled in the API).
     const shares = Number(formatUnits(raw, s.decimals)) * (s.multiplier ?? 1);
-    return { symbol: s.symbol, name: s.name, icon: s.icon_url, shares };
+    return { symbol: s.symbol, name: s.name, icon: stockIcon(s.symbol, true) ?? s.icon_url, shares };
   });
   return { owner, spentUsdc: Number(formatUnits(spent, USDC_DECIMALS)), legs };
 }

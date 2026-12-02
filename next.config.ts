@@ -75,7 +75,11 @@ const SECURITY_HEADERS = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+    return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
+      // Stock logos never change: browsers keep them for a week.
+      { source: "/stock-icons/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=2592000" }] },
+    ];
   },
   turbopack: {
     resolveAlias: Object.fromEntries(optionalX402.map((m) => [m, STUB])),

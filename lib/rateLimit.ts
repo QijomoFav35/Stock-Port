@@ -16,7 +16,6 @@ export const LIMITS: { prefix: string; perMinute: number }[] = [
   { prefix: "/api/autopilot/run", perMinute: 10 },
   { prefix: "/api/feedback", perMinute: 5 },
   { prefix: "/api/bankr", perMinute: 30 },
-  { prefix: "/api/stock-icon", perMinute: 300 },
   { prefix: "/api/", perMinute: 120 },
 ];
 

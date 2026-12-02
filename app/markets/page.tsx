@@ -1,3 +1,4 @@
+import { stockIcon } from "@/lib/stockIcons";
 /**
  * /markets: every stock you can borrow against on Stock Port, browsable without a wallet.
  * Price and depth come from the Aerodrome pool our swaps use, NAV from Chainlink, terms from Aave V4.
@@ -39,7 +40,7 @@ async function load() {
     const peg = pegs.find((p) => p.symbol === r.symbol);
     const cf = m?.collateralFactor ?? r.collateralFactor;
     // No live terms from Aave: show launch values, say so, and never call the stock open on a guess.
-    return { symbol: r.symbol, name: t?.name ?? r.symbol, icon: t?.icon_url, peg, cf, live: !!m, collateral: m ? m.canUseAsCollateral && cf > 0 : true };
+    return { symbol: r.symbol, name: t?.name ?? r.symbol, icon: stockIcon(r.symbol) ?? t?.icon_url, peg, cf, live: !!m, collateral: m ? m.canUseAsCollateral && cf > 0 : true };
   }).sort((a, b) => (b.peg?.poolUsdc ?? 0) - (a.peg?.poolUsdc ?? 0));
   return { rows, borrowApy: usdc?.borrowApy, borrowable: usdc?.borrowable };
 }

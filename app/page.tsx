@@ -25,7 +25,7 @@ function TokenLogo({ t, size = 40 }: { t?: TokenizedStock; size?: number }) {
       <span className="num tk-badge" style={{ fontSize: size * 0.32 }}>
         {t?.symbol.replace(/c$/, "").slice(0, 4) ?? "?"}
       </span>
-      {t?.icon_url ? <StockIcon symbol={t.symbol} /> : null}
+      {t ? <StockIcon symbol={t.symbol} /> : null}
     </span>
   );
 }

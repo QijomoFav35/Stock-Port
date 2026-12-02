@@ -14,7 +14,7 @@ export type StockInfo = { symbol: string; name: string; icon?: string; nav?: num
 const LEG_COLORS = ["#0000FF", "#3C8AFF", "#FFD12F", "#66C800", "#B6F569", "#FC401F"];
 const usd = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** Stock logo, served from our own /api/stock-icon route. If it can't load, a colored badge with the ticker. */
+/** Stock logo, stored in this site (public/stock-icons). If it can't load, a colored badge with the ticker. */
 function Logo({ s, size = 40, color = "#0000FF" }: { s?: StockInfo; size?: number; color?: string }) {
   const [broken, setBroken] = useState(false);
   const ticker = (s?.symbol ?? "?").replace(/c$/, "");
