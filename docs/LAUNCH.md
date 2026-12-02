@@ -46,6 +46,7 @@ gas credits on other contracts.
 Both send `Authorization: Bearer $KEEPER_CRON_SECRET`:
 - `curl -s -X POST -H "Authorization: Bearer $KEEPER_CRON_SECRET" https://YOUR-SITE/api/guard/keeper`
 - `curl -s -X POST -H "Authorization: Bearer $KEEPER_CRON_SECRET" https://YOUR-SITE/api/autopilot/run`
+- Optional, only if the server sleeps: `curl -s -X POST -H "Authorization: Bearer $KEEPER_CRON_SECRET" https://YOUR-SITE/api/market-read/warm`. The server already rebuilds the Market read every 30 seconds by itself (`instrumentation.ts`).
 
 ## Data and backups
 There is no database and no user accounts. All state is onchain (Aave, LoanGuard, token balances) or in the git repo, so

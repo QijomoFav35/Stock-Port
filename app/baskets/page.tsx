@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { headers } from "next/headers";
 import { GEO_HEADER, isTradingBlocked } from "@/lib/geo";
 import { BASKETS, getBasket } from "@/lib/baskets";
@@ -34,7 +35,9 @@ export default async function BasketsPage({ searchParams }: { searchParams: Prom
           sub="Buy a themed basket from $5 in USDC, see what it returned and what Aave pays on it today, then switch themes in one tx."
         />
         {error && <p className="err">Prices unavailable right now: {error}</p>}
-        <MarketRead />
+        <Suspense fallback={null}>
+          <MarketRead />
+        </Suspense>
         <BasketDesk
           key={`${initial.id}-${typeof sp.mode === "string" ? sp.mode : ""}-${typeof sp.from === "string" ? sp.from : ""}`}
           baskets={BASKETS}

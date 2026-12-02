@@ -1,7 +1,7 @@
 /**
  * Market read: a set of live signal cards, built only from numbers we can show.
  * Sources, all live:
- * - Base onchain: Chainlink reference prices for every tokenized stock (lib/leaderboard.ts, refreshed every 15 min).
+ * - Base onchain: Chainlink reference prices for every tokenized stock (lib/leaderboard.ts, refreshed every 5 min).
  * - Aave: supply rewards and USDC borrow cost from Aave's API (lib/aaveYield.ts, every 5 min).
  * - Crypto Fear & Greed index from alternative.me (free, no key; changes daily, checked every 30 min).
  * - US market clock (lib/marketClock.ts) for the weekend gap.
@@ -46,13 +46,51 @@ async function fearGreed(): Promise<{ value: number; label: string } | undefined
   }
 }
 
-export async function getMarketRead(now = Date.now()): Promise<MarketRead | undefined> {
+const FRESH_MS = 30_000; // a snapshot younger than this is served as is
+const MAX_STALE_MS = 15 * 60_000; // older than this, wait for a rebuild instead of showing old numbers
+const snap = globalThis as unknown as { __read?: { at: number; r: MarketRead }; __readBuild?: Promise<MarketRead | undefined> };
+
+/** Rebuild once, shared by every caller that asks at the same time. */
+function rebuild(): Promise<MarketRead | undefined> {
+  snap.__readBuild ??= buildMarketRead()
+    .then((r) => {
+      if (r) snap.__read = { at: Date.now(), r };
+      return r;
+    })
+    .catch((e) => {
+      console.error("[market-read] rebuild", e);
+      return snap.__read?.r;
+    })
+    .finally(() => (snap.__readBuild = undefined));
+  return snap.__readBuild;
+}
+
+/**
+ * The cards, served from memory. Fresh snapshot: returned at once. Stale snapshot: returned at once and rebuilt in the
+ * background (stale-while-revalidate). No snapshot yet (first visit after a deploy): built now.
+ * instrumentation.ts keeps it warm every 30 seconds, so visitors almost always hit memory.
+ */
+export async function getMarketRead(): Promise<MarketRead | undefined> {
+  const s = snap.__read;
+  const age = s ? Date.now() - s.at : Infinity;
+  if (s && age < FRESH_MS) return s.r;
+  if (s && age < MAX_STALE_MS) {
+    void rebuild();
+    return s.r;
+  }
+  return rebuild();
+}
+
+/** Force a rebuild now (used by the warm loop and the warm route). */
+export const warmMarketRead = rebuild;
+
+async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined> {
   const [{ baskets, asOf }, fg, board, eco, usage] = await Promise.all([
     getBasketPulse(),
     fearGreed(),
     getLeaderboard().catch(() => undefined),
-    within<EcoPulse>(getEcoPulse(), 2500),
-    within<UsageSummary>(getUsage(), 2500),
+    within<EcoPulse>(getEcoPulse(), 1500),
+    within<UsageSummary>(getUsage(), 1500),
   ]);
   if (baskets.length < 2) return undefined;
   const cards: ReadCard[] = [];

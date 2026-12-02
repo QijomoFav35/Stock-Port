@@ -17,6 +17,7 @@ const WINDOW = 43_200n; // 24 hours of Base blocks (one every 2 seconds)
 const STEP = 2000n;
 const MIN_STEP = 10n;
 const BUDGET_MS = 7000;
+const PARALLEL = 4; // block ranges read at the same time; cuts the first 24 hour fill about 4x
 const TRANSFER = parseAbiItem("event Transfer(address indexed from, address indexed to, uint256 value)");
 const ZERO = "0x0000000000000000000000000000000000000000";
 
@@ -50,13 +51,30 @@ async function scan(st: State) {
     return;
   }
   const addrs = st.tokens.map((t) => t.address);
+  const read = async (from: bigint, to: bigint) => {
+    const [transfers, spoke] = await Promise.all([
+      logsClient.getLogs({ address: addrs, event: TRANSFER, fromBlock: from, toBlock: to }),
+      logsClient.getLogs({ address: AAVE_SPOKE, fromBlock: from, toBlock: to }),
+    ]);
+    return { to, transfers, spoke };
+  };
   while (st.cursor <= st.head && Date.now() - started < BUDGET_MS) {
-    const to = st.cursor + st.step - 1n > st.head ? st.head : st.cursor + st.step - 1n;
-    try {
-      const [transfers, spoke] = await Promise.all([
-        logsClient.getLogs({ address: addrs, event: TRANSFER, fromBlock: st.cursor, toBlock: to }),
-        logsClient.getLogs({ address: AAVE_SPOKE, fromBlock: st.cursor, toBlock: to }),
-      ]);
+    // Split what is left into up to PARALLEL ranges and read them together.
+    const ranges: [bigint, bigint][] = [];
+    for (let f = st.cursor; f <= st.head && ranges.length < PARALLEL; f += st.step) {
+      ranges.push([f, f + st.step - 1n > st.head ? st.head : f + st.step - 1n]);
+    }
+    const results = await Promise.allSettled(ranges.map(([f, t]) => read(f, t)));
+    // Keep results in block order and stop at the first failed range, so nothing is skipped or counted twice.
+    let failed: unknown;
+    let bad = false;
+    for (const res of results) {
+      if (res.status === "rejected") {
+        failed = res.reason;
+        bad = true;
+        break;
+      }
+      const { to, transfers, spoke } = res.value;
       for (const l of transfers) {
         if (!l.args.from || !l.args.to || l.args.value === undefined || !l.transactionHash) continue;
         st.moves.push({ block: Number(l.blockNumber), token: getAddress(l.address), from: l.args.from, to: l.args.to, value: l.args.value, tx: l.transactionHash });
@@ -71,8 +89,9 @@ async function scan(st: State) {
       }
       st.cursor = to + 1n;
       st.lastError = undefined;
-    } catch (e) {
-      st.lastError = (e as Error).message?.slice(0, 160) ?? "rpc error";
+    }
+    if (bad) {
+      st.lastError = (failed as Error)?.message?.slice(0, 160) ?? "rpc error";
       if (st.step <= MIN_STEP) break;
       st.step = st.step / 2n < MIN_STEP ? MIN_STEP : st.step / 2n;
     }

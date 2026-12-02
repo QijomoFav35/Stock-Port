@@ -8,7 +8,7 @@ export async function GET() {
   try {
     const r = await getMarketRead();
     if (!r) return NextResponse.json({ ok: false, message: "Market read is unavailable right now." }, { status: 502 });
-    return NextResponse.json({ ok: true, cards: r.cards, asOf: r.asOf }, { headers: { "cache-control": "no-store" } });
+    return NextResponse.json({ ok: true, cards: r.cards, asOf: r.asOf }, { headers: { "cache-control": "public, max-age=15, stale-while-revalidate=45" } });
   } catch (e) {
     console.error("[market-read]", e);
     return NextResponse.json({ ok: false, message: "Market read is unavailable right now." }, { status: 502 });
