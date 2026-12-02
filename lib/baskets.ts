@@ -34,7 +34,7 @@ export const BASKETS: Basket[] = [
   {
     id: "big7",
     name: "Big 7",
-    thesis: "The seven names that carry the S&P. Boring, until it isn't.",
+    thesis: "The seven names that carry the S&P.",
     color: "#0000FF",
     ink: "#FFFFFF",
     legs: even(["AAPLc", "MSFTc", "GOOGLc", "AMZNc", "METAc", "NVDAc", "TSLAc"]),
@@ -42,7 +42,7 @@ export const BASKETS: Basket[] = [
   {
     id: "ai-bubble",
     name: "AI Bubble",
-    thesis: "Chips, models and the data layer. Ride it or fade it.",
+    thesis: "Chips, models and the data layer.",
     color: "#3C8AFF",
     ink: "#FFFFFF",
     legs: even(["NVDAc", "AMDc", "PLTRc", "MSFTc"]),
@@ -50,7 +50,7 @@ export const BASKETS: Basket[] = [
   {
     id: "ipo-szn",
     name: "IPO Szn",
-    thesis: "SpaceX and Anthropic, tokenized. Tracks the price, no shareholder rights.",
+    thesis: "Tokenized SpaceX and Anthropic stock.",
     color: "#0A0B0D",
     ink: "#FFFFFF",
     legs: even(["ANTc", "SPCXc"]),
@@ -69,7 +69,7 @@ export const BASKETS: Basket[] = [
   {
     id: "crypto-bros",
     name: "Crypto Bros",
-    thesis: "The stocks that pump when BTC does. Saylor, Vlad and the stablecoin guys.",
+    thesis: "The stocks that react when BTC moves.",
     color: "#FFD12F",
     ink: "#0A0B0D",
     legs: [
