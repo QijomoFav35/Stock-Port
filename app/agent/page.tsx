@@ -4,7 +4,7 @@ import SpendAgentCard from "@/components/SpendAgentCard";
 export const metadata = {
   title: "Spend Agent · Stock Port",
   description:
-    "Pay with your stocks without selling them. Your agent borrows the exact USDC a payment needs against your tokenized stocks on Aave V4, inside rules you set onchain.",
+    "Give your AI agent a USDC budget backed by your tokenized stocks. It pays approved addresses inside limits you set onchain, borrowing on Aave V4 instead of selling.",
 };
 
 export default function AgentPage() {
@@ -17,10 +17,10 @@ export default function AgentPage() {
           label="Spend Agent"
           title={
             <>
-              Pay with your stocks, <em>keep your stocks.</em>
+              Give your AI agent a budget, <em>backed by your stocks.</em>
             </>
           }
-          sub="When your agent needs USDC for a paid API call, a fee or a bill, it borrows exactly that against your stocks and pays. It never sells, it stays inside your rules, and Loan Guard watches the loan around the clock."
+          sub="Connect an AI agent and set its rules: who it may pay, how much per payment and per day. When it needs USDC for an API call, a fee or a bill, it borrows exactly that against your stocks and pays. It can't sell or move your stocks, and you can switch it off any time."
         />
         <SpendAgentCard />
       </section>
