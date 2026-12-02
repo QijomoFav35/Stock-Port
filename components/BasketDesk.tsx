@@ -91,29 +91,6 @@ export default function BasketDesk({
 
   return (
     <div id="desk" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 24, scrollMarginTop: "var(--nav-h)" }}>
-      <div role="tablist" aria-label="Baskets" className="chiprow">
-        {baskets.map((b) => {
-          const on = b.id === basket.id;
-          return (
-            <button
-              key={b.id}
-              role="tab"
-              aria-selected={on}
-              onClick={() => pick(b.id)}
-              className="btn btn-sm"
-              style={{
-                background: on ? b.color : "#fff",
-                color: on ? b.ink : "var(--ink)",
-                border: on ? `1px solid ${b.color}` : "1px solid var(--line-hi)",
-                boxShadow: "none",
-              }}
-            >
-              {b.name}
-            </button>
-          );
-        })}
-      </div>
-
       {/* Two separate boxes side by side, same height: the basket (with its live numbers) and the trade box. */}
       <div
         style={{
@@ -125,6 +102,28 @@ export default function BasketDesk({
       >
         <div style={{ display: "flex", flexDirection: "column", gap: 24, minWidth: 0 }}>
         <div className="card pad" style={{ flex: 1 }}>
+          <div role="tablist" aria-label="Baskets" className="chiprow desk-chips">
+            {baskets.map((b) => {
+              const on = b.id === basket.id;
+              return (
+                <button
+                  key={b.id}
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => pick(b.id)}
+                  className="btn btn-sm"
+                  style={{
+                    background: on ? b.color : "#fff",
+                    color: on ? b.ink : "var(--ink)",
+                    border: on ? `1px solid ${b.color}` : "1px solid var(--line-hi)",
+                    boxShadow: "none",
+                  }}
+                >
+                  {b.name}
+                </button>
+              );
+            })}
+          </div>
           <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
             <span style={{ width: 14, height: 14, borderRadius: 7, background: basket.color, flex: "none" }} />
             <div className="eyebrow">Basket · {basket.legs.length} stocks</div>
@@ -168,32 +167,20 @@ export default function BasketDesk({
         {side}
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
-          <div role="tablist" aria-label="Buy or rotate" style={{ display: "flex", gap: 4, padding: 4, borderRadius: 999, background: "var(--raised)" }}>
+        <div className="card desk-trade">
+          <div role="tablist" aria-label="Buy or rotate" className="desk-tabs">
             {(["buy", "rotate", "auto"] as const).map((m) => (
               <button
                 key={m}
                 role="tab"
                 aria-selected={mode === m}
                 onClick={() => setMode(m)}
-                style={{
-                  flex: 1,
-                  height: 40,
-                  borderRadius: 999,
-                  border: 0,
-                  cursor: "pointer",
-                  fontWeight: 600,
-                  fontSize: 15,
-                  background: mode === m ? "#fff" : "transparent",
-                  color: mode === m ? "var(--ink)" : "var(--g60)",
-                  boxShadow: mode === m ? "0 1px 2px rgba(10,11,13,.08)" : "none",
-                }}
               >
                 {m === "buy" ? "Buy" : m === "rotate" ? "Rotate" : "AutoPilot"}
               </button>
             ))}
           </div>
-          <div style={{ flex: 1, display: "grid" }}>
+          <div className="desk-body">
           {mode === "buy" ? (
             <PortCard key={basket.id} geoBlocked={geoBlocked} basket={{ id: basket.id, name: basket.name }} />
           ) : mode === "rotate" ? (

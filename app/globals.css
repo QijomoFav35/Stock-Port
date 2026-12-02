@@ -1543,7 +1543,7 @@ body {
 
 /* ---- First-visit guide ---- */
 .firstrun {
-  max-width: 980px;
+  max-width: none;
   margin: 0 auto 28px;
   padding: clamp(16px, 4vw, 22px);
 }
@@ -1908,4 +1908,67 @@ a.card:active,
   flex: 1 1 220px;
   justify-content: center;
   text-align: center;
+}
+
+/* ==== Baskets desk: everything sits inside its box ==== */
+/* Basket picker is the header row of the basket card */
+.desk-chips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 6px;
+  margin: 0 0 20px;
+  padding: 0 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.desk-chips::-webkit-scrollbar {
+  display: none;
+}
+.desk-chips > .btn {
+  height: 38px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+/* Trade box: Buy / Rotate / AutoPilot is the box's own top bar */
+.desk-trade {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.desk-tabs {
+  display: flex;
+  gap: 4px;
+  margin: clamp(14px, 3vw, 18px) clamp(14px, 3vw, 18px) 0;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--raised);
+}
+.desk-tabs > button {
+  flex: 1;
+  height: 40px;
+  border-radius: 999px;
+  border: 0;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 15px;
+  background: transparent;
+  color: var(--g60);
+}
+.desk-tabs > button[aria-selected="true"] {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(10, 11, 13, 0.08);
+}
+.desk-body {
+  flex: 1;
+  display: grid;
+}
+/* The Buy, Rotate and AutoPilot panels are cards elsewhere; inside the trade box they drop their own frame */
+.desk-body > .card {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  border-radius: 0;
 }
