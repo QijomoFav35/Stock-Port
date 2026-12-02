@@ -24,6 +24,10 @@ import type { ReadCard } from "@/lib/readCards";
 
 export type MarketRead = { cards: ReadCard[]; asOf: number };
 
+const MAX_CARDS = 6;
+/** Which cards win a spot when more than 6 apply, most useful first. */
+const PRIORITY: ReadCard["kind"][] = ["flow", "port", "rotation", "now", "weekend", "aave", "mood", "hot", "earn", "fear"];
+
 const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "");
 
 let fgCache: { at: number; v?: { value: number; label: string } } | undefined;
@@ -287,7 +291,10 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
     });
   }
 
-  return { cards, asOf };
+  // At most 6 cards. When more apply, keep the most useful right now (onchain activity and the switch idea first,
+  // the crypto mood last) and show them in their usual order.
+  const keep = new Set([...cards].sort((x, y) => PRIORITY.indexOf(x.kind) - PRIORITY.indexOf(y.kind)).slice(0, MAX_CARDS));
+  return { cards: cards.filter((c) => keep.has(c)), asOf };
 }
 
 export async function getReadCard(kind: string): Promise<{ card: ReadCard; asOf: number } | undefined> {
