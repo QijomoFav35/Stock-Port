@@ -91,7 +91,7 @@ function WorstCase({ dropPct, line }: { dropPct: number; line: ReactNode }) {
     <div style={{ border: "1px solid var(--line)", borderLeft: `4px solid ${tone}`, borderRadius: 14, padding: "14px 16px" }}>
       <div className="eyebrow">{t("worst.title")}</div>
       <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap", marginTop: 6 }}>
-        <span className="num disp" style={{ fontSize: 32, lineHeight: 1 }}>
+        <span className="num disp" style={{ fontSize: "clamp(24px, 7vw, 32px)", lineHeight: 1 }}>
           −{dropPct.toFixed(1)}%
         </span>
         <span style={{ fontSize: 14, color: "var(--g60)" }}>{t("worst.drop")}</span>

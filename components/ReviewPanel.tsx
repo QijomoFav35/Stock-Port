@@ -44,7 +44,7 @@ export default function ReviewPanel({ plan, onConfirm, onCancel }: { plan: PortP
           <Icon name="ph-x" size={16} />
         </button>
       </div>
-      <div className="num" style={{ fontSize: 40, textAlign: "center", marginTop: 12 }}>
+      <div className="num" style={{ fontSize: "clamp(30px, 9vw, 40px)", textAlign: "center", marginTop: 12 }}>
         {fmtUsd(plan.totalUsdc)}
       </div>
       <div style={{ textAlign: "center", fontSize: 14, color: "var(--g60)", display: "flex", gap: 6, justifyContent: "center", alignItems: "center" }}>

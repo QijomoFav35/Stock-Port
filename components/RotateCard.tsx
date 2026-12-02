@@ -84,7 +84,7 @@ export default function RotateCard({
     return (
       <section className="card pad" style={{ textAlign: "center" }}>
         <div className="eyebrow">Rotated</div>
-        <div className="disp" style={{ fontSize: 32, marginTop: 10 }}>
+        <div className="disp" style={{ fontSize: "clamp(24px, 7vw, 32px)", marginTop: 10 }}>
           {q.from.name} → <em>{q.to.name}</em>
         </div>
         <p className="muted" style={{ marginTop: 8 }}>{usdText(q.usdcIn)} moved in {r.result.mode === "batch" ? "one tx" : `${r.result.txHashes.length} txs`}.</p>

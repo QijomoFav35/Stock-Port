@@ -67,7 +67,7 @@ export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; 
         >
           <Icon name="ph-check" size={40} />
         </div>
-        <h3 className="disp" style={{ fontSize: 40, margin: "24px 0 0" }}>
+        <h3 className="disp" style={{ fontSize: "clamp(30px, 9vw, 40px)", margin: "24px 0 0" }}>
           You&apos;re in.
         </h3>
         <p className="muted" style={{ marginTop: 8 }}>
@@ -100,7 +100,7 @@ export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; 
           cursor: "text",
         }}
       >
-        <span className="num" style={{ fontSize: 56, lineHeight: 1 }}>
+        <span className="num" style={{ fontSize: "clamp(40px, 13vw, 56px)", lineHeight: 1 }}>
           $
         </span>
         <input
@@ -110,7 +110,7 @@ export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; 
           onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))}
           disabled={busy || status === "review"}
           className="num"
-          style={{ fontSize: 56, lineHeight: 1, border: 0, outline: "none", background: "transparent", width: "100%", minWidth: 0, color: "var(--ink)", padding: 0 }}
+          style={{ fontSize: "clamp(40px, 13vw, 56px)", lineHeight: 1, border: 0, outline: "none", background: "transparent", width: "100%", minWidth: 0, color: "var(--ink)", padding: 0 }}
         />
         <span
           className="nowrap"

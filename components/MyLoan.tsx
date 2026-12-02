@@ -96,7 +96,7 @@ export default function MyLoan() {
             {grade && <span className="num" style={{ fontSize: 13, fontWeight: 600 }}>{grade}</span>}
           </div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap", marginTop: 6 }}>
-            <span className="num disp" style={{ fontSize: 32, lineHeight: 1 }}>
+            <span className="num disp" style={{ fontSize: "clamp(24px, 7vw, 32px)", lineHeight: 1 }}>
               −{drop.toFixed(1)}%
             </span>
             <span className="muted" style={{ fontSize: 14 }}>
@@ -125,7 +125,7 @@ export default function MyLoan() {
             const liq = hasLoan && r.usingAsCollateral ? liquidationPrice(a, r, 0, 0, cf) : 0;
             return (
               <div key={r.reserve.symbol} style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between", borderTop: "1px solid var(--line)", paddingTop: 12 }}>
-                <div style={{ minWidth: 140 }}>
+                <div style={{ minWidth: "min(140px, 100%)" }}>
                   <div className="disp" style={{ fontSize: 17 }}>
                     {r.reserve.symbol}
                   </div>

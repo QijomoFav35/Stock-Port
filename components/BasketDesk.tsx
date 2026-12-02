@@ -110,7 +110,7 @@ export default function BasketDesk({
             <span style={{ width: 14, height: 14, borderRadius: 7, background: basket.color, flex: "none" }} />
             <div className="eyebrow">Basket · {basket.legs.length} stocks</div>
           </div>
-          <div className="disp" style={{ fontSize: 34, marginTop: 10 }}>
+          <div className="disp" style={{ fontSize: "clamp(26px, 7vw, 34px)", marginTop: 10 }}>
             {basket.name}
           </div>
           <p className="muted" style={{ marginTop: 6, fontSize: 15 }}>

@@ -1199,3 +1199,49 @@ input[type="checkbox"] {
     padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
   }
 }
+
+/* ---- Fluid foundation: every phone width (320px and up), Android and iPhone ---- */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  overflow-x: clip; /* nothing can push the page sideways */
+}
+img,
+video,
+canvas {
+  max-width: 100%;
+}
+input,
+select,
+textarea {
+  max-width: 100%;
+}
+.card,
+.soft {
+  min-width: 0; /* let cards shrink inside grids and flex rows */
+}
+@media (max-width: 720px) {
+  /* Form fields at 16px or more so phones don't zoom in when you tap them. */
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+}
+@media (max-width: 380px) {
+  /* Small Androids and iPhone SE: a little less padding, a little more room for content. */
+  .wrap {
+    padding: 0 14px;
+  }
+  .pad {
+    padding: 18px !important;
+  }
+  .readgrid,
+  .chiprow {
+    margin: 0 -14px;
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}

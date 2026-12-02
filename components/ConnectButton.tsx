@@ -109,7 +109,7 @@ export default function ConnectButton({ className = "", full = false }: { classN
       {open && (
         <div
           className="card"
-          style={{ position: "absolute", right: 0, zIndex: 40, marginTop: 8, width: "100%", minWidth: 260, padding: 8 }}
+          style={{ position: "absolute", right: 0, zIndex: 40, marginTop: 8, width: "100%", minWidth: "min(260px, calc(100vw - 32px))", padding: 8 }}
         >
           <div className="eyebrow" style={{ padding: "8px 12px" }}>
             Connect a wallet

@@ -59,7 +59,7 @@ export default async function CrewPage({ params }: Props) {
           }
           sub={basket.thesis}
         />
-        <div style={{ display: "grid", gap: 20, gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", alignItems: "start" }}>
+        <div style={{ display: "grid", gap: 20, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", alignItems: "start" }}>
           <div className="card" style={{ padding: 22 }}>
             <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
               {(

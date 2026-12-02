@@ -35,7 +35,7 @@ export default async function CrewsPage() {
           sub="Launchpads already pay memecoin holders in stocks. Crews is what your community does next: pick one stock basket, hold it together, and borrow USDC against it instead of selling. The leaderboard ranks crews by diamond hands, never by volume."
         />
 
-        <div style={{ display: "grid", gap: 20, gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", alignItems: "start" }}>
+        <div style={{ display: "grid", gap: 20, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", alignItems: "start" }}>
           <div className="card" style={{ padding: 22 }}>
             <h2 className="card-title" style={{ marginTop: 0 }}>Crew leaderboard</h2>
             {error && <p className="err">{error}</p>}
@@ -45,6 +45,7 @@ export default async function CrewsPage() {
               </p>
             )}
             {board.crews.length > 0 && (
+              <div style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
                 <thead>
                   <tr className="muted" style={{ textAlign: "left", fontSize: 12 }}>
@@ -83,6 +84,7 @@ export default async function CrewsPage() {
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
             <p className="muted" style={{ fontSize: 12, marginTop: 14 }}>
               Read live from Base. Diamond hands = Loan Guard on with at least $1 in reserve. Holders = at least $1 of the crew&apos;s basket in the wallet, or
