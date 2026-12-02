@@ -1,12 +1,12 @@
-/** Tabs at the top of the Dashboard: your positions, and the onchain stats for all of Stock Port. */
+/** Tabs at the top of the Dashboard. Everything here is about the connected wallet only. */
 import Link from "next/link";
 
 const TABS = [
   { href: "/dashboard", label: "My positions" },
-  { href: "/stats", label: "Onchain stats" },
+  { href: "/dashboard/activity", label: "My activity" },
 ];
 
-export default function DashTabs({ on }: { on: "/dashboard" | "/stats" }) {
+export default function DashTabs({ on }: { on: "/dashboard" | "/dashboard/activity" }) {
   return (
     <nav aria-label="Dashboard" style={{ display: "flex", gap: 4, padding: 4, borderRadius: 999, background: "var(--raised)", marginBottom: 20, maxWidth: 420 }}>
       {TABS.map((t) => {

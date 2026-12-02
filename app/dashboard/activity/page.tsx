@@ -1,0 +1,30 @@
+import GateHead from "@/components/GateHead";
+import MyActivity from "@/components/MyActivity";
+import DashTabs from "@/components/DashTabs";
+
+export const metadata = {
+  title: "My activity · Stock Port",
+  description: "Your own Stock Port txs on Base: buys, switches, Aave loans and Loan Guard actions, each verifiable on Basescan.",
+};
+
+export default function ActivityPage() {
+  return (
+    <main className="glowbg">
+      <section className="wrap sec-page" style={{ paddingBottom: 64, maxWidth: 880 }}>
+        <GateHead
+          page
+          gate="A3"
+          label="Dashboard"
+          title={
+            <>
+              Your txs, <em>onchain.</em>
+            </>
+          }
+          sub="Every Stock Port tx your wallet made on Base, found by our Builder Code. Nothing self-reported."
+        />
+        <DashTabs on="/dashboard/activity" />
+        <MyActivity />
+      </section>
+    </main>
+  );
+}

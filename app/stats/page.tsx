@@ -1,10 +1,9 @@
 import GateHead from "@/components/GateHead";
 import UsageBoard from "@/components/UsageBoard";
 import GuardLog from "@/components/GuardLog";
-import DashTabs from "@/components/DashTabs";
 
 export const metadata = {
-  title: "Port traffic · Stock Port",
+  title: "Onchain stats · Stock Port",
   description: "Every Stock Port tx on Base, found onchain by its Builder Code. Live counts of baskets, Aave V4 loans and Loan Guard top-ups.",
 };
 
@@ -15,7 +14,7 @@ export default function StatsPage() {
         <GateHead
           page
           gate="LOG"
-          label="Port traffic"
+          label="Onchain stats"
           title={
             <>
               Every tx, <em>onchain and verifiable.</em>
@@ -23,7 +22,6 @@ export default function StatsPage() {
           }
           sub="We count only txs on Base that carry the Stock Port Builder Code. Nothing self-reported: every row links to Basescan."
         />
-        <DashTabs on="/stats" />
         <div className="card pad">
           <div className="eyebrow">All routes</div>
           <div style={{ marginTop: 14 }}>

@@ -223,3 +223,28 @@ export async function getUsage(): Promise<UsageSummary> {
     recent: list.slice(0, 12).map((t) => ({ hash: t.hash, kind: t.kind, wallet: mask(t.wallet), block: t.block, ago: Number(st.head - BigInt(t.block)) * 2000 })),
   };
 }
+
+export type WalletActivity = {
+  configured: boolean;
+  txs: { hash: Hex; kind: UsageKind; block: number; ago: number }[];
+  byKind: Record<UsageKind, number>;
+  /** Blocks still to read before the list is complete. */
+  behind: number;
+};
+
+/** One wallet's own Stock Port txs, from the same Builder Code scan as the public stats. */
+export async function getWalletActivity(wallet: Address): Promise<WalletActivity> {
+  const byKind: Record<UsageKind, number> = { trade: 0, borrow: 0, guard: 0, autopilot: 0 };
+  const u = await getUsage();
+  const st = g.__usage;
+  if (!u.configured || !st) return { configured: false, txs: [], byKind, behind: 0 };
+  const me = wallet.toLowerCase();
+  const mine = [...st.txs.values()].filter((t) => t.wallet.toLowerCase() === me).sort((a, b) => b.block - a.block);
+  for (const t of mine) byKind[t.kind]++;
+  return {
+    configured: true,
+    txs: mine.slice(0, 100).map((t) => ({ hash: t.hash, kind: t.kind, block: t.block, ago: Number(st.head - BigInt(t.block)) * 2000 })),
+    byKind,
+    behind: Number(st.head - (st.cursor - 1n)),
+  };
+}

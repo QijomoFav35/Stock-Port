@@ -31,8 +31,8 @@ const LINKS: { href: string; label: Key }[] = [
   { href: "/crews", label: "nav.crews" },
 ];
 
-/** Dashboard covers your positions and the onchain stats page. */
-const isOn = (path: string, href: string) => path === href || (href === "/dashboard" && path === "/stats");
+/** Dashboard covers its tabs (positions, activity). */
+const isOn = (path: string, href: string) => path === href || (href === "/dashboard" && path.startsWith("/dashboard/"));
 
 export default function Navbar() {
   const path = usePathname();

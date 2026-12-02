@@ -28,6 +28,7 @@ export default async function Footer() {
             {t("foot.builtOn")}
           </span>
           <span style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
+            <Link href="/stats">Onchain stats</Link>
             <Link href="/docs">Docs</Link>
             <Link href="/privacy">{t("foot.privacy")}</Link>
             {/* Hidden until FEEDBACK_WEBHOOK_URL is set on the server */}
