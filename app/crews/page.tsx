@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Crews · Stock Port",
   description:
-    "Start a crew for your memecoin community on Base, pick the stock basket you all hold, and turn your coin's fees into a stock treasury that earns on Aave. Volume doesn't count.",
+    "Start a crew for your memecoin community on Base, pick the stock basket you all hold, and send your coin's fees to a crew treasury that buys the basket and earns on Aave.",
 };
 
 export default async function CrewsPage() {
@@ -29,13 +29,13 @@ export default async function CrewsPage() {
           label="Crews"
           title={
             <>
-              Your meme crew, <em>backed by stocks.</em>
+              Meme crews, <em>backed by stocks.</em>
             </>
           }
-          sub="Your coin's fees buy a stock basket that keeps earning on Aave. When the crew needs cash, its Safe borrows USDC against the basket instead of selling. The leaderboard ranks crews by members with Loan Guard on, never by volume."
+          sub="Start a crew for your memecoin community and pick one stock basket. Send your coin's trading fees to the crew treasury, and anyone can tap Invest to turn them into that basket, which then earns on Aave. If the crew needs cash, its Safe can borrow USDC against the basket instead of selling it."
         />
 
-        <div style={{ display: "grid", gap: 20, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", alignItems: "start" }}>
+        <div style={{ display: "grid", gap: 20, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", alignItems: "stretch" }}>
           <div className="card" style={{ padding: 22 }}>
             <h2 className="card-title" style={{ marginTop: 0 }}>Crew leaderboard</h2>
             {error && <p className="err" role="alert">{error}</p>}
@@ -87,7 +87,7 @@ export default async function CrewsPage() {
               </div>
             )}
             <p className="muted" style={{ fontSize: 12, marginTop: 14 }}>
-              Read live from Base. Loan Guard on = at least $1 in the Loan Guard reserve. Holders = at least $1 of the crew&apos;s basket in the wallet, or
+              Crews rank by members with Loan Guard on, never by trading volume. Read live from Base. Loan Guard on = at least $1 in the Loan Guard reserve. Holders = at least $1 of the crew&apos;s basket in the wallet, or
               Loan Guard on. {CREWS && (
                 <a href={`https://basescan.org/address/${CREWS}#events`} target="_blank" rel="noreferrer">
                   Every join is public on Basescan.
@@ -96,21 +96,12 @@ export default async function CrewsPage() {
             </p>
           </div>
 
-          <div style={{ display: "grid", gap: 20 }}>
-            <div className="card" style={{ padding: 22 }}>
-              <h2 className="card-title" style={{ marginTop: 0 }}>Start a crew</h2>
-              <CrewActions mode={{ kind: "create" }} />
-            </div>
-            <div className="card" style={{ padding: 22 }}>
-              <h2 className="card-title" style={{ marginTop: 0 }}>Loan Guard</h2>
-              <p style={{ fontSize: 14, lineHeight: 1.5 }}>
-                Stocks don&apos;t trade from Friday&apos;s close to Sunday night, so a weekend drop can hit your loan all at once on Monday. Loan Guard repays
-                part of your loan from a USDC reserve before that happens. Every member with Loan Guard on moves the crew up the leaderboard.
-              </p>
-              <Link href="/borrow" className="btn btn-ghost" style={{ marginTop: 8 }}>
-                Switch on Loan Guard
-              </Link>
-            </div>
+          <div className="card" style={{ padding: 22 }}>
+            <h2 className="card-title" style={{ marginTop: 0 }}>Start a crew</h2>
+            <p className="muted" style={{ fontSize: 14, marginTop: 0 }}>
+              Name your crew, pick its basket, and share the link with your community. Joining is free and onchain.
+            </p>
+            <CrewActions mode={{ kind: "create" }} />
           </div>
         </div>
         <p className="muted" style={{ fontSize: 12, marginTop: 20 }}>

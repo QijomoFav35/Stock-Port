@@ -7,7 +7,7 @@ export type Guide = {
   title: string;
   minutes: number;
   summary: string;
-  level: "Start here" | "Next step" | "Go deeper";
+  level: "Beginner" | "Intermediate" | "Advanced";
   sections: { h: string; p: string[] }[];
   cta: { href: string; label: string };
 };
@@ -17,7 +17,7 @@ export const GUIDES: Guide[] = [
     slug: "what-is-a-stock",
     title: "What is a stock?",
     minutes: 3,
-    level: "Start here",
+    level: "Beginner",
     summary: "A small piece of a company, and why its price moves.",
     sections: [
       {
@@ -48,7 +48,7 @@ export const GUIDES: Guide[] = [
     slug: "tokenized-stocks",
     title: "What is a tokenized stock?",
     minutes: 3,
-    level: "Start here",
+    level: "Beginner",
     summary: "A token on Base that follows a real stock's price, around the clock.",
     sections: [
       {
@@ -77,7 +77,7 @@ export const GUIDES: Guide[] = [
     slug: "buy-your-first-stock",
     title: "Buy your first stock on Base",
     minutes: 4,
-    level: "Start here",
+    level: "Beginner",
     summary: "From USDC in your wallet to your first stock basket, from $5.",
     sections: [
       {
@@ -108,7 +108,7 @@ export const GUIDES: Guide[] = [
     slug: "earn-on-your-stocks",
     title: "Earn on what you hold",
     minutes: 3,
-    level: "Next step",
+    level: "Intermediate",
     summary: "Put stocks you already hold to work on Aave instead of leaving them idle.",
     sections: [
       {
@@ -132,7 +132,7 @@ export const GUIDES: Guide[] = [
     slug: "borrow-without-selling",
     title: "Borrow without selling",
     minutes: 4,
-    level: "Next step",
+    level: "Intermediate",
     summary: "Get USDC for a bill or a trade and keep your stocks.",
     sections: [
       {
@@ -162,7 +162,7 @@ export const GUIDES: Guide[] = [
     slug: "weekends-and-the-monday-gap",
     title: "Weekends and the Monday gap",
     minutes: 3,
-    level: "Go deeper",
+    level: "Advanced",
     summary: "Why prices can jump at the open, and how to stay safe over the weekend.",
     sections: [
       {
@@ -186,7 +186,7 @@ export const GUIDES: Guide[] = [
     slug: "risks-and-mistakes",
     title: "Risks and mistakes to avoid",
     minutes: 4,
-    level: "Go deeper",
+    level: "Advanced",
     summary: "The common ways people lose money, and how to dodge them.",
     sections: [
       {

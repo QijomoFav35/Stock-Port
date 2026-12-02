@@ -1824,32 +1824,67 @@ a.card:active,
 }
 
 /* ==== Learn ==== */
-.learn-lvl {
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--g60);
-  margin: 0 0 12px;
-  text-align: center;
+.learn-level {
+  margin-top: clamp(32px, 6vw, 48px);
 }
+.learn-lvl {
+  font-size: clamp(26px, 6vw, 36px);
+  font-weight: 700;
+  text-align: center;
+  margin: 0;
+}
+.learn-note {
+  text-align: center;
+  margin: 6px 0 18px;
+}
+/* One row per level: as many columns as guides, so the row is always full. One column on phones. */
 .learn-grid {
   display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 14px;
+  grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
+}
+@media (max-width: 720px) {
+  .learn-grid {
+    grid-template-columns: 1fr;
+  }
 }
 .learn-card {
-  display: grid;
-  gap: 6px;
-  align-content: start;
-  color: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: clamp(18px, 4vw, 24px);
+  color: var(--ink);
+  border: 1px solid transparent;
+}
+.learn-beginner {
+  background: linear-gradient(160deg, #fff6d6 0%, #fffbea 100%);
+  border-color: #f6e3a1;
+}
+.learn-mid {
+  background: linear-gradient(160deg, #e4eeff 0%, #f3f7ff 100%);
+  border-color: #c9dbff;
+}
+.learn-adv {
+  background: linear-gradient(160deg, #e8f6d9 0%, #f5fbee 100%);
+  border-color: #cde9b0;
 }
 .learn-min {
   font-size: 12px;
+  font-weight: 600;
+  color: var(--g60);
 }
 .learn-title {
-  font-size: clamp(17px, 4.2vw, 19px);
+  font-size: clamp(18px, 4.4vw, 20px);
   line-height: 1.25;
+}
+.learn-sum {
+  color: var(--g80);
+}
+.learn-more {
+  margin-top: auto;
+  padding-top: 6px;
+  font-weight: 600;
+  color: var(--blue);
 }
 .learn-body {
   display: grid;
