@@ -414,7 +414,7 @@ export default function AutoPilotCard({
         </div>
       )}
       <p className="muted" style={{ fontSize: 12, marginTop: 12 }}>
-        AutoPilot follows the rules you set. It is a tool, not a recommendation. Not financial advice.
+        AutoPilot follows the rules you set.
       </p>
     </div>
   );

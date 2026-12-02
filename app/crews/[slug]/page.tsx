@@ -125,7 +125,7 @@ export default async function CrewPage({ params }: Props) {
         </div>
         <p className="muted" style={{ fontSize: 12, marginTop: 20 }}>
           Crews are open to anyone and are not endorsed by Stock Port. Tokenized stocks track a reference price and give no shareholder rights. Not
-          available in the US, UK or other restricted regions. Not financial advice.
+          available in the US, UK or other restricted regions.
         </p>
       </section>
     </main>

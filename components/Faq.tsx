@@ -35,7 +35,7 @@ export default function Faq() {
     <section id="faq" className="wrap sec" style={{ paddingBottom: 48, scrollMarginTop: "var(--nav-h)" }}>
       <div className="gate-head" style={{ textAlign: "center" }}>
         <h2 className="disp gate-title">
-          Questions, <em>answered.</em>
+          Frequently asked <em>questions</em>
         </h2>
       </div>
       <div className="faq">
@@ -47,7 +47,7 @@ export default function Faq() {
         ))}
       </div>
       <p className="muted" style={{ textAlign: "center", fontSize: 14, marginTop: 16 }}>
-        More in the <Link href="/docs">docs</Link>. Not financial advice.
+        More in the <Link href="/docs">docs</Link>.
       </p>
     </section>
   );

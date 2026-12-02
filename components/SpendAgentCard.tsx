@@ -367,7 +367,7 @@ export default function SpendAgentCard() {
             .
           </>
         )}{" "}
-        Borrowing costs interest. Not financial advice.
+        Borrowing costs interest.
       </p>
     </div>
   );

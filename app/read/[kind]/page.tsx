@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { kind } = await params;
   if (!isReadKind(kind)) return {};
   const r = await getReadCard(kind);
-  const title = r ? r.card.headline : "Market read";
+  const title = r ? r.card.headline : "Market insights";
   const img = `/read/${kind}/image`;
   return {
     metadataBase: process.env.NEXT_PUBLIC_SITE_URL ? new URL(process.env.NEXT_PUBLIC_SITE_URL) : undefined,
@@ -38,15 +38,12 @@ export default async function ReadPage({ params }: Props) {
       )}
       <div style={{ display: "flex", gap: 10, marginTop: 20, flexWrap: "wrap" }}>
         <Link className="btn btn-blue" href="/baskets">
-          See the full Market read
+          See all market insights
         </Link>
         <Link className="btn btn-ghost" href="/borrow">
           Borrow against stocks
         </Link>
       </div>
-      <p className="muted" style={{ fontSize: 12, marginTop: 14 }}>
-        Built from live prices on Base, Aave and the crypto Fear &amp; Greed score. It shows what already happened, not what will happen. Not financial advice.
-      </p>
     </main>
   );
 }

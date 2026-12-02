@@ -213,6 +213,10 @@ export default function DocsPage() {
           </Sec>
 
           <Sec id="risks" title="Risks">
+            <p>
+              <b>Not financial advice.</b> Market insights, basket returns, Aave rates and AutoPilot rules show what already happened or what you
+              set. They don&apos;t predict prices. Past results don&apos;t predict future ones.
+            </p>
             <ul>
               <li>
                 <b>Liquidation.</b> If the stock falls far enough, part of your collateral is sold to repay the loan, plus a fee. You keep the USDC you

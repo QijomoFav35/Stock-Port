@@ -20,15 +20,14 @@ const WALLETS: [IconName, string][] = [
 
 function TokenLogo({ t, size = 40 }: { t?: TokenizedStock; size?: number }) {
   return (
-    <span className="logo" style={{ width: size, height: size }}>
+    <span className="logo tk-logo" style={{ width: size, height: size }}>
+      <span className="num tk-badge" style={{ fontSize: size * 0.32 }}>
+        {t?.symbol.replace(/c$/, "").slice(0, 4) ?? "?"}
+      </span>
       {t?.icon_url ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={t.icon_url} alt="" />
-      ) : (
-        <span className="num" style={{ fontSize: size * 0.32 }}>
-          {t?.symbol.slice(0, 2) ?? "?"}
-        </span>
-      )}
+        <img src={`/api/stock-icon/${encodeURIComponent(t.symbol)}`} alt="" loading="lazy" />
+      ) : null}
     </span>
   );
 }

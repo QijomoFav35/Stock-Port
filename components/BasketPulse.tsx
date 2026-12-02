@@ -83,9 +83,6 @@ export default function BasketPulse({ id }: { id: string }) {
               <Tile label="Borrow USDC" value={`${(p.borrowNet * 100).toFixed(1)}%`} note={`a year after Aave rewards (${((p.borrowApy ?? 0) * 100).toFixed(1)}% before)`} />
             )}
           </div>
-          <p className="muted" style={{ fontSize: 11, margin: "12px 0 0" }}>
-            Live from Chainlink prices on Base and Aave. Past returns don&apos;t predict future ones. Not financial advice.
-          </p>
         </>
       )}
     </div>
