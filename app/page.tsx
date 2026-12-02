@@ -7,6 +7,7 @@ import type { IconName } from "@/lib/icons";
 import type { ReactNode } from "react";
 import { getT } from "@/lib/i18nServer";
 import Faq from "@/components/Faq";
+import StockIcon from "@/components/StockIcon";
 
 export const dynamic = "force-dynamic";
 
@@ -24,10 +25,7 @@ function TokenLogo({ t, size = 40 }: { t?: TokenizedStock; size?: number }) {
       <span className="num tk-badge" style={{ fontSize: size * 0.32 }}>
         {t?.symbol.replace(/c$/, "").slice(0, 4) ?? "?"}
       </span>
-      {t?.icon_url ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={`/api/stock-icon/${encodeURIComponent(t.symbol)}`} alt="" loading="lazy" />
-      ) : null}
+      {t?.icon_url ? <StockIcon symbol={t.symbol} /> : null}
     </span>
   );
 }

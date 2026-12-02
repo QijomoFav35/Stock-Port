@@ -1,4 +1,4 @@
-import { createConfig, http } from "wagmi";
+import { createConfig, fallback, http } from "wagmi";
 import { base } from "wagmi/chains";
 import { baseAccount, injected } from "wagmi/connectors";
 import { rpcUrl } from "@/lib/rpc";
@@ -18,7 +18,8 @@ export const config = createConfig({
     injected({ target: "metaMask" }),
     injected(),
   ],
-  transports: { [base.id]: http(rpcUrl()) },
+  // Our /api/rpc proxy first; if it is busy or down, the public Base RPC, so reads keep working under load.
+  transports: { [base.id]: fallback([http(rpcUrl(), { batch: { wait: 16 } }), http("https://mainnet.base.org")]) },
   ssr: true,
 });
 

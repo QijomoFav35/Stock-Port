@@ -10,5 +10,9 @@ const primary = rpcUrl();
 export const publicClient = createPublicClient({
   chain: base,
   transport:
-    typeof window === "undefined" && primary ? fallback([http(primary), http("https://mainnet.base.org")]) : http(primary),
+    typeof window === "undefined"
+      ? primary
+        ? fallback([http(primary), http("https://mainnet.base.org")])
+        : http()
+      : fallback([http(primary, { batch: { wait: 16 } }), http("https://mainnet.base.org")]),
 });

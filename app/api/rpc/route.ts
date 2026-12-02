@@ -83,7 +83,16 @@ export async function POST(req: NextRequest) {
       res = await send(PUBLIC_RPC);
     }
     if (!res) throw new Error("no response");
-    const text = await res.text();
+    let text = await res.text();
+    // Some providers answer 200 with a rate-limit error inside the JSON-RPC body. Retry those on the public RPC.
+    if (upstream !== PUBLIC_RPC && /exceeded|rate limit|too many requests|"code":\s*429|-32005/i.test(text)) {
+      console.warn("[rpc] primary RPC rate-limited in body, using public RPC");
+      const alt = await send(PUBLIC_RPC).catch(() => undefined);
+      if (alt?.ok) {
+        res = alt;
+        text = await alt.text();
+      }
+    }
     return new NextResponse(text, { status: res.status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   } catch (e) {
     console.error("[rpc] upstream failed", e);
