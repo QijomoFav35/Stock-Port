@@ -221,8 +221,8 @@ function SafeBorrow({ treasury, safe, floor }: { treasury: Address; safe: Addres
         call into the Safe Transaction Builder and collect the signatures.
       </p>
       <div style={{ display: "grid", gap: 8 }}>
-        <input className="input" inputMode="decimal" placeholder="USDC amount" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} />
-        <input className="input" placeholder="Send to (0x…)" value={to} onChange={(e) => setTo(e.target.value.trim())} />
+        <input aria-label="USDC amount" className="input" inputMode="decimal" placeholder="USDC amount" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} />
+        <input aria-label="Send to (0x…)" className="input" placeholder="Send to (0x…)" value={to} onChange={(e) => setTo(e.target.value.trim())} />
       </div>
       {data && (
         <div style={{ fontSize: 13, margin: "10px 0", display: "grid", gap: 6, minWidth: 0 }}>
@@ -309,7 +309,7 @@ function OpenTreasury({
     <div style={{ display: "grid", gap: 10, minWidth: 0 }}>
       {plan}
       {fallback && <p className="muted" style={{ fontSize: 13 }}>This crew&apos;s basket can&apos;t back an Aave loan yet, so the treasury holds Big 7.</p>}
-      <input className="input" placeholder="Crew Safe address (0x…)" value={safe} onChange={(e) => setSafe(e.target.value.trim())} />
+      <input aria-label="Crew Safe address (0x…)" className="input" placeholder="Crew Safe address (0x…)" value={safe} onChange={(e) => setSafe(e.target.value.trim())} />
       {check && <p className={check.startsWith("not") ? "err" : "muted"} style={{ fontSize: 13, margin: 0 }}>{check}</p>}
       <p className="muted" style={{ fontSize: 13, margin: 0 }}>
         No Safe yet? Create one at <a href="https://app.safe.global/new-safe/create?chain=base" target="_blank" rel="noreferrer">app.safe.global</a> with a few crew
