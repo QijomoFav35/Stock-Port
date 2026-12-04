@@ -42,9 +42,7 @@ export async function middleware(req: NextRequest) {
   headers.set(GEO_HEADER, country);
   const res = NextResponse.next({ request: { headers } });
   res.headers.set("x-geo-blocked", blocked ? "1" : "0");
-  // SameSite=None so the flag also reaches the page when a Farcaster client frames it as a Mini App.
-  const secure = req.nextUrl.protocol === "https:";
-  res.cookies.set("sp_geo_blocked", blocked ? "1" : "0", { path: "/", sameSite: secure ? "none" : "lax", secure });
+  res.cookies.set("sp_geo_blocked", blocked ? "1" : "0", { path: "/", sameSite: "lax" });
   return res;
 }
 

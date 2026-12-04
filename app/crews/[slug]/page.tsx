@@ -1,4 +1,3 @@
-import { miniAppMeta } from "@/lib/miniapp";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAddress, type Address } from "viem";
@@ -20,7 +19,6 @@ export async function generateMetadata({ params }: Props) {
   return {
     title: `${slug} crew · Stock Port`,
     description: `The ${slug} crew turns its coin fees into a stock basket that earns on Aave, and borrows USDC against it instead of selling. Join with one tx.`,
-    other: miniAppMeta({ title: `Join the ${slug} crew` }),
   };
 }
 

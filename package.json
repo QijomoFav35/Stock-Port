@@ -20,8 +20,6 @@
     "autopilot:sim": "node scripts/simulate-autopilot.mjs"
   },
   "dependencies": {
-    "@farcaster/miniapp-sdk": "^0.4.0",
-    "@farcaster/miniapp-wagmi-connector": "^3.0.0",
     "@tanstack/react-query": "^5.90.0",
     "next": "15.5.29",
     "ox": "^1.8.19",
