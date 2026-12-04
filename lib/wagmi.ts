@@ -1,6 +1,7 @@
 import { createConfig, fallback, http } from "wagmi";
 import { base } from "wagmi/chains";
 import { baseAccount, injected } from "wagmi/connectors";
+import { farcasterMiniApp } from "@farcaster/miniapp-wagmi-connector";
 import { rpcUrl } from "@/lib/rpc";
 
 /**
@@ -13,6 +14,8 @@ import { rpcUrl } from "@/lib/rpc";
 export const config = createConfig({
   chains: [base],
   connectors: [
+    // Inside a Farcaster Mini App the host's wallet is used; MiniAppBoot connects it. Outside, it stays unused.
+    farcasterMiniApp(),
     baseAccount({ appName: "Stock Port", preference: { telemetry: false } }),
     // MetaMask by name, so it shows even when another extension takes over window.ethereum.
     injected({ target: "metaMask" }),

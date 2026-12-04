@@ -8,6 +8,8 @@ import Footer from "@/components/Footer";
 import Analytics from "@/components/Analytics";
 import { LangProvider } from "@/components/LangProvider";
 import { getLang } from "@/lib/i18nServer";
+import { miniAppMeta } from "@/lib/miniapp";
+import MiniAppBoot from "@/components/MiniAppBoot";
 import { htmlLang } from "@/lib/i18n";
 
 const montserrat = Montserrat({
@@ -48,6 +50,8 @@ export const metadata: Metadata = {
   },
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: ["/share/image"] },
   robots: { index: true, follow: true },
+  // Farcaster Mini App card: a post linking any Stock Port page opens that page inside the feed.
+  other: miniAppMeta(),
 };
 
 export default async function RootLayout({
@@ -61,6 +65,7 @@ export default async function RootLayout({
       <body className={`${montserrat.variable} ${inter.variable} ${plexMono.variable}`}>
         <LangProvider lang={lang}>
           <Providers>
+            <MiniAppBoot />
             <Navbar />
             <NavProgress />
             {children}

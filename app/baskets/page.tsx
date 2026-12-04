@@ -1,3 +1,4 @@
+import { miniAppMeta } from "@/lib/miniapp";
 import { Suspense } from "react";
 import { headers } from "next/headers";
 import { GEO_HEADER, isTradingBlocked } from "@/lib/geo";
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Baskets · Stock Port",
   description: "Buy a themed basket of tokenized stocks from $5 in USDC, or rotate between baskets in one tx. Self-custody.",
+  other: miniAppMeta({ title: "Buy a basket from $5" }),
 };
 
 export default async function BasketsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

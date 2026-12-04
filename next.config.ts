@@ -44,7 +44,7 @@ const analyticsHosts = [
  * Content Security Policy. Scripts only from this site (plus optional analytics). Next.js needs inline scripts
  * without nonces, and the dev server needs eval. Wallets talk to many RPC and relay hosts, so connect-src allows
  * any https/wss endpoint; Base Account opens keys.coinbase.com as a popup (not covered by CSP) and may embed it.
- * Nothing may frame this site, plugins are off, and forms and <base> stay on this origin.
+ * Only this site and Farcaster clients (Mini App) may frame it, plugins are off, and forms and <base> stay on this origin.
  */
 const CSP = [
   "default-src 'self'",
@@ -55,7 +55,8 @@ const CSP = [
   `connect-src 'self' https: wss:${isProd ? "" : " ws: http://localhost:*"}`,
   "frame-src 'self' https://keys.coinbase.com https://*.coinbase.com",
   "worker-src 'self' blob:",
-  "frame-ancestors 'self'",
+  // Farcaster clients open Stock Port as a Mini App inside a frame on the web.
+  "frame-ancestors 'self' https://farcaster.xyz https://*.farcaster.xyz https://warpcast.com https://*.warpcast.com",
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
@@ -67,7 +68,6 @@ const SECURITY_HEADERS = [
   { key: "Content-Security-Policy", value: CSP },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
   ...(isProd ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }] : []),
 ];
