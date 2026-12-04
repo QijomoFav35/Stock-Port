@@ -75,7 +75,7 @@ export default async function Home() {
     </span>,
     <span key="e" className="mq-i">
       <Icon name="net-base" size={18} />
-      Built on Base · every tx checkable onchain
+      Built on Base · every tx verifiable onchain
     </span>,
   ];
   const track = (items: ReactNode[], hidden = false) => (

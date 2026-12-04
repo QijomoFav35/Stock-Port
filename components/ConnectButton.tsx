@@ -3,7 +3,7 @@
  * Wallet connect button on plain wagmi (OnchainKit is deprecated: docs.base.org/onchainkit).
  * Lists every configured connector (Base Account first, then injected wallets).
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAccount, useConnect, useDisconnect } from "wagmi";
 import Icon from "@/components/Icon";
 import type { IconName } from "@/lib/icons";
@@ -74,11 +74,20 @@ export default function ConnectButton({ className = "", full = false }: { classN
     setHasWallet(!!(window as { ethereum?: unknown }).ethereum || connectors.some((c) => c.id.includes(".")));
     setHere(window.location.origin + window.location.pathname);
   }, [open, connectors]);
+  // The tray closes on Escape or a tap anywhere outside it.
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onDown = (e: PointerEvent) => {
+      if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+    };
   }, [open]);
 
   // A wallet can get stuck half-connected (status "reconnecting" with an address). Offer a clean reset.
@@ -100,7 +109,7 @@ export default function ConnectButton({ className = "", full = false }: { classN
   }
 
   return (
-    <div className={className} style={{ position: "relative", width: full ? "100%" : undefined }}>
+    <div ref={box} className={className} style={{ position: "relative", width: full ? "100%" : undefined }}>
       <button aria-busy={Boolean(isPending) || undefined}
         onClick={() => setOpen((o) => !o)}
         disabled={isPending}
