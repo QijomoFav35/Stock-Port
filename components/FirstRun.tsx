@@ -46,7 +46,7 @@ export default function FirstRun() {
               <div className="firstrun-t">{title}</div>
               <p className="muted">{body}</p>
               {href === "#connect" ? (
-                <span className="muted">Use Connect at the top.</span>
+                <span className="muted">Connect your wallet to continue.</span>
               ) : (
                 <Link href={href} onClick={close}>
                   {cta}
