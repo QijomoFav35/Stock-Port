@@ -128,7 +128,7 @@ export default function CrewActions({ mode }: { mode: Mode }) {
         <>
           <p style={{ fontSize: 15 }}>You&apos;re in this crew.</p>
           <a className="btn btn-blue" style={{ height: 50, display: "flex", alignItems: "center", justifyContent: "center" }} href={`/baskets?basket=${mode.basket}`}>
-            Buy the crew basket from $5
+            Buy the crew basket from $1
           </a>
           <a className="btn btn-ghost" style={{ height: 50, display: "flex", alignItems: "center", justifyContent: "center" }} href="/borrow">
             Borrow against it and switch on Loan Guard

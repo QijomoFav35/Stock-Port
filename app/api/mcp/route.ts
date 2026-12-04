@@ -1,0 +1,190 @@
+/**
+ * POST /api/mcp: Stock Port as an MCP server (Streamable HTTP, JSON responses, no session, no API key).
+ * Any agent runtime that speaks MCP (Claude-style coding agents, Bankr, OpenClaw...) can read Stock Port and get
+ * ready-to-sign Base transactions. It never holds keys, signs or sends: the agent's own wallet does that, after the
+ * user approves. Every transaction carries the Stock Port Builder Code.
+ *
+ * Tokenized stocks are not available to persons in the US, UK or other restricted regions. The caller is the agent's
+ * server, so its IP says nothing about the user: the agent must only act for eligible users (same as /api/bankr).
+ */
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import { encodeFunctionData, erc20Abi, getAddress, parseUnits, type Address, type Hex } from "viem";
+import { BASKETS, UNIVERSE, findBasket } from "@/lib/baskets";
+import { quoteBasketBuy, RouteError, errText } from "@/lib/basketQuote";
+import { buildLoanPlan, PlanError } from "@/lib/loanPlan";
+import { buildGuardPlan } from "@/lib/guardPlan";
+import { buildSpendPay } from "@/lib/spendPlan";
+import { listTokenizedStocks } from "@/lib/tokenizedStocks";
+import { getPegHealth } from "@/lib/pegHealth";
+import { marketClosed } from "@/lib/marketClock";
+import { getUsage } from "@/lib/usage";
+import { PAYWALL_ON, paymentRequired } from "@/lib/paywall";
+import { withBuilderCode } from "@/lib/attribution";
+import { publicClient } from "@/lib/publicClient";
+import { MAX_PORT_USDC, MIN_PORT_USDC, USDC_BASE } from "@/lib/constants";
+import { logAndMask } from "@/lib/safeError";
+
+export const dynamic = "force-dynamic";
+
+const PROTOCOL = "2025-06-18";
+const SERVER = { name: "stock-port", title: "Stock Port", version: "1.0.0" };
+const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type, mcp-protocol-version, mcp-session-id", "cache-control": "no-store" };
+
+const wallet = { type: "string", description: "The user's wallet on Base (0x...)" };
+const ELIGIBLE = " Only for users outside the US, UK and other restricted regions.";
+
+const TOOLS = [
+  { name: "stockport_markets", description: "Live tokenized stock prices on Base: Aerodrome pool price vs Chainlink NAV, gap %, pool depth, and whether the US market is closed.", inputSchema: { type: "object", properties: {} } },
+  { name: "stockport_baskets", description: "The themed stock baskets (id, name, thesis, stocks and weights).", inputSchema: { type: "object", properties: {} } },
+  {
+    name: "stockport_buy_basket",
+    description: `Unsigned Base txs that buy a basket with USDC on Aerodrome ($${MIN_PORT_USDC} to $${MAX_PORT_USDC}). Each swap has a minimum out from the Chainlink price; refused when a pool is too far off NAV.${ELIGIBLE}`,
+    inputSchema: { type: "object", properties: { wallet, basket: { type: "string", description: "Basket id from stockport_baskets, e.g. big7" }, usdc: { type: "string", description: "Dollars of USDC to spend, e.g. \"5\"" }, slippageBps: { type: "number", description: "Max slippage vs NAV in bps, default 100" } }, required: ["wallet", "basket", "usdc"] },
+  },
+  {
+    name: "stockport_loan",
+    description: `Aave V4 loan against tokenized stocks: status, or unsigned txs to borrow (deposit stock + borrow USDC), top up collateral, or repay.${ELIGIBLE}`,
+    inputSchema: { type: "object", properties: { wallet, action: { type: "string", enum: ["status", "borrow", "topup", "repay"] }, stock: { type: "string", description: "e.g. NVDAc" }, deposit: { type: "string", description: "Stock units to deposit, e.g. \"0.05\"" }, usdc: { type: "string", description: "Dollars to borrow or repay, or \"all\" for repay" } }, required: ["wallet", "action"] },
+  },
+  {
+    name: "stockport_loan_guard",
+    description: "Loan Guard: a USDC reserve that repays the user's Aave loan before liquidation, stricter over the weekend. Status, or unsigned txs to arm, fund or withdraw.",
+    inputSchema: { type: "object", properties: { wallet, action: { type: "string", enum: ["status", "arm", "fund", "withdraw"] }, preset: { type: "string", enum: ["relaxed", "balanced", "tight"] }, usdc: { type: "string", description: "Dollars to add or take out (\"all\" for withdraw)" } }, required: ["wallet", "action"] },
+  },
+  {
+    name: "stockport_spend",
+    description: "Spend Agent: the unsigned tx for the agent to pay an approved payee by borrowing that USDC against the user's stocks on Aave V4, without selling. Must be sent by the agent address the user set.",
+    inputSchema: { type: "object", properties: { wallet, agent: { type: "string", description: "The agent address the user approved" }, payee: { type: "string" }, usdc: { type: "string" }, memo: { type: "string", description: "Up to 31 bytes" } }, required: ["wallet", "agent", "payee", "usdc"] },
+  },
+  { name: "stockport_gap_brief_offer", description: "Price and payment details (HTTP 402) for the paid Monday gap brief at /api/brief, payable with stockport_spend.", inputSchema: { type: "object", properties: {} } },
+  { name: "stockport_stats", description: "Public onchain usage of Stock Port, counted by its Builder Code: txs, wallets, by kind.", inputSchema: { type: "object", properties: {} } },
+] as const;
+
+const Addr = z.string().regex(/^0x[a-fA-F0-9]{40}$/).transform((a) => getAddress(a.toLowerCase()));
+const Money = z.string().regex(/^\d+(\.\d{1,6})?$/);
+type Tx = { to: Address; data: Hex; value: "0"; chainId: 8453; description: string };
+
+async function call(name: string, args: Record<string, unknown>): Promise<unknown> {
+  switch (name) {
+    case "stockport_markets": {
+      const all = await listTokenizedStocks();
+      const peg = await getPegHealth(all.filter((t) => (UNIVERSE as readonly string[]).includes(t.symbol)));
+      return { marketClosed: marketClosed(Date.now()), stocks: peg.map((p) => ({ symbol: p.symbol, pool: p.poolPrice, nav: p.refPrice, gapPct: p.spreadPct, status: p.status, poolUsdc: p.poolUsdc })) };
+    }
+    case "stockport_baskets":
+      return BASKETS.map((b) => ({ id: b.id, name: b.name, thesis: b.thesis, legs: b.legs.map((l) => ({ symbol: l.symbol, weightPct: l.weightBps / 100 })) }));
+    case "stockport_buy_basket": {
+      const a = z.object({ wallet: Addr, basket: z.string(), usdc: Money, slippageBps: z.number().int().min(10).max(300).optional() }).parse(args);
+      const b = findBasket(a.basket);
+      if (!b) throw new PlanError(`Unknown basket "${a.basket}". Use stockport_baskets.`);
+      const total = parseUnits(a.usdc, 6);
+      if (Number(a.usdc) < MIN_PORT_USDC || Number(a.usdc) > MAX_PORT_USDC) throw new PlanError(`Spend between $${MIN_PORT_USDC} and $${MAX_PORT_USDC}.`);
+      const bal = await publicClient.readContract({ address: USDC_BASE, abi: erc20Abi, functionName: "balanceOf", args: [a.wallet] });
+      if (bal < total) throw new PlanError(`Not enough USDC: the wallet has $${Number(bal) / 1e6}.`);
+      const q = await quoteBasketBuy({ legs: b.legs, total, taker: a.wallet, slippageBps: a.slippageBps ?? 100, forced: "aerodrome" });
+      const txs: Tx[] = [];
+      if (q.approval) {
+        const allowance = await publicClient.readContract({ address: q.approval.token, abi: erc20Abi, functionName: "allowance", args: [a.wallet, q.approval.spender] });
+        if (allowance < BigInt(q.approval.amount)) {
+          const data = encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [q.approval.spender, BigInt(q.approval.amount)] });
+          txs.push({ to: q.approval.token, data: withBuilderCode(data), value: "0", chainId: 8453, description: `Approve exactly $${a.usdc} USDC for the swap router` });
+        }
+      }
+      for (const c of q.calls) txs.push({ to: c.to, data: withBuilderCode(c.data), value: "0", chainId: 8453, description: c.label });
+      return { ok: true, summary: `Buy ${b.name} with $${a.usdc} USDC. Send the txs in order; quote valid ~30 s.`, legs: q.legs, transactions: txs };
+    }
+    case "stockport_loan": {
+      const a = z.object({ wallet: Addr, action: z.enum(["status", "borrow", "topup", "repay"]), stock: z.string().optional(), deposit: z.string().optional(), usdc: z.string().optional() }).parse(args);
+      const stock = a.stock ? a.stock.toUpperCase().replace(/C$/, "") + "c" : undefined;
+      return buildLoanPlan({ ...a, stock });
+    }
+    case "stockport_loan_guard": {
+      const a = z.object({ wallet: Addr, action: z.enum(["status", "arm", "fund", "withdraw"]), preset: z.string().optional(), usdc: z.string().optional() }).parse(args);
+      return buildGuardPlan(a);
+    }
+    case "stockport_spend": {
+      const a = z.object({ wallet: Addr, agent: Addr, payee: Addr, usdc: Money, memo: z.string().max(31).optional() }).parse(args);
+      return buildSpendPay(a);
+    }
+    case "stockport_gap_brief_offer":
+      if (!PAYWALL_ON) return { ok: false, message: "The paid brief isn't switched on yet." };
+      return paymentRequired("gap", "/api/brief", "Monday gap brief: pool price vs NAV for every Stock Port stock, ranked by gap risk");
+    case "stockport_stats":
+      return getUsage();
+    default:
+      throw new McpError(-32602, `Unknown tool: ${name}`);
+  }
+}
+
+class McpError extends Error {
+  constructor(public code: number, message: string) {
+    super(message);
+  }
+}
+
+type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
+
+async function handle(m: Rpc) {
+  const ok = (result: unknown) => ({ jsonrpc: "2.0", id: m.id ?? null, result });
+  const fail = (code: number, message: string) => ({ jsonrpc: "2.0", id: m.id ?? null, error: { code, message } });
+  if (m.id === undefined) return undefined; // notification (e.g. notifications/initialized): no reply
+  switch (m.method) {
+    case "initialize":
+      return ok({
+        protocolVersion: PROTOCOL,
+        capabilities: { tools: {} },
+        serverInfo: SERVER,
+        instructions: "Read with stockport_markets, stockport_baskets, stockport_stats. Action tools return unsigned Base txs with the Stock Port Builder Code; show them to the user, get approval, then sign and send in order from the user's wallet. Not for US/UK persons.",
+      });
+    case "ping":
+      return ok({});
+    case "tools/list":
+      return ok({ tools: TOOLS });
+    case "tools/call": {
+      const name = String(m.params?.name ?? "");
+      const args = (m.params?.arguments ?? {}) as Record<string, unknown>;
+      try {
+        const out = await call(name, args);
+        return ok({ content: [{ type: "text", text: JSON.stringify(out, (_k, v) => (typeof v === "bigint" ? v.toString() : v)) }], isError: false });
+      } catch (e) {
+        if (e instanceof McpError) return fail(e.code, e.message);
+        const msg =
+          e instanceof z.ZodError
+            ? "Bad arguments: " + e.issues.map((i) => `${i.path.join(".")} ${i.message}`).join("; ")
+            : e instanceof PlanError
+              ? e.message
+              : e instanceof RouteError
+                ? String(e.body.message ?? e.body.error)
+                : logAndMask("mcp", e, errText(e).slice(0, 120));
+        return ok({ content: [{ type: "text", text: msg }], isError: true });
+      }
+    }
+    default:
+      return fail(-32601, `Method not found: ${m.method}`);
+  }
+}
+
+export async function POST(req: NextRequest) {
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, { status: 400, headers: CORS });
+  }
+  if (Array.isArray(body)) {
+    const out = (await Promise.all(body.slice(0, 20).map((m) => handle(m as Rpc)))).filter(Boolean);
+    return out.length ? NextResponse.json(out, { headers: CORS }) : new NextResponse(null, { status: 202, headers: CORS });
+  }
+  const out = await handle(body as Rpc);
+  return out ? NextResponse.json(out, { headers: CORS }) : new NextResponse(null, { status: 202, headers: CORS });
+}
+
+/** No server-to-client stream: this server only answers requests. */
+export function GET() {
+  return NextResponse.json({ name: SERVER.title, mcp: "POST JSON-RPC here (Streamable HTTP)", tools: TOOLS.map((t) => t.name) }, { status: 405, headers: { ...CORS, allow: "POST, OPTIONS" } });
+}
+
+export function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: { ...CORS, "access-control-allow-methods": "POST, GET, OPTIONS" } });
+}

@@ -13,8 +13,8 @@ export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Baskets · Stock Port",
-  description: "Buy a themed basket of tokenized stocks from $5 in USDC, or rotate between baskets in one tx. Self-custody.",
-  other: miniAppMeta({ title: "Buy a basket from $5" }),
+  description: "Buy a themed basket of tokenized stocks from $1 in USDC, or rotate between baskets in one tx. Self-custody.",
+  other: miniAppMeta({ title: "Buy a basket from $1" }),
 };
 
 export default async function BasketsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -34,7 +34,7 @@ export default async function BasketsPage({ searchParams }: { searchParams: Prom
               {BASKETS.length} baskets. <em>Rotate anytime.</em>
             </>
           }
-          sub="Buy a themed basket from $5 in USDC, see what it returned and what Aave pays on it today, then switch themes in one tx."
+          sub="Buy a themed basket from $1 in USDC, see what it returned and what Aave pays on it today, then switch themes in one tx."
         />
         {error && <p className="err" role="alert">Prices unavailable right now: {error}</p>}
         <BasketDesk

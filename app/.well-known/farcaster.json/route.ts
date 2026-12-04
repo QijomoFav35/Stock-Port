@@ -26,7 +26,7 @@ export function GET() {
         splashImageUrl: `${SITE}/miniapp-splash.png`,
         splashBackgroundColor: BRAND_BLUE,
         subtitle: "Tokenized stocks on Base",
-        description: "Buy a stock basket from $5, earn, borrow USDC without selling, run a Spend Agent, and join a crew. All on Base.",
+        description: "Buy a stock basket from $1, earn, borrow USDC without selling, run a Spend Agent, and join a crew. All on Base.",
         primaryCategory: "finance",
         tags: ["stocks", "base", "defi", "aave", "baskets"],
         heroImageUrl: `${SITE}/miniapp/embed`,

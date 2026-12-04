@@ -84,7 +84,7 @@ export default function DocsPage() {
           <Sec id="what" title="What Stock Port is">
             <p>
               Stock Port is your terminal for tokenized stocks on Base: one simple place to do everything with them. Buy your first stock or a
-              themed basket from $5. Earn on what you hold by lending it on Aave. Borrow USDC against it without selling, with Loan Guard watching the
+              themed basket from $1. Earn on what you hold by lending it on Aave. Borrow USDC against it without selling, with Loan Guard watching the
               loan. Give an AI agent a budget backed by your stocks, or build a stock treasury with your crew. More gates open as we build.
             </p>
             <p>
@@ -150,7 +150,7 @@ export default function DocsPage() {
           <Sec id="baskets" title="Baskets">
             <p>
               A basket is a themed set of tokenized stocks, like Big 7 or IPO Szn, with fixed weights. Buying one swaps your USDC into every stock in
-              one transaction, from $5. Each swap must fill within the max slippage of the stock&apos;s Chainlink reference price, or it cancels.
+              one transaction, from $1. Each swap must fill within the max slippage of the stock&apos;s Chainlink reference price, or it cancels.
             </p>
             <p>
               Rotate sells one basket and buys another in one go. AutoPilot can rotate for you under rules you set onchain: how often, how much

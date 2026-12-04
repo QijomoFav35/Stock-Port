@@ -78,7 +78,7 @@ export const GUIDES: Guide[] = [
     title: "Buy your first stock on Base",
     minutes: 4,
     level: "Beginner",
-    summary: "From USDC in your wallet to your first stock basket, from $5.",
+    summary: "From USDC in your wallet to your first stock basket, from $1.",
     sections: [
       {
         h: "What you need",

@@ -1,6 +1,6 @@
 # Stock Port
 
-**Your terminal for Tokenized Stocks on Base. Buy your first stock from $5, earn on what you hold, borrow without selling, and put your agents and your crew to work, in one simple app.**
+**Your terminal for Tokenized Stocks on Base. Buy your first stock from $1, earn on what you hold, borrow without selling, and put your agents and your crew to work, in one simple app.**
 
 > **[Open the live app](https://www.stockport.pro)** · **[Onchain stats](https://www.stockport.pro/stats)**: every Stock Port tx, found by its Builder Code, no wallet needed.
 > **[Markets](https://www.stockport.pro/markets)**: every stock you can borrow against, with live rates and limits, no wallet needed.
@@ -12,7 +12,7 @@ different thing you can do with your stocks.
 
 | Gate | What you do there |
 |---|---|
-| **Baskets** | Buy Big 7, AI Bubble, IPO Szn, Port Elon or Crypto Bros from $5, or rotate between them in one tx |
+| **Baskets** | Buy Big 7, AI Bubble, IPO Szn, Port Elon or Crypto Bros from $1, or rotate between them in one tx |
 | **Earn** | Lend your stocks on Aave and collect the live incentive, shown before you deposit |
 | **Borrow + Loan Guard** | Borrow USDC against your stocks without selling. A guard repays before a weekend gap can liquidate you |
 | **Spend Agent** | Give an AI agent a USDC budget backed by your stocks, inside limits set onchain |
@@ -90,6 +90,25 @@ npm run autopilot:build && npm run autopilot:sim
 - `middleware.ts`, `lib/geo.ts`, `lib/rateLimit.ts`: country check and per-IP rate limits on every request.
 - `/api/rpc`: read-only RPC proxy, so the RPC key never reaches the browser. The browser falls back to the public Base RPC.
 - `next.config.ts`: Content-Security-Policy and security headers on every response.
+
+## For AI agents: Stock Port MCP server
+
+`https://www.stockport.pro/api/mcp` is a public MCP server (Streamable HTTP, no API key). Point any MCP-capable
+agent at it (coding agents, Bankr, OpenClaw...).
+
+| Tool | What it returns |
+|---|---|
+| `stockport_markets` | Pool price vs NAV, gap %, pool depth, market open or closed |
+| `stockport_baskets` | Themed baskets and their weights |
+| `stockport_buy_basket` | Unsigned txs to buy a basket with USDC on Aerodrome, min-out from Chainlink |
+| `stockport_loan` | Aave V4 loan status, or unsigned txs to borrow, top up, repay |
+| `stockport_loan_guard` | Loan Guard status, or unsigned txs to arm, fund, withdraw |
+| `stockport_spend` | The Spend Agent payment tx (borrow and pay, never sell) |
+| `stockport_gap_brief_offer` | Price and memo for the paid gap brief below |
+| `stockport_stats` | Public usage counted by Builder Code |
+
+The server never holds keys or sends anything. Every tx carries the Stock Port Builder Code, and the agent's wallet
+signs after the user approves. Not for persons in the US, UK or other restricted regions.
 
 ## For AI agents: a paid API the Spend Agent can pay
 

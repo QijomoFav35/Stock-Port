@@ -10,7 +10,7 @@ export function GET() {
         <div style={{ display: "flex", fontSize: 34, letterSpacing: 10, fontWeight: 700 }}>STOCK PORT</div>
         <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
           <div style={{ display: "flex", fontSize: 86, fontWeight: 800, lineHeight: 1.05 }}>Tokenized stocks on Base.</div>
-          <div style={{ display: "flex", fontSize: 40, color: "#3C8AFF" }}>Baskets from $5 · Borrow without selling · Loan Guard · Crews</div>
+          <div style={{ display: "flex", fontSize: 40, color: "#3C8AFF" }}>Baskets from $1 · Borrow without selling · Loan Guard · Crews</div>
         </div>
         <div style={{ display: "flex", fontSize: 30, opacity: 0.85 }}>stockport.pro</div>
       </div>

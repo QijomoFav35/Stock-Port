@@ -33,7 +33,7 @@ const plexMono = IBM_Plex_Mono({
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 const TITLE = "Stock Port · Your port of entry to Tokenized Stocks";
-const DESCRIPTION = "Your terminal for Tokenized Stocks on Base. Buy your first stock from $5, earn on what you hold, borrow USDC without selling, and put your agents and your crew to work.";
+const DESCRIPTION = "Your terminal for Tokenized Stocks on Base. Buy your first stock from $1, earn on what you hold, borrow USDC without selling, and put your agents and your crew to work.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),

@@ -4,7 +4,7 @@ import Link from "next/link";
 const QA: [string, string][] = [
   [
     "What is Stock Port?",
-    "A port for tokenized stocks on Base. Buy themed stock baskets from $5, lend them on Aave to earn, borrow USDC against them without selling, protect the loan with Loan Guard, and run a crew treasury for your community.",
+    "A port for tokenized stocks on Base. Buy themed stock baskets from $1, lend them on Aave to earn, borrow USDC against them without selling, protect the loan with Loan Guard, and run a crew treasury for your community.",
   ],
   [
     "What are tokenized stocks?",

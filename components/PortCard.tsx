@@ -10,7 +10,7 @@ import { usePortBundle } from "@/hooks/usePortBundle";
 import { MAX_PORT_USDC, MIN_PORT_USDC } from "@/lib/constants";
 
 const ATTEST_KEY = "sp_attest_non_us";
-const PRESETS = [5, 10, 25, 100];
+const PRESETS = [1, 5, 25, 100];
 const ROUTE = { o1: "o1 Exchange", "0x": "0x", aerodrome: "Aerodrome" } as const;
 
 export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; basket: { id: string; name: string } }) {

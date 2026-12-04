@@ -9,7 +9,7 @@ export const AGGREGATORS_ON = process.env.NEXT_PUBLIC_ENABLE_AGGREGATOR_ROUTES =
 export const USDC_BASE: Address = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 export const USDC_DECIMALS = 6;
 
-export const MIN_PORT_USDC = 5;
+export const MIN_PORT_USDC = 1;
 /** A dust sweep can buy the basket with less, since the user is cleaning up leftovers. */
 export const MIN_DUST_PORT_USDC = 1;
 /** Guess: per-port cap to limit damage while liquidity is unproven. Tune after first mainnet tests. */
