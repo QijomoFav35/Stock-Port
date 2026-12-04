@@ -1920,11 +1920,17 @@ a.card:active,
   margin: 0 0 20px;
   padding: 0 0 16px;
   border-bottom: 1px solid var(--line);
+  scroll-padding-inline: 8px;
+}
+.desk-chips::after {
+  content: "";
+  flex: 0 0 2px; /* room after the last pill so its edge isn't cut */
 }
 .desk-chips::-webkit-scrollbar {
   display: none;
 }
 .desk-chips > .btn {
+  flex: none; /* never squeeze a pill: the row scrolls instead (Crypto Bros clipped at 1280px) */
   height: 38px;
   padding: 0 14px;
   font-size: 14px;

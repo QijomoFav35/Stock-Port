@@ -6,6 +6,8 @@
  * Repay:  [approve USDC to the Spoke, repay, withdraw the stock back to you].
  * Buy and borrow: [approve USDC to Aerodrome, buy each stock to you, approve + supply each stock's guaranteed
  *   minimum to the Spoke, use as collateral, borrow USDC]. Anything above the minimum stays in your wallet.
+ * Borrow can also arm Loan Guard in the same confirmation: [..., borrow, let Aave's Giver repay (first time),
+ *   set the guard (first time), approve USDC to Loan Guard, fund it with part of the loan].
  * One EIP-5792 atomic batch when the wallet supports it, otherwise sequential txs.
  * Every call is checked before the wallet opens: only the Aave Spoke or an exact approval to it,
  * only known reserves, and every position is the connected wallet's own.
@@ -36,6 +38,7 @@ import {
   minHealthNow,
 } from "@/lib/aave";
 import { NAV_DRIFT_MAX_PCT } from "@/lib/peg";
+import { GIVER, GUARD_PRESETS, LOAN_GUARD, hf, loanGuardAbi, positionManagerAbi } from "@/lib/loanGuard";
 
 export type StockRow = {
   reserve: AaveReserve;
@@ -65,6 +68,23 @@ function assertSafe(c: SendCall, account: Address) {
   const stop = (why: string): never => {
     throw new Error(`Stopped for your safety: ${why}. Nothing was sent to your wallet.`);
   };
+  // Loan Guard legs of a borrow: only configure/fund on Loan Guard, an exact USDC approval to it, and Aave's Giver.
+  if (LOAN_GUARD && isAddressEqual(c.to, LOAN_GUARD)) {
+    const d = decodeFunctionData({ abi: loanGuardAbi, data: c.data });
+    if (!["configure", "fund"].includes(d.functionName)) stop("unexpected Loan Guard function");
+    return;
+  }
+  if (LOAN_GUARD && isAddressEqual(c.to, USDC_BASE)) {
+    const d = decodeFunctionData({ abi: erc20Abi, data: c.data });
+    const spender = (d.args as readonly unknown[] | undefined)?.[0] as Address | undefined;
+    if (d.functionName === "approve" && spender && isAddressEqual(spender, LOAN_GUARD)) return;
+  }
+  if (isAddressEqual(c.to, AAVE_SPOKE) && c.data.startsWith(encodeFunctionData({ abi: positionManagerAbi, functionName: "setUserPositionManager", args: [GIVER, true] }).slice(0, 10))) {
+    const d = decodeFunctionData({ abi: positionManagerAbi, data: c.data });
+    const args = d.args as readonly unknown[];
+    if (!isAddressEqual(args[0] as Address, GIVER)) stop("Aave call other than approving its Giver");
+    return;
+  }
   const isToken = isAddressEqual(c.to, USDC_BASE) || STOCK_RESERVES.some((r) => isAddressEqual(r.token, c.to));
   if (isToken) {
     const d = decodeFunctionData({ abi: erc20Abi, data: c.data });
@@ -249,9 +269,13 @@ export function useBorrow(walletClient: WalletClient | undefined, account: Addre
     [walletClient, account, refresh],
   );
 
-  /** Deposit `deposit` (raw stock) and borrow `amount` (raw USDC). Either can be 0. */
+  /**
+   * Deposit `deposit` (raw stock) and borrow `amount` (raw USDC). Either can be 0.
+   * `guardFund` (raw USDC, part of `amount`): also park it in Loan Guard in the same confirmation, arming the guard
+   * with the Balanced preset if it is off.
+   */
   const borrow = useCallback(
-    async (row: StockRow, deposit: bigint, amount: bigint, attestNonUS: boolean) => {
+    async (row: StockRow, deposit: bigint, amount: bigint, attestNonUS: boolean, guardFund = 0n) => {
       if (!account || !acct || !market) return;
       setError(undefined);
       const r = row.reserve;
@@ -283,6 +307,35 @@ export function useBorrow(walletClient: WalletClient | undefined, account: Addre
       }
       if (amount > 0n) {
         calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "borrow", args: [USDC_RESERVE.reserveId, amount, account] }), label: "Borrow USDC" });
+      }
+      if (LOAN_GUARD && guardFund > 0n && guardFund <= amount) {
+        const [g, giverOk, allowance] = await publicClient.multicall({
+          allowFailure: false,
+          contracts: [
+            { address: LOAN_GUARD, abi: loanGuardAbi, functionName: "guards", args: [account] },
+            { address: AAVE_SPOKE, abi: positionManagerAbi, functionName: "isPositionManager", args: [account, GIVER] },
+            { address: USDC_BASE, abi: erc20Abi, functionName: "allowance", args: [account, LOAN_GUARD] },
+          ],
+        });
+        if (!giverOk) {
+          calls.push({
+            to: AAVE_SPOKE,
+            data: encodeFunctionData({ abi: positionManagerAbi, functionName: "setUserPositionManager", args: [GIVER, true] }),
+            label: "Let Aave's Giver repay for you",
+          });
+        }
+        if ((g as unknown as readonly bigint[])[1] === 0n) {
+          const p = GUARD_PRESETS.find((x) => x.id === "balanced")!;
+          calls.push({
+            to: LOAN_GUARD,
+            data: encodeFunctionData({ abi: loanGuardAbi, functionName: "configure", args: [hf(p.trigger), hf(p.target), hf(p.weekend)] }),
+            label: "Turn on Loan Guard",
+          });
+        }
+        if ((allowance as bigint) < guardFund) {
+          calls.push({ to: USDC_BASE, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [LOAN_GUARD, guardFund] }), label: "Approve USDC for Loan Guard" });
+        }
+        calls.push({ to: LOAN_GUARD, data: encodeFunctionData({ abi: loanGuardAbi, functionName: "fund", args: [guardFund] }), label: "Fund Loan Guard" });
       }
       if (!calls.length) return;
       return send(calls, attestNonUS);

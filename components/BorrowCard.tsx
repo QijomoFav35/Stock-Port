@@ -5,6 +5,10 @@ import { formatUnits, parseUnits } from "viem";
 import ConnectButton from "@/components/ConnectButton";
 import { useBorrow, healthAfter, liquidationPrice, safeBorrowUsd, type StockRow } from "@/hooks/useBorrow";
 import { AAVE_SPOKE, MIN_HEALTH, WEEKEND_MIN_HEALTH } from "@/lib/aave";
+import { LOAN_GUARD } from "@/lib/loanGuard";
+
+/** Share of a new loan parked in Loan Guard when the one-click option is on. */
+const GUARD_SHARE_BPS = 1500n;
 import { basescanAddress } from "@/lib/txGuard";
 import { MAX_PORT_USDC, MIN_PORT_USDC } from "@/lib/constants";
 import { useT } from "@/components/LangProvider";
@@ -114,6 +118,8 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
   const [dep, setDep] = useState("");
   const [amt, setAmt] = useState("");
   const [attest, setAttest] = useState(false);
+  // One-click Loan Guard: park this share of the loan in your own Loan Guard reserve, in the same confirmation.
+  const [guardOn, setGuardOn] = useState(true);
   const [src, setSrc] = useState<"hold" | "buy">("hold");
   const [basket, setBasket] = useState(false);
   const [spend, setSpend] = useState("");
@@ -364,6 +370,15 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
             )}
           </div>
 
+          {LOAN_GUARD && amtRaw > 0n && (
+            <label className="rule" style={{ minHeight: 44, fontSize: 14, gap: 10, justifyContent: "flex-start", cursor: "pointer", marginTop: 12 }}>
+              <input type="checkbox" checked={guardOn} onChange={(e) => setGuardOn(e.target.checked)} disabled={busy} />
+              <span>
+                Keep {usdN(Number((amtRaw * GUARD_SHARE_BPS) / 10_000n) / 1e6)} (15%) in Loan Guard. It repays your loan if health drops. Same confirmation.
+              </span>
+            </label>
+          )}
+
           <AttestBox attest={attest} setAttest={setAttest} />
 
           <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
@@ -375,9 +390,13 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
                   className="btn btn-blue"
                   style={{ width: "100%", height: 54, fontSize: 16 }}
                   disabled={!attest || busy || depRaw < 0n || amtRaw < 0n || (depRaw === 0n && amtRaw === 0n) || (cf <= 0 && depRaw > 0n) || !b.builderCodeConfigured}
-                  onClick={() => b.borrow(row, depRaw, amtRaw, attest)}
+                  onClick={() => b.borrow(row, depRaw, amtRaw, attest, LOAN_GUARD && guardOn ? (amtRaw * GUARD_SHARE_BPS) / 10_000n : 0n)}
                 >
-                  {busy ? b.step ?? "Working…" : amtRaw > 0n ? `${depRaw > 0n ? "Deposit and borrow" : "Borrow"} ${usdN(Number(amtRaw) / 1e6)}` : "Deposit"}
+                  {busy
+                    ? b.step ?? "Working…"
+                    : amtRaw > 0n
+                      ? `${depRaw > 0n ? "Deposit and borrow" : "Borrow"} ${usdN(Number(amtRaw) / 1e6)}${LOAN_GUARD && guardOn ? " + Loan Guard" : ""}`
+                      : "Deposit"}
                 </button>
                 {(b.acct.debtRaw > 0n || row.supplied > 0n) && (
                   <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={!attest || busy} onClick={() => b.repayAndWithdraw(row, attest)}>

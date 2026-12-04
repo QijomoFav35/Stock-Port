@@ -91,6 +91,19 @@ npm run autopilot:build && npm run autopilot:sim
 - `/api/rpc`: read-only RPC proxy, so the RPC key never reaches the browser. The browser falls back to the public Base RPC.
 - `next.config.ts`: Content-Security-Policy and security headers on every response.
 
+## For AI agents: a paid API the Spend Agent can pay
+
+`GET /api/brief` is the Monday gap brief: pool price vs NAV for every Stock Port stock, ranked by gap risk.
+
+1. Ask without payment. You get `402 Payment Required` with `payTo`, `amount` (USDC, 6 decimals) and a one-time `memo`.
+2. Pay with `SpendAgent.spend(user, payTo, amount, memo)`. The agent borrows exactly that USDC against the user's
+   stocks on Aave V4 and pays, in one tx. The stocks are never sold.
+3. Ask again with header `X-PAYMENT: <tx hash>`. The server finds the `Spent` event onchain, checks payee, amount and
+   memo, and returns the brief. Each payment works once.
+
+Same request, 402, retry shape as x402, settled by an onchain Spend Agent payment instead of a signed USDC
+authorization, because the payer is a contract borrowing for the user. Try it on `/agent` under "Make a payment".
+
 ## Known limits
 
 - Loan Guard repays only from the reserve you fund. If the gap is bigger than your reserve can cover, the loan can still be liquidated.

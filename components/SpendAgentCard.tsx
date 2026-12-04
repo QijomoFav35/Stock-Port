@@ -47,8 +47,45 @@ export default function SpendAgentCard() {
   const [payTo, setPayTo] = useState("");
   const [payAmt, setPayAmt] = useState("1");
   const [memo, setMemo] = useState("test payment");
+  // Paid brief demo: an HTTP 402 resource that the agent pays for with this same Spend Agent payment.
+  const [offer, setOffer] = useState<{ payTo: string; amountUsd: number; memo: string; description: string }>();
+  const [brief, setBrief] = useState<{ headline: string; stocks: { symbol: string; gapPct: number }[] }>();
+  const [briefErr, setBriefErr] = useState<string>();
+  const askBrief = async () => {
+    setBriefErr(undefined);
+    setBrief(undefined);
+    const r = await fetch("/api/brief").catch(() => undefined);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    if (r?.status !== 402 || !j.payTo) return setBriefErr(j.message ?? "The paid brief isn't available right now.");
+    setOffer({ payTo: j.payTo, amountUsd: j.amountUsd, memo: j.memo, description: j.description });
+    setPayTo(j.payTo);
+    setPayAmt(String(j.amountUsd));
+    setMemo(j.memo);
+  };
 
   // Load saved rules into the form once.
+  useEffect(() => {
+    if (!offer || s.busy !== "success" || !s.hashes[0]) return;
+    const hash = s.hashes[0];
+    let live = true;
+    (async () => {
+      for (let i = 0; i < 4 && live; i++) {
+        const r = await fetch("/api/brief", { headers: { "x-payment": hash } }).catch(() => undefined);
+        const j = r ? await r.json().catch(() => ({})) : {};
+        if (r?.ok) {
+          setBrief(j);
+          setOffer(undefined);
+          return;
+        }
+        if (i === 3) setBriefErr(j.message ?? "Couldn't redeem the payment.");
+        await new Promise((res) => setTimeout(res, 3000));
+      }
+    })();
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.busy, s.hashes]);
   useEffect(() => {
     if (!st?.rules) return;
     setPreset(undefined);
@@ -293,6 +330,27 @@ export default function SpendAgentCard() {
           <p className="muted" style={{ fontSize: 14, marginTop: 8 }}>
             This is exactly what your agent does: borrow the amount against your stocks and pay it, in one transaction.
           </p>
+          <div className="soft" style={{ padding: 14, borderRadius: 14, marginTop: 10, fontSize: 14 }}>
+            <b>Try a paid API.</b> The Monday gap brief answers <span className="num">402 Payment Required</span>. Your agent pays it from
+            this loan, then gets the data.{" "}
+            <button type="button" className="linkish" disabled={busy} onClick={askBrief}>
+              Get the brief
+            </button>
+            {offer && (
+              <p style={{ margin: "8px 0 0" }}>
+                Price {usd(offer.amountUsd)} to <span className="num">{short(offer.payTo)}</span>. The form below is filled in. Add this payee to your approved list first if it isn&apos;t there.
+              </p>
+            )}
+            {brief && (
+              <div style={{ marginTop: 8 }}>
+                <b>{brief.headline}</b>
+                <div className="num" style={{ fontSize: 13, marginTop: 4 }}>
+                  {brief.stocks.slice(0, 6).map((x) => `${x.symbol} ${x.gapPct > 0 ? "+" : ""}${x.gapPct}%`).join(" · ")}
+                </div>
+              </div>
+            )}
+            {briefErr && <p className="err" role="alert" style={{ margin: "8px 0 0" }}>{briefErr}</p>}
+          </div>
           <div className="grid-3" style={{ marginTop: 10 }}>
             <label className="field">
               Pay to
