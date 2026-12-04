@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { formatUnits, parseUnits } from "viem";
-import ConnectButton from "@/components/ConnectButton";
+import ConnectPrompt from "@/components/ConnectPrompt";
 import { useLoanGuard, type GuardState, guardStatus, GUARD_STATUS_LABEL } from "@/hooks/useLoanGuard";
 import { GUARD_PRESETS, GUARD_PREVIEW, LOAN_GUARD, type GuardPreset } from "@/lib/loanGuard";
 import { basescanAddress } from "@/lib/txGuard";
@@ -104,7 +104,7 @@ export default function GuardCard() {
         </p>
       ) : !address && !GUARD_PREVIEW ? (
         <div style={{ marginTop: 12 }}>
-          <ConnectButton full />
+          <ConnectPrompt />
         </div>
       ) : (
         <>

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { formatUnits, parseUnits } from "viem";
-import ConnectButton from "@/components/ConnectButton";
+import ConnectPrompt from "@/components/ConnectPrompt";
 import { useBorrow, healthAfter, liquidationPrice, safeBorrowUsd, type StockRow } from "@/hooks/useBorrow";
 import { AAVE_SPOKE, MIN_HEALTH, WEEKEND_MIN_HEALTH } from "@/lib/aave";
 import { LOAN_GUARD } from "@/lib/loanGuard";
@@ -281,7 +281,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
           <AttestBox attest={attest} setAttest={setAttest} />
           <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
             {!address ? (
-              <ConnectButton full />
+              <ConnectPrompt />
             ) : (
               <button aria-busy={Boolean(busy) || undefined}
                 className="btn btn-blue"
@@ -383,7 +383,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
 
           <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
             {!address ? (
-              <ConnectButton full />
+              <ConnectPrompt />
             ) : (
               <>
                 <button aria-busy={Boolean(busy) || undefined}

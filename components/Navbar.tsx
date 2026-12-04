@@ -56,7 +56,7 @@ export default function Navbar() {
               {t(l.label)}
             </Link>
           ))}
-          <ConnectButton />
+          <ConnectButton central />
         </div>
       </div>
     </nav>

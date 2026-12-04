@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { erc20Abi, formatUnits, parseUnits, type Address } from "viem";
-import ConnectButton from "@/components/ConnectButton";
+import ConnectPrompt from "@/components/ConnectPrompt";
 import { publicClient } from "@/lib/publicClient";
 import { marketClosed } from "@/lib/marketClock";
 import { DEFAULT_RULES, decide, type AutoDecision, type AutoRules } from "@/lib/autopilot";
@@ -259,7 +259,7 @@ export default function AutoPilotCard({
 
       {!address ? (
         <div style={{ marginTop: 14 }}>
-          <ConnectButton full />
+          <ConnectPrompt />
         </div>
       ) : (
         <div className="ap-decision">

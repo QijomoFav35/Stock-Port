@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { base } from "viem/chains";
 import { encodeFunctionData, formatUnits, getAddress, isAddress, parseUnits, zeroAddress, type Address, type Hash, type Hex } from "viem";
-import ConnectButton from "@/components/ConnectButton";
+import ConnectPrompt from "@/components/ConnectPrompt";
 import { withBuilderCode } from "@/lib/attribution";
 import { publicClient } from "@/lib/publicClient";
 import { isUserRejection, shortError } from "@/lib/walletCaps";
@@ -150,7 +150,7 @@ export default function CrewTreasury({ crewId, basketId, creator }: { crewId: He
         )}
       </div>
       {!address ? (
-        <ConnectButton full />
+        <ConnectPrompt />
       ) : (
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <button aria-busy={Boolean(!!step) || undefined}
@@ -295,7 +295,7 @@ function OpenTreasury({
   if (!address) return (
     <>
       {plan}
-      <ConnectButton full />
+      <ConnectPrompt />
     </>
   );
   if (getAddress(address) !== getAddress(creator))

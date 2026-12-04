@@ -2,7 +2,7 @@
 /** "My activity": the connected wallet's own Stock Port txs, found onchain by our Builder Code. Each links to Basescan. */
 import { useEffect, useState } from "react";
 import { useAccount } from "wagmi";
-import ConnectButton from "@/components/ConnectButton";
+import ConnectPrompt from "@/components/ConnectPrompt";
 import type { UsageKind, WalletActivity } from "@/lib/usage";
 
 const LABEL: Record<UsageKind, string> = { trade: "Buy or switch", borrow: "Aave loan", guard: "Loan Guard", autopilot: "AutoPilot", spend: "Spend Agent", crew: "Crew" };
@@ -51,7 +51,7 @@ export default function MyActivity() {
       <div className="card pad" style={{ textAlign: "center" }}>
         <p className="muted" style={{ marginTop: 0 }}>Connect your wallet to see your own Stock Port txs. Nothing is signed on this page.</p>
         <div style={{ maxWidth: 320, margin: "16px auto 0" }}>
-          <ConnectButton full />
+          <ConnectPrompt />
         </div>
       </div>
     );

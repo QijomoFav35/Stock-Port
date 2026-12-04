@@ -5,7 +5,7 @@
  */
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import ConnectButton from "./ConnectButton";
+import ConnectPrompt from "./ConnectPrompt";
 
 const KEY = "sp-first-run-done";
 
@@ -47,7 +47,7 @@ export default function FirstRun() {
               <div className="firstrun-t">{title}</div>
               <p className="muted">{body}</p>
               {href === "#connect" ? (
-                <ConnectButton />
+                <ConnectPrompt text="" />
               ) : (
                 <Link href={href} onClick={close}>
                   {cta}

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
-import ConnectButton from "@/components/ConnectButton";
+import ConnectPrompt from "@/components/ConnectPrompt";
 import ReviewPanel from "@/components/ReviewPanel";
 import SafetyNote from "@/components/SafetyNote";
 import ShareButtons from "@/components/ShareButtons";
@@ -161,7 +161,7 @@ export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; 
 
       <div style={{ marginTop: 12 }}>
         {!address ? (
-          <ConnectButton full />
+          <ConnectPrompt />
         ) : status === "review" && plan ? (
           <ReviewPanel plan={plan} onConfirm={confirm} onCancel={cancel} />
         ) : (

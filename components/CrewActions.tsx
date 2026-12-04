@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { base } from "viem/chains";
 import { encodeFunctionData, zeroHash, type Hash, type Hex } from "viem";
-import ConnectButton from "@/components/ConnectButton";
+import ConnectPrompt from "@/components/ConnectPrompt";
 import { withBuilderCode } from "@/lib/attribution";
 import { publicClient } from "@/lib/publicClient";
 import { isUserRejection, shortError } from "@/lib/walletCaps";
@@ -59,7 +59,7 @@ export default function CrewActions({ mode }: { mode: Mode }) {
   }, [tx.address, tick]);
 
   if (!CREWS) return <p className="muted">Crews open as soon as the Crews contract is live.</p>;
-  if (!tx.address) return <ConnectButton full />;
+  if (!tx.address) return <ConnectPrompt />;
 
   const busy = !!tx.step;
   const done = tx.hash && (

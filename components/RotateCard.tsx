@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { erc20Abi, formatUnits, type Address } from "viem";
-import ConnectButton from "@/components/ConnectButton";
+import ConnectPrompt from "@/components/ConnectPrompt";
 import Icon from "@/components/Icon";
 import ShareButtons from "@/components/ShareButtons";
 import { publicClient } from "@/lib/publicClient";
@@ -204,7 +204,7 @@ export default function RotateCard({
           </label>
           <div style={{ marginTop: 14 }}>
             {!address ? (
-              <ConnectButton full />
+              <ConnectPrompt />
             ) : (
               <button aria-busy={Boolean(busy) || undefined}
                 onClick={() => from && r.rotate(from.id, to.id, attest)}

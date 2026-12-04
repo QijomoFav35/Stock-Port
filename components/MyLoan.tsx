@@ -5,7 +5,7 @@
  */
 import Link from "next/link";
 import { useAccount, useWalletClient } from "wagmi";
-import ConnectButton from "@/components/ConnectButton";
+import ConnectPrompt from "@/components/ConnectPrompt";
 import MarketClock from "@/components/MarketClock";
 import { useBorrow, liquidationPrice } from "@/hooks/useBorrow";
 import { useLoanGuard, guardStatus, GUARD_STATUS_LABEL } from "@/hooks/useLoanGuard";
@@ -42,7 +42,7 @@ export default function MyLoan() {
       <div className="card pad" style={{ textAlign: "center" }}>
         <p className="muted" style={{ marginTop: 0 }}>Connect the wallet that holds your loan. Nothing is signed on this page.</p>
         <div style={{ maxWidth: 320, margin: "16px auto 0" }}>
-          <ConnectButton full />
+          <ConnectPrompt />
         </div>
       </div>
     );

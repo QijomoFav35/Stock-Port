@@ -4,6 +4,7 @@
  * Lists every configured connector (Base Account first, then injected wallets).
  */
 import { useEffect, useRef, useState } from "react";
+import { OPEN_CONNECT } from "./ConnectPrompt";
 import { useAccount, useConnect, useDisconnect } from "wagmi";
 import Icon from "@/components/Icon";
 import type { IconName } from "@/lib/icons";
@@ -60,7 +61,8 @@ function walletIcon(name: string): IconName {
   return "ph-wallet";
 }
 
-export default function ConnectButton({ className = "", full = false }: { className?: string; full?: boolean }) {
+/** `central`: the top-bar button. Only it listens for ConnectPrompt, so there is one wallet tray on the site. */
+export default function ConnectButton({ className = "", full = false, central = false }: { className?: string; full?: boolean; central?: boolean }) {
   const { address, isConnected, status } = useAccount();
   const { connectors, connect, isPending, error } = useConnect();
   const { disconnect, disconnectAsync } = useDisconnect();
@@ -74,6 +76,12 @@ export default function ConnectButton({ className = "", full = false }: { classN
     setHasWallet(!!(window as { ethereum?: unknown }).ethereum || connectors.some((c) => c.id.includes(".")));
     setHere(window.location.origin + window.location.pathname);
   }, [open, connectors]);
+  useEffect(() => {
+    if (!central) return;
+    const openTray = () => setOpen(true);
+    window.addEventListener(OPEN_CONNECT, openTray);
+    return () => window.removeEventListener(OPEN_CONNECT, openTray);
+  }, [central]);
   // The tray closes on Escape or a tap anywhere outside it.
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {

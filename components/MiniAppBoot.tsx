@@ -13,6 +13,8 @@ export default function MiniAppBoot() {
     let live = true;
     (async () => {
       try {
+        // Normal website: not framed and not in the app's webview, so skip the SDK entirely.
+        if (window.parent === window && !("ReactNativeWebView" in window)) return;
         const { sdk } = await import("@farcaster/miniapp-sdk");
         if (!(await sdk.isInMiniApp())) return;
         await sdk.actions.ready();

@@ -8,7 +8,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { getAddress, isAddress, parseUnits, type Address } from "viem";
 import { useAccount, useWalletClient } from "wagmi";
-import ConnectButton from "@/components/ConnectButton";
+import ConnectPrompt from "@/components/ConnectPrompt";
 import { useSpendAgent, type SpendExpect } from "@/hooks/useSpendAgent";
 import { hf } from "@/lib/loanGuard";
 import { SPEND_AGENT, SPEND_PRESETS, TAKER, type SpendPreset } from "@/lib/spendAgent";
@@ -137,7 +137,7 @@ export default function SpendAgentCard() {
           When the agent needs USDC, it borrows exactly that against your stocks on Aave V4 and pays, in one transaction. It can&apos;t sell or move your stocks.
         </p>
         <div style={{ maxWidth: 320, margin: "16px auto 0" }}>
-          <ConnectButton full />
+          <ConnectPrompt />
         </div>
       </div>
     );
