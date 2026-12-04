@@ -19,6 +19,7 @@ import { listTokenizedStocks } from "@/lib/tokenizedStocks";
 import { getPegHealth } from "@/lib/pegHealth";
 import { marketClosed } from "@/lib/marketClock";
 import { getUsage } from "@/lib/usage";
+import { getBasketPulse } from "@/lib/basketPulse";
 import { PAYWALL_ON, paymentRequired } from "@/lib/paywall";
 import { withBuilderCode } from "@/lib/attribution";
 import { publicClient } from "@/lib/publicClient";
@@ -36,6 +37,11 @@ const ELIGIBLE = " Only for users outside the US, UK and other restricted region
 
 const TOOLS = [
   { name: "stockport_markets", description: "Live tokenized stock prices on Base: Aerodrome pool price vs Chainlink NAV, gap %, pool depth, and whether the US market is closed.", inputSchema: { type: "object", properties: {} } },
+  {
+    name: "stockport_scan",
+    description: "Every basket ranked right now by data: widest pool vs NAV gap among its stocks (lower is safer to trade), Aave supply reward, past 7 and 30 day return, and thinnest pool. A ranking of facts, not advice.",
+    inputSchema: { type: "object", properties: {} },
+  },
   { name: "stockport_baskets", description: "The themed stock baskets (id, name, thesis, stocks and weights).", inputSchema: { type: "object", properties: {} } },
   {
     name: "stockport_buy_basket",
@@ -71,6 +77,33 @@ async function call(name: string, args: Record<string, unknown>): Promise<unknow
       const all = await listTokenizedStocks();
       const peg = await getPegHealth(all.filter((t) => (UNIVERSE as readonly string[]).includes(t.symbol)));
       return { marketClosed: marketClosed(Date.now()), stocks: peg.map((p) => ({ symbol: p.symbol, pool: p.poolPrice, nav: p.refPrice, gapPct: p.spreadPct, status: p.status, poolUsdc: p.poolUsdc })) };
+    }
+    case "stockport_scan": {
+      const all = await listTokenizedStocks();
+      const [peg, pulse] = await Promise.all([getPegHealth(all.filter((t) => (UNIVERSE as readonly string[]).includes(t.symbol))), getBasketPulse()]);
+      const by = new Map(peg.map((p) => [p.symbol, p]));
+      const rows = BASKETS.map((b) => {
+        const legs = b.legs.map((l) => by.get(l.symbol));
+        const gaps = legs.map((p) => Math.abs(p?.spreadPct ?? NaN)).filter(Number.isFinite);
+        const depth = legs.map((p) => p?.poolUsdc ?? NaN).filter(Number.isFinite);
+        const pu = pulse.baskets.find((x) => x.id === b.id);
+        const maxGapPct = gaps.length ? Number(Math.max(...gaps).toFixed(2)) : null;
+        const thinnestPoolUsdc = depth.length ? Math.round(Math.min(...depth)) : null;
+        const tradable = maxGapPct !== null && maxGapPct <= 2;
+        return {
+          id: b.id,
+          name: b.name,
+          tradableNow: tradable,
+          maxGapPct,
+          aaveRewardApyPct: pu ? Number((pu.earnApy * 100).toFixed(2)) : null,
+          return7dPct: pu && pu.covered > 0 ? Number((pu.d7 * 100).toFixed(2)) : null,
+          return30dPct: pu && pu.covered > 0 ? Number((pu.d30 * 100).toFixed(2)) : null,
+          thinnestPoolUsdc,
+        };
+      });
+      // Tradable first, then smallest gap, then highest Aave reward.
+      rows.sort((a, b) => Number(b.tradableNow) - Number(a.tradableNow) || (a.maxGapPct ?? 99) - (b.maxGapPct ?? 99) || (b.aaveRewardApyPct ?? 0) - (a.aaveRewardApyPct ?? 0));
+      return { marketClosed: marketClosed(Date.now()), note: "Ranked by data, not advice. Past returns are not a forecast.", baskets: rows };
     }
     case "stockport_baskets":
       return BASKETS.map((b) => ({ id: b.id, name: b.name, thesis: b.thesis, legs: b.legs.map((l) => ({ symbol: l.symbol, weightPct: l.weightBps / 100 })) }));
@@ -135,7 +168,7 @@ async function handle(m: Rpc) {
         protocolVersion: PROTOCOL,
         capabilities: { tools: {} },
         serverInfo: SERVER,
-        instructions: "Read with stockport_markets, stockport_baskets, stockport_stats. Action tools return unsigned Base txs with the Stock Port Builder Code; show them to the user, get approval, then sign and send in order from the user's wallet. Not for US/UK persons.",
+        instructions: "Read with stockport_markets, stockport_scan, stockport_baskets, stockport_stats. Action tools return unsigned Base txs with the Stock Port Builder Code; show them to the user, get approval, then sign and send in order from the user's wallet. Not for US/UK persons.",
       });
     case "ping":
       return ok({});

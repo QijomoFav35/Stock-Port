@@ -99,6 +99,7 @@ agent at it (coding agents, Bankr, OpenClaw...).
 | Tool | What it returns |
 |---|---|
 | `stockport_markets` | Pool price vs NAV, gap %, pool depth, market open or closed |
+| `stockport_scan` | Baskets ranked now by gap risk, Aave reward, past return and pool depth |
 | `stockport_baskets` | Themed baskets and their weights |
 | `stockport_buy_basket` | Unsigned txs to buy a basket with USDC on Aerodrome, min-out from Chainlink |
 | `stockport_loan` | Aave V4 loan status, or unsigned txs to borrow, top up, repay |
