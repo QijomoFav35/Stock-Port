@@ -61,6 +61,8 @@ const en = {
   "board.b1": "Tokenized stocks from $5 to borrow against",
   "board.b2": "Program your bag. An agent rotates by your rules",
   "board.c1": "Every tx, verifiable onchain",
+  "board.a3": "Your agent pays bills from a loan. Stocks stay yours",
+  "board.d1": "A crew's basket and treasury, run by its Safe",
   "board.Boarding": "Boarding",
   "board.Open": "Open",
   "board.Next": "Next",

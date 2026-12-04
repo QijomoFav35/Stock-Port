@@ -30,10 +30,13 @@ export async function loadStockData({ withPeg = true }: { withPeg?: boolean } = 
     error = (e as Error).message;
   }
   const bySymbol = new Map(all.map((t) => [t.symbol, t]));
+  const pegBy = Object.fromEntries(peg.map((p) => [p.symbol, p]));
   const stocks: Record<string, StockInfo> = {};
   for (const sym of UNIVERSE) {
     const t = bySymbol.get(sym);
-    if (t) stocks[sym] = { symbol: sym, name: t.name, icon: stockIcon(sym), nav: t.nav_price, address: t.contract_address, decimals: t.decimals };
+    // Some tokens have no nav_price in the Coinbase list; fall back to the onchain feed, then the pool price.
+    const nav = t?.nav_price || pegBy[sym]?.refPrice || pegBy[sym]?.poolPrice || undefined;
+    if (t) stocks[sym] = { symbol: sym, name: t.name, icon: stockIcon(sym), nav, address: t.contract_address, decimals: t.decimals };
   }
-  return { all, peg, stocks, pegBy: Object.fromEntries(peg.map((p) => [p.symbol, p])), error };
+  return { all, peg, stocks, pegBy, error };
 }

@@ -2,7 +2,7 @@ import Link from "next/link";
 import Icon from "@/components/Icon";
 import FeedbackBox from "@/components/FeedbackBox";
 import LangSelect from "@/components/LangSelect";
-import { getT } from "@/lib/i18nServer";
+import { getT, I18N_ON } from "@/lib/i18nServer";
 
 export default async function Footer() {
   const t = await getT();
@@ -35,7 +35,7 @@ export default async function Footer() {
             {/* Hidden until FEEDBACK_WEBHOOK_URL is set on the server */}
             {process.env.FEEDBACK_WEBHOOK_URL && <FeedbackBox />}
           </span>
-          <LangSelect />
+          {I18N_ON && <LangSelect />}
         </span>
       </div>
     </footer>

@@ -60,7 +60,7 @@ export default async function BorrowPage({ searchParams }: { searchParams: Promi
               An agent that <em>watches your loan.</em>
             </>
           }
-          sub="Stocks can dump while you sleep, and NAV goes stale when TradFi closes for the weekend. The Guard Agent reads live pool prices to see the Monday open coming, and Loan Guard repays from your own USDC reserve before Aave can liquidate you."
+          sub="Stocks can dump while you sleep, and NAV goes stale when TradFi closes for the weekend. The Guard Agent reads live pool prices to warn you before the Monday open, and Loan Guard repays from your own USDC reserve, with a stricter trigger over the weekend, before Aave can liquidate you."
         />
         <div className="sec-narrow">
           <GuardCard />

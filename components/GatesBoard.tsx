@@ -1,6 +1,6 @@
 /**
  * Departures-board style menu: every gate is one thing you can do at Stock Port. Each row opens that feature's page.
- * Terminal A = loans (borrow, guard), B = buy collateral, C = public proof.
+ * Terminal A = loans (borrow, guard, spend), B = buy (baskets, AutoPilot), C = community and public proof.
  */
 import Link from "next/link";
 import { LOAN_GUARD } from "@/lib/loanGuard";
@@ -13,9 +13,11 @@ type Gate = { gate: string; action: string; what: Key; status: Status; href: str
 const GATES: Gate[] = [
   { gate: "A1", action: "BORROW", what: "board.a1", status: "Boarding", href: "/borrow" },
   { gate: "A2", action: "LOAN GUARD", what: "board.a2", status: LOAN_GUARD ? "Open" : "Next", href: "/borrow#guard" },
+  { gate: "A3", action: "SPEND AGENT", what: "board.a3", status: "Open", href: "/agent" },
   { gate: "B1", action: "BUY", what: "board.b1", status: "Open", href: "/baskets" },
   { gate: "B2", action: "AUTOPILOT", what: "board.b2", status: "Boarding", href: "/baskets?mode=autopilot" },
-  { gate: "C1", action: "STATS", what: "board.c1", status: "Open", href: "/stats" },
+  { gate: "C1", action: "CREWS", what: "board.d1", status: "Open", href: "/crews" },
+  { gate: "C2", action: "STATS", what: "board.c1", status: "Open", href: "/stats" },
 ];
 
 const STATUS: Record<Status, { background: string; color: string }> = {

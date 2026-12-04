@@ -7,11 +7,14 @@ import { NextResponse, type NextRequest } from "next/server";
 import { KeeperBusyError, runKeeper } from "@/lib/guardKeeper";
 import { logAndMask } from "@/lib/safeError";
 import { cronAuthorized } from "@/lib/cronAuth";
+import { getUsage } from "@/lib/usage";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   if (!cronAuthorized(req.headers.get("authorization"))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  // Keep the public /stats scan warm, so visitors never wait for the first pass.
+  getUsage().catch(() => {});
   try {
     return NextResponse.json(await runKeeper());
   } catch (e) {

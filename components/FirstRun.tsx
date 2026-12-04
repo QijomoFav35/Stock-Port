@@ -5,11 +5,12 @@
  */
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import ConnectButton from "./ConnectButton";
 
 const KEY = "sp-first-run-done";
 
 const STEPS: [title: string, body: string, href: string, cta: string][] = [
-  ["Connect a wallet on Base", "Base Account, MetaMask, Rabby, Rainbow or Phantom. Keep a little ETH for gas and some USDC.", "/baskets", "Connect"],
+  ["Connect a wallet on Base", "Base Account, MetaMask, Rabby, Rainbow or Phantom. Keep a little ETH for gas and some USDC.", "#connect", "Connect"],
   ["Buy a basket from $5", "Pick a theme, like Big 7. One review, one signature, and the stocks land in your wallet.", "/baskets#desk", "See baskets"],
   ["Earn or borrow", "Deposit the stocks on Aave to earn, or borrow USDC against them. Turn on Loan Guard for weekends.", "/borrow", "Borrow USDC"],
 ];
@@ -45,9 +46,13 @@ export default function FirstRun() {
             <div style={{ minWidth: 0 }}>
               <div className="firstrun-t">{title}</div>
               <p className="muted">{body}</p>
-              <Link href={href} onClick={close}>
-                {cta}
-              </Link>
+              {href === "#connect" ? (
+                <ConnectButton />
+              ) : (
+                <Link href={href} onClick={close}>
+                  {cta}
+                </Link>
+              )}
             </div>
           </li>
         ))}

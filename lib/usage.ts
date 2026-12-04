@@ -2,10 +2,12 @@
  * Public usage counter: every Stock Port tx, found onchain and verified by its Builder Code.
  *
  * How it works (no database, nothing self-reported):
- * 1. Read all logs from the contracts our txs touch (the 14 tokenized stocks, the Aave V4 spoke, LoanGuard),
+ * 1. Read all logs from the contracts our txs touch (the 14 tokenized stocks, the Aave V4 spoke, LoanGuard, AutoPilot,
+ *    SpendAgent, Crews and the CrewTreasury factory),
  *    from STATS_FROM_BLOCK to the latest block.
  * 2. For each tx in those logs, fetch its calldata and keep it only if it carries our Builder Code (ERC-8021).
- * 3. Classify by which contract emitted logs: LoanGuard = "guard", AutoPilot = "autopilot", Aave spoke = "borrow", otherwise "trade".
+ * 3. Classify by which contract emitted logs: LoanGuard = "guard", AutoPilot = "autopilot", SpendAgent = "spend",
+ *    Crews or the treasury factory = "crew", Aave spoke = "borrow", otherwise "trade".
  *
  * Anyone can repeat this with a block explorer, so the numbers can't be faked. State lives in server memory and is
  * rebuilt from the chain after a restart.
@@ -16,12 +18,16 @@ import { publicClient } from "@/lib/publicClient";
 import { AAVE_SPOKE } from "@/lib/aave";
 import { LOAN_GUARD } from "@/lib/loanGuard";
 import { AUTOPILOT } from "@/lib/autopilotContract";
+import { SPEND_AGENT } from "@/lib/spendAgent";
+import { CREWS } from "@/lib/crews";
+import { TREASURY_FACTORY } from "@/lib/crewTreasury";
 import { UNIVERSE } from "@/lib/baskets";
 import { listTokenizedStocks } from "@/lib/tokenizedStocks";
 import { DATA_SUFFIX, hasBuilderCode } from "@/lib/attribution";
 import { shortAddr as mask } from "@/lib/format";
 
-export type UsageKind = "trade" | "borrow" | "guard" | "autopilot";
+export type UsageKind = "trade" | "borrow" | "guard" | "autopilot" | "spend" | "crew";
+export const emptyKinds = (): Record<UsageKind, number> => ({ trade: 0, borrow: 0, guard: 0, autopilot: 0, spend: 0, crew: 0 });
 export type UsageTx = { hash: Hex; kind: UsageKind; wallet: Address; block: number };
 
 /** ERC-4337 EntryPoints (v0.6, v0.7). Smart wallet txs are sent by a bundler, so the wallet comes from the UserOp event. */
@@ -55,6 +61,7 @@ type State = {
   step?: bigint;
   okRuns?: number;
   lastError?: string;
+  ranOnce?: boolean;
 };
 const g = globalThis as unknown as { __usage?: State };
 
@@ -68,7 +75,8 @@ async function watchList(): Promise<Address[]> {
   const stocks = all.filter((t) => (UNIVERSE as readonly string[]).includes(t.symbol)).map((t) => getAddress(t.contract_address));
   // Without the stock list we'd skip every basket buy for good, so fail and let the next request retry.
   if (stocks.length === 0) throw new Error("tokenized stock list unavailable");
-  return [...stocks, AAVE_SPOKE, ...(LOAN_GUARD ? [LOAN_GUARD] : []), ...(AUTOPILOT ? [AUTOPILOT] : [])];
+  const extra = [LOAN_GUARD, AUTOPILOT, SPEND_AGENT, CREWS, TREASURY_FACTORY].filter((a): a is Address => !!a);
+  return [...stocks, AAVE_SPOKE, ...extra];
 }
 
 function carriesCode(input: Hex): boolean {
@@ -81,16 +89,21 @@ function carriesCode(input: Hex): boolean {
 async function inspect(hash: Hex, emitters: Set<string>, block: bigint, st: State) {
   const tx = await logsClient.getTransaction({ hash });
   if (!carriesCode(tx.input)) return;
-  const kind: UsageKind =
-    LOAN_GUARD && emitters.has(LOAN_GUARD.toLowerCase())
-      ? "guard"
-      : AUTOPILOT && emitters.has(AUTOPILOT.toLowerCase())
-        ? "autopilot"
-        : emitters.has(AAVE_SPOKE.toLowerCase())
-          ? "borrow"
-          : "trade";
-  // Loan Guard and AutoPilot: every event's first indexed field is the user it acts for.
-  const agentContract = kind === "guard" ? LOAN_GUARD : kind === "autopilot" ? AUTOPILOT : undefined;
+  const has = (a?: Address) => !!a && emitters.has(a.toLowerCase());
+  // SpendAgent pays also touch the Aave spoke, so it is checked before "borrow".
+  const kind: UsageKind = has(LOAN_GUARD)
+    ? "guard"
+    : has(AUTOPILOT)
+      ? "autopilot"
+      : has(SPEND_AGENT)
+        ? "spend"
+        : has(CREWS) || has(TREASURY_FACTORY)
+          ? "crew"
+          : emitters.has(AAVE_SPOKE.toLowerCase())
+            ? "borrow"
+            : "trade";
+  // Loan Guard, AutoPilot and SpendAgent: every event's first indexed field is the user it acts for.
+  const agentContract = kind === "guard" ? LOAN_GUARD : kind === "autopilot" ? AUTOPILOT : kind === "spend" ? SPEND_AGENT : undefined;
   let wallet: Address = tx.from;
   const viaEntryPoint = !!tx.to && ENTRYPOINTS.has(tx.to.toLowerCase());
   if (viaEntryPoint || agentContract) {
@@ -194,12 +207,17 @@ export async function getUsage(): Promise<UsageSummary> {
   if (STATS_FROM_BLOCK === undefined || !DATA_SUFFIX) return { configured: false };
   const fresh: State = { from: STATS_FROM_BLOCK, cursor: STATS_FROM_BLOCK, head: STATS_FROM_BLOCK, txs: new Map<Hex, UsageTx>(), seen: new Set<Hex>() };
   const st: State = (g.__usage ??= fresh);
-  // One scan at a time; concurrent requests wait for the same pass.
-  st.running ??= scan(st).finally(() => (st.running = undefined));
-  await st.running;
+  // One scan at a time. Only the very first request waits for it; later ones answer at once from what is
+  // already counted while the next pass runs in the background, so /stats never hangs on "Reading Base".
+  const first = st.cursor === st.from && st.txs.size === 0 && !st.ranOnce;
+  st.running ??= scan(st).finally(() => {
+    st.running = undefined;
+    st.ranOnce = true;
+  });
+  if (first) await st.running;
 
   const list = [...st.txs.values()].sort((a, b) => b.block - a.block);
-  const byKind: Record<UsageKind, number> = { trade: 0, borrow: 0, guard: 0, autopilot: 0 };
+  const byKind = emptyKinds();
   for (const t of list) byKind[t.kind]++;
   const scannedTo = st.cursor - 1n;
   return {
@@ -215,7 +233,7 @@ export async function getUsage(): Promise<UsageSummary> {
     last24h: (() => {
       const floor = Number(st.head) - 43_200;
       const day = list.filter((t) => t.block > floor);
-      const k: Record<UsageKind, number> = { trade: 0, borrow: 0, guard: 0, autopilot: 0 };
+      const k = emptyKinds();
       for (const t of day) k[t.kind]++;
       return { txs: day.length, wallets: new Set(day.map((t) => t.wallet.toLowerCase())).size, byKind: k };
     })(),
@@ -233,7 +251,7 @@ export type WalletActivity = {
 
 /** One wallet's own Stock Port txs, from the same Builder Code scan as the public stats. */
 export async function getWalletActivity(wallet: Address): Promise<WalletActivity> {
-  const byKind: Record<UsageKind, number> = { trade: 0, borrow: 0, guard: 0, autopilot: 0 };
+  const byKind = emptyKinds();
   const u = await getUsage();
   const st = g.__usage;
   if (!u.configured || !st) return { configured: false, txs: [], byKind, behind: 0 };

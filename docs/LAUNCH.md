@@ -9,6 +9,9 @@
 Server only: `BASE_RPC_URL`, `ZEROX_API_KEY`, `O1_API_KEY`, `IPINFO_TOKEN`, `GEO_SOURCE=ipinfo`,
 `STATS_FROM_BLOCK` (launch block, for /stats), `CDP_PAYMASTER_URL` (optional), `FEEDBACK_WEBHOOK_URL` (optional), `KEEPER_PRIVATE_KEY`, `KEEPER_CRON_SECRET`, `AUTOPILOT_AGENT_KEY` (its own wallet, never the keeper key), `BANKR_API_KEY` (later).
 
+Swap routes: stock buys go to Aerodrome by default. The o1 and 0x routes stay off unless `NEXT_PUBLIC_ENABLE_AGGREGATOR_ROUTES=1`
+and `SWAP_PROVIDER=o1` (or `0x`) are both set, plus that route's API key. With the flag unset, `SWAP_PROVIDER=o1` does nothing.
+
 Public: `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_BASE_BUILDER_CODE`, `NEXT_PUBLIC_LOAN_GUARD_ADDRESS`,
 `NEXT_PUBLIC_AUTOPILOT_ADDRESS`, `NEXT_PUBLIC_CREW_TREASURY_FACTORY` (from /deploy-treasury), analytics ids. Never set `NEXT_PUBLIC_GUARD_PREVIEW` on Render.
 

@@ -28,9 +28,12 @@ gets liquidated before its owner wakes up.
 For anyone who borrows, Stock Port is built around that gap:
 
 1. **Borrow.** Deposit NVDAc, AAPLc, MSFTc, GOOGLc, AMZNc, METAc, TSLAc or SPCXc on Aave V4 and borrow USDC in one tx.
-2. **Loan Guard.** You fund a small USDC reserve and set a trigger. A keeper projects your health at the Monday open
-   from live pool prices and calls `protect()`, which repays from *your own* reserve before liquidation. A stricter
-   trigger applies from Friday 20:00 UTC to Monday 01:00 UTC and on NYSE holidays.
+2. **Loan Guard.** You fund a small USDC reserve and set two triggers. `protect()` repays from *your own* reserve
+   whenever your Aave health is under your trigger. From Friday 20:00 UTC to Monday 01:00 UTC and on NYSE holidays a
+   stricter weekend trigger applies, so the guard steps in earlier on the last NAV print, before the Monday open.
+   The contract reads Aave's own health (Chainlink NAV), not pool prices. Separately, the Guard Agent projects your
+   health from live Aerodrome pool prices over the weekend and shows the drift, so you can top up or set a stricter
+   trigger before Monday. It warns; it does not repay on pool drift alone.
 3. **Rules in the contract, not in our server.** The guard can only repay your debt from your reserve. It can't
    withdraw, trade, or touch anyone else. You can withdraw any time.
 
@@ -51,8 +54,8 @@ shareholder rights.
 Two things we learned building it, which shaped the design:
 
 - **The reference price stops on weekends, but the pool price doesn't.** So a weekend loan can't rely on NAV alone.
-  New loans need health 1.5 instead of 1.3 while the market is closed, the guard projects from pool prices, and
-  buys are refused when the pool drifts too far from Friday's close.
+  New loans need health 1.5 instead of 1.3 while the market is closed, Loan Guard uses a stricter weekend trigger,
+  the Guard Agent shows where pool prices point for Monday, and buys are refused when the pool drifts too far from NAV.
 - **A `dataSuffix` set on the wallet config never reaches connected-wallet txs** (wagmi #5248). Builder Codes are
   attached to each call instead, or most txs would be invisible to `/stats`.
 
@@ -91,6 +94,11 @@ npm run autopilot:build && npm run autopilot:sim
 ## Known limits
 
 - Loan Guard repays only from the reserve you fund. If the gap is bigger than your reserve can cover, the loan can still be liquidated.
+- Loan Guard acts on Aave's health, which uses the last NAV over the weekend. Weekend pool drift is shown by the Guard
+  Agent as a warning; the contract does not repay on pool prices alone.
+- Contracts price stocks per token against the Chainlink feed. Dividend reinvestment moves the B20 multiplier by
+  under 0.1% (checked onchain Dec 4), well inside the slippage cap. A stock split would need the cap raised for that stock.
+- A crew treasury is controlled by a Safe, so a crew needs a Safe before it opens one. Creating and joining a crew does not.
 - The keeper runs every 5 minutes from one server. `protect()` is open to anyone, so another keeper can step in, but we run only one.
 - Stock pools on Aerodrome are thin (tens of thousands of USDC). Large buys move the price, so the app caps slippage and sizes small.
 - The NYSE holiday list in the contracts runs to the end of 2027.

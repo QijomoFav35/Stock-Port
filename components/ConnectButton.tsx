@@ -74,6 +74,12 @@ export default function ConnectButton({ className = "", full = false }: { classN
     setHasWallet(!!(window as { ethereum?: unknown }).ethereum || connectors.some((c) => c.id.includes(".")));
     setHere(window.location.origin + window.location.pathname);
   }, [open, connectors]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
   // A wallet can get stuck half-connected (status "reconnecting" with an address). Offer a clean reset.
   if (!isConnected && address && (status === "reconnecting" || status === "connecting")) {

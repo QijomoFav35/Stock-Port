@@ -80,8 +80,25 @@ export default function SpendAgentCard() {
   }
   if (!address) {
     return (
-      <div className="card pad" style={{ textAlign: "center" }}>
-        <p className="muted" style={{ marginTop: 0 }}>Connect the wallet that holds your stocks on Aave.</p>
+      <div className="card pad">
+        <div className="eyebrow">Preview: the rules you set</div>
+        <div style={{ display: "grid", gap: 6, marginTop: 12 }} aria-label="Example Spend Agent rules">
+          {[
+            ["Agent wallet", "Your AI agent's address"],
+            ["Allowed payees", "Only the addresses you approve"],
+            ["Max per payment", "$5"],
+            ["Daily cap", "$20"],
+            ["Health floor", "1.60 (stops borrowing below it)"],
+          ].map(([k, v]) => (
+            <div key={k} className="rule" style={{ minHeight: 44, fontSize: 14 }}>
+              <span className="muted">{k}</span>
+              <span className="num">{v}</span>
+            </div>
+          ))}
+        </div>
+        <p className="muted" style={{ fontSize: 14 }}>
+          When the agent needs USDC, it borrows exactly that against your stocks on Aave V4 and pays, in one transaction. It can&apos;t sell or move your stocks.
+        </p>
         <div style={{ maxWidth: 320, margin: "16px auto 0" }}>
           <ConnectButton full />
         </div>
