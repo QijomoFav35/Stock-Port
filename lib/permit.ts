@@ -3,7 +3,8 @@
  *
  * Turns a checked list of one-by-one calls into the shortest list that does the same thing:
  *  - an exact approval to the swap router becomes a gasless EIP-2612 permit signature, sent inside the router's
- *    own multicall as selfPermit, right before the swap
+ *    own multicall as selfPermitIfNecessary, right before the swap (if someone submits the signature first,
+ *    the allowance is already set and the swap still goes through)
  *  - an exact approval to the lending pool becomes a permit signature, sent inside the pool's own multicall as
  *    permitReserve, together with every following pool call (supply, collateral on, borrow, repay, withdraw)
  *
@@ -65,7 +66,7 @@ const spokeMulticallAbi = [
 const selfPermitAbi = [
   {
     type: "function",
-    name: "selfPermit",
+    name: "selfPermitIfNecessary",
     stateMutability: "payable",
     inputs: [
       { type: "address", name: "token" },
@@ -194,7 +195,7 @@ export async function compressCalls(
           );
           spoke.labels.push(c.label);
         } else {
-          routerPermits.push(encodeFunctionData({ abi: selfPermitAbi, functionName: "selfPermit", args: [c.to, a.amount, deadline, sig.v, sig.r, sig.s] }));
+          routerPermits.push(encodeFunctionData({ abi: selfPermitAbi, functionName: "selfPermitIfNecessary", args: [c.to, a.amount, deadline, sig.v, sig.r, sig.s] }));
         }
         continue;
       }
