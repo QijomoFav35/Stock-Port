@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Mono, Inter, Montserrat } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import Providers from "./providers";
 import NavProgress from "@/components/NavProgress";
@@ -10,23 +10,31 @@ import { LangProvider } from "@/components/LangProvider";
 import { getLang } from "@/lib/i18nServer";
 import { htmlLang } from "@/lib/i18n";
 
-const montserrat = Montserrat({
+/* Fonts ship as files in app/fonts (latin subset), so builds never download from Google. */
+const montserrat = localFont({
   variable: "--font-montserrat",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  style: ["normal", "italic"],
+  src: [
+    { path: "./fonts/montserrat-latin-wght-normal.woff2", weight: "400 700", style: "normal" },
+    { path: "./fonts/montserrat-latin-wght-italic.woff2", weight: "400 700", style: "italic" },
+  ],
+  display: "swap",
 });
 
 /** Body and small UI text: tighter and easier to read than Montserrat at 13–15px. */
-const inter = Inter({
+const inter = localFont({
   variable: "--font-inter",
-  subsets: ["latin"],
+  src: [{ path: "./fonts/inter-latin-wght-normal.woff2", weight: "100 900", style: "normal" }],
+  display: "swap",
 });
 
-const plexMono = IBM_Plex_Mono({
+const plexMono = localFont({
   variable: "--font-plex-mono",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  src: [
+    { path: "./fonts/ibm-plex-mono-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/ibm-plex-mono-latin-500-normal.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/ibm-plex-mono-latin-600-normal.woff2", weight: "600", style: "normal" },
+  ],
+  display: "swap",
 });
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
