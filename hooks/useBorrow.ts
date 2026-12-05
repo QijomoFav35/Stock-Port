@@ -21,7 +21,7 @@ import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCa
 import { sendCallsCapabilities } from "@/lib/paymaster";
 import { USDC_BASE } from "@/lib/constants";
 import { checkApproval, checkSwapCall } from "@/lib/txGuard";
-import { slipstreamRouterAbi } from "@/lib/aerodrome";
+import { decodeRouterSwaps } from "@/lib/aerodrome";
 import type { PortQuote } from "@/lib/basketQuote";
 import {
   AAVE_ORACLE,
@@ -377,7 +377,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
         checkApproval(q.provider, q.approval, p.spend);
         for (const c of q.calls) checkSwapCall(q.provider, c, account);
         // Deposit what the checked swap calldata guarantees, not what the quote says, and spend exactly `spend`.
-        const swaps = q.calls.map((c) => decodeFunctionData({ abi: slipstreamRouterAbi, data: c.data }).args[0]);
+        const swaps = q.calls.flatMap((c) => decodeRouterSwaps(c.data));
         if (swaps.reduce((t, x) => t + x.amountIn, 0n) !== p.spend) throw new Error("Stopped for your safety: the swaps don't add up to what you're spending.");
         const minOf = (token: Address) => swaps.filter((x) => isAddressEqual(x.tokenOut, token)).reduce((t, x) => t + x.amountOutMinimum, 0n);
 

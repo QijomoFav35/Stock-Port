@@ -7,7 +7,7 @@
  * docs.base.org/specifications/b20/tokenized-stocks-on-base), not from the pool, so a thin or moved
  * pool can't fill far from the reference price. Pools come from the router's own factory.
  */
-import { encodeFunctionData, getAddress, type Address, type Hex } from "viem";
+import { decodeFunctionData, encodeFunctionData, getAddress, toFunctionSelector, type Address, type Hex } from "viem";
 import { publicClient } from "@/lib/publicClient";
 import { USDC_BASE } from "@/lib/constants";
 import { getNavFeeds } from "@/lib/tokenizedStocks";
@@ -125,6 +125,20 @@ export const routerMulticallAbi = [
 export function routerMulticall(datas: Hex[]): { to: Address; data: Hex; value: Hex } {
   if (datas.length === 1) return { to: AERODROME_ROUTER, data: datas[0], value: "0x0" };
   return { to: AERODROME_ROUTER, data: encodeFunctionData({ abi: routerMulticallAbi, functionName: "multicall", args: [datas] }), value: "0x0" };
+}
+
+/** The exactInputSingle params inside a router call: one swap, or every swap of a multicall. */
+export function decodeRouterSwaps(data: Hex) {
+  const sel = data.slice(0, 10).toLowerCase();
+  const inner: readonly Hex[] =
+    sel === toFunctionSelector(routerMulticallAbi[0]).toLowerCase()
+      ? decodeFunctionData({ abi: routerMulticallAbi, data }).args[0]
+      : [data];
+  return inner.map((d) => {
+    const { functionName, args } = decodeFunctionData({ abi: slipstreamRouterAbi, data: d });
+    if (functionName !== "exactInputSingle") throw new Error("unexpected router function");
+    return args[0];
+  });
 }
 
 export type AerodromeLeg = {
