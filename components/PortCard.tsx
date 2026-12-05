@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import ReviewPanel from "@/components/ReviewPanel";
+import BatchHint from "@/components/BatchHint";
 import SafetyNote from "@/components/SafetyNote";
 import ShareButtons from "@/components/ShareButtons";
 import Icon from "@/components/Icon";
@@ -167,6 +168,7 @@ export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; 
           <ConnectPrompt />
         ) : status === "review" && plan ? (
           <ReviewPanel plan={plan} onConfirm={confirm} onCancel={cancel} />
+          <BatchHint />
         ) : (
           <>
             <button aria-busy={Boolean(busy) || undefined}

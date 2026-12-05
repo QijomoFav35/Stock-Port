@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAccount, useWalletClient } from "wagmi";
+import BatchHint from "@/components/BatchHint";
 import { formatUnits, parseUnits } from "viem";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import { useBorrow, healthAfter, liquidationPrice, safeBorrowUsd, type StockRow } from "@/hooks/useBorrow";
@@ -315,6 +316,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
               </button>
             )}
           </div>
+          <BatchHint />
           <Result b={b} />
         </>
       )}
@@ -410,6 +412,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
               </button>
             </div>
           )}
+          <BatchHint />
           <Result b={b} />
         </>
       )}
@@ -523,6 +526,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
               </button>
             </div>
           )}
+          <BatchHint />
           <Result b={b} />
           <p style={{ fontSize: 12, color: "var(--g60)", marginTop: 14 }}>
             Self-custody. Variable rate. Loans can be liquidated if the stock falls.
