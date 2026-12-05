@@ -15,7 +15,7 @@ import type { Leg } from "@/lib/baskets";
 import { resolveSymbols, type TokenizedStock } from "@/lib/tokenizedStocks";
 import { getZeroExQuote } from "@/lib/zeroEx";
 import { createO1BuyOrder, type Eip712 } from "@/lib/o1";
-import { AERODROME_ROUTER, buildAerodromeBuys } from "@/lib/aerodrome";
+import { AERODROME_ROUTER, buildAerodromeBuys, routerMulticall } from "@/lib/aerodrome";
 import { getPegHealth } from "@/lib/pegHealth";
 import { NAV_DRIFT_MAX_PCT, driftBlocked, type PegHealth } from "@/lib/peg";
 
@@ -136,7 +136,8 @@ async function quoteAerodrome(
   return {
     provider: "aerodrome" as const,
     approval: { token: USDC_BASE, spender: AERODROME_ROUTER, amount: total.toString() },
-    calls: legs.map((l) => ({ ...l.call, label: `Buy ${l.symbol}` })),
+    // Every leg in ONE router multicall: one wallet prompt for the whole basket (plus the approval).
+    calls: [{ ...routerMulticall(legs.map((l) => l.call.data)), label: `Buy ${legs.map((l) => l.symbol).join(", ")}` }],
     legs: legs.map((l, i) => ({
       symbol: l.symbol,
       token: l.token,

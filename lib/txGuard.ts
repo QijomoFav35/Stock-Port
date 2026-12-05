@@ -12,14 +12,14 @@
  *    approve, increaseAllowance, setApprovalForAll, permit).
  */
 import { decodeFunctionData, getAddress, isAddressEqual, toFunctionSelector, type Address, type Hex } from "viem";
-import { slipstreamRouterAbi } from "@/lib/aerodrome";
+import { routerMulticallAbi, slipstreamRouterAbi } from "@/lib/aerodrome";
 import { AGGREGATORS_ON, USDC_BASE } from "@/lib/constants";
 
 /** Official contracts on Base mainnet. Each links to its verified source on Basescan. */
 export const KNOWN_CONTRACTS = {
   aerodromeRouter: {
-    address: getAddress("0x698Cb2b6dd822994581fEa6eA4Fc755d1363A92F"),
-    name: "Aerodrome Slipstream swap router",
+    address: getAddress("0x9Ee35Bf1bd69a03c6F0393582030fCe8Bb93D418"),
+    name: "Aerodrome Slipstream V3 swap router",
   },
   zeroExAllowanceHolder: {
     address: getAddress("0x0000000000001fF3684f28c67538d4D072C22734"),
@@ -94,13 +94,21 @@ export function checkSwapCall(provider: Provider, call: Call, account: Address) 
     if (!isAddressEqual(call.to, KNOWN_CONTRACTS.aerodromeRouter.address)) {
       throw new UnsafeTransactionError("a swap pointed at an unknown contract");
     }
-    const { functionName, args } = decodeFunctionData({ abi: slipstreamRouterAbi, data: call.data });
-    if (functionName !== "exactInputSingle") throw new UnsafeTransactionError("unexpected router function");
-    const p = args[0];
-    if (!isAddressEqual(p.recipient, account)) throw new UnsafeTransactionError("the stock would be sent to another address");
-    if (!isAddressEqual(p.tokenIn, USDC_BASE)) throw new UnsafeTransactionError("the swap would spend a token other than USDC");
-    if (p.amountOutMinimum === 0n) throw new UnsafeTransactionError("the swap had no price protection");
-    if (!isTokenizedStock(p.tokenOut)) throw new UnsafeTransactionError("the swap would buy something other than a tokenized stock");
+    // One basket = one router multicall; check every swap inside it.
+    const inner: Hex[] =
+      selector === toFunctionSelector(routerMulticallAbi[0]).toLowerCase()
+        ? [...decodeFunctionData({ abi: routerMulticallAbi, data: call.data }).args[0]]
+        : [call.data];
+    if (inner.length === 0 || inner.length > 20) throw new UnsafeTransactionError("unexpected number of swaps");
+    for (const d of inner) {
+      const { functionName, args } = decodeFunctionData({ abi: slipstreamRouterAbi, data: d });
+      if (functionName !== "exactInputSingle") throw new UnsafeTransactionError("unexpected router function");
+      const p = args[0];
+      if (!isAddressEqual(p.recipient, account)) throw new UnsafeTransactionError("the stock would be sent to another address");
+      if (!isAddressEqual(p.tokenIn, USDC_BASE)) throw new UnsafeTransactionError("the swap would spend a token other than USDC");
+      if (p.amountOutMinimum === 0n) throw new UnsafeTransactionError("the swap had no price protection");
+      if (!isTokenizedStock(p.tokenOut)) throw new UnsafeTransactionError("the swap would buy something other than a tokenized stock");
+    }
   } else if (provider === "0x") {
     if (!isAddressEqual(call.to, KNOWN_CONTRACTS.zeroExAllowanceHolder.address)) {
       throw new UnsafeTransactionError("a swap pointed at an unknown contract");

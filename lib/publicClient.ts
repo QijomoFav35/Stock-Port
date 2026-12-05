@@ -9,6 +9,8 @@ import { rpcUrl } from "@/lib/rpc";
 const primary = rpcUrl();
 export const publicClient = createPublicClient({
   chain: base,
+  // Many reads per quote (feeds, pools, balances): pack them into Multicall3 so the RPC sees a few requests, not dozens.
+  batch: { multicall: { wait: 16 } },
   transport:
     typeof window === "undefined"
       ? primary

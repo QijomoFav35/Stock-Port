@@ -16,10 +16,14 @@ export type Basket = {
   legs: Leg[];
 };
 
-/** The 14 stocks the app trades. Anything outside this list is shown on the radar but not bought. */
+/**
+ * The stocks the app trades: each has a Chainlink price feed (for min-out protection) and an
+ * Aerodrome V3 USDC pool (scan 2026-12-05). PLTRc, AMDc and HOODc were dropped: Coinbase lists no
+ * price feed for them, so a buy can't be protected. Anything outside this list is not bought.
+ */
 export const UNIVERSE = [
   "NVDAc", "AAPLc", "MSFTc", "GOOGLc", "AMZNc", "METAc", "TSLAc",
-  "PLTRc", "AMDc", "SPCXc", "ANTc", "MSTRc", "HOODc", "CRCLc",
+  "SPCXc", "ANTc", "MSTRc", "CRCLc", "SNDKc",
 ] as const;
 
 const even = (symbols: string[]): Leg[] => {
@@ -45,7 +49,7 @@ export const BASKETS: Basket[] = [
     thesis: "Chips, models and the data layer.",
     color: "#3C8AFF",
     ink: "#FFFFFF",
-    legs: even(["NVDAc", "AMDc", "PLTRc", "MSFTc"]),
+    legs: even(["NVDAc", "ANTc", "MSFTc", "SNDKc"]),
   },
   {
     id: "ipo-szn",
@@ -73,9 +77,8 @@ export const BASKETS: Basket[] = [
     color: "#FFD12F",
     ink: "#0A0B0D",
     legs: [
-      { symbol: "MSTRc", weightBps: 3400 },
-      { symbol: "HOODc", weightBps: 3300 },
-      { symbol: "CRCLc", weightBps: 3300 },
+      { symbol: "MSTRc", weightBps: 6000 },
+      { symbol: "CRCLc", weightBps: 4000 },
     ],
   },
 ];

@@ -12,9 +12,12 @@ import { publicClient } from "@/lib/publicClient";
 import { USDC_BASE } from "@/lib/constants";
 import { getNavFeeds } from "@/lib/tokenizedStocks";
 
-export const AERODROME_ROUTER: Address = getAddress(
-  process.env.AERODROME_ROUTER ?? "0x698Cb2b6dd822994581fEa6eA4Fc755d1363A92F",
-);
+/**
+ * Aerodrome Slipstream V3 swap router (factory 0x9CB2…7a76, live since Oct 2026). The stock/USDC
+ * liquidity moved to this factory's pools, 5 to 50 times deeper than the older one (scan 2026-12-05).
+ * Pinned on purpose, no env override, so a stale setting can't send buys to the drained pools.
+ */
+export const AERODROME_ROUTER: Address = getAddress("0x9Ee35Bf1bd69a03c6F0393582030fCe8Bb93D418");
 /**
  * Chainlink feed per stock (docs.base.org/specifications/b20/tokenized-stocks-on-base).
  * Pools are NOT hard-coded: Aerodrome has more than one CL factory on Base and a router only
@@ -29,6 +32,11 @@ export const STOCK_FEEDS: Record<string, Address> = {
   MSFTc: "0xeB10A6c9aa7E537aEd766C08c35Dae35B321b18c",
   TSLAc: "0xFaf869185383a24F8cb00e27BdA6b63B9905DCb4",
   AMZNc: "0x06A8E4b3aBB3B7543d8396FB2B763d22820cB295",
+  SPCXc: "0x6A634B235903C4ad6376892180d6fF8612e3Fa68",
+  ANTc: "0xeEDc7412E991a3F2BD693eb2aC7fB0F27d4660dA",
+  MSTRc: "0xB3cE282CD188b35DA0E38D8Bc7d58e33173D202a",
+  CRCLc: "0x0231cF2635D1E17bB5c2462cc7504Ba1fBd61f33",
+  SNDKc: "0x388b0dC46C0Fb05A74BeE0994fa5b02c6Fcca2eA",
 };
 
 /** Feed for a stock: the pinned address above, else the one the Tokenized Stocks API lists. */
@@ -102,6 +110,22 @@ export const slipstreamRouterAbi = [
     outputs: [{ type: "uint256", name: "amountOut" }],
   },
 ] as const;
+
+export const routerMulticallAbi = [
+  {
+    type: "function",
+    name: "multicall",
+    stateMutability: "payable",
+    inputs: [{ type: "bytes[]", name: "data" }],
+    outputs: [{ type: "bytes[]", name: "results" }],
+  },
+] as const;
+
+/** Several router calls in one tx (the router runs each with the caller as msg.sender). */
+export function routerMulticall(datas: Hex[]): { to: Address; data: Hex; value: Hex } {
+  if (datas.length === 1) return { to: AERODROME_ROUTER, data: datas[0], value: "0x0" };
+  return { to: AERODROME_ROUTER, data: encodeFunctionData({ abi: routerMulticallAbi, functionName: "multicall", args: [datas] }), value: "0x0" };
+}
 
 export type AerodromeLeg = {
   symbol: string;
@@ -243,14 +267,25 @@ export function routerFactory(): Promise<Address> {
   return factoryPromise;
 }
 
-/** The router-compatible USDC/stock pool holding the most USDC, or undefined if none is deep enough. */
-export async function findDeepestPool(
-  token: Address,
-): Promise<{ pool: Address; tickSpacing: number; usdc: bigint } | undefined> {
+type PoolPick = { pool: Address; tickSpacing: number; usdc: bigint };
+const poolCache = new Map<string, { at: number; pick: PoolPick }>();
+const POOL_TTL_MS = 10 * 60_000;
+
+/** The router-compatible USDC/stock pool holding the most USDC, or undefined if none is deep enough. Cached 10 min. */
+export async function findDeepestPool(token: Address): Promise<PoolPick | undefined> {
+  const key = token.toLowerCase();
+  const hit = poolCache.get(key);
+  if (hit && Date.now() - hit.at < POOL_TTL_MS) return hit.pick;
+  const pick = await scanPools(token);
+  if (pick) poolCache.set(key, { at: Date.now(), pick });
+  return pick;
+}
+
+async function scanPools(token: Address): Promise<PoolPick | undefined> {
   const factory = await routerFactory();
   const spacings = await publicClient
     .readContract({ address: factory, abi: factoryAbi, functionName: "tickSpacings" })
-    .then((t) => t.map(Number))
+    .then((t) => t.map(Number).filter((x) => x <= 200))
     .catch(() => FALLBACK_TICK_SPACINGS);
   const found = await Promise.all(
     spacings.map(async (tickSpacing) => {
