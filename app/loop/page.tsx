@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Loop · Stock Port",
-  description: "Loop a tokenized stock on Aave: go 1.5x or 2x long a tokenized stock on Base in one confirm, built on Aave V4 and Aerodrome, with Loan Guard on by default. Self-custody.",
+  description: "Loop a tokenized stock on Base: go 1.5x or 2x long with Aave V4 and Aerodrome, Loan Guard on by default. Self-custody.",
 };
 
 export default async function LoopPage({ searchParams }: { searchParams: Promise<{ stock?: string | string[] }> }) {
@@ -29,7 +29,7 @@ export default async function LoopPage({ searchParams }: { searchParams: Promise
               More upside on <em>the stocks you like.</em>
             </>
           }
-          sub="Pick a stock, pick 1.5x or 2x, confirm once. Your position sits on Aave in your own wallet, and you can close it anytime in one confirm."
+          sub="Pick a stock and pick 1.5x or 2x. Your position sits on Aave in your own wallet, and you can close it anytime."
         />
         <div className="sec-narrow" style={{ marginBottom: 16 }}>
           <MarketClock />

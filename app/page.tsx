@@ -67,11 +67,7 @@ export default async function Home() {
     </span>,
     <span key="c" className="mq-i">
       <Icon name="ph-lightning" size={20} />
-      Deposit and borrow in one tx
-    </span>,
-    <span key="d" className="mq-i">
-      <Icon name="ph-wallet" size={20} />
-      Self-custody: tokens land in your wallet
+      Loop up to 2x on Aave
     </span>,
     <span key="e" className="mq-i">
       <Icon name="net-base" size={18} />
@@ -116,6 +112,9 @@ export default async function Home() {
           <div className="r4" style={{ display: "flex", gap: 12, justifyContent: "center", marginTop: 34, flexWrap: "wrap" }}>
             <a href="/baskets" className="btn btn-blue">
               {t("home.cta1")}
+            </a>
+            <a href="/loop" className="btn btn-ghost">
+              Loop a stock
             </a>
             <a href="/borrow" className="btn btn-ghost">
               {t("home.cta2")}

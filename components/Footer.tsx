@@ -28,6 +28,8 @@ export default async function Footer() {
             {t("foot.builtOn")}
           </span>
           <span style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
+            <Link href="/learn">Learn</Link>
+            <Link href="/agent">Spend Agent</Link>
             <Link href="/#faq">FAQ</Link>
             <Link href="/stats">Onchain stats</Link>
             <Link href="/docs">Docs</Link>

@@ -196,7 +196,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
       <div className="disp card-title">
         {mode === "lev" ? (
           <>
-            Loop a stock. <em>One confirm.</em>
+            Loop <em>a stock.</em>
           </>
         ) : (
           <>
@@ -333,7 +333,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
       {src === "lev" && b.acct && row && (
         <>
           <p className="muted" style={{ fontSize: 14, marginTop: 16 }}>
-            Loop {sym} to {lev / 10_000}x: we buy {sym}, deposit it on Aave, borrow USDC against it, buy more {sym} and deposit that too, all in one confirm. Gains and losses are about {lev / 10_000}x what {sym} does, minus the borrow rate. Long only. <Link href="/docs#loop">How Loop works</Link>
+            Loop {sym} to {lev / 10_000}x: we buy {sym}, deposit it on Aave, borrow USDC against it, buy more {sym} and deposit that too. Gains and losses are about {lev / 10_000}x what {sym} does, minus the borrow rate. Long only. <Link href="/docs#loop">How Loop works</Link>
           </p>
           <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
             {([15000, 20000] as const).map((x) => (
@@ -412,7 +412,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
           {address && b.acct.debtRaw > 0n && row.supplied > 0n && row.usingAsCollateral && (
             <div className="soft" style={{ padding: 16, borderRadius: 18, marginTop: 14, display: "grid", gap: 8 }}>
               <div style={{ fontSize: 14 }}>
-                <strong>Close position.</strong> Sells just enough {sym} to pay off your {usdN(b.acct.debtUsd)} loan, and sends the rest of your {sym} to your wallet. No USDC needed. One confirm.
+                <strong>Close position.</strong> Sells just enough {sym} to pay off your {usdN(b.acct.debtUsd)} loan, and sends the rest of your {sym} to your wallet. No USDC needed.
               </div>
               <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={!attest || busy || !b.builderCodeConfigured} onClick={() => b.closePosition(row, BUY_SLIPPAGE_BPS, attest)}>
                 {busy ? b.step ?? "Working…" : `Close position with ${sym}`}
@@ -525,7 +525,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
           {address && b.acct.debtRaw > 0n && row.supplied > 0n && row.usingAsCollateral && (
             <div className="soft" style={{ padding: 16, borderRadius: 18, marginTop: 14, display: "grid", gap: 8 }}>
               <div style={{ fontSize: 14 }}>
-                <strong>Close position.</strong> Sells just enough {sym} to pay off your {usdN(b.acct.debtUsd)} loan, and sends the rest of your {sym} to your wallet. No USDC needed. One confirm.
+                <strong>Close position.</strong> Sells just enough {sym} to pay off your {usdN(b.acct.debtUsd)} loan, and sends the rest of your {sym} to your wallet. No USDC needed.
               </div>
               <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={!attest || busy || !b.builderCodeConfigured} onClick={() => b.closePosition(row, BUY_SLIPPAGE_BPS, attest)}>
                 {busy ? b.step ?? "Working…" : `Close position with ${sym}`}

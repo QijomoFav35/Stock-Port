@@ -38,7 +38,7 @@ export default function RisksPage() {
               Know the risks <em>before you start.</em>
             </>
           }
-          sub="Everything that can go wrong, in one place."
+          sub="What can go wrong with each feature, and how we limit it."
         />
         <div style={{ display: "grid", gap: 12 }}>
           {RISKS.map((r) => (

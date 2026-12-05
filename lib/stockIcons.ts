@@ -4,17 +4,15 @@
  */
 const FILES: Record<string, string> = {
   AAPL: "AAPL.png",
-  AMD: "AMD.png",
   AMZN: "AMZN.png",
   ANT: "ANT.svg",
   CRCL: "CRCL.svg",
   GOOGL: "GOOGL.png",
-  HOOD: "HOOD.png",
   META: "META.png",
   MSFT: "MSFT.png",
   MSTR: "MSTR.png",
   NVDA: "NVDA.png",
-  PLTR: "PLTR.png",
+  SNDK: "SNDK.svg",
   SPCX: "SPCX.svg",
   TSLA: "TSLA.png",
 };

@@ -31,8 +31,6 @@ const LINKS: { href: string; label: Key; short?: Key; icon: IconName }[] = [
   { href: "/loop", label: "nav.loop", icon: "ph-lightning" },
   { href: "/borrow", label: "nav.borrow", icon: "ph-wallet" },
   { href: "/crews", label: "nav.crews", icon: "ph-sparkle" },
-  { href: "/agent", label: "nav.agent", short: "nav.agentShort", icon: "ph-robot" },
-  { href: "/learn", label: "nav.learn", icon: "ph-book" },
 ];
 
 /** Dashboard covers its tabs (positions, activity). */

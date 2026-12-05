@@ -12,6 +12,7 @@ const HELP: Record<string, string> = {
   Crew: "/docs#crews",
   "Onchain stats": "/docs#contracts",
   Learn: "",
+  Loop: "/docs#loop",
 };
 const NO_HELP = new Set(["Docs"]);
 
