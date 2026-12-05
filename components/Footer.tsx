@@ -29,11 +29,9 @@ export default async function Footer() {
           </span>
           <span style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
             <Link href="/learn">Learn</Link>
-            <Link href="/agent">Spend Agent</Link>
             <Link href="/#faq">FAQ</Link>
             <Link href="/stats">Onchain stats</Link>
             <Link href="/docs">Docs</Link>
-            <Link href="/agents">AI agents</Link>
             <Link href="/risks">Risks</Link>
             <Link href="/privacy">{t("foot.privacy")}</Link>
             {/* Hidden until FEEDBACK_WEBHOOK_URL is set on the server */}

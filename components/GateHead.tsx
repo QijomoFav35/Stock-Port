@@ -8,6 +8,7 @@ const HELP: Record<string, string> = {
   "Loan Guard": "/docs#guard",
   Dashboard: "/docs#borrow",
   "Spend Agent": "/docs#agent",
+  "AI Agents": "/docs#agent",
   Crews: "/docs#crews",
   Crew: "/docs#crews",
   "Onchain stats": "/docs#contracts",

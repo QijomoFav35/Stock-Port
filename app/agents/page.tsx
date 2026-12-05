@@ -1,3 +1,4 @@
+import AgentTabs from "@/components/AgentTabs";
 import Link from "next/link";
 import GateHead from "@/components/GateHead";
 
@@ -29,7 +30,7 @@ export default function AgentsPage() {
         <GateHead
           page
           gate="AI"
-          label="AI agents"
+          label="AI Agents"
           title={
             <>
               Connect your AI agent <em>to Stock Port.</em>
@@ -37,6 +38,7 @@ export default function AgentsPage() {
           }
           sub="A public MCP server. Your agent reads the market and gets ready-to-sign Base txs. It never gets your keys: your wallet signs after you approve."
         />
+        <AgentTabs on="/agents" />
         <div className="card pad">
           <div className="eyebrow">Server</div>
           <pre className="num" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all", margin: "12px 0 0", fontSize: 14 }}>{url}</pre>

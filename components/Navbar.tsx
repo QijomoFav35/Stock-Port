@@ -31,10 +31,11 @@ const LINKS: { href: string; label: Key; short?: Key; icon: IconName }[] = [
   { href: "/loop", label: "nav.loop", icon: "ph-lightning" },
   { href: "/borrow", label: "nav.borrow", icon: "ph-wallet" },
   { href: "/crews", label: "nav.crews", icon: "ph-sparkle" },
+  { href: "/agent", label: "nav.agents", short: "nav.agentsShort", icon: "sp-agent" },
 ];
 
 /** Dashboard covers its tabs (positions, activity). */
-const isOn = (path: string, href: string) => path === href || ((href === "/dashboard" || href === "/learn") && path.startsWith(href + "/"));
+const isOn = (path: string, href: string) => path === href || (href === "/agent" && path === "/agents") || ((href === "/dashboard" || href === "/learn") && path.startsWith(href + "/"));
 
 export default function Navbar() {
   const path = usePathname();
