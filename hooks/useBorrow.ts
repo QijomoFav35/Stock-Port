@@ -20,8 +20,8 @@ import { publicClient } from "@/lib/publicClient";
 import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCaps";
 import { sendCallsCapabilities } from "@/lib/paymaster";
 import { FEE_WALLET, LEVERAGE_FEE_BPS, USDC_BASE } from "@/lib/constants";
-import { checkApproval, checkSwapCall } from "@/lib/txGuard";
-import { decodeRouterSwaps } from "@/lib/aerodrome";
+import { checkApproval, checkSellCall, checkSwapCall } from "@/lib/txGuard";
+import { AERODROME_ROUTER, buildAerodromeSells, decodeRouterSwaps } from "@/lib/aerodrome";
 import type { PortQuote } from "@/lib/basketQuote";
 import {
   AAVE_ORACLE,
@@ -565,6 +565,77 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
   );
 
   /** Repay all USDC debt, then withdraw this stock. */
+  /**
+   * Close position: pay off the whole loan with the stock itself, in one confirmation. Each round
+   * withdraws as much stock as Aave allows (health stays above 1 with a 10% margin), sells it on
+   * Aerodrome for at least the Chainlink price minus slippage, and repays with that guaranteed
+   * minimum. When the loan is gone, the rest of the stock comes back to the wallet. If a sell fills
+   * worse than its minimum, the whole bundle reverts and nothing moves.
+   */
+  const closePosition = useCallback(
+    async (row: StockRow, slippageBps: number, attestNonUS: boolean) => {
+      if (!account || !acct || !market) return;
+      setError(undefined);
+      try {
+        if (!attestNonUS) throw new Error("Please confirm you are not a US person");
+        if (acct.debtRaw <= 0n) throw new Error("There is no loan to close.");
+        if (row.supplied <= 0n || !row.usingAsCollateral) throw new Error(`No ${row.reserve.symbol} deposited as collateral.`);
+        const r = row.reserve;
+        const cf = market.factors[r.symbol] ?? r.collateralFactor;
+        if (row.price <= 0 || cf <= 0) throw new Error(`No price for ${r.symbol} right now.`);
+        setStatus("confirming");
+        setStep("Planning the close");
+
+        const repayTotal = acct.debtRaw + (acct.debtRaw * REPAY_BUFFER_BPS) / 10_000n + REPAY_BUFFER_MIN;
+        const keep = 1 - slippageBps / 10_000 - 0.005; // planning haircut: slippage plus feed drift
+        let weighted = acct.collateralUsd * acct.avgCollateralFactor;
+        let debtUsd = Number(repayTotal) / 1e6;
+        let owed = repayTotal;
+        let supplied = row.supplied;
+        const rounds: { qty: bigint; repay: bigint; call: SendCall }[] = [];
+        for (let i = 0; i < 8 && owed > 0n; i++) {
+          const room = ((weighted - debtUsd) / cf) * 0.9; // USD of stock Aave lets us take out now
+          if (room <= 0) throw new Error("This loan is too close to liquidation to close with the stock. Repay some USDC first.");
+          const need = Number(owed) / 1e6 / keep;
+          const sellUsd = Math.min(room, need * 1.002);
+          let qty = BigInt(Math.floor((sellUsd / row.price) * 1e8));
+          if (qty > supplied) qty = supplied;
+          if (qty <= 0n) break;
+          const [sell] = await buildAerodromeSells({ legs: [{ symbol: r.symbol, token: r.token, decimals: 8, amountIn: qty }], recipient: account, slippageBps });
+          checkSellCall("aerodrome", sell.call, account, [{ token: r.token }]);
+          const repay = sell.minUsdc >= owed ? owed : sell.minUsdc;
+          if (repay <= 0n) throw new Error("The sell is too small to repay anything.");
+          rounds.push({ qty, repay, call: { to: AERODROME_ROUTER, data: sell.call.data, label: `Sell ${r.symbol}`, checked: true } });
+          supplied -= qty;
+          owed -= repay;
+          weighted -= (Number(qty) / 1e8) * row.price * cf;
+          debtUsd -= Number(repay) / 1e6;
+        }
+        if (owed > 0n) throw new Error(`Not enough ${r.symbol} to pay off the whole loan. Repay part of it with USDC first.`);
+
+        const sold = rounds.reduce((t, x) => t + x.qty, 0n);
+        const calls: SendCall[] = [
+          { to: r.token, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [AERODROME_ROUTER, sold] }), label: `Approve ${r.symbol}`, checked: true },
+          { to: USDC_BASE, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [AAVE_SPOKE, repayTotal] }), label: "Approve USDC" },
+        ];
+        for (const x of rounds) {
+          calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "withdraw", args: [r.reserveId, x.qty, account] }), label: `Withdraw ${r.symbol}` });
+          calls.push(x.call);
+          calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "repay", args: [USDC_RESERVE.reserveId, x.repay, account] }), label: "Repay USDC" });
+        }
+        if (supplied > 0n) {
+          calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "withdraw", args: [r.reserveId, supplied, account] }), label: `Withdraw ${r.symbol}` });
+        }
+        return send(calls, attestNonUS);
+      } catch (e) {
+        setStatus(isUserRejection(e) ? "idle" : "error");
+        setStep(undefined);
+        if (!isUserRejection(e)) setError(shortError(e));
+      }
+    },
+    [account, acct, market, send],
+  );
+
   const repayAndWithdraw = useCallback(
     async (row: StockRow, attestNonUS: boolean) => {
       if (!account || !acct) return;
@@ -599,5 +670,5 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
     setHashes([]);
   }, []);
 
-  return { rows, acct, market, loadError, borrow, buyAndBorrow, leverage, repayAndWithdraw, status, step, error, hashes, reset, refresh, builderCodeConfigured: !!DATA_SUFFIX };
+  return { rows, acct, market, loadError, borrow, buyAndBorrow, leverage, closePosition, repayAndWithdraw, status, step, error, hashes, reset, refresh, builderCodeConfigured: !!DATA_SUFFIX };
 }

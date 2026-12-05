@@ -401,6 +401,16 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
               </button>
             )}
           </div>
+          {address && b.acct.debtRaw > 0n && row.supplied > 0n && row.usingAsCollateral && (
+            <div className="soft" style={{ padding: 16, borderRadius: 18, marginTop: 14, display: "grid", gap: 8 }}>
+              <div style={{ fontSize: 14 }}>
+                <strong>Close position.</strong> Sells just enough {sym} to pay off your {usdN(b.acct.debtUsd)} loan, and sends the rest of your {sym} to your wallet. No USDC needed. One confirm.
+              </div>
+              <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={!attest || busy || !b.builderCodeConfigured} onClick={() => b.closePosition(row, BUY_SLIPPAGE_BPS, attest)}>
+                {busy ? b.step ?? "Working…" : `Close position with ${sym}`}
+              </button>
+            </div>
+          )}
           <Result b={b} />
         </>
       )}
@@ -504,6 +514,16 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
               </>
             )}
           </div>
+          {address && b.acct.debtRaw > 0n && row.supplied > 0n && row.usingAsCollateral && (
+            <div className="soft" style={{ padding: 16, borderRadius: 18, marginTop: 14, display: "grid", gap: 8 }}>
+              <div style={{ fontSize: 14 }}>
+                <strong>Close position.</strong> Sells just enough {sym} to pay off your {usdN(b.acct.debtUsd)} loan, and sends the rest of your {sym} to your wallet. No USDC needed. One confirm.
+              </div>
+              <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={!attest || busy || !b.builderCodeConfigured} onClick={() => b.closePosition(row, BUY_SLIPPAGE_BPS, attest)}>
+                {busy ? b.step ?? "Working…" : `Close position with ${sym}`}
+              </button>
+            </div>
+          )}
           <Result b={b} />
           <p style={{ fontSize: 12, color: "var(--g60)", marginTop: 14 }}>
             Self-custody: your stock sits in{" "}
