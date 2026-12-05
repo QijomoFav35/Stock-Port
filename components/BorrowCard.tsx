@@ -141,6 +141,8 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
   const depRaw = parse(dep, 8);
   const amtRaw = parse(amt, 6);
   const busy = b.status === "confirming" || b.status === "pending";
+  // Which button started the running flow, so only that one shows the step text.
+  const [closing, setClosing] = useState(false);
   const cf = row ? b.market?.factors[row.reserve.symbol] ?? row.reserve.collateralFactor : 0;
 
   const preview = useMemo(() => {
@@ -313,11 +315,12 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
                   Number(spendRaw) / 1e6 > MAX_PORT_USDC ||
                   !b.builderCodeConfigured
                 }
-                onClick={() =>
-                  b.buyAndBorrow({ stock: basket ? undefined : sym, basketId: basket ? "big7" : undefined, spend: spendRaw, amount: amtRaw, slippageBps: BUY_SLIPPAGE_BPS, attestNonUS: attest })
-                }
+                onClick={() => {
+                  setClosing(false);
+                  b.buyAndBorrow({ stock: basket ? undefined : sym, basketId: basket ? "big7" : undefined, spend: spendRaw, amount: amtRaw, slippageBps: BUY_SLIPPAGE_BPS, attestNonUS: attest });
+                }}
               >
-                {busy ? b.step ?? "Working…" : amtRaw > 0n ? `Buy ${basket ? "Big 7" : sym} and borrow ${usdN(Number(amtRaw) / 1e6)}` : `Buy ${basket ? "Big 7" : sym} and deposit`}
+                {busy && !closing ? b.step ?? "Working…" : amtRaw > 0n ? `Buy ${basket ? "Big 7" : sym} and borrow ${usdN(Number(amtRaw) / 1e6)}` : `Buy ${basket ? "Big 7" : sym} and deposit`}
               </button>
             )}
           </div>
@@ -392,7 +395,8 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
                   levPreview.h < minHealthNow() ||
                   !b.builderCodeConfigured
                 }
-                onClick={() =>
+                onClick={() => {
+                  setClosing(false);
                   b.leverage({
                     stock: sym,
                     margin: marginRaw,
@@ -400,10 +404,10 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
                     guard: LOAN_GUARD && guardOn ? marginRaw / 10n : 0n,
                     slippageBps: BUY_SLIPPAGE_BPS,
                     attestNonUS: attest,
-                  })
-                }
+                  });
+                }}
               >
-                {busy ? b.step ?? "Working…" : `Loop ${sym} ${lev / 10_000}x`}
+                {busy && !closing ? b.step ?? "Working…" : `Loop ${sym} ${lev / 10_000}x`}
               </button>
             )}
           </div>
@@ -412,8 +416,8 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
               <div style={{ fontSize: 14 }}>
                 <strong>Close position.</strong> Repays your {usdN(b.acct.debtUsd)} loan with {sym}. The rest comes back to you.
               </div>
-              <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={!attest || busy || !b.builderCodeConfigured} onClick={() => b.closePosition(row, BUY_SLIPPAGE_BPS, attest)}>
-                {busy ? b.step ?? "Working…" : `Close position with ${sym}`}
+              <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={!attest || busy || !b.builderCodeConfigured} onClick={() => { setClosing(true); b.closePosition(row, BUY_SLIPPAGE_BPS, attest); }}>
+                {busy && closing ? b.step ?? "Working…" : `Close position with ${sym}`}
               </button>
             </div>
           )}
@@ -505,16 +509,16 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
                   className="btn btn-blue"
                   style={{ width: "100%", height: 54, fontSize: 16 }}
                   disabled={!attest || busy || depRaw < 0n || amtRaw < 0n || (depRaw === 0n && amtRaw === 0n) || (cf <= 0 && depRaw > 0n) || !b.builderCodeConfigured}
-                  onClick={() => b.borrow(row, depRaw, amtRaw, attest, LOAN_GUARD && guardOn ? (amtRaw * GUARD_SHARE_BPS) / 10_000n : 0n)}
+                  onClick={() => { setClosing(false); b.borrow(row, depRaw, amtRaw, attest, LOAN_GUARD && guardOn ? (amtRaw * GUARD_SHARE_BPS) / 10_000n : 0n); }}
                 >
-                  {busy
+                  {busy && !closing
                     ? b.step ?? "Working…"
                     : amtRaw > 0n
                       ? `${depRaw > 0n ? "Deposit and borrow" : "Borrow"} ${usdN(Number(amtRaw) / 1e6)}${LOAN_GUARD && guardOn ? " + Loan Guard" : ""}`
                       : "Deposit"}
                 </button>
                 {(b.acct.debtRaw > 0n || row.supplied > 0n) && (
-                  <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={!attest || busy} onClick={() => b.repayAndWithdraw(row, attest)}>
+                  <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={!attest || busy} onClick={() => { setClosing(false); b.repayAndWithdraw(row, attest); }}>
                     {b.acct.debtRaw > 0n ? `Repay ${usdN(b.acct.debtUsd)} and withdraw ${row.reserve.symbol}` : `Withdraw ${row.reserve.symbol}`}
                   </button>
                 )}
@@ -526,8 +530,8 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
               <div style={{ fontSize: 14 }}>
                 <strong>Close position.</strong> Repays your {usdN(b.acct.debtUsd)} loan with {sym}. The rest comes back to you.
               </div>
-              <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={!attest || busy || !b.builderCodeConfigured} onClick={() => b.closePosition(row, BUY_SLIPPAGE_BPS, attest)}>
-                {busy ? b.step ?? "Working…" : `Close position with ${sym}`}
+              <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={!attest || busy || !b.builderCodeConfigured} onClick={() => { setClosing(true); b.closePosition(row, BUY_SLIPPAGE_BPS, attest); }}>
+                {busy && closing ? b.step ?? "Working…" : `Close position with ${sym}`}
               </button>
             </div>
           )}
