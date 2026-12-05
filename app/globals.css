@@ -1912,22 +1912,15 @@ a.card:active,
 
 /* ==== Baskets desk: everything sits inside its box ==== */
 /* Basket picker is the header row of the basket card */
-.desk-chips {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-  gap: 6px;
+/* Basket pills wrap onto a second line instead of scrolling: with 5 baskets, every one stays visible on any phone. */
+.desk-chips,
+.chiprow.desk-chips {
+  flex-wrap: wrap;
+  overflow: visible;
+  gap: 8px;
   margin: 0 0 20px;
   padding: 0 0 16px;
   border-bottom: 1px solid var(--line);
-  scroll-padding-inline: 8px;
-}
-.desk-chips::after {
-  content: "";
-  flex: 0 0 2px; /* room after the last pill so its edge isn't cut */
-}
-.desk-chips::-webkit-scrollbar {
-  display: none;
 }
 .desk-chips > .btn {
   flex: none; /* never squeeze a pill: the row scrolls instead (Crypto Bros clipped at 1280px) */
