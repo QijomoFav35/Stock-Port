@@ -29,7 +29,7 @@ const corp = (a?: CorpActionStatus): { value: string; sub?: string } =>
   !a || a.state === "unknown"
     ? { value: "n/a" }
     : a.state === "paused"
-      ? { value: "Paused", sub: "Buys and new loans off" }
+      ? { value: "Halted", sub: "Buys and new loans off" }
       : a.state === "pending"
         ? { value: "Split due", sub: a.effectiveAt ? new Date(a.effectiveAt * 1000).toUTCString().slice(5, 22) + " UTC" : undefined }
         : { value: "None due", sub: a.multiplier ? `Multiplier ${a.multiplier.toFixed(4)}` : undefined };
@@ -137,7 +137,7 @@ export default async function MarketsPage() {
                   <Stat label={t("mkt.price")} value={usd(r.peg?.poolPrice)} sub={t("mkt.inPool")} />
                   <Stat label={t("mkt.gap")} value={gap(r.peg)} sub={r.peg?.refPrice ? `NAV ${usd(r.peg.refPrice)}` : undefined} />
                   <Stat label={t("mkt.depth")} value={big(r.peg?.poolUsdc)} sub={t("mkt.depthSub")} />
-                  <Stat label="Splits" value={corp(r.action).value} sub={corp(r.action).sub} />
+                  <Stat label="Corporate actions" value={corp(r.action).value} sub={corp(r.action).sub} />
                   <Stat label={t("mkt.per100")} value={usd((100 * r.cf) / MIN_HEALTH, 0)} sub={r.live ? t("mkt.ltv", { pct: (r.cf * 100).toFixed(0) }) : "launch value, live terms unavailable"} />
                 </div>
               </div>

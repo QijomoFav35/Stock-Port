@@ -327,7 +327,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
       const idle = row.usingAsCollateral ? 0 : (Number(row.supplied) / 1e8) * row.price;
       const addDebt = Number(amount) / 1e6;
       if (deposit > row.wallet) return setError(`You don't hold that much ${r.symbol}.`);
-      // Corporate-action brake: no new deposits or loans on a stock that is paused or about to split.
+      // Trading halt and corporate-action check: no new deposits or loans on a halted stock or one about to split.
       const action = await corpActionBlock([{ symbol: r.symbol, token: r.token }]);
       if (action) return setError(action);
       if (addDebt > market.usdcAvailable) return setError("Not enough USDC left to borrow on Aave right now. Try a smaller amount.");

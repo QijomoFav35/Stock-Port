@@ -62,7 +62,7 @@ export async function quoteBasketBuy(p: {
   const { legs: basket, total, taker, slippageBps, forced } = p;
   const tokens = await resolveSymbols(basket.map((b) => b.symbol));
 
-  // Corporate-action brake: no buys while the issuer has paused transfers or a split lands within a day.
+  // Trading halt and corporate-action check: no buys while the issuer has halted transfers or a split lands within a day.
   const action = await corpActionBlock(tokens.map((t) => ({ symbol: t.symbol, token: getAddress(t.contract_address) })));
   if (action) throw new RouteError(409, { error: "corporate_action", message: action });
 

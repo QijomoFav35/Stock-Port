@@ -72,6 +72,6 @@ Contracts have no owner, no admin key and no upgrade path. They have had interna
   `vault:sim`, `autopilot:sim`, `stop:sim`).
 - Weekend Stop sells stock at the weekend pool price; if Monday opens higher, the user sold below it. That is the cost of not
   being liquidated at a 5-10% penalty.
-- The deployed contracts don't read the corporate-actions registry themselves; the brake is in the app.
+- The deployed contracts don't read the corporate-actions registry themselves; the trading halt check is in the app.
 - Loan Guard v2: when a repay uses the whole reserve, the keeper bounty for that call is 0.
 - `AutoPilot` (deployed Nov 27) is pinned to older Aerodrome pools, which are thinner than the pools the app uses.

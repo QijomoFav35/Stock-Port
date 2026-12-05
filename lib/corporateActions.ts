@@ -1,5 +1,5 @@
 /**
- * Corporate-action brake for tokenized stocks (B20 tokens).
+ * Trading halt and corporate-action check for tokenized stocks (B20 tokens).
  *
  * B20 tokens carry a UI multiplier (shares = raw balance x multiplier). A split or a dividend adjustment changes it,
  * sometimes on a schedule, and the issuer can pause transfers. An ownerless corporate-actions registry on Base that reads
@@ -82,7 +82,7 @@ export async function corpActionBlock(stocks: { symbol: string; token: Address }
   const st = await corpActionStatuses(stocks);
   const paused = st.filter((s) => s.state === "paused").map((s) => s.symbol);
   const pending = st.filter((s) => s.state === "pending").map((s) => s.symbol);
-  if (paused.length) return `Paused by the issuer: ${paused.join(", ")}. Try again once transfers resume.`;
-  if (pending.length) return `A split or adjustment goes live within a day for ${pending.join(", ")}. Try again after it lands.`;
+  if (paused.length) return `Trading halted by the issuer: ${paused.join(", ")}. Try again once it resumes.`;
+  if (pending.length) return `Corporate action (split) within 24h for ${pending.join(", ")}. Try again after it settles.`;
   return undefined;
 }
