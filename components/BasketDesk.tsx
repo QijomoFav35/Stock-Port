@@ -1,6 +1,6 @@
 "use client";
 import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import PortCard from "@/components/PortCard";
 import RotateCard from "@/components/RotateCard";
 import AutoPilotCard from "@/components/AutoPilotCard";
@@ -54,10 +54,10 @@ export default function BasketDesk({
   // Basket pills scroll sideways on phones: fade the right edge while more pills are hidden, and nudge once on first view.
   const chipsRef = useRef<HTMLDivElement>(null);
   const [moreChips, setMoreChips] = useState(false);
-  const checkChips = () => {
+  const checkChips = useCallback(() => {
     const el = chipsRef.current;
     if (el) setMoreChips(el.scrollLeft + el.clientWidth < el.scrollWidth - 8);
-  };
+  }, []);
   useEffect(() => {
     const el = chipsRef.current;
     if (!el) return;
@@ -77,7 +77,7 @@ export default function BasketDesk({
       window.removeEventListener("resize", checkChips);
       timers.forEach((t) => window.clearTimeout(t));
     };
-  }, []);
+  }, [checkChips]);
   const [mode, setMode] = useState<"buy" | "rotate" | "sweep" | "auto">("buy");
   const [rotateFrom, setRotateFrom] = useState<string>();
   // Routes link to /baskets?mode=rotate and /baskets?mode=autopilot.
