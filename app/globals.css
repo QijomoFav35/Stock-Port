@@ -2044,11 +2044,12 @@ a.card:active,
   }
 }
 
-/* Markets icon in the top bar, shown wherever the text link is hidden (1000px and under). */
-.topbar .navlinks a.mkt-icon {
+/* Top-bar icons: Markets on tablets (721-1000px, text link hidden), Dashboard on phones (Markets is a tab there). */
+.topbar .navlinks a.mkt-icon,
+.topbar .navlinks a.dash-icon {
   display: none;
 }
-@media (max-width: 1000px) {
+@media (max-width: 1000px) and (min-width: 721px) {
   .topbar .navlinks a.mkt-icon {
     display: inline-flex !important;
     align-items: center;
@@ -2069,6 +2070,22 @@ a.card:active,
 @media (max-width: 720px) {
   .topbar .navlinks {
     gap: 8px !important;
+  }
+  .topbar .navlinks a.dash-icon {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    text-decoration: none;
+  }
+  .topbar .navlinks a.dash-icon.on {
+    background: #fff;
+    color: var(--blue);
   }
 }
 @media (max-width: 380px) {

@@ -25,16 +25,18 @@ export function LogoMark({ size = 30, inverted = false }: { size?: number; inver
   );
 }
 
-/** desk: top bar only (the phone tab bar keeps six tabs). */
+/** desk: top bar only. Phones get six tabs; Dashboard sits behind the wallet icon next to Connect. */
 const LINKS: { href: string; label: Key; icon: IconName; desk?: boolean }[] = [
-  { href: "/dashboard", label: "nav.loan", icon: "ph-chart-line-up" },
+  { href: "/dashboard", label: "nav.loan", icon: "ph-wallet", desk: true },
+  { href: "/markets", label: "nav.markets", icon: "ph-chart-line-up" },
   { href: "/baskets", label: "nav.baskets", icon: "ph-scales" },
   { href: "/loop", label: "nav.loop", icon: "ph-lightning" },
-  { href: "/borrow", label: "nav.borrow", icon: "ph-wallet" },
+  { href: "/borrow", label: "nav.borrow", icon: "ph-receipt" },
   { href: "/crews", label: "nav.crews", icon: "ph-sparkle" },
-  { href: "/markets", label: "nav.markets", icon: "ph-chart-line-up", desk: true },
   { href: "/agent", label: "nav.agents", icon: "sp-agent" },
 ];
+
+const DESK = [...LINKS.filter((l) => l.href !== "/markets" && l.href !== "/agent"), LINKS.find((l) => l.href === "/markets")!, LINKS.find((l) => l.href === "/agent")!];
 
 /** Dashboard covers its tabs (positions, activity). */
 const isOn = (path: string, href: string) => path === href || (href === "/agent" && path === "/agents") || ((href === "/dashboard" || href === "/learn") && path.startsWith(href + "/"));
@@ -53,14 +55,17 @@ export default function Navbar() {
           <span className="wordmark nowrap">Stock Port</span>
         </Link>
         <div className="navlinks" style={{ display: "flex", alignItems: "center", gap: 30, fontSize: 15, fontWeight: 600 }}>
-          {LINKS.map((l) => (
+          {DESK.map((l) => (
             <Link key={l.href} href={l.href} className={isOn(path, l.href) ? "on" : undefined} aria-current={isOn(path, l.href) ? "page" : undefined}>
               {t(l.label)}
             </Link>
           ))}
-          {/* Phones and tablets: Markets as an icon next to Connect (the tab bar keeps six tabs). */}
+          {/* Tablets: Markets as an icon when its text link is hidden. Phones: Dashboard as an icon (Markets is a tab). */}
           <Link href="/markets" className={`mkt-icon${path === "/markets" ? " on" : ""}`} aria-label={t("nav.markets")} title={t("nav.markets")}>
             <Icon name="ph-chart-line-up" size={20} />
+          </Link>
+          <Link href="/dashboard" className={`dash-icon${isOn(path, "/dashboard") ? " on" : ""}`} aria-label={t("nav.loan")} title={t("nav.loan")}>
+            <Icon name="ph-wallet" size={20} />
           </Link>
           <ConnectButton />
         </div>
