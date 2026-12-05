@@ -156,7 +156,7 @@ what the gap means for the loan, and publishes every receipt at `GET /api/agent/
   up to 30%). A drift that closes before Monday means your reserve simply paid down debt early.
 - Contracts price stocks per token against the Chainlink feed. Dividend reinvestment moves the B20 multiplier by
   under 0.1% (checked onchain Dec 4), well inside the slippage cap. Splits and issuer pauses are caught before they
-  hit: the app reads the ownerless ActionFeed contract on Base ([`0xC455…6Fe2`](https://basescan.org/address/0xC455472cd39029F8309F0D762Ee587D65A596Fe2))
+  hit: the app reads the ownerless corporate-actions registry on Base ([`0xC455…6Fe2`](https://basescan.org/address/0xC455472cd39029F8309F0D762Ee587D65A596Fe2))
   and refuses buys, Loops and new deposits on a stock whose transfers are paused or whose multiplier changes within a
   day. `/markets` shows each stock's status. The deployed contracts don't read it themselves (they predate it).
 - A starter crew vault is controlled by the creator's wallet until it moves to a Safe, so the vault caps debt at 1,000 USDC and keeps health at 2.0 or more until then.
@@ -166,7 +166,7 @@ what the gap means for the loan, and publishes every receipt at `GET /api/agent/
 - Only stocks with a Coinbase Chainlink NAV feed are traded (that feed sets the minimum out). PLTRc, AMDc and HOODc have none yet, so they're left out.
 - Dust Sweep needs `ZEROX_API_KEY`. Wallets without EIP-5792 batching confirm each approval and sell one by one, so a sweep is capped at 10 tokens.
 - The NYSE holiday list in the contracts runs to the end of 2027.
-- The contracts have had internal reviews, not a third-party audit. Every threat we know of, and what stops it: [docs/threat-model.md](docs/threat-model.md).
+- The contracts have had internal reviews, not a third-party audit. Every risk we know of, and what stops it: [docs/security-model.md](docs/security-model.md).
 
 ## Run
 

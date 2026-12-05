@@ -13,7 +13,7 @@ import { listTokenizedStocks, type TokenizedStock } from "@/lib/tokenizedStocks"
 import { getPegHealth } from "@/lib/pegHealth";
 import { PEG_LABEL, PEG_STYLE, type PegHealth } from "@/lib/peg";
 import { getT } from "@/lib/i18nServer";
-import { actionStatuses, type ActionStatus } from "@/lib/actionFeed";
+import { corpActionStatuses, type CorpActionStatus } from "@/lib/corporateActions";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,7 @@ export const metadata = {
 const usd = (n?: number, d = 2) => (n === undefined || !Number.isFinite(n) ? "n/a" : "$" + n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const big = (n?: number) =>
   n === undefined || !Number.isFinite(n) ? "n/a" : "$" + (n >= 1e6 ? (n / 1e6).toFixed(2) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : n.toFixed(0));
-const corp = (a?: ActionStatus): { value: string; sub?: string } =>
+const corp = (a?: CorpActionStatus): { value: string; sub?: string } =>
   !a || a.state === "unknown"
     ? { value: "n/a" }
     : a.state === "paused"
@@ -43,7 +43,7 @@ async function load() {
   const listed = tokens.filter((t) => STOCK_RESERVES.some((r) => r.symbol === t.symbol));
   const [pegs, actions] = await Promise.all([
     getPegHealth(listed).catch((): PegHealth[] => []),
-    actionStatuses(STOCK_RESERVES.map((r) => ({ symbol: r.symbol, token: r.token }))).catch((): ActionStatus[] => []),
+    corpActionStatuses(STOCK_RESERVES.map((r) => ({ symbol: r.symbol, token: r.token }))).catch((): CorpActionStatus[] => []),
   ]);
   const usdc = aave.find((m) => m.symbol === "USDC");
   const rows = STOCK_RESERVES.map((r) => {

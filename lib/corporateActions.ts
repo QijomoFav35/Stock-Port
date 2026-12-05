@@ -2,7 +2,7 @@
  * Corporate-action brake for tokenized stocks (B20 tokens).
  *
  * B20 tokens carry a UI multiplier (shares = raw balance x multiplier). A split or a dividend adjustment changes it,
- * sometimes on a schedule, and the issuer can pause transfers. ActionFeed is an ownerless contract on Base that reads
+ * sometimes on a schedule, and the issuer can pause transfers. An ownerless corporate-actions registry on Base that reads
  * this state for any B20 token: current multiplier, a pending change and when it goes live, and whether transfers
  * are paused.
  *
@@ -13,11 +13,11 @@
 import { getAddress, type Address } from "viem";
 import { publicClient } from "@/lib/publicClient";
 
-export const ACTION_FEED: Address = getAddress("0xC455472cd39029F8309F0D762Ee587D65A596Fe2");
+export const CORP_ACTIONS: Address = getAddress("0xC455472cd39029F8309F0D762Ee587D65A596Fe2");
 /** Refuse when a multiplier change goes live within this many seconds. */
-export const ACTION_WINDOW_S = 86_400;
+export const CORP_WINDOW_S = 86_400;
 
-export const actionFeedAbi = [
+export const corpActionsAbi = [
   {
     type: "function",
     name: "status",
@@ -43,11 +43,11 @@ export const actionFeedAbi = [
   },
 ] as const;
 
-export type ActionState = "clear" | "pending" | "paused" | "unknown";
-export type ActionStatus = {
+export type CorpActionState = "clear" | "pending" | "paused" | "unknown";
+export type CorpActionStatus = {
   symbol: string;
   token: Address;
-  state: ActionState;
+  state: CorpActionState;
   /** Current multiplier, 1.0 = no adjustment since launch. */
   multiplier?: number;
   /** Scheduled multiplier and when it goes live (unix seconds), when one is pending. */
@@ -55,9 +55,9 @@ export type ActionStatus = {
   effectiveAt?: number;
 };
 
-export async function actionStatuses(stocks: { symbol: string; token: Address }[], nowS = Math.floor(Date.now() / 1000)): Promise<ActionStatus[]> {
+export async function corpActionStatuses(stocks: { symbol: string; token: Address }[], nowS = Math.floor(Date.now() / 1000)): Promise<CorpActionStatus[]> {
   const res = await Promise.allSettled(
-    stocks.map((s) => publicClient.readContract({ address: ACTION_FEED, abi: actionFeedAbi, functionName: "status", args: [s.token] })),
+    stocks.map((s) => publicClient.readContract({ address: CORP_ACTIONS, abi: corpActionsAbi, functionName: "status", args: [s.token] })),
   );
   return stocks.map((s, i) => {
     const r = res[i];
@@ -66,8 +66,8 @@ export async function actionStatuses(stocks: { symbol: string; token: Address }[
     const multiplier = Number(v.uiMultiplier) / 1e18;
     const effectiveAt = Number(v.effectiveAt);
     const scheduled = v.newUIMultiplier !== v.uiMultiplier && effectiveAt > 0;
-    const soon = scheduled && effectiveAt <= nowS + ACTION_WINDOW_S;
-    const state: ActionState = v.transferPaused ? "paused" : soon ? "pending" : "clear";
+    const soon = scheduled && effectiveAt <= nowS + CORP_WINDOW_S;
+    const state: CorpActionState = v.transferPaused ? "paused" : soon ? "pending" : "clear";
     return {
       ...s,
       state,
@@ -78,8 +78,8 @@ export async function actionStatuses(stocks: { symbol: string; token: Address }[
 }
 
 /** Plain message when any stock must not be traded or deposited right now, else undefined. */
-export async function actionBlock(stocks: { symbol: string; token: Address }[]): Promise<string | undefined> {
-  const st = await actionStatuses(stocks);
+export async function corpActionBlock(stocks: { symbol: string; token: Address }[]): Promise<string | undefined> {
+  const st = await corpActionStatuses(stocks);
   const paused = st.filter((s) => s.state === "paused").map((s) => s.symbol);
   const pending = st.filter((s) => s.state === "pending").map((s) => s.symbol);
   if (paused.length) return `Paused by the issuer: ${paused.join(", ")}. Try again once transfers resume.`;

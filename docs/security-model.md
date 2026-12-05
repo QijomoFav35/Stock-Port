@@ -1,4 +1,4 @@
-# Threat model
+# Security model
 
 What can go wrong with Stock Port, who could cause it, and what stops it. Each line names the code that enforces
 the rule and, where there is one, the check that proves it (a simulation against live Base state).
@@ -18,11 +18,11 @@ Contracts have no owner, no admin key and no upgrade path. They have had interna
 | Issuer (Coinbase) | Pause transfers, change the B20 multiplier (split, dividend) | Nothing in our contracts; the app stops new trades instead (see below) |
 | MEV searcher | Sandwich a swap | Fill below the min-out every swap carries |
 
-## Threats
+## Risks and protections
 
 ### Funds and approvals
 
-| Threat | What stops it | Where | Proof |
+| Risk | What stops it | Where | Proof |
 |---|---|---|---|
 | Unlimited approval drained later | Every approval is for the exact amount; spenders are an allowlist (router, Aave spoke, our contracts) | `lib/txGuard.ts` `checkApproval` | Unit-checked on every send |
 | Swap pays out to someone else | Recipient must be the user; calldata is decoded and checked before signing | `lib/txGuard.ts` `checkSwapCall`, `decodeRouterSwaps` | Every buy, Loop and rotate |
@@ -31,18 +31,18 @@ Contracts have no owner, no admin key and no upgrade path. They have had interna
 
 ### Prices
 
-| Threat | What stops it | Where | Proof |
+| Risk | What stops it | Where | Proof |
 |---|---|---|---|
 | Thin pool, price far off the real share price | Buys refused when the pool is over 2% off the Chainlink NAV | `lib/basketQuote.ts` drift guard | Live |
 | Sandwich on a buy | Min-out set from NAV minus slippage (max 3%), not from the pool | `lib/aerodrome.ts`, `contracts/AutoPilot.sol` | `npm run autopilot:sim` |
 | Stale NAV (feed stopped) | Feeds older than 4 days are refused on buys and sells | `lib/peg.ts`, quotes | Live |
-| Split or issuer pause mid-trade | ActionFeed (`0xC455…6Fe2`) read before every buy, Loop and new deposit; refused when transfers are paused or the multiplier changes within a day | `lib/actionFeed.ts` | Live; status on `/markets` |
+| Split or issuer pause mid-trade | The onchain corporate-actions registry (`0xC455…6Fe2`) read before every buy, Loop and new deposit; refused when transfers are paused or the multiplier changes within a day | `lib/corporateActions.ts` | Live; status on `/markets` |
 | Weekend gap: NAV frozen, pool falls, Monday open liquidates | Weekend health floor 1.5 for new loans; Loan Guard v2 repays early when the 30-min pool TWAP sits 5%+ under frozen NAV | `lib/aave.ts`, `contracts/LoanGuardV2.sol` | `npm run guard2:sim` case B |
 | TWAP manipulated to trigger a repay | 30-minute TWAP, drift counted only inside 3% to 30%, effective target capped at 3.0; the worst case is the user's own reserve paying their own debt early | `LoanGuardV2.sol` | `guard2:sim` case C (control, no trigger) |
 
 ### Contracts
 
-| Threat | What stops it | Where | Proof |
+| Risk | What stops it | Where | Proof |
 |---|---|---|---|
 | Keeper repays someone who is healthy | `protect()` reverts above the user's trigger | `LoanGuardV2.protect` | `guard2:sim` case C |
 | Keeper drains the reserve via bounty | Bounty 0.5% of the repay, capped at 0.50 USDC, none on a self-call | `LoanGuardV2` `BOUNTY_BPS`, `BOUNTY_CAP` | `guard2:sim` case A |
@@ -54,7 +54,7 @@ Contracts have no owner, no admin key and no upgrade path. They have had interna
 
 ### Server and agents
 
-| Threat | What stops it | Where |
+| Risk | What stops it | Where |
 |---|---|---|
 | Paid brief replayed | Each 402 carries a one-time memo / nonce; settled once | `lib/paywall.ts`, `lib/x402.ts` |
 | Forged x402 payment | EIP-712 signature checked against USDC's domain, time window, payee, price, nonce and balance before settling | `lib/x402.ts` `settleX402` |
@@ -67,6 +67,6 @@ Contracts have no owner, no admin key and no upgrade path. They have had interna
 
 - No Foundry unit tests yet; contract checks are simulations against live Base state (`npm run guard2:sim`,
   `vault:sim`, `autopilot:sim`).
-- The deployed contracts don't read ActionFeed themselves; the brake is in the app.
+- The deployed contracts don't read the corporate-actions registry themselves; the brake is in the app.
 - Loan Guard v2: when a repay uses the whole reserve, the keeper bounty for that call is 0.
 - `AutoPilot` (deployed Nov 27) is pinned to older Aerodrome pools, which are thinner than the pools the app uses.
