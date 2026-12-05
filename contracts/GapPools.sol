@@ -14,6 +14,7 @@ interface IFeed {
  * Gap Pools: call the gap. Before the US market opens, people put USDC on whether a tokenized stock
  * opens ABOVE or BELOW its last close. Prices come from the Coinbase Chainlink NAV feed for that stock.
  * Winners split the whole pool pro rata; the protocol keeps a fee (max 5%, fixed per round when it opens).
+ * The app offers "Claim as stock": the winnings buy that tokenized stock in the same wallet bundle.
  *
  * - Parimutuel: the contract never takes a side, so it can't lose money and owes nothing beyond the pool.
  * - Reference price = the last feed round at or before lockTime (the close the market saw).
@@ -92,13 +93,27 @@ contract GapPools {
         _;
     }
 
-    constructor(address usdc_, address feeRecipient_, uint16 feeBps_) {
-        if (feeBps_ > MAX_FEE_BPS) revert BadFee();
+    /// Owner is passed in (not msg.sender) because deploys go through the CREATE2 proxy.
+    constructor(
+        address usdc_,
+        address owner_,
+        address opener_,
+        address feeRecipient_,
+        uint16 feeBps_,
+        address[] memory stocks,
+        address[] memory feeds
+    ) {
+        if (feeBps_ > MAX_FEE_BPS || feeRecipient_ == address(0) || owner_ == address(0)) revert BadFee();
+        if (stocks.length != feeds.length) revert NotListed();
         usdc = IERC20(usdc_);
-        owner = msg.sender;
-        opener = msg.sender;
+        owner = owner_;
+        opener = opener_;
         feeRecipient = feeRecipient_;
         feeBps = feeBps_;
+        for (uint256 i = 0; i < stocks.length; i++) {
+            feedOf[stocks[i]] = feeds[i];
+            emit Listed(stocks[i], feeds[i]);
+        }
     }
 
     // ---------- admin (no access to user funds) ----------
@@ -220,6 +235,7 @@ contract GapPools {
         _void(id, "not settled in time");
     }
 
+    /// Pays to msg.sender. The app can batch it with a stock buy (claim, approve, swap) in one confirm.
     function claim(uint256 id) external returns (uint256 amount) {
         amount = claimable(id, msg.sender);
         if (amount == 0) revert NothingToClaim();
