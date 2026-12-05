@@ -62,7 +62,7 @@ contract SpendAgent {
     IERC20 public constant USDC = IERC20(0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913);
     ISpoke public constant SPOKE = ISpoke(0x17905Db0e4A3514467539956c084180616AE7B8D);
     ITaker public constant TAKER = ITaker(0x8481204E528735aF2F3391AD98f36E757A56D695);
-    ILoanGuard public constant GUARD = ILoanGuard(0xF04B9E6ec8DF41C9445a658b7b69A08E91F19164);
+    ILoanGuard public constant GUARD = ILoanGuard(0x571269748e9D20295710d018F42467bD826E8e22);
     uint256 public constant USDC_RESERVE_ID = 7;
 
     uint256 public constant MIN_HEALTH = 1.3e18;
