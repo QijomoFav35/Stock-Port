@@ -10,7 +10,7 @@ import { LOAN_GUARD } from "@/lib/loanGuard";
 /** Share of a new loan parked in Loan Guard when the one-click option is on. */
 const GUARD_SHARE_BPS = 1500n;
 import { basescanAddress } from "@/lib/txGuard";
-import { MAX_PORT_USDC, MIN_PORT_USDC } from "@/lib/constants";
+import { FEE_WALLET, LEVERAGE_FEE_BPS, MAX_PORT_USDC, MIN_PORT_USDC } from "@/lib/constants";
 import { useT } from "@/components/LangProvider";
 import Term from "@/components/Term";
 import { usd as usdN } from "@/lib/format";
@@ -120,7 +120,9 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
   const [attest, setAttest] = useState(false);
   // One-click Loan Guard: park this share of the loan in your own Loan Guard reserve, in the same confirmation.
   const [guardOn, setGuardOn] = useState(true);
-  const [src, setSrc] = useState<"hold" | "buy">("hold");
+  const [src, setSrc] = useState<"hold" | "buy" | "lev">("hold");
+  const [margin, setMargin] = useState("");
+  const [lev, setLev] = useState<15000 | 20000>(20000);
   const [basket, setBasket] = useState(false);
   const [spend, setSpend] = useState("");
 
@@ -166,6 +168,18 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
     };
   }, [src, basket, sym, b.acct, b.rows, b.market, spendRaw, amtRaw]);
 
+  const marginRaw = parse(margin, 6);
+  const levPreview = useMemo(() => {
+    if (src !== "lev" || !b.acct || !row || marginRaw <= 0n) return undefined;
+    const m = Number(marginRaw) / 1e6;
+    const debt = (m * (lev - 10_000)) / 10_000;
+    const fee = FEE_WALLET ? ((m + debt) * Number(LEVERAGE_FEE_BPS)) / 10_000 : 0;
+    const guard = guardOn ? m * 0.1 : 0;
+    const size = (m - fee + debt) * (1 - BUY_SLIPPAGE_BPS / 10_000);
+    const h = healthAfter(b.acct, size * cf, 1, debt + guard);
+    return { m, debt, fee, guard, size, h, firstOk: m - fee >= MIN_PORT_USDC, debtOk: debt >= MIN_PORT_USDC };
+  }, [src, b.acct, row, marginRaw, lev, guardOn, cf]);
+
   if (geoBlocked) {
     return (
       <section className="card pad">
@@ -194,6 +208,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
           [
             ["hold", t("borrow.hold")],
             ["buy", t("borrow.buy")],
+            ["lev", "Leverage"],
           ] as const
         ).map(([k, label]) => (
           <button aria-busy={Boolean(busy) || undefined}
@@ -203,7 +218,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
             disabled={busy}
             onClick={() => {
               setSrc(k);
-              if (k === "hold") setBasket(false);
+              if (k !== "buy") setBasket(false);
               b.reset();
             }}
             className="btn btn-sm"
@@ -300,6 +315,89 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
                 }
               >
                 {busy ? b.step ?? "Working…" : amtRaw > 0n ? `Buy ${basket ? "Big 7" : sym} and borrow ${usdN(Number(amtRaw) / 1e6)}` : `Buy ${basket ? "Big 7" : sym} and deposit`}
+              </button>
+            )}
+          </div>
+          <Result b={b} />
+        </>
+      )}
+
+      {src === "lev" && b.acct && row && (
+        <>
+          <p className="muted" style={{ fontSize: 14, marginTop: 16 }}>
+            Go {lev / 10_000}x long {sym} with your USDC. We buy {sym}, deposit it on Aave, borrow USDC, buy more {sym} and deposit that too. One confirm. Gains and losses are {lev / 10_000}x what {sym} does.
+          </p>
+          <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+            {([15000, 20000] as const).map((x) => (
+              <button aria-busy={Boolean(busy) || undefined}
+                key={x}
+                onClick={() => setLev(x)}
+                disabled={busy}
+                className="btn btn-sm"
+                style={{ flex: 1, background: lev === x ? "var(--blue)" : "#fff", color: lev === x ? "#fff" : "var(--ink)", border: "1px solid var(--line-hi)", boxShadow: "none" }}
+              >
+                {x / 10_000}x
+              </button>
+            ))}
+          </div>
+          <div style={{ display: "grid", gap: 12, marginTop: 14 }}>
+            <label style={{ fontSize: 13, color: "var(--g60)" }}>
+              Your USDC (min $3, max ${MAX_PORT_USDC})
+              <input className="input num" inputMode="decimal" placeholder="0" value={margin} onChange={(e) => setMargin(e.target.value)} disabled={busy} />
+            </label>
+            <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 13, color: "var(--g60)" }}>
+              <input type="checkbox" checked={guardOn} onChange={(e) => setGuardOn(e.target.checked)} disabled={busy} style={{ marginTop: 2 }} />
+              <span>Keep 10% in Loan Guard. It tops up your position if {sym} drops, so you get liquidated later or not at all.</span>
+            </label>
+            {levPreview && (
+              <>
+                <div className="soft" style={{ padding: 18, borderRadius: 18, display: "grid", gap: 8, fontSize: 14 }}>
+                  <div className="rule"><span>Position size</span><span className="num">{usdN(levPreview.size)} of {sym}</span></div>
+                  <div className="rule"><span>USDC borrowed</span><span className="num">{usdN(levPreview.debt + levPreview.guard)}</span></div>
+                  {levPreview.guard > 0 && <div className="rule"><span>Loan Guard reserve</span><span className="num">{usdN(levPreview.guard)}</span></div>}
+                  <div className="rule"><span>Fee ({Number(LEVERAGE_FEE_BPS) / 100}%)</span><span className="num">{usdN(levPreview.fee)}</span></div>
+                  <div className="rule"><span>Borrow APY</span><span className="num">{b.market ? pct(b.market.borrowApy) : "…"}</span></div>
+                </div>
+                <HealthBar h={levPreview.h} />
+                {Number.isFinite(levPreview.h) && levPreview.h > 1 && (
+                  <WorstCase dropPct={(1 - 1 / levPreview.h) * 100} line={`If ${sym} falls this much, your position can be liquidated.`} />
+                )}
+              </>
+            )}
+            <div style={{ fontSize: 13, color: "var(--g60)" }}>
+              Max slippage {BUY_SLIPPAGE_BPS / 100}% on each buy, checked against Chainlink NAV. We stop if health would end under {MIN_HEALTH} ({WEEKEND_MIN_HEALTH} while the US market is closed). Close anytime from Repay.
+            </div>
+          </div>
+          <AttestBox attest={attest} setAttest={setAttest} />
+          <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
+            {!address ? (
+              <ConnectPrompt />
+            ) : (
+              <button aria-busy={Boolean(busy) || undefined}
+                className="btn btn-blue"
+                style={{ width: "100%", height: 54, fontSize: 16 }}
+                disabled={
+                  !attest ||
+                  busy ||
+                  !levPreview ||
+                  !levPreview.firstOk ||
+                  !levPreview.debtOk ||
+                  levPreview.m < 3 ||
+                  levPreview.m > MAX_PORT_USDC ||
+                  !b.builderCodeConfigured
+                }
+                onClick={() =>
+                  b.leverage({
+                    stock: sym,
+                    margin: marginRaw,
+                    levBps: BigInt(lev),
+                    guard: guardOn ? marginRaw / 10n : 0n,
+                    slippageBps: BUY_SLIPPAGE_BPS,
+                    attestNonUS: attest,
+                  })
+                }
+              >
+                {busy ? b.step ?? "Working…" : `Go ${lev / 10_000}x long ${sym}`}
               </button>
             )}
           </div>

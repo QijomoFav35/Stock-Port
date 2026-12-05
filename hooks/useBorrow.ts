@@ -19,7 +19,7 @@ import { DATA_SUFFIX, requireDataSuffix, withBuilderCode } from "@/lib/attributi
 import { publicClient } from "@/lib/publicClient";
 import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCaps";
 import { sendCallsCapabilities } from "@/lib/paymaster";
-import { USDC_BASE } from "@/lib/constants";
+import { FEE_WALLET, LEVERAGE_FEE_BPS, USDC_BASE } from "@/lib/constants";
 import { checkApproval, checkSwapCall } from "@/lib/txGuard";
 import { decodeRouterSwaps } from "@/lib/aerodrome";
 import type { PortQuote } from "@/lib/basketQuote";
@@ -122,6 +122,40 @@ export function liquidationPrice(a: Account, row: StockRow, addQty: number, addD
   const otherWeighted = a.collateralUsd * a.avgCollateralFactor - thisWeighted;
   const need = a.debtUsd + addDebtUsd - otherWeighted;
   return need <= 0 ? 0 : need / (qty * cf);
+}
+
+/** Arm Loan Guard and fund it with `guardFund` USDC (raw): Giver permission and Balanced preset the first time. */
+async function guardCalls(account: Address, guardFund: bigint): Promise<SendCall[]> {
+  const calls: SendCall[] = [];
+  if (!LOAN_GUARD || guardFund <= 0n) return calls;
+  const [g, giverOk, allowance] = await publicClient.multicall({
+    allowFailure: false,
+    contracts: [
+      { address: LOAN_GUARD, abi: loanGuardAbi, functionName: "guards", args: [account] },
+      { address: AAVE_SPOKE, abi: positionManagerAbi, functionName: "isPositionManager", args: [account, GIVER] },
+      { address: USDC_BASE, abi: erc20Abi, functionName: "allowance", args: [account, LOAN_GUARD] },
+    ],
+  });
+  if (!giverOk) {
+    calls.push({
+      to: AAVE_SPOKE,
+      data: encodeFunctionData({ abi: positionManagerAbi, functionName: "setUserPositionManager", args: [GIVER, true] }),
+      label: "Let Aave's Giver repay for you",
+    });
+  }
+  if ((g as unknown as readonly bigint[])[1] === 0n) {
+    const p = GUARD_PRESETS.find((x) => x.id === "balanced")!;
+    calls.push({
+      to: LOAN_GUARD,
+      data: encodeFunctionData({ abi: loanGuardAbi, functionName: "configure", args: [hf(p.trigger), hf(p.target), hf(p.weekend)] }),
+      label: "Turn on Loan Guard",
+    });
+  }
+  if ((allowance as bigint) < guardFund) {
+    calls.push({ to: USDC_BASE, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [LOAN_GUARD, guardFund] }), label: "Approve USDC for Loan Guard" });
+  }
+  calls.push({ to: LOAN_GUARD, data: encodeFunctionData({ abi: loanGuardAbi, functionName: "fund", args: [guardFund] }), label: "Fund Loan Guard" });
+  return calls;
 }
 
 export function useBorrow(signer: WalletClient | undefined, account: Address | undefined) {
@@ -310,35 +344,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
       if (amount > 0n) {
         calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "borrow", args: [USDC_RESERVE.reserveId, amount, account] }), label: "Borrow USDC" });
       }
-      if (LOAN_GUARD && guardFund > 0n && guardFund <= amount) {
-        const [g, giverOk, allowance] = await publicClient.multicall({
-          allowFailure: false,
-          contracts: [
-            { address: LOAN_GUARD, abi: loanGuardAbi, functionName: "guards", args: [account] },
-            { address: AAVE_SPOKE, abi: positionManagerAbi, functionName: "isPositionManager", args: [account, GIVER] },
-            { address: USDC_BASE, abi: erc20Abi, functionName: "allowance", args: [account, LOAN_GUARD] },
-          ],
-        });
-        if (!giverOk) {
-          calls.push({
-            to: AAVE_SPOKE,
-            data: encodeFunctionData({ abi: positionManagerAbi, functionName: "setUserPositionManager", args: [GIVER, true] }),
-            label: "Let Aave's Giver repay for you",
-          });
-        }
-        if ((g as unknown as readonly bigint[])[1] === 0n) {
-          const p = GUARD_PRESETS.find((x) => x.id === "balanced")!;
-          calls.push({
-            to: LOAN_GUARD,
-            data: encodeFunctionData({ abi: loanGuardAbi, functionName: "configure", args: [hf(p.trigger), hf(p.target), hf(p.weekend)] }),
-            label: "Turn on Loan Guard",
-          });
-        }
-        if ((allowance as bigint) < guardFund) {
-          calls.push({ to: USDC_BASE, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [LOAN_GUARD, guardFund] }), label: "Approve USDC for Loan Guard" });
-        }
-        calls.push({ to: LOAN_GUARD, data: encodeFunctionData({ abi: loanGuardAbi, functionName: "fund", args: [guardFund] }), label: "Fund Loan Guard" });
-      }
+      if (LOAN_GUARD && guardFund > 0n && guardFund <= amount) calls.push(...(await guardCalls(account, guardFund)));
       if (!calls.length) return;
       return send(calls, attestNonUS);
     },
@@ -460,6 +466,104 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
     [account, acct, market, rows, send],
   );
 
+  /**
+   * Leverage: go `levBps`/10000 x long one Aave stock with `margin` USDC, in one confirmation.
+   * [approve USDC to Aerodrome, Stock Port fee (0.3% of the position) to the fee wallet, buy with the rest of the margin,
+   *  deposit it, use it as collateral, borrow (levBps - 1x) x margin, buy more with it, deposit that too].
+   * `guard` (raw USDC): borrow this much more and park it in Loan Guard in the same confirmation.
+   * Every buy deposits its guaranteed minimum; the health check counts each buy at the lower of NAV and what was paid.
+   */
+  const leverage = useCallback(
+    async (p: { stock: string; margin: bigint; levBps: bigint; guard: bigint; slippageBps: number; attestNonUS: boolean }) => {
+      if (!account || !acct || !market || !rows) return;
+      setError(undefined);
+      try {
+        if (!p.attestNonUS) throw new Error("Please confirm you are not a US person");
+        const row = rows.find((r) => r.reserve.symbol === p.stock);
+        if (!row) throw new Error("This stock can't be used as collateral on Aave.");
+        const r = row.reserve;
+        const debt = (p.margin * (p.levBps - 10_000n)) / 10_000n;
+        if (debt <= 0n) throw new Error("Pick 1.5x or 2x.");
+        const fee = FEE_WALLET ? ((p.margin + debt) * LEVERAGE_FEE_BPS) / 10_000n : 0n;
+        const first = p.margin - fee;
+
+        const usdc = await publicClient.readContract({ address: USDC_BASE, abi: erc20Abi, functionName: "balanceOf", args: [account] });
+        if (usdc < p.margin) throw new Error("Not enough USDC in your wallet.");
+        if (Number(debt + p.guard) / 1e6 > market.usdcAvailable) throw new Error("Not enough USDC left to borrow on Aave right now. Try a smaller amount.");
+
+        setStatus("confirming");
+        setStep("Getting prices from Aerodrome");
+        const quote = async (amount: bigint) => {
+          const res = await fetch("/api/swap/quote", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ taker: account, usdcAmount: formatUnits(amount, 6), attestNonUS: true, slippageBps: p.slippageBps, provider: "aerodrome", stock: p.stock }),
+          });
+          const q = (await res.json()) as PortQuote & { error?: string; message?: string };
+          if (res.status === 451) throw new Error("Trading is not available in your region.");
+          if (!res.ok) throw new Error(q.message ?? q.error ?? "Quote failed");
+          if (q.provider !== "aerodrome") throw new Error("Only the Aerodrome route can be used for leverage.");
+          checkApproval(q.provider, q.approval, amount);
+          for (const c of q.calls) checkSwapCall(q.provider, c, account);
+          const swaps = q.calls.flatMap((c) => decodeRouterSwaps(c.data));
+          if (swaps.reduce((t, x) => t + x.amountIn, 0n) !== amount) throw new Error("Stopped for your safety: the swaps don't add up to what you're spending.");
+          if (swaps.some((x) => !isAddressEqual(x.tokenOut, r.token))) throw new Error("Stopped for your safety: a swap buys a token you didn't pick.");
+          const min = swaps.reduce((t, x) => t + x.amountOutMinimum, 0n);
+          // Price check: the guaranteed minimum must be close to what `amount` buys at NAV.
+          const fair = Number(amount) / 1e6 / row.price;
+          if (row.price <= 0 || Number(min) / 1e8 < fair * (1 - (p.slippageBps / 1e4 + NAV_DRIFT_MAX_PCT / 100))) {
+            throw new Error(`Stopped for your safety: the ${p.stock} buy pays too far above its reference price. Try again later or go smaller.`);
+          }
+          return { q, min };
+        };
+        const [a, b2] = await Promise.all([quote(first), quote(debt)]);
+
+        const cf = market.factors[r.symbol] ?? r.collateralFactor;
+        const weighted = [
+          [a.min, first],
+          [b2.min, debt],
+        ].reduce((sum, [min, paid]) => sum + Math.min((Number(min) / 1e8) * row.price, Number(paid) / 1e6) * cf, 0);
+        const floor = minHealthNow();
+        if (healthAfter(acct, weighted, 1, Number(debt + p.guard) / 1e6) < floor) {
+          throw new Error(
+            floor > MIN_HEALTH
+              ? "Too much leverage while the US market is closed. Try 1.5x, or turn off the Loan Guard reserve."
+              : "Too much leverage for this stock. Try 1.5x, or turn off the Loan Guard reserve.",
+          );
+        }
+
+        const calls: SendCall[] = [];
+        const spendUsdc = first + debt;
+        const routerAllowance = await publicClient.readContract({ address: USDC_BASE, abi: erc20Abi, functionName: "allowance", args: [account, a.q.approval!.spender] });
+        if (routerAllowance < spendUsdc) {
+          calls.push({ to: USDC_BASE, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [a.q.approval!.spender, spendUsdc] }), label: "Approve USDC", checked: true });
+        }
+        if (fee > 0n && FEE_WALLET) {
+          calls.push({ to: USDC_BASE, data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [FEE_WALLET, fee] }), label: "Stock Port fee", checked: true });
+        }
+        const deposit = (min: bigint) => [
+          { to: r.token, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [AAVE_SPOKE, min] }), label: `Approve ${r.symbol}` },
+          { to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "supply", args: [r.reserveId, min, account] }), label: `Deposit ${r.symbol}` },
+        ];
+        for (const c of a.q.calls) calls.push({ to: c.to, data: c.data, label: `Buy ${r.symbol}`, checked: true });
+        calls.push(...deposit(a.min));
+        if (!row.usingAsCollateral) {
+          calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "setUsingAsCollateral", args: [r.reserveId, true, account] }), label: `Use ${r.symbol} as collateral` });
+        }
+        calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "borrow", args: [USDC_RESERVE.reserveId, debt + p.guard, account] }), label: "Borrow USDC" });
+        for (const c of b2.q.calls) calls.push({ to: c.to, data: c.data, label: `Buy more ${r.symbol}`, checked: true });
+        calls.push(...deposit(b2.min));
+        if (p.guard > 0n) calls.push(...(await guardCalls(account, p.guard)));
+        return send(calls, p.attestNonUS);
+      } catch (e) {
+        setStatus(isUserRejection(e) ? "idle" : "error");
+        setStep(undefined);
+        if (!isUserRejection(e)) setError(shortError(e));
+      }
+    },
+    [account, acct, market, rows, send],
+  );
+
   /** Repay all USDC debt, then withdraw this stock. */
   const repayAndWithdraw = useCallback(
     async (row: StockRow, attestNonUS: boolean) => {
@@ -495,5 +599,5 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
     setHashes([]);
   }, []);
 
-  return { rows, acct, market, loadError, borrow, buyAndBorrow, repayAndWithdraw, status, step, error, hashes, reset, refresh, builderCodeConfigured: !!DATA_SUFFIX };
+  return { rows, acct, market, loadError, borrow, buyAndBorrow, leverage, repayAndWithdraw, status, step, error, hashes, reset, refresh, builderCodeConfigured: !!DATA_SUFFIX };
 }
