@@ -39,7 +39,7 @@ const en = {
   "home.onBase": "on Base",
   "home.title1": "Your port of entry to",
   "home.title2": "Tokenized Stocks.",
-  "home.sub": "Buy tokenized stocks from $1, loop them up to 2x, or borrow USDC without selling. Self-custody on Base.",
+  "home.sub": "Stocks trade 24/7 on Base, the market doesn't. Buy from $1, loop up to 2x, or borrow USDC without selling, with a guard that steps in before Monday's open.",
   "home.cta1": "Explore baskets",
   "home.cta2": "Borrow USDC",
   "home.worksWith": "Works with",

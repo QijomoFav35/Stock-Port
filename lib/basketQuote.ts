@@ -17,6 +17,7 @@ import { getZeroExQuote } from "@/lib/zeroEx";
 import { createO1BuyOrder, type Eip712 } from "@/lib/o1";
 import { AERODROME_ROUTER, buildAerodromeBuys, routerMulticall } from "@/lib/aerodrome";
 import { getPegHealth } from "@/lib/pegHealth";
+import { actionBlock } from "@/lib/actionFeed";
 import { NAV_DRIFT_MAX_PCT, driftBlocked, type PegHealth } from "@/lib/peg";
 
 /** Canonical Uniswap Permit2 (same address on every chain). */
@@ -60,6 +61,10 @@ export async function quoteBasketBuy(p: {
 }): Promise<PortQuote> {
   const { legs: basket, total, taker, slippageBps, forced } = p;
   const tokens = await resolveSymbols(basket.map((b) => b.symbol));
+
+  // Corporate-action brake: no buys while the issuer has paused transfers or a split lands within a day.
+  const action = await actionBlock(tokens.map((t) => ({ symbol: t.symbol, token: getAddress(t.contract_address) })));
+  if (action) throw new RouteError(409, { error: "corporate_action", message: action });
 
   // NAV drift guard: don't buy into a pool that has slipped off its reference price.
   const peg = await getPegHealth(tokens);

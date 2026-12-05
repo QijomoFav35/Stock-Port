@@ -13,6 +13,7 @@ import { listTokenizedStocks, type TokenizedStock } from "@/lib/tokenizedStocks"
 import { getPegHealth } from "@/lib/pegHealth";
 import { PEG_LABEL, PEG_STYLE, type PegHealth } from "@/lib/peg";
 import { getT } from "@/lib/i18nServer";
+import { actionStatuses, type ActionStatus } from "@/lib/actionFeed";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,14 @@ export const metadata = {
 const usd = (n?: number, d = 2) => (n === undefined || !Number.isFinite(n) ? "n/a" : "$" + n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const big = (n?: number) =>
   n === undefined || !Number.isFinite(n) ? "n/a" : "$" + (n >= 1e6 ? (n / 1e6).toFixed(2) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : n.toFixed(0));
+const corp = (a?: ActionStatus): { value: string; sub?: string } =>
+  !a || a.state === "unknown"
+    ? { value: "n/a" }
+    : a.state === "paused"
+      ? { value: "Paused", sub: "Buys and new loans off" }
+      : a.state === "pending"
+        ? { value: "Split due", sub: a.effectiveAt ? new Date(a.effectiveAt * 1000).toUTCString().slice(5, 22) + " UTC" : undefined }
+        : { value: "None due", sub: a.multiplier ? `Multiplier ${a.multiplier.toFixed(4)}` : undefined };
 const gap = (p?: PegHealth) => (p?.spreadPct === undefined ? "n/a" : `${p.spreadPct > 0 ? "+" : ""}${p.spreadPct.toFixed(2)}%`);
 
 async function load() {
@@ -32,7 +41,10 @@ async function load() {
     getAaveMarkets().catch((): AaveMarket[] => []),
   ]);
   const listed = tokens.filter((t) => STOCK_RESERVES.some((r) => r.symbol === t.symbol));
-  const pegs = await getPegHealth(listed).catch((): PegHealth[] => []);
+  const [pegs, actions] = await Promise.all([
+    getPegHealth(listed).catch((): PegHealth[] => []),
+    actionStatuses(STOCK_RESERVES.map((r) => ({ symbol: r.symbol, token: r.token }))).catch((): ActionStatus[] => []),
+  ]);
   const usdc = aave.find((m) => m.symbol === "USDC");
   const rows = STOCK_RESERVES.map((r) => {
     const t = tokens.find((x) => x.symbol === r.symbol);
@@ -40,7 +52,8 @@ async function load() {
     const peg = pegs.find((p) => p.symbol === r.symbol);
     const cf = m?.collateralFactor ?? r.collateralFactor;
     // No live terms from Aave: show launch values, say so, and never call the stock open on a guess.
-    return { symbol: r.symbol, name: t?.name ?? r.symbol, icon: stockIcon(r.symbol) ?? t?.icon_url, peg, cf, live: !!m, collateral: m ? m.canUseAsCollateral && cf > 0 : true };
+    const action = actions.find((a) => a.symbol === r.symbol);
+    return { symbol: r.symbol, name: t?.name ?? r.symbol, icon: stockIcon(r.symbol) ?? t?.icon_url, peg, cf, live: !!m, collateral: m ? m.canUseAsCollateral && cf > 0 : true, action };
   }).sort((a, b) => (b.peg?.poolUsdc ?? 0) - (a.peg?.poolUsdc ?? 0));
   return { rows, borrowApy: usdc?.borrowApy, borrowable: usdc?.borrowable };
 }
@@ -124,6 +137,7 @@ export default async function MarketsPage() {
                   <Stat label={t("mkt.price")} value={usd(r.peg?.poolPrice)} sub={t("mkt.inPool")} />
                   <Stat label={t("mkt.gap")} value={gap(r.peg)} sub={r.peg?.refPrice ? `NAV ${usd(r.peg.refPrice)}` : undefined} />
                   <Stat label={t("mkt.depth")} value={big(r.peg?.poolUsdc)} sub={t("mkt.depthSub")} />
+                  <Stat label="Splits" value={corp(r.action).value} sub={corp(r.action).sub} />
                   <Stat label={t("mkt.per100")} value={usd((100 * r.cf) / MIN_HEALTH, 0)} sub={r.live ? t("mkt.ltv", { pct: (r.cf * 100).toFixed(0) }) : "launch value, live terms unavailable"} />
                 </div>
               </div>

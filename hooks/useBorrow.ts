@@ -38,6 +38,7 @@ import {
   minHealthNow,
 } from "@/lib/aave";
 import { NAV_DRIFT_MAX_PCT } from "@/lib/peg";
+import { actionBlock } from "@/lib/actionFeed";
 import { GIVER, GUARD_PRESETS, LOAN_GUARD, hf, loanGuardAbi, positionManagerAbi } from "@/lib/loanGuard";
 import { resolveSigner } from "@/lib/signer";
 import { setWatchesCall } from "@/lib/guardWatches";
@@ -326,6 +327,9 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
       const idle = row.usingAsCollateral ? 0 : (Number(row.supplied) / 1e8) * row.price;
       const addDebt = Number(amount) / 1e6;
       if (deposit > row.wallet) return setError(`You don't hold that much ${r.symbol}.`);
+      // Corporate-action brake: no new deposits or loans on a stock that is paused or about to split.
+      const action = await actionBlock([{ symbol: r.symbol, token: r.token }]);
+      if (action) return setError(action);
       if (addDebt > market.usdcAvailable) return setError("Not enough USDC left to borrow on Aave right now. Try a smaller amount.");
       const floor = minHealthNow();
       if (addDebt > 0 && healthAfter(acct, addColl + idle, cf, addDebt) < floor) {

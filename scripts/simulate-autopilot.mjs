@@ -55,7 +55,7 @@ const rules = (interval) => [AGENT, true, true, true, false, 300, 200, 500, inte
 
 const ethCall = async (to, a, functionName, args = []) =>
   decodeFunctionResult({ abi: a, functionName, data: await rpc("eth_call", [{ to, data: encodeFunctionData({ abi: a, functionName, args }) }, "latest"]) });
-const ROUTER = "0x698Cb2b6dd822994581fEa6eA4Fc755d1363A92F";
+const ROUTER = "0x9Ee35Bf1bd69a03c6F0393582030fCe8Bb93D418";
 const routerAbi = [{ type: "function", name: "factory", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] }];
 const factoryAbi = [
   { type: "function", name: "getPool", stateMutability: "view", inputs: [{ type: "address" }, { type: "address" }, { type: "int24" }], outputs: [{ type: "address" }] },

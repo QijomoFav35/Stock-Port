@@ -1,0 +1,88 @@
+/**
+ * Corporate-action brake for tokenized stocks (B20 tokens).
+ *
+ * B20 tokens carry a UI multiplier (shares = raw balance x multiplier). A split or a dividend adjustment changes it,
+ * sometimes on a schedule, and the issuer can pause transfers. ActionFeed is an ownerless contract on Base that reads
+ * this state for any B20 token: current multiplier, a pending change and when it goes live, and whether transfers
+ * are paused.
+ *
+ * Stock Port refuses a buy, a Loop or a new deposit on a stock whose transfers are paused or whose multiplier
+ * changes within the next day: a split landing mid-trade would make NAV-based minimums and health math wrong.
+ * Reads that fail don't block (the onchain minimums still protect the trade); they are reported as "unknown".
+ */
+import { getAddress, type Address } from "viem";
+import { publicClient } from "@/lib/publicClient";
+
+export const ACTION_FEED: Address = getAddress("0xC455472cd39029F8309F0D762Ee587D65A596Fe2");
+/** Refuse when a multiplier change goes live within this many seconds. */
+export const ACTION_WINDOW_S = 86_400;
+
+export const actionFeedAbi = [
+  {
+    type: "function",
+    name: "status",
+    stateMutability: "view",
+    inputs: [{ name: "token", type: "address" }],
+    outputs: [
+      {
+        type: "tuple",
+        components: [
+          { name: "decimals", type: "uint8" },
+          { name: "rawSupply", type: "uint256" },
+          { name: "uiMultiplier", type: "uint256" },
+          { name: "newUIMultiplier", type: "uint256" },
+          { name: "effectiveAt", type: "uint256" },
+          { name: "pendingLive", type: "bool" },
+          { name: "transferPaused", type: "bool" },
+          { name: "lastRecordedMultiplier", type: "uint256" },
+          { name: "historyLength", type: "uint256" },
+          { name: "checkpointNeeded", type: "bool" },
+        ],
+      },
+    ],
+  },
+] as const;
+
+export type ActionState = "clear" | "pending" | "paused" | "unknown";
+export type ActionStatus = {
+  symbol: string;
+  token: Address;
+  state: ActionState;
+  /** Current multiplier, 1.0 = no adjustment since launch. */
+  multiplier?: number;
+  /** Scheduled multiplier and when it goes live (unix seconds), when one is pending. */
+  next?: number;
+  effectiveAt?: number;
+};
+
+export async function actionStatuses(stocks: { symbol: string; token: Address }[], nowS = Math.floor(Date.now() / 1000)): Promise<ActionStatus[]> {
+  const res = await Promise.allSettled(
+    stocks.map((s) => publicClient.readContract({ address: ACTION_FEED, abi: actionFeedAbi, functionName: "status", args: [s.token] })),
+  );
+  return stocks.map((s, i) => {
+    const r = res[i];
+    if (r.status !== "fulfilled") return { ...s, state: "unknown" as const };
+    const v = r.value;
+    const multiplier = Number(v.uiMultiplier) / 1e18;
+    const effectiveAt = Number(v.effectiveAt);
+    const scheduled = v.newUIMultiplier !== v.uiMultiplier && effectiveAt > 0;
+    const soon = scheduled && effectiveAt <= nowS + ACTION_WINDOW_S;
+    const state: ActionState = v.transferPaused ? "paused" : soon ? "pending" : "clear";
+    return {
+      ...s,
+      state,
+      multiplier,
+      ...(scheduled ? { next: Number(v.newUIMultiplier) / 1e18, effectiveAt } : {}),
+    };
+  });
+}
+
+/** Plain message when any stock must not be traded or deposited right now, else undefined. */
+export async function actionBlock(stocks: { symbol: string; token: Address }[]): Promise<string | undefined> {
+  const st = await actionStatuses(stocks);
+  const paused = st.filter((s) => s.state === "paused").map((s) => s.symbol);
+  const pending = st.filter((s) => s.state === "pending").map((s) => s.symbol);
+  if (paused.length) return `Paused by the issuer: ${paused.join(", ")}. Try again once transfers resume.`;
+  if (pending.length) return `A split or adjustment goes live within a day for ${pending.join(", ")}. Try again after it lands.`;
+  return undefined;
+}

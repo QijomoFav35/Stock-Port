@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { getT } from "@/lib/i18nServer";
 import Faq from "@/components/Faq";
 import StockIcon from "@/components/StockIcon";
+import ProofStrip from "@/components/ProofStrip";
 
 export const dynamic = "force-dynamic";
 
@@ -125,6 +126,7 @@ export default async function Home() {
               New to stocks? Start with Learn
             </Link>
           </p>
+          <ProofStrip />
           <div
             className="r4"
             style={{

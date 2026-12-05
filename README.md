@@ -155,7 +155,10 @@ what the gap means for the loan, and publishes every receipt at `GET /api/agent/
 - Loan Guard v2 can repay early on a weekend pool drift (30-minute pool TWAP at least 5% under the frozen NAV, counted
   up to 30%). A drift that closes before Monday means your reserve simply paid down debt early.
 - Contracts price stocks per token against the Chainlink feed. Dividend reinvestment moves the B20 multiplier by
-  under 0.1% (checked onchain Dec 4), well inside the slippage cap. A stock split would need the cap raised for that stock.
+  under 0.1% (checked onchain Dec 4), well inside the slippage cap. Splits and issuer pauses are caught before they
+  hit: the app reads the ownerless ActionFeed contract on Base ([`0xC455…6Fe2`](https://basescan.org/address/0xC455472cd39029F8309F0D762Ee587D65A596Fe2))
+  and refuses buys, Loops and new deposits on a stock whose transfers are paused or whose multiplier changes within a
+  day. `/markets` shows each stock's status. The deployed contracts don't read it themselves (they predate it).
 - A starter crew vault is controlled by the creator's wallet until it moves to a Safe, so the vault caps debt at 1,000 USDC and keeps health at 2.0 or more until then.
 - Loan Guard v2: when one repay uses the whole reserve, nothing is left for the keeper bounty, so that call pays the keeper $0. The repay itself still goes through.
 - The keeper runs every 5 minutes from one server. `protect()` is open to anyone, so another keeper can step in, but we run only one.
@@ -163,7 +166,7 @@ what the gap means for the loan, and publishes every receipt at `GET /api/agent/
 - Only stocks with a Coinbase Chainlink NAV feed are traded (that feed sets the minimum out). PLTRc, AMDc and HOODc have none yet, so they're left out.
 - Dust Sweep needs `ZEROX_API_KEY`. Wallets without EIP-5792 batching confirm each approval and sell one by one, so a sweep is capped at 10 tokens.
 - The NYSE holiday list in the contracts runs to the end of 2027.
-- The contracts have had internal reviews, not a third-party audit.
+- The contracts have had internal reviews, not a third-party audit. Every threat we know of, and what stops it: [docs/threat-model.md](docs/threat-model.md).
 
 ## Run
 

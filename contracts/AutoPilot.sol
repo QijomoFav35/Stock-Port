@@ -52,7 +52,7 @@ interface ISlipstreamRouter {
 
 contract AutoPilot {
     IERC20 public constant USDC = IERC20(0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913);
-    ISlipstreamRouter public constant ROUTER = ISlipstreamRouter(0x698Cb2b6dd822994581fEa6eA4Fc755d1363A92F);
+    ISlipstreamRouter public constant ROUTER = ISlipstreamRouter(0x9Ee35Bf1bd69a03c6F0393582030fCe8Bb93D418);
     uint256 public constant MAX_SLIPPAGE_BPS = 300;
     uint256 public constant MAX_LEGS = 12;
     /// Chainlink stock feeds hold over weekends and holidays, so allow up to 4 days.
