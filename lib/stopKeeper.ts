@@ -9,7 +9,28 @@ import { base } from "viem/chains";
 import { publicClient } from "@/lib/publicClient";
 import { publicMessage } from "@/lib/safeError";
 import { DATA_SUFFIX, withBuilderCode } from "@/lib/attribution";
-import { WEEKEND_STOP, weekendStopAbi } from "@/lib/weekendStop";
+import { MIN_STOP_POOL_USDC, WEEKEND_STOP, poolUsdc, weekendStopAbi } from "@/lib/weekendStop";
+
+/** stops(user): (stock, pool, feed, reserveId, tickSpacing, floor, target, slippageBps, lastStep). Only `pool` is read. */
+const stopsAbi = [
+  {
+    type: "function",
+    name: "stops",
+    stateMutability: "view",
+    inputs: [{ type: "address" }],
+    outputs: [
+      { type: "address", name: "stock" },
+      { type: "address", name: "pool" },
+      { type: "address", name: "feed" },
+      { type: "uint32", name: "reserveId" },
+      { type: "int24", name: "tickSpacing" },
+      { type: "uint64", name: "floor" },
+      { type: "uint64", name: "target" },
+      { type: "uint16", name: "slippageBps" },
+      { type: "uint64", name: "lastStep" },
+    ],
+  },
+] as const;
 
 export type StopEntry = { user: Address; projected: number; tx?: Hash; error?: string };
 export type StopRun = { at: number; checked: number; ready: number; stopped: number; entries: StopEntry[] };
@@ -44,7 +65,14 @@ export async function runStopKeeper(): Promise<StopRun | undefined> {
       if (!ready) continue;
       run.ready++;
       const entry: StopEntry = { user: users[i], projected: Number(projected) / 1e18 };
-      if (!wallet) entry.error = "keeper key not set";
+      // Our keeper never fires into a thin pool (app rule, see MIN_STOP_POOL_USDC).
+      const pool = await publicClient
+        .readContract({ address: stop, abi: stopsAbi, functionName: "stops", args: [users[i]] })
+        .then((x) => (x as readonly unknown[])[1] as Address)
+        .catch(() => undefined);
+      const depth = pool ? await poolUsdc(pool).catch(() => 0n) : 0n;
+      if (depth < MIN_STOP_POOL_USDC) entry.error = "pool under $50k, skipped";
+      else if (!wallet) entry.error = "keeper key not set";
       else {
         try {
           const data = encodeFunctionData({ abi: weekendStopAbi, functionName: "stop", args: [users[i]] });

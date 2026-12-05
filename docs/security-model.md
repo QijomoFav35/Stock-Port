@@ -47,7 +47,7 @@ Contracts have no owner, no admin key and no upgrade path. They have had interna
 | Keeper repays someone who is healthy | `protect()` reverts above the user's trigger | `LoanGuardV2.protect` | `guard2:sim` case C |
 | Weekend Stop sells a healthy position | `stop()` reverts outside the weekend window, above the user's floor at the 30-min pool TWAP, and while Loan Guard can still repay | `contracts/WeekendStop.sol` | `npm run stop:sim` cases B, C |
 | Weekend Stop dumps the whole position | Half the need on the first step, 30 min between steps, at most 2% of pool depth, capped by the user's withdraw allowance; must lower debt and not lower health | `WeekendStop._size`, `_checkImproved` | `stop:sim` case A |
-| Weekend Stop sold into a manipulated pool | Min-out = 30-min TWAP value minus user slippage (max 3%); pool must hold 1,000+ USDC; corporate-action registry checked | `WeekendStop._withdrawAndSell` | `stop:sim` case A |
+| Weekend Stop sold into a manipulated pool | Min-out = 30-min TWAP value minus user slippage (max 3%); pool must hold 1,000+ USDC onchain, and the app and our keeper require $50,000+ (all 7 stocks hold $150k to $500k); each step sells at most 2% of the pool; corporate-action registry checked | `WeekendStop._withdrawAndSell` | `stop:sim` case A |
 | Keeper drains the reserve via bounty | Bounty 0.5% of the repay, capped at 0.50 USDC, none on a self-call | `LoanGuardV2` `BOUNTY_BPS`, `BOUNTY_CAP` | `guard2:sim` case A |
 | Over-borrow from a crew vault | Starter: debt cap 1,000 USDC and health 2.0 (2.5 market closed), Safe mode 1.6 / 2.0 | `contracts/CrewVault.sol` | `npm run vault:sim` (StarterCap) |
 | Stranger borrows from a crew vault | Only the controller | `CrewVault` | `vault:sim` (NotController) |

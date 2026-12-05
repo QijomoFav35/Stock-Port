@@ -16,7 +16,7 @@ import { prepareSequential, stepText } from "@/lib/permit";
 import { AAVE_SPOKE, STOCK_RESERVES } from "@/lib/aave";
 import { GIVER, hf, positionManagerAbi } from "@/lib/loanGuard";
 import { TAKER } from "@/lib/spendAgent";
-import { WEEKEND_STOP, takerWithdrawAbi, weekendStopAbi } from "@/lib/weekendStop";
+import { MIN_STOP_POOL_USDC, WEEKEND_STOP, stopPoolUsdc, takerWithdrawAbi, weekendStopAbi } from "@/lib/weekendStop";
 import { resolveSigner } from "@/lib/signer";
 import { corpActionBlock } from "@/lib/corporateActions";
 import { reportTxs } from "@/lib/reportTx";
@@ -194,6 +194,8 @@ export function useWeekendStop(signer: WalletClient | undefined, account: Addres
       if (!h) return setError(`You have no ${symbol} supplied as collateral.`);
       const action = await corpActionBlock([{ symbol, token: h.token }]);
       if (action) return setError(action);
+      const depth = await stopPoolUsdc(h.token).catch(() => 0n);
+      if (depth < MIN_STOP_POOL_USDC) return setError(`${symbol} doesn't have enough liquidity for a Weekend Stop right now ($50k minimum).`);
       const calls: SendCall[] = [];
       if (!state.takerOk) {
         calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: positionManagerAbi, functionName: "setUserPositionManager", args: [TAKER, true] }), label: "Allow limited withdrawals" });

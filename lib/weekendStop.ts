@@ -3,7 +3,9 @@
  * part of your loan when the onchain price says Monday's open would put it in danger. No USDC reserve needed.
  * Set NEXT_PUBLIC_WEEKEND_STOP_ADDRESS after deploying. Health values use 1e18 = 1.00.
  */
-import { getAddress, isAddress, type Address } from "viem";
+import { erc20Abi, getAddress, isAddress, zeroAddress, type Address } from "viem";
+import { publicClient } from "@/lib/publicClient";
+import { USDC_BASE } from "@/lib/constants";
 
 const raw = process.env.NEXT_PUBLIC_WEEKEND_STOP_ADDRESS ?? "";
 export const WEEKEND_STOP: Address | undefined = isAddress(raw) ? getAddress(raw) : undefined;
@@ -103,3 +105,36 @@ export const takerWithdrawAbi = [
     outputs: [{ type: "uint256" }],
   },
 ] as const;
+
+/**
+ * App rule on top of the contract's 1,000 USDC floor: a Weekend Stop is only offered, and only fired by our keeper,
+ * on a stock whose pool holds at least this much USDC, so faking its 30-minute price would cost far more than
+ * one stop step could earn (each step sells at most 2% of the pool).
+ */
+export const MIN_STOP_POOL_USDC = 50_000_000_000n; // $50,000
+
+const poolAbi = [
+  { type: "function", name: "deepestSpacing", stateMutability: "view", inputs: [{ type: "address" }], outputs: [{ type: "int24" }] },
+  { type: "function", name: "CL_FACTORY", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] },
+  {
+    type: "function",
+    name: "getPool",
+    stateMutability: "view",
+    inputs: [{ type: "address" }, { type: "address" }, { type: "int24" }],
+    outputs: [{ type: "address" }],
+  },
+] as const;
+
+/** USDC held by a pool (raw, 6 decimals). */
+export const poolUsdc = (pool: Address) => publicClient.readContract({ address: USDC_BASE, abi: erc20Abi, functionName: "balanceOf", args: [pool] });
+
+/** USDC in the pool Weekend Stop would use for `stock` (the same deepest pool its setStop picks). 0n if none. */
+export async function stopPoolUsdc(stock: Address): Promise<bigint> {
+  if (!WEEKEND_STOP) return 0n;
+  const [spacing, factory] = await Promise.all([
+    publicClient.readContract({ address: WEEKEND_STOP, abi: poolAbi, functionName: "deepestSpacing", args: [stock] }),
+    publicClient.readContract({ address: WEEKEND_STOP, abi: poolAbi, functionName: "CL_FACTORY" }),
+  ]);
+  const pool = await publicClient.readContract({ address: factory, abi: poolAbi, functionName: "getPool", args: [stock, USDC_BASE, spacing] });
+  return pool === zeroAddress ? 0n : poolUsdc(pool);
+}
