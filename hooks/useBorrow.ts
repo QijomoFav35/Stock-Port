@@ -45,6 +45,7 @@ import { resolveSigner } from "@/lib/signer";
 import { setWatchesCall } from "@/lib/guardWatches";
 import { reportTxs } from "@/lib/reportTx";
 import { compressCalls, simulatePlan } from "@/lib/permit";
+import { refreshSoon } from "@/lib/refreshSoon";
 
 export type StockRow = {
   reserve: AaveReserve;
@@ -303,7 +304,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
         reportTxs(out);
         setStatus("success");
         setStep(undefined);
-        refresh();
+        refreshSoon(refresh);
         return out;
       } catch (e) {
         setStep(undefined);
@@ -316,7 +317,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
               ? `Stopped after ${sent} of ${plan.length} steps. Your loan is open and any borrowed USDC is in your wallet. Repay it below, or close the position.`
               : `Stopped after ${sent} of ${plan.length} steps (${plan[sent]?.label ?? "next step"} didn't go through). The first ${sent} are done onchain: check your wallet below before trying again.`,
           );
-          refresh();
+          refreshSoon(refresh);
           return;
         }
         setStatus(isUserRejection(e) ? "idle" : "error");

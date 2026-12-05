@@ -13,6 +13,7 @@ import { publicClient } from "@/lib/publicClient";
 import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCaps";
 import { sendCallsCapabilities } from "@/lib/paymaster";
 import { prepareSequential, stepText } from "@/lib/permit";
+import { refreshSoon } from "@/lib/refreshSoon";
 import { AAVE_SPOKE, USDC_RESERVE } from "@/lib/aave";
 import { positionManagerAbi } from "@/lib/loanGuard";
 import { SPEND_AGENT, TAKER, spendAgentAbi, takerAbi } from "@/lib/spendAgent";
@@ -159,7 +160,7 @@ export function useSpendAgent(signer: WalletClient | undefined, account: Address
         reportTxs(out);
         setBusy("success");
         setStep(undefined);
-        setTick((t) => t + 1);
+        refreshSoon(() => setTick((t) => t + 1));
       } catch (e) {
         setBusy(isUserRejection(e) ? "idle" : "error");
         setStep(undefined);

@@ -12,6 +12,7 @@ import { publicClient } from "@/lib/publicClient";
 import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCaps";
 import { sendCallsCapabilities } from "@/lib/paymaster";
 import { prepareSequential, stepText } from "@/lib/permit";
+import { refreshSoon } from "@/lib/refreshSoon";
 import { AAVE_SPOKE, USDC_RESERVE, spokeAbi } from "@/lib/aave";
 import { USDC_BASE } from "@/lib/constants";
 import { resolveSigner } from "@/lib/signer";
@@ -107,7 +108,7 @@ export function useEarn(signer: WalletClient | undefined, account: Address | und
         reportTxs(out);
         setStatus("success");
         setStep(undefined);
-        setTick((t) => t + 1);
+        refreshSoon(() => setTick((t) => t + 1));
       } catch (e) {
         setStatus(isUserRejection(e) ? "idle" : "error");
         setStep(undefined);

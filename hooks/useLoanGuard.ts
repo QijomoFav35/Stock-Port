@@ -12,6 +12,7 @@ import { publicClient } from "@/lib/publicClient";
 import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCaps";
 import { sendCallsCapabilities } from "@/lib/paymaster";
 import { prepareSequential, stepText } from "@/lib/permit";
+import { refreshSoon } from "@/lib/refreshSoon";
 import { USDC_BASE } from "@/lib/constants";
 import { AAVE_SPOKE } from "@/lib/aave";
 import { GIVER, LOAN_GUARD, hf, loanGuardAbi, positionManagerAbi } from "@/lib/loanGuard";
@@ -158,7 +159,7 @@ export function useLoanGuard(signer: WalletClient | undefined, account: Address 
         reportTxs(out);
         setStatus("success");
         setStep(undefined);
-        setTick((t) => t + 1);
+        refreshSoon(() => setTick((t) => t + 1));
       } catch (e) {
         setStatus(isUserRejection(e) ? "idle" : "error");
         setStep(undefined);

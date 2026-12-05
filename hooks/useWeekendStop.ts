@@ -13,6 +13,7 @@ import { publicClient } from "@/lib/publicClient";
 import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCaps";
 import { sendCallsCapabilities } from "@/lib/paymaster";
 import { prepareSequential, stepText } from "@/lib/permit";
+import { refreshSoon } from "@/lib/refreshSoon";
 import { AAVE_SPOKE, STOCK_RESERVES } from "@/lib/aave";
 import { GIVER, hf, positionManagerAbi } from "@/lib/loanGuard";
 import { TAKER } from "@/lib/spendAgent";
@@ -176,7 +177,7 @@ export function useWeekendStop(signer: WalletClient | undefined, account: Addres
         reportTxs(out);
         setStatus("success");
         setStep(undefined);
-        setTick((t) => t + 1);
+        refreshSoon(() => setTick((t) => t + 1));
       } catch (e) {
         setStatus(isUserRejection(e) ? "idle" : "error");
         setStep(undefined);
