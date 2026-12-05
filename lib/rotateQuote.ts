@@ -13,7 +13,7 @@ import { publicClient } from "@/lib/publicClient";
 import { USDC_BASE, AGGREGATORS_ON } from "@/lib/constants";
 import { getBasket, type Basket } from "@/lib/baskets";
 import { resolveSymbols } from "@/lib/tokenizedStocks";
-import { buildAerodromeSells, feedPrice, findDeepestPool, AERODROME_ROUTER } from "@/lib/aerodrome";
+import { buildAerodromeSells, feedPrice, findDeepestPool, routerMulticall, AERODROME_ROUTER } from "@/lib/aerodrome";
 import { createO1SellOrder } from "@/lib/o1";
 import { RouteError, quoteBasketBuy, type PortCall, type PortQuote, type Provider } from "@/lib/basketQuote";
 
@@ -97,8 +97,9 @@ export async function quoteRotate(p: {
     built.forEach((b, i) => {
       legs.push({ symbol: b.symbol, token: b.token, decimals: aero[i].t.decimals, amountIn: b.amountIn.toString(), minUsdc: b.minUsdc.toString(), provider: "aerodrome" });
       approvals.push({ token: b.token, symbol: b.symbol, spender: AERODROME_ROUTER, amount: b.amountIn.toString() });
-      calls.push({ ...b.call, label: `Sell ${b.symbol}`, provider: "aerodrome" });
     });
+    // All Aerodrome sells in one router multicall: one wallet prompt instead of one per stock.
+    calls.push({ ...routerMulticall(built.map((b) => b.call.data)), label: `Sell ${built.map((b) => b.symbol).join(", ")}`, provider: "aerodrome" });
   }
 
   for (const r of routed.filter((x) => x.via === "o1")) {

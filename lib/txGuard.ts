@@ -182,13 +182,20 @@ export function checkSellCall(provider: "aerodrome" | "o1", call: Call, account:
   if (FORBIDDEN_SELECTORS.has(selector)) throw new UnsafeTransactionError("a call tried to move or approve tokens directly");
   if (provider === "aerodrome") {
     if (!isAddressEqual(call.to, KNOWN_CONTRACTS.aerodromeRouter.address)) throw new UnsafeTransactionError("a swap pointed at an unknown contract");
-    const { functionName, args } = decodeFunctionData({ abi: slipstreamRouterAbi, data: call.data });
-    if (functionName !== "exactInputSingle") throw new UnsafeTransactionError("unexpected router function");
-    const p = args[0];
-    if (!legs.some((l) => isAddressEqual(l.token, p.tokenIn))) throw new UnsafeTransactionError("a sell would spend a token you didn't pick");
-    if (!isAddressEqual(p.tokenOut, USDC_BASE)) throw new UnsafeTransactionError("a sell would pay out something other than USDC");
-    if (!isAddressEqual(p.recipient, account)) throw new UnsafeTransactionError("the USDC would be sent to another address");
-    if (p.amountOutMinimum === 0n) throw new UnsafeTransactionError("the swap had no price protection");
+    const inner: Hex[] =
+      selector === toFunctionSelector(routerMulticallAbi[0]).toLowerCase()
+        ? [...decodeFunctionData({ abi: routerMulticallAbi, data: call.data }).args[0]]
+        : [call.data];
+    if (inner.length === 0 || inner.length > 20) throw new UnsafeTransactionError("unexpected number of swaps");
+    for (const d of inner) {
+      const { functionName, args } = decodeFunctionData({ abi: slipstreamRouterAbi, data: d });
+      if (functionName !== "exactInputSingle") throw new UnsafeTransactionError("unexpected router function");
+      const p = args[0];
+      if (!legs.some((l) => isAddressEqual(l.token, p.tokenIn))) throw new UnsafeTransactionError("a sell would spend a token you didn't pick");
+      if (!isAddressEqual(p.tokenOut, USDC_BASE)) throw new UnsafeTransactionError("a sell would pay out something other than USDC");
+      if (!isAddressEqual(p.recipient, account)) throw new UnsafeTransactionError("the USDC would be sent to another address");
+      if (p.amountOutMinimum === 0n) throw new UnsafeTransactionError("the swap had no price protection");
+    }
   } else if (!isAddressEqual(call.to, KNOWN_CONTRACTS.zeroExAllowanceHolder.address)) {
     throw new UnsafeTransactionError("an o1 swap pointed at an unknown contract");
   }

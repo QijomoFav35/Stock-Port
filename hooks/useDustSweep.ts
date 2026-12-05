@@ -10,7 +10,7 @@ import { encodeFunctionData, erc20Abi, type Address, type Hash, type Hex, type W
 import { base } from "viem/chains";
 import { requireDataSuffix, withBuilderCode } from "@/lib/attribution";
 import { publicClient } from "@/lib/publicClient";
-import { getBaseCapabilities, shortError } from "@/lib/walletCaps";
+import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCaps";
 import { checkApproval, checkDustSell, checkSwapCall } from "@/lib/txGuard";
 import { sendCallsCapabilities } from "@/lib/paymaster";
 import { resolveSigner } from "@/lib/signer";
@@ -187,8 +187,13 @@ export function useDustSweep(signer: WalletClient | undefined, account: Address 
       setStep(undefined);
       return out;
     } catch (e) {
-      setStatus("error");
       setStep(undefined);
+      // Rejected in the wallet: nothing was sent, go back to the reviewed quote.
+      if (isUserRejection(e)) {
+        setStatus("review");
+        return;
+      }
+      setStatus("error");
       setError(shortError(e));
     }
   }, [signer, account, quote, picked]);
