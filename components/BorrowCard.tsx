@@ -175,7 +175,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
     const m = Number(marginRaw) / 1e6;
     const debt = (m * (lev - 10_000)) / 10_000;
     const fee = FEE_WALLET ? ((m + debt) * Number(LEVERAGE_FEE_BPS)) / 10_000 : 0;
-    const guard = guardOn ? m * 0.1 : 0;
+    const guard = LOAN_GUARD && guardOn ? m * 0.1 : 0;
     const size = (m - fee + debt) * (1 - BUY_SLIPPAGE_BPS / 10_000);
     const h = healthAfter(b.acct, size * cf, 1, debt + guard);
     return { m, debt, fee, guard, size, h, firstOk: m - fee >= MIN_PORT_USDC, debtOk: debt >= MIN_PORT_USDC };
@@ -399,7 +399,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
                     stock: sym,
                     margin: marginRaw,
                     levBps: BigInt(lev),
-                    guard: guardOn ? marginRaw / 10n : 0n,
+                    guard: LOAN_GUARD && guardOn ? marginRaw / 10n : 0n,
                     slippageBps: BUY_SLIPPAGE_BPS,
                     attestNonUS: attest,
                   })

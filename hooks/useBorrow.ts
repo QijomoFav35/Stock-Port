@@ -574,7 +574,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
           for (const c of l.q.calls) calls.push({ to: c.to, data: c.data, label: `Buy more ${r.symbol}`, checked: true });
           calls.push(...deposit(l.min));
         }
-        if (p.guard > 0n) {
+        if (p.guard > 0n && LOAN_GUARD) {
           calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "borrow", args: [USDC_RESERVE.reserveId, p.guard, account] }), label: "Borrow USDC for Loan Guard" });
         }
         if (p.guard > 0n) calls.push(...(await guardCalls(account, p.guard)));
