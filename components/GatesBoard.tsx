@@ -11,12 +11,12 @@ type Status = "Boarding" | "Open" | "Next";
 type Gate = { gate: string; action: string; what: Key; status: Status; href: string };
 
 const GATES: Gate[] = [
-  { gate: "A1", action: "BORROW", what: "board.a1", status: "Boarding", href: "/borrow" },
+  { gate: "A1", action: "BORROW", what: "board.a1", status: "Open", href: "/borrow" },
   { gate: "A2", action: "LOAN GUARD", what: "board.a2", status: LOAN_GUARD ? "Open" : "Next", href: "/borrow#guard" },
   { gate: "A3", action: "SPEND AGENT", what: "board.a3", status: "Open", href: "/agent" },
   { gate: "B1", action: "BUY", what: "board.b1", status: "Open", href: "/baskets" },
-  { gate: "B2", action: "LOOP", what: "board.b3", status: "Boarding", href: "/loop" },
-  { gate: "B3", action: "AUTOPILOT", what: "board.b2", status: "Boarding", href: "/baskets?mode=autopilot" },
+  { gate: "B2", action: "LOOP", what: "board.b3", status: "Open", href: "/loop" },
+  { gate: "B3", action: "AUTOPILOT", what: "board.b2", status: "Open", href: "/baskets?mode=autopilot" },
   { gate: "C1", action: "CREWS", what: "board.d1", status: "Open", href: "/crews" },
   { gate: "C2", action: "STATS", what: "board.c1", status: "Open", href: "/stats" },
 ];

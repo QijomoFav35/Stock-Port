@@ -60,7 +60,7 @@ export default function UsageBoard() {
       <p className="muted" style={{ fontSize: 13, marginTop: 10 }}>
         {by.trade} basket · {by.borrow} loan · {by.guard} Loan Guard · {by.autopilot} AutoPilot · {by.spend} Spend Agent · {by.crew} Crews txs.{" "}
         {u.stalled
-          ? `Checked up to block ${u.scannedTo?.toLocaleString("en-US")}. Paused by the RPC rate limit, it resumes in a minute.`
+          ? `Syncing: checked up to block ${u.scannedTo?.toLocaleString("en-US")}.`
           : u.behind && u.behind > 1000
             ? `Still catching up: checked up to block ${u.scannedTo?.toLocaleString("en-US")}.`
             : `Up to date as of block ${u.scannedTo?.toLocaleString("en-US")}.`}

@@ -5,6 +5,7 @@
  */
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { openConnect } from "@/components/ConnectPrompt";
 
 const KEY = "sp-first-run-done";
 
@@ -46,7 +47,16 @@ export default function FirstRun() {
               <div className="firstrun-t">{title}</div>
               <p className="muted">{body}</p>
               {href === "#connect" ? (
-                <span className="muted">Connect your wallet to continue.</span>
+                <button
+                  type="button"
+                  className="linkish"
+                  onClick={() => {
+                    close();
+                    openConnect();
+                  }}
+                >
+                  Connect your wallet
+                </button>
               ) : (
                 <Link href={href} onClick={close}>
                   {cta}

@@ -2008,3 +2008,38 @@ a.card:active,
     display: none;
   }
 }
+
+/* ==== Audit 8 fixes ==== */
+/* Loading placeholder: a soft shimmer, never an empty white box. */
+.skel {
+  background: linear-gradient(90deg, var(--raised) 0%, #f4f5f7 50%, var(--raised) 100%);
+  background-size: 200% 100%;
+  animation: skel 1.2s ease-in-out infinite;
+}
+@keyframes skel {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skel { animation: none; }
+}
+/* Basket pills on desktop: all five fit the card, sharing the width (no clipped "Crypto Bros"). */
+@media (min-width: 721px) {
+  .chiprow.desk-chips {
+    gap: 6px;
+  }
+  .desk-chips::after {
+    display: none;
+  }
+  .desk-chips > .btn {
+    flex: 1 0 auto;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+}
+/* Markets sits in the desktop top bar only when there is room for it. */
+@media (max-width: 1000px) {
+  .topbar .navlinks a[href="/markets"] {
+    display: none;
+  }
+}

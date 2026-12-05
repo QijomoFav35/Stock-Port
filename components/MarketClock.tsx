@@ -22,7 +22,7 @@ export default function MarketClock({ guardLink = true }: { guardLink?: boolean 
     const id = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(id);
   }, []);
-  if (now === undefined) return <div className="card pad" style={{ minHeight: 76 }} aria-hidden="true" />;
+  if (now === undefined) return <div className="skel" style={{ minHeight: 76, borderRadius: 24 }} aria-hidden="true" />;
 
   const closed = marketClosed(now);
   const left = span(untilFlip(now));

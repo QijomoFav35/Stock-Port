@@ -8,6 +8,7 @@ import { useAccount, useConnect, useDisconnect } from "wagmi";
 import Icon from "@/components/Icon";
 import type { IconName } from "@/lib/icons";
 import { shortAddr as short } from "@/lib/format";
+import { OPEN_CONNECT } from "@/components/ConnectPrompt";
 
 /** Wallets we list, in this order. Anything else an extension announces is hidden. */
 const WALLET_ORDER: { key: string; match: (id: string, name: string) => boolean }[] = [
@@ -89,6 +90,14 @@ export default function ConnectButton({ className = "", full = false }: { classN
       document.removeEventListener("pointerdown", onDown);
     };
   }, [open]);
+
+  // "Connect your wallet" links in cards open this same tray (only the top bar one listens).
+  useEffect(() => {
+    if (full) return;
+    const onOpen = () => setOpen(true);
+    window.addEventListener(OPEN_CONNECT, onOpen);
+    return () => window.removeEventListener(OPEN_CONNECT, onOpen);
+  }, [full]);
 
   // A wallet can get stuck half-connected (status "reconnecting" with an address). Offer a clean reset.
   if (!isConnected && address && (status === "reconnecting" || status === "connecting")) {

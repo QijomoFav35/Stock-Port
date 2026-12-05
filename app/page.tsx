@@ -85,7 +85,7 @@ export default async function Home() {
     <main>
       <div className="glowbg" style={{ position: "relative" }}>
         <div className="gridbg" style={{ position: "absolute", inset: 0, pointerEvents: "none" }} />
-        <header className="wrap" style={{ position: "relative", textAlign: "center", paddingTop: 96, paddingBottom: 48 }}>
+        <header className="wrap" style={{ position: "relative", textAlign: "center", paddingTop: "clamp(40px, 9vw, 96px)", paddingBottom: 48 }}>
           <div
             className="r1"
             style={{

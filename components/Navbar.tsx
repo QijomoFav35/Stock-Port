@@ -25,13 +25,15 @@ export function LogoMark({ size = 30, inverted = false }: { size?: number; inver
   );
 }
 
-const LINKS: { href: string; label: Key; short?: Key; icon: IconName }[] = [
+/** desk: top bar only (the phone tab bar keeps six tabs). */
+const LINKS: { href: string; label: Key; icon: IconName; desk?: boolean }[] = [
   { href: "/dashboard", label: "nav.loan", icon: "ph-chart-line-up" },
   { href: "/baskets", label: "nav.baskets", icon: "ph-scales" },
   { href: "/loop", label: "nav.loop", icon: "ph-lightning" },
   { href: "/borrow", label: "nav.borrow", icon: "ph-wallet" },
   { href: "/crews", label: "nav.crews", icon: "ph-sparkle" },
-  { href: "/agent", label: "nav.agents", short: "nav.agentsShort", icon: "sp-agent" },
+  { href: "/markets", label: "nav.markets", icon: "ph-chart-line-up", desk: true },
+  { href: "/agent", label: "nav.agents", icon: "sp-agent" },
 ];
 
 /** Dashboard covers its tabs (positions, activity). */
@@ -62,10 +64,10 @@ export default function Navbar() {
     </nav>
       {/* Phones: the links above are hidden, so show them as a bottom tab bar, in thumb reach. */}
       <nav className="mnav" aria-label="Pages">
-        {LINKS.map((l) => (
+        {LINKS.filter((l) => !l.desk).map((l) => (
           <Link key={l.href} href={l.href} className={isOn(path, l.href) ? "on" : undefined} aria-current={isOn(path, l.href) ? "page" : undefined}>
             <Icon name={l.icon} size={22} />
-            <span>{t(l.short ?? l.label)}</span>
+            <span>{t(l.label)}</span>
           </Link>
         ))}
       </nav>

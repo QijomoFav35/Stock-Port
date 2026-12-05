@@ -14,7 +14,6 @@
  */
 import { createPublicClient, fallback, getAddress, http, type Address, type Hex, type Log } from "viem";
 import { base } from "viem/chains";
-import { publicClient } from "@/lib/publicClient";
 import { AAVE_SPOKE } from "@/lib/aave";
 import { LOAN_GUARD } from "@/lib/loanGuard";
 import { AUTOPILOT } from "@/lib/autopilotContract";
@@ -42,12 +41,25 @@ const MIN_STEP = 10n; // some free RPC plans only allow 10 blocks per getLogs ca
 const BUDGET_MS = 8000; // max scan time per request, the rest continues on the next one
 
 /**
- * Log scans can use their own RPC (STATS_RPC_URL, server only), so a provider that allows wide getLogs ranges
- * can carry the stats without touching the main RPC. Falls back to the normal client.
+ * Log scans get their own pool of RPCs so /stats never stalls on one provider's rate limit (the main key has a
+ * monthly cap). Order: STATS_RPC_URL (optional, server only), then free public Base RPCs that allow getLogs,
+ * then the main RPC last. Reads are packed into JSON-RPC batches, so a pass is a few requests, not hundreds.
  */
-export const logsClient = process.env.STATS_RPC_URL
-  ? createPublicClient({ chain: base, transport: fallback([http(process.env.STATS_RPC_URL), http("https://mainnet.base.org")]) })
-  : publicClient;
+const LOG_RPCS = [
+  process.env.STATS_RPC_URL,
+  "https://base-rpc.publicnode.com",
+  "https://mainnet.base.org",
+  "https://base.drpc.org",
+  "https://1rpc.io/base",
+  process.env.BASE_RPC_URL,
+].filter((u, i, a): u is string => !!u && a.indexOf(u) === i);
+export const logsClient = createPublicClient({
+  chain: base,
+  transport: fallback(
+    LOG_RPCS.map((u) => http(u, { batch: { batchSize: 20, wait: 10 }, retryCount: 1, timeout: 12_000 })),
+    { retryCount: 1 },
+  ),
+});
 
 type State = {
   from: bigint;
