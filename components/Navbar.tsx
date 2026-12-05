@@ -58,6 +58,10 @@ export default function Navbar() {
               {t(l.label)}
             </Link>
           ))}
+          {/* Phones and tablets: Markets as an icon next to Connect (the tab bar keeps six tabs). */}
+          <Link href="/markets" className={`mkt-icon${path === "/markets" ? " on" : ""}`} aria-label={t("nav.markets")} title={t("nav.markets")}>
+            <Icon name="ph-chart-line-up" size={20} />
+          </Link>
           <ConnectButton />
         </div>
       </div>
