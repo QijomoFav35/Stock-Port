@@ -4,7 +4,7 @@ import { useAccount, useWalletClient } from "wagmi";
 import { formatUnits, parseUnits } from "viem";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import { useBorrow, healthAfter, liquidationPrice, safeBorrowUsd, type StockRow } from "@/hooks/useBorrow";
-import { MIN_HEALTH } from "@/lib/aave";
+import { MIN_HEALTH, WEEKEND_MIN_HEALTH, minHealthNow } from "@/lib/aave";
 import { LOAN_GUARD } from "@/lib/loanGuard";
 
 /** Share of a new loan parked in Loan Guard when the one-click option is on. */
@@ -353,6 +353,13 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
                   <div className="rule"><span>Borrow APY</span><span className="num">{b.market ? pct(b.market.borrowApy) : "…"}</span></div>
                 </div>
                 <HealthBar h={levPreview.h} />
+                {levPreview.h < minHealthNow() && (
+                  <p className="err" role="alert" style={{ margin: 0, fontSize: 13 }}>
+                    {minHealthNow() === WEEKEND_MIN_HEALTH
+                      ? `Market closed: health must stay at ${WEEKEND_MIN_HEALTH} or more. Try 1.5x or a smaller size.`
+                      : `Health must stay at ${MIN_HEALTH} or more. Try 1.5x or a smaller size.`}
+                  </p>
+                )}
                 {Number.isFinite(levPreview.h) && levPreview.h > 1 && (
                   <WorstCase dropPct={(1 - 1 / levPreview.h) * 100} line={`If ${sym} falls this much, your position can be liquidated.`} />
                 )}
@@ -375,6 +382,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
                   !levPreview.debtOk ||
                   levPreview.m < 3 ||
                   levPreview.m > MAX_PORT_USDC ||
+                  levPreview.h < minHealthNow() ||
                   !b.builderCodeConfigured
                 }
                 onClick={() =>

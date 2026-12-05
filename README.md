@@ -33,9 +33,10 @@ For anyone who borrows, Stock Port is built around that gap:
 2. **Loan Guard.** You fund a small USDC reserve and set two triggers. `protect()` repays from *your own* reserve
    whenever your Aave health is under your trigger. From Friday 20:00 UTC to Monday 01:00 UTC and on NYSE holidays a
    stricter weekend trigger applies, so the guard steps in earlier on the last NAV print, before the Monday open.
-   The contract reads Aave's own health (Chainlink NAV), not pool prices. Separately, the Guard Agent projects your
-   health from live Aerodrome pool prices over the weekend and shows the drift, so you can top up or set a stricter
-   trigger before Monday. It warns; it does not repay on pool drift alone.
+   **v2 also watches the pools.** While NAV is frozen, if the 30-minute Aerodrome TWAP of a stock you borrow against
+   sits 5% or more under its last NAV (you can set 3% to 30%), the guard treats your loan as that much weaker and repays
+   early, before Monday's open prints the gap. Anyone can call `protect()` and earns a small bounty from your reserve
+   (0.5%, capped at $0.50), so keepers outside Stock Port have a reason to save your loan too.
 3. **Rules in the contract, not in our server.** The guard can only repay your debt from your reserve. It can't
    withdraw, trade, or touch anyone else. You can withdraw any time.
 
@@ -67,12 +68,13 @@ All deployed on Base. No owner, no admin key, no upgrade path.
 
 | Contract | What it enforces |
 |---|---|
-| [LoanGuard](https://basescan.org/address/0xF04B9E6ec8DF41C9445a658b7b69A08E91F19164#code) | Anyone may call `protect(user)`, but it only repays that user's Aave V4 debt from their own reserve, only below their trigger, only up to their target health. Withdraw any time |
+| [LoanGuardV2](https://basescan.org/address/0x571269748e9D20295710d018F42467bD826E8e22#code) | Anyone may call `protect(user)`, but it only repays that user's Aave V4 debt from their own reserve, only below their trigger (or on a weekend pool-TWAP drift under frozen NAV), only up to their target health. The caller earns 0.5% of the repay, capped at $0.50. Withdraw any time |
 | [LoanSafety](https://basescan.org/address/0xfCf83AB5f7B342E819A7a71673eF5Fafd2Ba4254#code) | Read-only. How far a stock can drop before liquidation, with and without the guard, graded Safe / Watch / At risk |
 | [SpendAgent](https://basescan.org/address/0x38ff15D4b61e4CE4B6F4b786e8Df370aa74638C0#code) | An AI agent you pick can pay approved addresses by borrowing exactly that amount against your stocks. Per-payment and daily caps, health floor kept above your guard trigger, no function that sells or moves stock |
 | [AutoPilot](https://basescan.org/address/0x08Fe7734de2C6EF29766a281ce2e1BA0106fF299#code) | Only your chosen agent trades, only between USDC and the stocks fixed at deploy, at most one rebalance per interval, never while the market is closed, each swap within your slippage cap of NAV. `exit()` returns everything |
 | [Crews](https://basescan.org/address/0xD321f682c743dEC488361866273f3e42f37Cd80c#code) | A community starts a crew and picks a basket. Records membership only, never holds tokens |
-| [CrewTreasuryFactory](https://basescan.org/address/0x2f3B0b0153Ce0B0313F20E773E5F923352D3ED0B#code) | One vault per crew, controlled by the crew's Safe. Fees repay the loan first, then buy the basket on Aave. Borrowing needs the Safe and keeps health at 1.6 or more (2.0 while the market is closed) |
+| [CrewTreasuryFactory](https://basescan.org/address/0x2f3B0b0153Ce0B0313F20E773E5F923352D3ED0B#code) | First version (Safe only), superseded by CrewVaultFactory. One vault per crew, controlled by the crew's Safe. Fees repay the loan first, then buy the basket on Aave. Borrowing needs the Safe and keeps health at 1.6 or more (2.0 while the market is closed) |
+| [CrewVaultFactory](https://basescan.org/address/0x1c1A8e83fE3162D6344E62c0D102e6Da835FC990#code) | One vault per crew, opened in one tx by the crew's creator, no Safe needed. Starter vaults borrow up to 1,000 USDC at health 2.0 or more (2.5 while the market is closed). `upgradeToSafe` hands control to the crew's Safe for good and lifts the cap. Anyone can call `claimFees` to pull the crew coin's Clanker fees into the vault, where they buy the basket |
 
 Simulations against live Base state (no deploy, no funds):
 
@@ -154,7 +156,8 @@ what the gap means for the loan, and publishes every receipt at `GET /api/agent/
   up to 30%). A drift that closes before Monday means your reserve simply paid down debt early.
 - Contracts price stocks per token against the Chainlink feed. Dividend reinvestment moves the B20 multiplier by
   under 0.1% (checked onchain Dec 4), well inside the slippage cap. A stock split would need the cap raised for that stock.
-- A crew treasury is controlled by a Safe, so a crew needs a Safe before it opens one. Creating and joining a crew does not.
+- A starter crew vault is controlled by the creator's wallet until it moves to a Safe, so the vault caps debt at 1,000 USDC and keeps health at 2.0 or more until then.
+- Loan Guard v2: when one repay uses the whole reserve, nothing is left for the keeper bounty, so that call pays the keeper $0. The repay itself still goes through.
 - The keeper runs every 5 minutes from one server. `protect()` is open to anyone, so another keeper can step in, but we run only one.
 - Stock pools on Aerodrome Slipstream V3 hold $5k to $600k of USDC each (scan Dec 5). Large buys move the price, so the app caps slippage and sizes small.
 - Only stocks with a Coinbase Chainlink NAV feed are traded (that feed sets the minimum out). PLTRc, AMDc and HOODc have none yet, so they're left out.

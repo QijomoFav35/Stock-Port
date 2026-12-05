@@ -5,7 +5,11 @@
  * No database, no paid service, no extra key. Set MARKET_READ_WARM=off to turn it off.
  */
 export async function register() {
-  if (process.env.NEXT_RUNTIME !== "nodejs" || process.env.MARKET_READ_WARM === "off") return;
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  // Onchain stats: catch up to the chain head in the background, so /stats is never stuck "catching up".
+  const { startUsageLoop } = await import("@/lib/usage");
+  startUsageLoop();
+  if (process.env.MARKET_READ_WARM === "off") return;
   const g = globalThis as unknown as { __readWarm?: boolean };
   if (g.__readWarm) return;
   g.__readWarm = true;

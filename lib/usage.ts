@@ -175,12 +175,12 @@ async function scan(st: State) {
     // Check each tx once; a failed read is retried on the next pass, already-checked ones are skipped.
     const items = [...byTx.entries()];
     let failed = false;
-    for (let i = 0; i < items.length; i += 10) {
+    for (let i = 0; i < items.length; i += 20) {
       if (Date.now() - started >= BUDGET_MS) {
         failed = true;
         break;
       }
-      const batch = items.slice(i, i + 10);
+      const batch = items.slice(i, i + 20);
       const res = await Promise.allSettled(batch.map(([h, e]) => inspect(h, e.emitters, e.block, st)));
       res.forEach((r, j) => {
         if (r.status === "fulfilled") st.seen.add(batch[j][0]);
@@ -215,10 +215,42 @@ export type UsageSummary = {
   last24h?: { txs: number; wallets: number; byKind: Record<UsageKind, number> };
 };
 
+function usageState(): State | undefined {
+  if (STATS_FROM_BLOCK === undefined || !DATA_SUFFIX) return undefined;
+  return (g.__usage ??= { from: STATS_FROM_BLOCK, cursor: STATS_FROM_BLOCK, head: STATS_FROM_BLOCK, txs: new Map<Hex, UsageTx>(), seen: new Set<Hex>() });
+}
+
+/**
+ * Background catch-up, started once at server boot (instrumentation.ts). Before this, the scan only moved when
+ * someone opened /stats, 8 seconds at a time, so after a restart it could sit far behind the chain head for hours.
+ * Now passes run back to back until the head is reached, then every 20 seconds to pick up new blocks.
+ */
+export function startUsageLoop() {
+  const gl = globalThis as unknown as { __usageLoop?: boolean };
+  if (gl.__usageLoop || !usageState()) return;
+  gl.__usageLoop = true;
+  const tick = async () => {
+    const st = usageState()!;
+    try {
+      st.running ??= scan(st).finally(() => {
+        st.running = undefined;
+        st.ranOnce = true;
+      });
+      await st.running;
+    } catch {
+      /* scan never throws; keep looping */
+    }
+    const behind = st.head - (st.cursor - 1n);
+    // Behind: next pass right away (a short pause after an RPC error). Caught up: check new blocks every 20 s.
+    const wait = behind > 50n ? (st.lastError ? 3_000 : 200) : 20_000;
+    setTimeout(() => void tick(), wait).unref?.();
+  };
+  setTimeout(() => void tick(), 5_000).unref?.();
+}
+
 export async function getUsage(): Promise<UsageSummary> {
-  if (STATS_FROM_BLOCK === undefined || !DATA_SUFFIX) return { configured: false };
-  const fresh: State = { from: STATS_FROM_BLOCK, cursor: STATS_FROM_BLOCK, head: STATS_FROM_BLOCK, txs: new Map<Hex, UsageTx>(), seen: new Set<Hex>() };
-  const st: State = (g.__usage ??= fresh);
+  const st = usageState();
+  if (!st) return { configured: false };
   // One scan at a time. Only the very first request waits for it; later ones answer at once from what is
   // already counted while the next pass runs in the background, so /stats never hangs on "Reading Base".
   const first = st.cursor === st.from && st.txs.size === 0 && !st.ranOnce;
