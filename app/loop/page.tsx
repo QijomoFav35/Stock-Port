@@ -27,7 +27,7 @@ export default async function LoopPage({ searchParams }: { searchParams: Promise
           label="Loop"
           title={
             <>
-              More upside on <em>the stocks you like.</em>
+              $10 in, <em>$20 of stock.</em>
             </>
           }
           sub="Pick a stock, pick 1.5x or 2x. Close anytime."

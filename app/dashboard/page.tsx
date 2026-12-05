@@ -20,7 +20,7 @@ export default function DashboardPage() {
               Manage <em>your positions.</em>
             </>
           }
-          sub="What you borrowed, your health factor, your liquidation price, your collateral and whether Loan Guard is on. Read straight from Aave on Base."
+          sub="Your loans and what protects them."
         />
         <DashTabs on="/dashboard" />
         <MyLoan />

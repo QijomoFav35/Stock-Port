@@ -17,10 +17,10 @@ export default function StatsPage() {
           label="Onchain stats"
           title={
             <>
-              Every tx, <em>onchain and verifiable.</em>
+              Every tx, <em>on Basescan.</em>
             </>
           }
-          sub="We count only txs on Base that carry the Stock Port Builder Code. Nothing self-reported: every row links to Basescan."
+          sub="Only txs that carry the Stock Port Builder Code. Click any row."
         />
         <div className="card pad">
           <div className="eyebrow">All routes</div>

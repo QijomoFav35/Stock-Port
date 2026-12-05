@@ -58,10 +58,10 @@ export default async function BorrowPage({ searchParams }: { searchParams: Promi
           label="Loan Guard"
           title={
             <>
-              An agent that <em>watches your loan.</em>
+              Repays before <em>liquidation.</em>
             </>
           }
-          sub="Loan Guard repays from your own USDC reserve before your loan can be liquidated, with a stricter trigger over the weekend."
+          sub="From your own USDC reserve. Stricter on weekends."
         />
         <div className="sec-narrow">
           <GuardCard />

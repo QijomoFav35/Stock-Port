@@ -82,7 +82,7 @@ export default async function MarketsPage() {
           label={t("mkt.label")}
           title={
             <>
-              {t("mkt.title1")} <em>{t("mkt.title2")}</em>
+              {t("mkt.title1")}
             </>
           }
           sub={t("mkt.sub")}

@@ -6,6 +6,7 @@ import ReviewPanel from "@/components/ReviewPanel";
 import SafetyNote from "@/components/SafetyNote";
 import ShareButtons from "@/components/ShareButtons";
 import Icon from "@/components/Icon";
+import Link from "next/link";
 import { usePortBundle } from "@/hooks/usePortBundle";
 import { MAX_PORT_USDC, MIN_PORT_USDC } from "@/lib/constants";
 
@@ -74,6 +75,9 @@ export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; 
           {result.mode === "batch" ? " in one batched tx." : ` in ${result.txHashes.length} txs.`}
         </p>
         <ShareButtons hashes={result.txHashes} spent={spent} basket={basket} />
+        <Link href="/borrow" className="btn btn-ghost" style={{ marginTop: 14, width: "100%" }}>
+          Borrow USDC against it, keep the stock →
+        </Link>
         <div style={{ marginTop: 16, display: "grid", gap: 4, fontSize: 14 }}>
           {result.txHashes.map((h, i) => (
             <a key={h} href={`https://basescan.org/tx/${h}`} target="_blank" rel="noreferrer" style={{ display: "inline-flex", gap: 4, justifyContent: "center", alignItems: "center" }}>

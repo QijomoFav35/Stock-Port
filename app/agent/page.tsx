@@ -22,7 +22,7 @@ export default function AgentPage() {
               Give your AI agent a budget, <em>backed by your stocks.</em>
             </>
           }
-          sub="Connect an AI agent and set its rules: who it may pay, how much per payment and per day. When it needs USDC for an API call, a fee or a bill, it borrows exactly that against your stocks and pays. It can't sell or move your stocks, and you can switch it off any time."
+          sub="It pays who you allow, up to your daily cap. It can't touch your stocks."
         />
         <AgentTabs on="/agent" />
         <SpendAgentCard />

@@ -66,10 +66,10 @@ export default function DocsPage() {
           label="Docs"
           title={
             <>
-              How the port works. <em>In plain words.</em>
+              How the port <em>works.</em>
             </>
           }
-          sub="What happens to your stocks and your USDC, what it costs, and what can go wrong. Live on Base mainnet."
+          sub="Where your stocks and USDC go, what it costs, what can go wrong."
         />
 
         <nav aria-label="On this page" className="card pad" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
