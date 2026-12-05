@@ -1399,10 +1399,10 @@ body {
 .topbar .navlinks a.on {
   color: #fff;
 }
+.topbar .navlinks a,
+.topbar .navlinks a:hover,
 .topbar .navlinks a.on {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 8px;
+  text-decoration: none;
 }
 .topbar .btn-blue,
 .topbar .btn-ghost {
