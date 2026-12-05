@@ -65,12 +65,60 @@ type BsItem = {
  * to reading balances of popular Base tokens straight from the chain, priced by DexScreener and Chainlink.
  */
 export async function scanDust(wallet: Address): Promise<{ tokens: DustToken[]; hidden: number }> {
+  if (process.env.DEBANK_ACCESS_KEY) {
+    try {
+      return await scanDebank(wallet, process.env.DEBANK_ACCESS_KEY);
+    } catch (e) {
+      console.warn("dust-scan: debank failed:", (e as Error).message?.slice(0, 120));
+    }
+  }
   try {
     return await scanBlockscout(wallet);
   } catch (e) {
     console.warn("dust-scan: blockscout failed, using onchain fallback:", (e as Error).message?.slice(0, 120));
     return scanOnchain(wallet);
   }
+}
+
+/**
+ * Same source Rabby uses: DeBank's token list, "core" tokens only (DeBank's curated, priced set), so spam never shows.
+ * Optional, server env DEBANK_ACCESS_KEY (paid DeBank Cloud units). docs.cloud.debank.com/en/readme/api-pro-reference/user
+ */
+async function scanDebank(wallet: Address, key: string): Promise<{ tokens: DustToken[]; hidden: number }> {
+  const res = await fetch(`https://pro-openapi.debank.com/v1/user/token_list?id=${wallet}&chain_id=base&is_all=true`, {
+    headers: { accept: "application/json", AccessKey: key },
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) throw new Error(`debank ${res.status}`);
+  const list = (await res.json()) as { id?: string; symbol?: string; name?: string; decimals?: number; raw_amount?: number | string; price?: number; is_core?: boolean; logo_url?: string }[];
+  const tokens: DustToken[] = [];
+  let hidden = 0;
+  for (const t of Array.isArray(list) ? list : []) {
+    if (!t.id || !/^0x[0-9a-fA-F]{40}$/.test(t.id)) continue; // "base" = native ETH, not a token
+    const token = getAddress(t.id);
+    if (isAddressEqual(token, USDC_BASE) || isStock(token)) continue;
+    if (!t.is_core || !t.price) {
+      hidden++;
+      continue;
+    }
+    const decimals = Number(t.decimals ?? 18);
+    const balance = BigInt(typeof t.raw_amount === "string" ? t.raw_amount.split(".")[0] : Math.floor(Number(t.raw_amount ?? 0)).toLocaleString("en-US", { useGrouping: false }));
+    if (balance === 0n) continue;
+    const usd = Number(formatUnits(balance, decimals)) * t.price;
+    if (usd < 0.01) continue;
+    tokens.push({
+      token,
+      symbol: (t.symbol ?? "?").slice(0, 16),
+      name: (t.name ?? "").slice(0, 40),
+      decimals,
+      balance: balance.toString(),
+      usd,
+      icon: t.logo_url && t.logo_url.startsWith("https://") ? t.logo_url : undefined,
+    });
+  }
+  tokens.sort((a, b) => b.usd - a.usd);
+  return { tokens, hidden };
 }
 
 async function blockscoutPage(url: string): Promise<Response> {
