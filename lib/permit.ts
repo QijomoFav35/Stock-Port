@@ -33,8 +33,9 @@ import { AAVE_SPOKE, STOCK_RESERVES, USDC_RESERVE } from "@/lib/aave";
 import { AERODROME_ROUTER, routerMulticallAbi } from "@/lib/aerodrome";
 import { USDC_BASE } from "@/lib/constants";
 import { isUserRejection } from "@/lib/walletCaps";
+import { LOAN_GUARD, loanGuardAbi } from "@/lib/loanGuard";
 
-export type PlanCall = { to: Address; data: Hex; label: string; checked?: true };
+export type PlanCall = { to: Address; data: Hex; label: string; checked?: true; value?: Hex };
 
 const permitAbi = [
   { type: "function", name: "nonces", stateMutability: "view", inputs: [{ type: "address" }], outputs: [{ type: "uint256" }] },
@@ -146,7 +147,7 @@ export async function compressCalls(
   const deadline = BigInt(Math.floor(Date.now() / 1000) + 1800);
   const out: PlanCall[] = [];
   let spoke: { data: Hex[]; labels: string[] } = { data: [], labels: [] };
-  let routerPermit: Hex | undefined;
+  let routerPermits: Hex[] = [];
   const flush = () => {
     if (!spoke.data.length) return;
     out.push(
@@ -188,7 +189,7 @@ export async function compressCalls(
           );
           spoke.labels.push(c.label);
         } else {
-          routerPermit = encodeFunctionData({ abi: selfPermitAbi, functionName: "selfPermit", args: [c.to, a.amount, deadline, sig.v, sig.r, sig.s] });
+          routerPermits.push(encodeFunctionData({ abi: selfPermitAbi, functionName: "selfPermit", args: [c.to, a.amount, deadline, sig.v, sig.r, sig.s] }));
         }
         continue;
       }
@@ -198,23 +199,73 @@ export async function compressCalls(
         continue;
       }
       flush();
-      if (isAddressEqual(c.to, AERODROME_ROUTER) && routerPermit) {
+      if (isAddressEqual(c.to, AERODROME_ROUTER) && routerPermits.length && BigInt(c.value ?? "0x0") === 0n) {
         const inner: readonly Hex[] =
           c.data.slice(0, 10).toLowerCase() === ROUTER_MULTICALL ? decodeFunctionData({ abi: routerMulticallAbi, data: c.data }).args[0] : [c.data];
-        out.push({ to: AERODROME_ROUTER, data: encodeFunctionData({ abi: routerMulticallAbi, functionName: "multicall", args: [[routerPermit, ...inner]] }), label: c.label, checked: true });
-        routerPermit = undefined;
+        out.push({
+          to: AERODROME_ROUTER,
+          data: encodeFunctionData({ abi: routerMulticallAbi, functionName: "multicall", args: [[...routerPermits, ...inner]] }),
+          label: c.label,
+          checked: true,
+          value: c.value,
+        });
+        routerPermits = [];
         continue;
+      }
+      // Loan Guard: "set your guard" + "watch your stocks" are one configureFull on v2.
+      const prev = out[out.length - 1];
+      if (LOAN_GUARD && prev && isAddressEqual(c.to, LOAN_GUARD) && isAddressEqual(prev.to, LOAN_GUARD)) {
+        const merged = mergeGuard(prev.data, c.data);
+        if (merged) {
+          out[out.length - 1] = { to: LOAN_GUARD, data: merged, label: prev.label, checked: true };
+          continue;
+        }
       }
       out.push(c);
     }
     flush();
-    if (routerPermit) return calls; // a permit with no swap after it: should never happen, keep the plain plan
+    if (routerPermits.length) return calls; // a permit with no swap after it: should never happen, keep the plain plan
     return out;
   } catch (e) {
     if (isUserRejection(e)) throw e;
     return calls; // wallet can't sign typed data: plain approvals
   }
 }
+
+function mergeGuard(a: Hex, b: Hex): Hex | undefined {
+  try {
+    const x = decodeFunctionData({ abi: loanGuardAbi, data: a });
+    const y = decodeFunctionData({ abi: loanGuardAbi, data: b });
+    if (x.functionName !== "configure" || y.functionName !== "setWatches") return undefined;
+    const [trigger, target, weekend] = x.args as readonly [bigint, bigint, bigint];
+    const [list, drift] = y.args as readonly [readonly { pool: Address; feed: Address }[], bigint];
+    return encodeFunctionData({ abi: loanGuardAbi, functionName: "configureFull", args: [trigger, target, weekend, list, drift] });
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * For wallets that confirm one by one: the shortest plan (see compressCalls), simulated on Base before any prompt.
+ * Throws with a plain message if the simulation says a step would fail (nothing sent).
+ * `simulated` is false when the node couldn't simulate (the plan still goes ahead).
+ */
+export async function prepareSequential<T extends PlanCall>(
+  wc: WalletClient,
+  account: Address,
+  calls: T[],
+  onStep?: (text: string) => void,
+): Promise<{ plan: PlanCall[]; simulated: boolean }> {
+  const plan = await compressCalls(wc, account, calls, onStep);
+  onStep?.("Simulating on Base");
+  const bad = await simulatePlan(account, plan);
+  if (bad) throw new Error(`Simulation says "${bad}" would fail, so nothing was sent. Refresh and try again.`);
+  return { plan, simulated: bad === null };
+}
+
+/** The wallet line for step i of a one-by-one plan. */
+export const stepText = (c: PlanCall, i: number, n: number, simulated: boolean) =>
+  `${simulated ? "Simulated \u2713 " : ""}Step ${i + 1} of ${n}: ${c.label}. Confirm in wallet`;
 
 /** "Deposit NVDAc, collateral on, borrow USDC" from the pool calls' own labels. */
 function poolLabel(labels: string[]) {
@@ -246,7 +297,7 @@ function approvalTo(c: PlanCall, spender: Address) {
  */
 export async function simulatePlan(account: Address, calls: PlanCall[]): Promise<string | null | undefined> {
   try {
-    const { results } = await simClient.simulateCalls({ account, calls: calls.map((c) => ({ to: c.to, data: c.data })) });
+    const { results } = await simClient.simulateCalls({ account, calls: calls.map((c) => ({ to: c.to, data: c.data, value: BigInt(c.value ?? "0x0") })) });
     const bad = results.findIndex((r) => r.status !== "success");
     return bad === -1 ? null : calls[bad].label;
   } catch {

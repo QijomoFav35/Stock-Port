@@ -12,6 +12,7 @@ import { requireDataSuffix, withBuilderCode } from "@/lib/attribution";
 import { publicClient } from "@/lib/publicClient";
 import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCaps";
 import { sendCallsCapabilities } from "@/lib/paymaster";
+import { prepareSequential, stepText } from "@/lib/permit";
 import { AAVE_SPOKE, USDC_RESERVE } from "@/lib/aave";
 import { positionManagerAbi } from "@/lib/loanGuard";
 import { SPEND_AGENT, TAKER, spendAgentAbi, takerAbi } from "@/lib/spendAgent";
@@ -142,9 +143,10 @@ export function useSpendAgent(signer: WalletClient | undefined, account: Address
           out.push(...new Set((st.receipts ?? []).map((r) => r.transactionHash)));
           if (st.status !== "success") throw new Error(`Transaction reverted (status ${st.statusCode}). Nothing moved.`);
         } else {
-          for (const [i, c] of calls.entries()) {
+          const { plan, simulated } = await prepareSequential(walletClient, account, calls, (t) => setStep(t));
+          for (const [i, c] of plan.entries()) {
             setBusy("confirming");
-            setStep(`${c.label} (${i + 1}/${calls.length}): confirm in wallet`);
+            setStep(stepText(c, i, plan.length, simulated));
             const hash = await walletClient.sendTransaction({ account, chain: base, to: c.to, data: withBuilderCode(c.data) });
             out.push(hash);
             setBusy("pending");

@@ -390,6 +390,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
                   levPreview.m < 3 ||
                   levPreview.m > MAX_PORT_USDC ||
                   levPreview.h < minHealthNow() ||
+                  atomic === false ||
                   !b.builderCodeConfigured
                 }
                 onClick={() =>
@@ -417,7 +418,13 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
               </button>
             </div>
           )}
-          <BatchHint />
+          {atomic === false ? (
+            <p className="muted" style={{ fontSize: 13, marginTop: 8, textAlign: "center" }}>
+              Loop runs all-or-nothing in one confirm. Use Coinbase Wallet, the Base app or MetaMask (smart account on).
+            </p>
+          ) : (
+            <BatchHint />
+          )}
           <Result b={b} />
         </>
       )}

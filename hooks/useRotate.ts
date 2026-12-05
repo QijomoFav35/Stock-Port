@@ -13,6 +13,7 @@ import { publicClient } from "@/lib/publicClient";
 import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCaps";
 import { checkApproval, checkSellApproval, checkSellCall, checkSwapCall, contractName } from "@/lib/txGuard";
 import { sendCallsCapabilities } from "@/lib/paymaster";
+import { prepareSequential, stepText } from "@/lib/permit";
 import type { RotateQuote } from "@/lib/rotateQuote";
 import { resolveSigner } from "@/lib/signer";
 import { reportTxs } from "@/lib/reportTx";
@@ -127,10 +128,11 @@ export function useRotate(signer: WalletClient | undefined, account: Address | u
           if (st.status !== "success") throw new Error(`Rotation reverted (status ${st.statusCode}). Nothing moved.`);
         } else {
           mode = "sequential";
-          for (const [i, c] of calls.entries()) {
+          const { plan, simulated } = await prepareSequential(walletClient, account, calls, (t) => setStep(t));
+          for (const [i, c] of plan.entries()) {
             setStatus("confirming");
-            setStep(`${c.label} (${i + 1}/${calls.length}): confirm in wallet`);
-            const hash = await walletClient.sendTransaction({ account, chain: base, to: c.to, value: BigInt(c.value), data: withBuilderCode(c.data) });
+            setStep(stepText(c, i, plan.length, simulated));
+            const hash = await walletClient.sendTransaction({ account, chain: base, to: c.to, value: BigInt(c.value ?? "0x0"), data: withBuilderCode(c.data) });
             txHashes.push(hash);
             setStatus("pending");
             setStep(`${c.label}: waiting for confirmation`);

@@ -58,6 +58,19 @@ export const loanGuardAbi = [
   },
   {
     type: "function",
+    name: "configureFull",
+    stateMutability: "nonpayable",
+    inputs: [
+      { type: "uint256", name: "trigger" },
+      { type: "uint256", name: "target" },
+      { type: "uint256", name: "weekendTrigger" },
+      { type: "tuple[]", name: "list", components: [{ type: "address", name: "pool" }, { type: "address", name: "feed" }] },
+      { type: "uint256", name: "drift" },
+    ],
+    outputs: [],
+  },
+  {
+    type: "function",
     name: "getWatches",
     stateMutability: "view",
     inputs: [{ type: "address", name: "user" }],

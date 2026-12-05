@@ -11,6 +11,7 @@ import { DATA_SUFFIX, requireDataSuffix, withBuilderCode } from "@/lib/attributi
 import { publicClient } from "@/lib/publicClient";
 import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCaps";
 import { sendCallsCapabilities } from "@/lib/paymaster";
+import { prepareSequential, stepText } from "@/lib/permit";
 import { USDC_BASE } from "@/lib/constants";
 import { AAVE_SPOKE } from "@/lib/aave";
 import { GIVER, LOAN_GUARD, hf, loanGuardAbi, positionManagerAbi } from "@/lib/loanGuard";
@@ -141,9 +142,10 @@ export function useLoanGuard(signer: WalletClient | undefined, account: Address 
           out.push(...new Set((st.receipts ?? []).map((r) => r.transactionHash)));
           if (st.status !== "success") throw new Error(`Transaction reverted (status ${st.statusCode}). Nothing moved.`);
         } else {
-          for (const [i, c] of calls.entries()) {
+          const { plan, simulated } = await prepareSequential(walletClient, account, calls, (t) => setStep(t));
+          for (const [i, c] of plan.entries()) {
             setStatus("confirming");
-            setStep(`${c.label} (${i + 1}/${calls.length}): confirm in wallet`);
+            setStep(stepText(c, i, plan.length, simulated));
             const hash = await walletClient.sendTransaction({ account, chain: base, to: c.to, data: withBuilderCode(c.data) });
             out.push(hash);
             setStatus("pending");

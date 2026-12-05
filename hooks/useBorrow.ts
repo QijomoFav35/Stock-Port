@@ -278,7 +278,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
           if (st.status !== "success") throw new Error(`Transaction reverted (status ${st.statusCode}). Nothing moved.`);
         } else {
           // Loop and Close are only safe all-or-nothing: one by one, a failed step could leave a fee paid or a loan half closed.
-          if (atomicOnly) throw new Error("This needs a wallet that bundles everything into one confirm, like Coinbase Wallet, MetaMask, Rabby or Rainbow. Nothing was sent.");
+          if (atomicOnly) throw new Error("This runs all-or-nothing in one confirm, which your wallet can't do yet. Use Coinbase Wallet, the Base app or MetaMask (smart account on). Nothing was sent.");
           // Approvals become gasless signatures and pool calls share one transaction, then the whole plan is simulated.
           setStatus("confirming");
           plan = await compressCalls(walletClient, account, calls, (t) => setStep(t));
