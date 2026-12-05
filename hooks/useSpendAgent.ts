@@ -17,6 +17,7 @@ import { positionManagerAbi } from "@/lib/loanGuard";
 import { SPEND_AGENT, TAKER, spendAgentAbi, takerAbi } from "@/lib/spendAgent";
 import type { SpendStatus } from "@/lib/spendPlan";
 import { resolveSigner } from "@/lib/signer";
+import { reportTxs } from "@/lib/reportTx";
 
 /** What the user asked for on the page. Every server call is checked against this. */
 export type SpendExpect =
@@ -153,6 +154,7 @@ export function useSpendAgent(signer: WalletClient | undefined, account: Address
           }
         }
         setHashes(out);
+        reportTxs(out);
         setBusy("success");
         setStep(undefined);
         setTick((t) => t + 1);

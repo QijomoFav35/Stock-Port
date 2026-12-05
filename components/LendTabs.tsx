@@ -2,7 +2,7 @@
 import Link from "next/link";
 
 const TABS = [
-  { id: "earn", href: "/borrow?tab=earn", label: "Earn" },
+  { id: "earn", href: "/earn", label: "Earn" },
   { id: "borrow", href: "/borrow", label: "Borrow" },
 ] as const;
 

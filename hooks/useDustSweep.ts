@@ -15,6 +15,7 @@ import { checkApproval, checkDustSell, checkSwapCall } from "@/lib/txGuard";
 import { sendCallsCapabilities } from "@/lib/paymaster";
 import { resolveSigner } from "@/lib/signer";
 import type { DustLeg, DustQuote, DustToken } from "@/lib/dust";
+import { reportTxs } from "@/lib/reportTx";
 
 export type SweepStatus = "idle" | "scanning" | "quoting" | "review" | "confirming" | "pending" | "success" | "error";
 export type SweepResult = { mode: "batch" | "sequential"; txHashes: Hash[]; quote: DustQuote };
@@ -183,6 +184,7 @@ export function useDustSweep(signer: WalletClient | undefined, account: Address 
       }
       const out = { mode, txHashes, quote: q };
       setResult(out);
+      reportTxs(txHashes);
       setStatus("success");
       setStep(undefined);
       return out;

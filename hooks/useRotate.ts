@@ -15,6 +15,7 @@ import { checkApproval, checkSellApproval, checkSellCall, checkSwapCall, contrac
 import { sendCallsCapabilities } from "@/lib/paymaster";
 import type { RotateQuote } from "@/lib/rotateQuote";
 import { resolveSigner } from "@/lib/signer";
+import { reportTxs } from "@/lib/reportTx";
 
 export type RotateStatus = "idle" | "quoting" | "review" | "confirming" | "pending" | "success" | "error";
 export type RotateResult = { mode: "batch" | "sequential"; txHashes: Hash[]; quote: RotateQuote };
@@ -141,6 +142,7 @@ export function useRotate(signer: WalletClient | undefined, account: Address | u
         }
         const out = { mode, txHashes, quote: q };
         setResult(out);
+        reportTxs(txHashes);
         setStatus("success");
         setStep(undefined);
         return out;

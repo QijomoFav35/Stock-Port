@@ -18,6 +18,7 @@ import { TAKER } from "@/lib/spendAgent";
 import { WEEKEND_STOP, takerWithdrawAbi, weekendStopAbi } from "@/lib/weekendStop";
 import { resolveSigner } from "@/lib/signer";
 import { corpActionBlock } from "@/lib/corporateActions";
+import { reportTxs } from "@/lib/reportTx";
 
 type SendCall = { to: Address; data: Hex; label: string };
 
@@ -170,6 +171,7 @@ export function useWeekendStop(signer: WalletClient | undefined, account: Addres
           }
         }
         setHashes(out);
+        reportTxs(out);
         setStatus("success");
         setStep(undefined);
         setTick((t) => t + 1);

@@ -16,6 +16,7 @@ import { AAVE_SPOKE } from "@/lib/aave";
 import { GIVER, LOAN_GUARD, hf, loanGuardAbi, positionManagerAbi } from "@/lib/loanGuard";
 import { resolveSigner } from "@/lib/signer";
 import { setWatchesCall } from "@/lib/guardWatches";
+import { reportTxs } from "@/lib/reportTx";
 
 export type GuardState = {
   reserve: bigint;
@@ -152,6 +153,7 @@ export function useLoanGuard(signer: WalletClient | undefined, account: Address 
           }
         }
         setHashes(out);
+        reportTxs(out);
         setStatus("success");
         setStep(undefined);
         setTick((t) => t + 1);

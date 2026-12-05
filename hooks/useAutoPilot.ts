@@ -15,6 +15,7 @@ import { USDC_BASE } from "@/lib/constants";
 import { AUTOPILOT, autoPilotAbi, parsePilot, pilotArgs, type OnchainPilot } from "@/lib/autopilotContract";
 import type { AutoRules } from "@/lib/autopilot";
 import { resolveSigner } from "@/lib/signer";
+import { reportTxs } from "@/lib/reportTx";
 
 export type PilotState = {
   pilot: OnchainPilot;
@@ -119,6 +120,7 @@ export function useAutoPilot(signer: WalletClient | undefined, account: Address 
           }
         }
         setHashes(out);
+        reportTxs(out);
         setStatus("success");
         setStep(undefined);
         setTick((t) => t + 1);

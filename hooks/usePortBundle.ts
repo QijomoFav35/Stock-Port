@@ -26,6 +26,7 @@ import { USDC_DECIMALS } from "@/lib/constants";
 import { sendCallsCapabilities } from "@/lib/paymaster";
 import type { PegHealth } from "@/lib/peg";
 import { resolveSigner } from "@/lib/signer";
+import { reportTxs } from "@/lib/reportTx";
 
 export type PortStatus = "idle" | "quoting" | "review" | "signing" | "confirming" | "pending" | "success" | "error";
 export type PortResult = { mode: "batch" | "sequential"; txHashes: Hash[]; quote: PortQuote };
@@ -254,9 +255,9 @@ export function usePortBundle(signer: WalletClient | undefined, account: Address
 
         const out = { mode, txHashes, quote };
         setResult(out);
+        reportTxs(txHashes);
         setStatus("success");
         setStep(undefined);
-        // Phase 3: POST txHashes to /api/stats for server-side verification + logging.
         return out;
       } catch (e) {
         if (e instanceof Error && e.message === "cancelled") throw e;

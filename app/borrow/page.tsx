@@ -9,9 +9,8 @@ import BankrCard from "@/components/BankrCard";
 import MarketClock from "@/components/MarketClock";
 import { STOCK_RESERVES } from "@/lib/aave";
 import { getT } from "@/lib/i18nServer";
-import EarnCard, { type EarnRates } from "@/components/EarnCard";
 import LendTabs from "@/components/LendTabs";
-import { getAaveYield } from "@/lib/aaveYield";
+import { redirect } from "next/navigation";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
@@ -30,31 +29,7 @@ export default async function BorrowPage({ searchParams }: { searchParams: Promi
   const initial = STOCK_RESERVES.find((r) => r.symbol.toLowerCase() === want?.toLowerCase())?.symbol;
   const t = await getT();
   const geoBlocked = isTradingBlocked((await headers()).get(GEO_HEADER));
-  if (earn) {
-    const y = await getAaveYield().catch(() => undefined);
-    const rates: EarnRates | undefined = y ? { base: y.usdcSupplyApy, reward: y.usdcSupplyReward, rewardEnds: y.usdcRewardEnds } : undefined;
-    return (
-      <main className="glowbg">
-        <section className="wrap sec-page" style={{ paddingBottom: 64 }}>
-          <GateHead
-            page
-            gate="A1"
-            label="Lending"
-            title={
-              <>
-                Lend USDC. <em>Earn from stock loans.</em>
-              </>
-            }
-            sub="Withdraw anytime."
-          />
-          <LendTabs on="earn" />
-          <div className="sec-narrow">
-            <EarnCard rates={rates} geoBlocked={geoBlocked} />
-          </div>
-        </section>
-      </main>
-    );
-  }
+  if (earn) redirect("/earn");
   return (
     <main className="glowbg">
       <section className="wrap sec-page">

@@ -16,6 +16,7 @@ import { reserveById } from "@/lib/aave";
 import { CLANKER_FEE_LOCKER, VAULT_FACTORY, WETH_BASE, vaultFactoryAbi, treasuryAbi, feedAbi, safeAbi, treasuryLegs } from "@/lib/crewTreasury";
 import Term from "@/components/Term";
 import { resolveSigner } from "@/lib/signer";
+import { reportTxs } from "@/lib/reportTx";
 
 type State = {
   treasury: Address;
@@ -91,6 +92,7 @@ export default function CrewTreasury({ crewId, basketId, creator }: { crewId: He
         const r = await publicClient.waitForTransactionReceipt({ hash: h });
         if (r.status !== "success") throw new Error(`The transaction reverted (${h}).`);
         setHash(h);
+        reportTxs([h]);
         setTick((x) => x + 1);
       } catch (e) {
         if (!isUserRejection(e)) setError(shortError(e));

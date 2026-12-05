@@ -14,6 +14,7 @@ import { sendCallsCapabilities } from "@/lib/paymaster";
 import { AAVE_SPOKE, USDC_RESERVE, spokeAbi } from "@/lib/aave";
 import { USDC_BASE } from "@/lib/constants";
 import { resolveSigner } from "@/lib/signer";
+import { reportTxs } from "@/lib/reportTx";
 
 type SendCall = { to: Address; data: Hex; label: string };
 export type EarnState = { supplied: bigint; wallet: bigint };
@@ -101,6 +102,7 @@ export function useEarn(signer: WalletClient | undefined, account: Address | und
           }
         }
         setHashes(out);
+        reportTxs(out);
         setStatus("success");
         setStep(undefined);
         setTick((t) => t + 1);

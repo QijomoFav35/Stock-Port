@@ -75,7 +75,7 @@ export async function getBasketPulse(): Promise<{ baskets: BasketPulse[]; asOf: 
       earnShare += l.weightBps / 10_000;
       if (e.ends) ends.push(e.ends);
     }
-    const legs = bk.legs.map((l) => ({ sym: l.symbol.replace(/c$/, ""), m: by.get(l.symbol) })).filter((x) => x.m);
+    const legs = bk.legs.map((l) => ({ sym: l.symbol, m: by.get(l.symbol) })).filter((x) => x.m);
     const read: string[] = [];
     if (legs.length > 1) {
       const best = legs.reduce((a, b) => (b.m!.d7 > a.m!.d7 ? b : a));

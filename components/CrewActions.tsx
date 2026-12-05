@@ -11,6 +11,7 @@ import { isUserRejection, shortError } from "@/lib/walletCaps";
 import { CREWS, crewId, crewPortsAbi, isSlug, toSlug } from "@/lib/crews";
 import { BASKETS } from "@/lib/baskets";
 import { resolveSigner } from "@/lib/signer";
+import { reportTxs } from "@/lib/reportTx";
 
 type Mode = { kind: "create" } | { kind: "crew"; slug: string; basket: string };
 
@@ -34,6 +35,7 @@ function useCrewTx() {
       const r = await publicClient.waitForTransactionReceipt({ hash: h });
       if (r.status !== "success") throw new Error(`The transaction reverted (${h}).`);
       setHash(h);
+      reportTxs([h]);
       return true;
     } catch (e) {
       if (!isUserRejection(e)) setError(shortError(e));

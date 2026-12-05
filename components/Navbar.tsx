@@ -39,7 +39,7 @@ const LINKS: { href: string; label: Key; icon: IconName; desk?: boolean }[] = [
 const DESK = [...LINKS.filter((l) => l.href !== "/markets" && l.href !== "/agent"), LINKS.find((l) => l.href === "/markets")!, LINKS.find((l) => l.href === "/agent")!];
 
 /** Dashboard covers its tabs (positions, activity). */
-const isOn = (path: string, href: string) => path === href || (href === "/agent" && path === "/agents") || ((href === "/dashboard" || href === "/learn") && path.startsWith(href + "/"));
+const isOn = (path: string, href: string) => path === href || (href === "/agent" && path === "/agents") || (href === "/borrow" && path === "/earn") || ((href === "/dashboard" || href === "/learn") && path.startsWith(href + "/"));
 
 export default function Navbar() {
   const path = usePathname();

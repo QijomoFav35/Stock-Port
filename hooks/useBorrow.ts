@@ -42,6 +42,7 @@ import { corpActionBlock } from "@/lib/corporateActions";
 import { GIVER, GUARD_PRESETS, LOAN_GUARD, hf, loanGuardAbi, positionManagerAbi } from "@/lib/loanGuard";
 import { resolveSigner } from "@/lib/signer";
 import { setWatchesCall } from "@/lib/guardWatches";
+import { reportTxs } from "@/lib/reportTx";
 
 export type StockRow = {
   reserve: AaveReserve;
@@ -288,6 +289,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
           }
         }
         setHashes(out);
+        reportTxs(out);
         setStatus("success");
         setStep(undefined);
         refresh();

@@ -2,9 +2,9 @@
  * Public usage counter: every Stock Port tx, found onchain and verified by its Builder Code.
  *
  * How it works (no database, nothing self-reported):
- * 1. Read all logs from the contracts our txs touch (the 14 tokenized stocks, the Aave V4 spoke, LoanGuard, AutoPilot,
- *    SpendAgent, Crews and the CrewTreasury factory),
- *    from STATS_FROM_BLOCK to the latest block.
+ * 1. Read all logs from the Aave V4 spoke and our own contracts (LoanGuard, WeekendStop, AutoPilot, SpendAgent, Crews,
+ *    the crew factories) from STATS_FROM_BLOCK to the latest block. Txs that only touch stock tokens (basket buys)
+ *    are reported by the app right after they confirm and checked onchain the same way (verifyReported).
  * 2. For each tx in those logs, fetch its calldata and keep it only if it carries our Builder Code (ERC-8021).
  * 3. Classify by which contract emitted logs: LoanGuard = "guard", AutoPilot = "autopilot", SpendAgent = "spend",
  *    Crews or the treasury factory = "crew", Aave spoke = "borrow", otherwise "trade".
@@ -16,6 +16,7 @@ import { createPublicClient, fallback, getAddress, http, type Address, type Hex,
 import { base } from "viem/chains";
 import { AAVE_SPOKE } from "@/lib/aave";
 import { LOAN_GUARD } from "@/lib/loanGuard";
+import { WEEKEND_STOP } from "@/lib/weekendStop";
 import { AUTOPILOT } from "@/lib/autopilotContract";
 import { SPEND_AGENT } from "@/lib/spendAgent";
 import { CREWS } from "@/lib/crews";
@@ -87,8 +88,18 @@ async function watchList(): Promise<Address[]> {
   const stocks = all.filter((t) => (UNIVERSE as readonly string[]).includes(t.symbol)).map((t) => getAddress(t.contract_address));
   // Without the stock list we'd skip every basket buy for good, so fail and let the next request retry.
   if (stocks.length === 0) throw new Error("tokenized stock list unavailable");
-  const extra = [LOAN_GUARD, AUTOPILOT, SPEND_AGENT, CREWS, TREASURY_FACTORY, VAULT_FACTORY].filter((a): a is Address => !!a);
+  const extra = [LOAN_GUARD, WEEKEND_STOP, AUTOPILOT, SPEND_AGENT, CREWS, TREASURY_FACTORY, VAULT_FACTORY].filter((a): a is Address => !!a);
   return [...stocks, AAVE_SPOKE, ...extra];
+}
+
+/**
+ * What the background scan reads: the Aave spoke and our own contracts only. The stock tokens are left out because
+ * every trade on Base moves them, which made the scan crawl (a few hundred blocks an hour). Basket buys and other
+ * stock-only txs reach /stats through verifyReported() right after they confirm in the app.
+ */
+function scanList(): Address[] {
+  const extra = [LOAN_GUARD, WEEKEND_STOP, AUTOPILOT, SPEND_AGENT, CREWS, TREASURY_FACTORY, VAULT_FACTORY].filter((a): a is Address => !!a);
+  return [AAVE_SPOKE, ...extra];
 }
 
 function carriesCode(input: Hex): boolean {
@@ -103,7 +114,7 @@ async function inspect(hash: Hex, emitters: Set<string>, block: bigint, st: Stat
   if (!carriesCode(tx.input)) return;
   const has = (a?: Address) => !!a && emitters.has(a.toLowerCase());
   // SpendAgent pays also touch the Aave spoke, so it is checked before "borrow".
-  const kind: UsageKind = has(LOAN_GUARD)
+  const kind: UsageKind = has(LOAN_GUARD) || has(WEEKEND_STOP)
     ? "guard"
     : has(AUTOPILOT)
       ? "autopilot"
@@ -115,7 +126,7 @@ async function inspect(hash: Hex, emitters: Set<string>, block: bigint, st: Stat
             ? "borrow"
             : "trade";
   // Loan Guard, AutoPilot and SpendAgent: every event's first indexed field is the user it acts for.
-  const agentContract = kind === "guard" ? LOAN_GUARD : kind === "autopilot" ? AUTOPILOT : kind === "spend" ? SPEND_AGENT : undefined;
+  const agentContract = kind === "guard" ? (has(LOAN_GUARD) ? LOAN_GUARD : WEEKEND_STOP) : kind === "autopilot" ? AUTOPILOT : kind === "spend" ? SPEND_AGENT : undefined;
   let wallet: Address = tx.from;
   const viaEntryPoint = !!tx.to && ENTRYPOINTS.has(tx.to.toLowerCase());
   if (viaEntryPoint || agentContract) {
@@ -147,7 +158,7 @@ async function scan(st: State) {
     const to = st.cursor + step - 1n > st.head ? st.head : st.cursor + step - 1n;
     let logs: Log[];
     try {
-      logs = await logsClient.getLogs({ address: st.watch, fromBlock: st.cursor, toBlock: to });
+      logs = await logsClient.getLogs({ address: scanList(), fromBlock: st.cursor, toBlock: to });
     } catch (e) {
       st.lastError = (e as Error).message?.slice(0, 160) ?? "rpc error";
       if (step > MIN_STEP) {
@@ -198,6 +209,30 @@ async function scan(st: State) {
     st.cursor = to + 1n;
     st.lastError = undefined;
   }
+}
+
+/**
+ * Count txs the app reports right after they confirm, so they show on /stats without waiting for the log scan.
+ * Same rules as the scan: the tx must have succeeded, carry our Builder Code and emit a log from a watched
+ * contract (stock, Aave spoke, Stock Port contract). Returns how many were newly counted.
+ */
+export async function verifyReported(hashes: Hex[]): Promise<number> {
+  const st = usageState();
+  if (!st) return 0;
+  st.watch ??= await watchList();
+  const watched = new Set(st.watch.map((a) => a.toLowerCase()));
+  let added = 0;
+  for (const hash of hashes) {
+    if (st.txs.has(hash)) continue;
+    const rc = await logsClient.getTransactionReceipt({ hash }).catch(() => undefined);
+    if (!rc || rc.status !== "success") continue;
+    const emitters = new Set(rc.logs.map((l) => l.address.toLowerCase()).filter((a) => watched.has(a)));
+    if (!emitters.size) continue;
+    await inspect(hash, emitters, rc.blockNumber, st);
+    st.seen.add(hash);
+    if (st.txs.has(hash)) added++;
+  }
+  return added;
 }
 
 export type UsageSummary = {
