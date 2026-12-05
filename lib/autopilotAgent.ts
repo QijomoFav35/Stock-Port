@@ -10,7 +10,7 @@
  * can only pick moves inside them. Env: AUTOPILOT_AGENT_KEY (its own gas wallet, never the Loan Guard keeper key).
  */
 import { publicMessage } from "@/lib/safeError";
-import { createWalletClient, encodeFunctionData, getAddress, http, isAddressEqual, type Address, type Hash, type Hex } from "viem";
+import { createWalletClient, encodeFunctionData, getAddress, http, isAddressEqual, type Address, type Hash, type Hex, fallback } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { base } from "viem/chains";
 import { publicClient } from "@/lib/publicClient";
@@ -135,7 +135,7 @@ export async function runPilots(): Promise<PilotRun> {
 async function pass(ap: Address): Promise<PilotRun> {
   const account = agentAccount();
   if (!account) throw new Error("AUTOPILOT_AGENT_KEY is not set (or equals KEEPER_PRIVATE_KEY)");
-  const wallet = createWalletClient({ account, chain: base, transport: http(process.env.BASE_RPC_URL || undefined) });
+  const wallet = createWalletClient({ account, chain: base, transport: fallback([http(process.env.BASE_RPC_URL || undefined), http("https://mainnet.base.org")]) });
   const now = Date.now();
   const closed = marketClosed(now);
 

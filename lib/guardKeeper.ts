@@ -6,7 +6,7 @@
  * Env (server only): KEEPER_PRIVATE_KEY (a fresh hot wallet with a little ETH on Base for gas).
  */
 import { publicMessage } from "@/lib/safeError";
-import { createWalletClient, encodeFunctionData, http, type Address, type Hash } from "viem";
+import { createWalletClient, encodeFunctionData, http, type Address, type Hash, fallback } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { base } from "viem/chains";
 import { publicClient } from "@/lib/publicClient";
@@ -66,7 +66,7 @@ async function keeperPass(guard: Address): Promise<KeeperRun> {
   });
   const run: KeeperRun = { at: Date.now(), checked: users.length, atRisk: 0, protected: 0, entries: [] };
   const pk = process.env.KEEPER_PRIVATE_KEY as `0x${string}` | undefined;
-  const wallet = pk ? createWalletClient({ account: privateKeyToAccount(pk), chain: base, transport: http(process.env.BASE_RPC_URL || undefined) }) : undefined;
+  const wallet = pk ? createWalletClient({ account: privateKeyToAccount(pk), chain: base, transport: fallback([http(process.env.BASE_RPC_URL || undefined), http("https://mainnet.base.org")]) }) : undefined;
 
   for (const [i, c] of checks.entries()) {
     if (c.status !== "success") continue;
