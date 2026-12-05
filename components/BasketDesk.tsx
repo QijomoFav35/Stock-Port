@@ -1,6 +1,6 @@
 "use client";
 import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import PortCard from "@/components/PortCard";
 import RotateCard from "@/components/RotateCard";
 import AutoPilotCard from "@/components/AutoPilotCard";
@@ -51,6 +51,33 @@ export default function BasketDesk({
   geoBlocked: boolean;
 }) {
   const [id, setId] = useState(initialId);
+  // Basket pills scroll sideways on phones: fade the right edge while more pills are hidden, and nudge once on first view.
+  const chipsRef = useRef<HTMLDivElement>(null);
+  const [moreChips, setMoreChips] = useState(false);
+  const checkChips = () => {
+    const el = chipsRef.current;
+    if (el) setMoreChips(el.scrollLeft + el.clientWidth < el.scrollWidth - 8);
+  };
+  useEffect(() => {
+    const el = chipsRef.current;
+    if (!el) return;
+    checkChips();
+    window.addEventListener("resize", checkChips);
+    let seen = false;
+    try {
+      seen = sessionStorage.getItem("sp_chips_nudge") === "1";
+      sessionStorage.setItem("sp_chips_nudge", "1");
+    } catch {}
+    const timers: number[] = [];
+    if (!seen && el.scrollWidth > el.clientWidth + 8 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      timers.push(window.setTimeout(() => el.scrollTo({ left: 72, behavior: "smooth" }), 700));
+      timers.push(window.setTimeout(() => el.scrollTo({ left: 0, behavior: "smooth" }), 1400));
+    }
+    return () => {
+      window.removeEventListener("resize", checkChips);
+      timers.forEach((t) => window.clearTimeout(t));
+    };
+  }, []);
   const [mode, setMode] = useState<"buy" | "rotate" | "sweep" | "auto">("buy");
   const [rotateFrom, setRotateFrom] = useState<string>();
   // Routes link to /baskets?mode=rotate and /baskets?mode=autopilot.
@@ -104,7 +131,7 @@ export default function BasketDesk({
       >
         <div style={{ display: "flex", flexDirection: "column", gap: 24, minWidth: 0 }}>
         <div className="card pad" style={{ flex: 1 }}>
-          <div role="tablist" aria-label="Baskets" className="chiprow desk-chips">
+          <div ref={chipsRef} onScroll={checkChips} role="tablist" aria-label="Baskets" className={`chiprow desk-chips${moreChips ? " more" : ""}`}>
             {baskets.map((b) => {
               const on = b.id === basket.id;
               return (
