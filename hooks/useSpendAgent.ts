@@ -16,6 +16,7 @@ import { AAVE_SPOKE, USDC_RESERVE } from "@/lib/aave";
 import { positionManagerAbi } from "@/lib/loanGuard";
 import { SPEND_AGENT, TAKER, spendAgentAbi, takerAbi } from "@/lib/spendAgent";
 import type { SpendStatus } from "@/lib/spendPlan";
+import { resolveSigner } from "@/lib/signer";
 
 /** What the user asked for on the page. Every server call is checked against this. */
 export type SpendExpect =
@@ -80,7 +81,7 @@ function check(calls: Tx[], expect: SpendExpect, agent: Address, account: Addres
   return out;
 }
 
-export function useSpendAgent(walletClient: WalletClient | undefined, account: Address | undefined) {
+export function useSpendAgent(signer: WalletClient | undefined, account: Address | undefined) {
   const [status, setStatus] = useState<SpendStatus>();
   const [loadError, setLoadError] = useState<string>();
   const [busy, setBusy] = useState<"idle" | "confirming" | "pending" | "success" | "error">("idle");
@@ -112,7 +113,8 @@ export function useSpendAgent(walletClient: WalletClient | undefined, account: A
       setHashes([]);
       try {
         if (!SPEND_AGENT) throw new Error("The Spend Agent isn't deployed yet.");
-        if (!walletClient || !account) throw new Error("Connect a wallet first");
+        if (!account) throw new Error("Connect your wallet to continue.");
+        const walletClient = await resolveSigner(signer);
         const suffix = requireDataSuffix();
         setBusy("confirming");
         setStep("Checking your rules");
@@ -160,7 +162,7 @@ export function useSpendAgent(walletClient: WalletClient | undefined, account: A
         if (!isUserRejection(e)) setError(shortError(e));
       }
     },
-    [walletClient, account],
+    [signer, account],
   );
 
   return { deployed: !!SPEND_AGENT, status, loadError, busy, step, error, hashes, run, refresh: () => setTick((t) => t + 1) };

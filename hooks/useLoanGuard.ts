@@ -14,6 +14,7 @@ import { sendCallsCapabilities } from "@/lib/paymaster";
 import { USDC_BASE } from "@/lib/constants";
 import { AAVE_SPOKE } from "@/lib/aave";
 import { GIVER, LOAN_GUARD, hf, loanGuardAbi, positionManagerAbi } from "@/lib/loanGuard";
+import { resolveSigner } from "@/lib/signer";
 
 export type GuardState = {
   reserve: bigint;
@@ -68,7 +69,7 @@ function assertSafe(c: SendCall, guard: Address) {
   if (!["configure", "fund", "withdraw"].includes(d.functionName)) stop("unexpected Loan Guard function");
 }
 
-export function useLoanGuard(walletClient: WalletClient | undefined, account: Address | undefined) {
+export function useLoanGuard(signer: WalletClient | undefined, account: Address | undefined) {
   const [state, setState] = useState<GuardState>();
   const [status, setStatus] = useState<"idle" | "confirming" | "pending" | "success" | "error">("idle");
   const [step, setStep] = useState<string>();
@@ -115,7 +116,8 @@ export function useLoanGuard(walletClient: WalletClient | undefined, account: Ad
       setHashes([]);
       try {
         if (!LOAN_GUARD) throw new Error("Loan Guard isn't deployed yet.");
-        if (!walletClient || !account) throw new Error("Connect a wallet first");
+        if (!account) throw new Error("Connect your wallet to continue.");
+        const walletClient = await resolveSigner(signer);
         const suffix = requireDataSuffix();
         for (const c of calls) assertSafe(c, LOAN_GUARD);
         if ((await walletClient.getChainId()) !== base.id) await walletClient.switchChain({ id: base.id });
@@ -158,7 +160,7 @@ export function useLoanGuard(walletClient: WalletClient | undefined, account: Ad
         if (!isUserRejection(e)) setError(shortError(e));
       }
     },
-    [walletClient, account],
+    [signer, account],
   );
 
   /** Turn on or update: trigger/target/weekend as plain numbers (1.15 = health 1.15), fund in raw USDC. */

@@ -14,6 +14,7 @@ import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCa
 import { checkApproval, checkSellApproval, checkSellCall, checkSwapCall, contractName } from "@/lib/txGuard";
 import { sendCallsCapabilities } from "@/lib/paymaster";
 import type { RotateQuote } from "@/lib/rotateQuote";
+import { resolveSigner } from "@/lib/signer";
 
 export type RotateStatus = "idle" | "quoting" | "review" | "confirming" | "pending" | "success" | "error";
 export type RotateResult = { mode: "batch" | "sequential"; txHashes: Hash[]; quote: RotateQuote };
@@ -26,7 +27,7 @@ const approveCall = (token: Address, spender: Address, amount: bigint, label: st
   label,
 });
 
-export function useRotate(walletClient: WalletClient | undefined, account: Address | undefined) {
+export function useRotate(signer: WalletClient | undefined, account: Address | undefined) {
   const [status, setStatus] = useState<RotateStatus>("idle");
   const [step, setStep] = useState<string>();
   const [error, setError] = useState<string>();
@@ -42,7 +43,8 @@ export function useRotate(walletClient: WalletClient | undefined, account: Addre
       setResult(undefined);
       setQuote(undefined);
       try {
-        if (!walletClient || !account) throw new Error("Connect a wallet first");
+        if (!account) throw new Error("Connect your wallet to continue.");
+        const walletClient = await resolveSigner(signer);
         if (!attestNonUS) throw new Error("Please confirm you are not a US person");
         const suffix = requireDataSuffix();
         if ((await walletClient.getChainId()) !== base.id) await walletClient.switchChain({ id: base.id });
@@ -148,7 +150,7 @@ export function useRotate(walletClient: WalletClient | undefined, account: Addre
         if (!isUserRejection(e)) setError(shortError(e));
       }
     },
-    [walletClient, account],
+    [signer, account],
   );
 
   const reset = useCallback(() => {

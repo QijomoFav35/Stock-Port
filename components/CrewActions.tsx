@@ -10,12 +10,13 @@ import { publicClient } from "@/lib/publicClient";
 import { isUserRejection, shortError } from "@/lib/walletCaps";
 import { CREWS, crewId, crewPortsAbi, isSlug, toSlug } from "@/lib/crews";
 import { BASKETS } from "@/lib/baskets";
+import { resolveSigner } from "@/lib/signer";
 
 type Mode = { kind: "create" } | { kind: "crew"; slug: string; basket: string };
 
 function useCrewTx() {
   const { address } = useAccount();
-  const { data: walletClient } = useWalletClient();
+  const { data: signer } = useWalletClient();
   const [step, setStep] = useState<string>();
   const [error, setError] = useState<string>();
   const [hash, setHash] = useState<Hash>();
@@ -24,7 +25,8 @@ function useCrewTx() {
     setHash(undefined);
     try {
       if (!CREWS) throw new Error("Crews isn't deployed yet.");
-      if (!walletClient || !address) throw new Error("Connect a wallet first");
+      if (!address) throw new Error("Connect your wallet to continue.");
+      const walletClient = await resolveSigner(signer);
       if ((await walletClient.getChainId()) !== base.id) await walletClient.switchChain({ id: base.id });
       setStep("Confirm in your wallet");
       const h = await walletClient.sendTransaction({ account: address, chain: base, to: CREWS, data: withBuilderCode(data) });

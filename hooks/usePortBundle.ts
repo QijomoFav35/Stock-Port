@@ -25,6 +25,7 @@ import { checkApproval, checkSwapCall, contractName } from "@/lib/txGuard";
 import { USDC_DECIMALS } from "@/lib/constants";
 import { sendCallsCapabilities } from "@/lib/paymaster";
 import type { PegHealth } from "@/lib/peg";
+import { resolveSigner } from "@/lib/signer";
 
 export type PortStatus = "idle" | "quoting" | "review" | "signing" | "confirming" | "pending" | "success" | "error";
 export type PortResult = { mode: "batch" | "sequential"; txHashes: Hash[]; quote: PortQuote };
@@ -52,7 +53,7 @@ export type PortPlan = {
   steps: number;
 };
 
-export function usePortBundle(walletClient: WalletClient | undefined, account: Address | undefined) {
+export function usePortBundle(signer: WalletClient | undefined, account: Address | undefined) {
   const [status, setStatus] = useState<PortStatus>("idle");
   const [step, setStep] = useState<string>();
   const [error, setError] = useState<string>();
@@ -69,7 +70,8 @@ export function usePortBundle(walletClient: WalletClient | undefined, account: A
       setResult(undefined);
       setPlan(undefined);
       try {
-        if (!walletClient || !account) throw new Error("Connect a wallet first");
+        if (!account) throw new Error("Connect your wallet to continue.");
+        const walletClient = await resolveSigner(signer);
         if (!opts.attestNonUS) throw new Error("Please confirm you are not a US person");
         const suffix = requireDataSuffix(); // refuse to send unattributed txs
 
@@ -263,7 +265,7 @@ export function usePortBundle(walletClient: WalletClient | undefined, account: A
         throw e;
       }
     },
-    [walletClient, account],
+    [signer, account],
   );
   portRef.current = port;
 

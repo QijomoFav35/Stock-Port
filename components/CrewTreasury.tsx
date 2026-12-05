@@ -14,6 +14,7 @@ import { isUserRejection, shortError } from "@/lib/walletCaps";
 import { reserveById } from "@/lib/aave";
 import { TREASURY_FACTORY, treasuryFactoryAbi, treasuryAbi, feedAbi, safeAbi, treasuryLegs } from "@/lib/crewTreasury";
 import Term from "@/components/Term";
+import { resolveSigner } from "@/lib/signer";
 
 type State = {
   treasury: Address;
@@ -30,7 +31,7 @@ const usd = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits
 
 export default function CrewTreasury({ crewId, basketId, creator }: { crewId: Hex; basketId: string; creator: Address }) {
   const { address } = useAccount();
-  const { data: walletClient } = useWalletClient();
+  const { data: signer } = useWalletClient();
   const [state, setState] = useState<State | null>();
   const [tick, setTick] = useState(0);
   const [step, setStep] = useState<string>();
@@ -77,7 +78,8 @@ export default function CrewTreasury({ crewId, basketId, creator }: { crewId: He
       setError(undefined);
       setHash(undefined);
       try {
-        if (!walletClient || !address) throw new Error("Connect a wallet first");
+        if (!address) throw new Error("Connect your wallet to continue.");
+        const walletClient = await resolveSigner(signer);
         if ((await walletClient.getChainId()) !== base.id) await walletClient.switchChain({ id: base.id });
         setStep("Confirm in your wallet");
         const h = await walletClient.sendTransaction({ account: address, chain: base, to, data: withBuilderCode(data) });
@@ -92,7 +94,7 @@ export default function CrewTreasury({ crewId, basketId, creator }: { crewId: He
         setStep(undefined);
       }
     },
-    [walletClient, address],
+    [signer, address],
   );
 
   if (!TREASURY_FACTORY) return <p className="muted" style={{ fontSize: 14 }}>Crew treasuries open as soon as the treasury contract is live.</p>;

@@ -14,6 +14,7 @@ import { sendCallsCapabilities } from "@/lib/paymaster";
 import { USDC_BASE } from "@/lib/constants";
 import { AUTOPILOT, autoPilotAbi, parsePilot, pilotArgs, type OnchainPilot } from "@/lib/autopilotContract";
 import type { AutoRules } from "@/lib/autopilot";
+import { resolveSigner } from "@/lib/signer";
 
 export type PilotState = {
   pilot: OnchainPilot;
@@ -38,7 +39,7 @@ function assertSafe(c: SendCall, ap: Address) {
   if (!["setPilot", "deposit", "withdraw", "exit"].includes(d.functionName)) stop("unexpected AutoPilot function");
 }
 
-export function useAutoPilot(walletClient: WalletClient | undefined, account: Address | undefined) {
+export function useAutoPilot(signer: WalletClient | undefined, account: Address | undefined) {
   const [state, setState] = useState<PilotState>();
   const [status, setStatus] = useState<"idle" | "confirming" | "pending" | "success" | "error">("idle");
   const [step, setStep] = useState<string>();
@@ -83,7 +84,8 @@ export function useAutoPilot(walletClient: WalletClient | undefined, account: Ad
       setHashes([]);
       try {
         if (!AUTOPILOT) throw new Error("AutoPilot isn't deployed yet.");
-        if (!walletClient || !account) throw new Error("Connect a wallet first");
+        if (!account) throw new Error("Connect your wallet to continue.");
+        const walletClient = await resolveSigner(signer);
         const suffix = requireDataSuffix();
         for (const c of calls) assertSafe(c, AUTOPILOT);
         if ((await walletClient.getChainId()) !== base.id) await walletClient.switchChain({ id: base.id });
@@ -126,7 +128,7 @@ export function useAutoPilot(walletClient: WalletClient | undefined, account: Ad
         if (!isUserRejection(e)) setError(shortError(e));
       }
     },
-    [walletClient, account],
+    [signer, account],
   );
 
   /** Write rules, pick the agent, switch on or off, and optionally add USDC, in one confirmation where the wallet allows. */

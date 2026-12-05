@@ -39,6 +39,7 @@ import {
 } from "@/lib/aave";
 import { NAV_DRIFT_MAX_PCT } from "@/lib/peg";
 import { GIVER, GUARD_PRESETS, LOAN_GUARD, hf, loanGuardAbi, positionManagerAbi } from "@/lib/loanGuard";
+import { resolveSigner } from "@/lib/signer";
 
 export type StockRow = {
   reserve: AaveReserve;
@@ -123,7 +124,7 @@ export function liquidationPrice(a: Account, row: StockRow, addQty: number, addD
   return need <= 0 ? 0 : need / (qty * cf);
 }
 
-export function useBorrow(walletClient: WalletClient | undefined, account: Address | undefined) {
+export function useBorrow(signer: WalletClient | undefined, account: Address | undefined) {
   const [rows, setRows] = useState<StockRow[]>();
   const [acct, setAcct] = useState<Account>();
   const [market, setMarket] = useState<Market>();
@@ -208,7 +209,8 @@ export function useBorrow(walletClient: WalletClient | undefined, account: Addre
       setHashes([]);
       const out: Hash[] = [];
       try {
-        if (!walletClient || !account) throw new Error("Connect a wallet first");
+        if (!account) throw new Error("Connect your wallet to continue.");
+        const walletClient = await resolveSigner(signer);
         if (!attestNonUS) throw new Error("Please confirm you are not a US person");
         const geo = await fetch("/api/geo").then((r) => r.json()).catch(() => ({}));
         if (geo?.tradingBlocked) throw new Error("Borrowing is not available in your region.");
@@ -266,7 +268,7 @@ export function useBorrow(walletClient: WalletClient | undefined, account: Addre
         if (!isUserRejection(e)) setError(shortError(e));
       }
     },
-    [walletClient, account, refresh],
+    [signer, account, refresh],
   );
 
   /**
