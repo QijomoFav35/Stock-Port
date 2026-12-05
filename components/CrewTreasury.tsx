@@ -182,7 +182,7 @@ export default function CrewTreasury({ crewId, basketId, creator }: { crewId: He
               className="btn btn-ghost"
               style={{ flex: "1 1 160px" }}
               disabled={!!step}
-              onClick={() => send(state.treasury, encodeFunctionData({ abi: treasuryAbi, functionName: "claimFees", args: [CLANKER_FEE_LOCKER, WETH_BASE] }))}
+              onClick={() => send(state.treasury, encodeFunctionData({ abi: treasuryAbi, functionName: "claimFees", args: [CLANKER_FEE_LOCKER!, WETH_BASE] }))}
             >
               Claim Clanker fees
             </button>
