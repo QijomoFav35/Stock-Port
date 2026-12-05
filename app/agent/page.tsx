@@ -5,7 +5,7 @@ import SpendAgentCard from "@/components/SpendAgentCard";
 export const metadata = {
   title: "Spend Agent · Stock Port",
   description:
-    "Give your AI agent a USDC budget backed by your tokenized stocks. It pays approved addresses inside limits you set onchain, borrowing on Aave V4 instead of selling.",
+    "Give your AI agent a USDC budget backed by your tokenized stocks. It pays approved addresses inside limits you set onchain, borrowing instead of selling.",
 };
 
 export default function AgentPage() {

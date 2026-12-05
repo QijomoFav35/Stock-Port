@@ -78,7 +78,7 @@ export default function GuardAgent({ compact = false }: { compact?: boolean }) {
         <>
           <div className="grid-3" style={{ marginTop: 14 }}>
             {[
-              ["Aave stock loans watched", String(r.borrowers)],
+              ["Stock loans watched", String(r.borrowers)],
               ["Guarded by Loan Guard", String(r.guarded)],
               ["Flagged right now", String(r.loans.filter((l) => l.decision !== "hold").length)],
             ].map(([k, v]) => (
@@ -128,8 +128,7 @@ export default function GuardAgent({ compact = false }: { compact?: boolean }) {
         </>
       )}
       <p className="muted" style={{ fontSize: 12, marginTop: 12 }}>
-        Health → projected: today&apos;s Aave health, then where live pool prices point at the next open. Every number is read from Base each
-        minute. Repayments run through the LoanGuard contract, which re-checks every rule onchain.
+        Health → projected: health now, then where live prices point at the next open.
       </p>
     </div>
   );

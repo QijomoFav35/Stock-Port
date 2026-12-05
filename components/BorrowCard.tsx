@@ -2,15 +2,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { formatUnits, parseUnits } from "viem";
-import Link from "next/link";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import { useBorrow, healthAfter, liquidationPrice, safeBorrowUsd, type StockRow } from "@/hooks/useBorrow";
-import { AAVE_SPOKE, MIN_HEALTH, WEEKEND_MIN_HEALTH } from "@/lib/aave";
+import { MIN_HEALTH } from "@/lib/aave";
 import { LOAN_GUARD } from "@/lib/loanGuard";
 
 /** Share of a new loan parked in Loan Guard when the one-click option is on. */
 const GUARD_SHARE_BPS = 1500n;
-import { basescanAddress } from "@/lib/txGuard";
 import { FEE_WALLET, LEVERAGE_FEE_BPS, MAX_PORT_USDC, MIN_PORT_USDC } from "@/lib/constants";
 import { useT } from "@/components/LangProvider";
 import Term from "@/components/Term";
@@ -192,7 +190,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
 
   return (
     <section className="card pad">
-      <div className="eyebrow">Aave V4 on Base</div>
+      <div className="eyebrow">{mode === "lev" ? "Loop" : "Borrow"}</div>
       <div className="disp card-title">
         {mode === "lev" ? (
           <>
@@ -268,16 +266,10 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
           );
         })}
       </div>
-      {b.loadError && <p className="err" role="alert" style={{ marginTop: 16 }}>Couldn&apos;t read Aave: {b.loadError}</p>}
+      {b.loadError && <p className="err" role="alert" style={{ marginTop: 16 }}>Couldn&apos;t load the market: {b.loadError}</p>}
 
       {src === "buy" && b.acct && buyPreview && (
         <>
-          <p className="muted" style={{ fontSize: 14, marginTop: 16 }}>
-            {basket
-              ? "Buys all 7 at equal weight, deposits them as one Aave position and borrows USDC. One confirm."
-              : `Buys ${sym}, deposits it on Aave and borrows USDC. One confirm.`}{" "}
-            We deposit the guaranteed minimum from the swap. Anything extra stays in your wallet.
-          </p>
           <div style={{ display: "grid", gap: 12, marginTop: 14 }}>
             <label style={{ fontSize: 13, color: "var(--g60)" }}>
               {t("borrow.spend", { min: MIN_PORT_USDC, max: MAX_PORT_USDC })}
@@ -297,9 +289,6 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
                 line={t("worst.basket")}
               />
             )}
-            <div style={{ fontSize: 13, color: "var(--g60)" }}>
-              Max slippage {BUY_SLIPPAGE_BPS / 100}% on each buy, checked against Chainlink NAV. We stop new loans under health {MIN_HEALTH} ({WEEKEND_MIN_HEALTH} while the US market is closed) and count new stock at the lower of NAV and what you paid.
-            </div>
           </div>
           <AttestBox attest={attest} setAttest={setAttest} />
           <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
@@ -332,9 +321,6 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
 
       {src === "lev" && b.acct && row && (
         <>
-          <p className="muted" style={{ fontSize: 14, marginTop: 16 }}>
-            Loop {sym} to {lev / 10_000}x: we buy {sym}, deposit it on Aave, borrow USDC against it, buy more {sym} and deposit that too. Gains and losses are about {lev / 10_000}x what {sym} does, minus the borrow rate. Long only. <Link href="/docs#loop">How Loop works</Link>
-          </p>
           <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
             {([15000, 20000] as const).map((x) => (
               <button aria-busy={Boolean(busy) || undefined}
@@ -355,7 +341,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
             </label>
             <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 13, color: "var(--g60)" }}>
               <input type="checkbox" checked={guardOn} onChange={(e) => setGuardOn(e.target.checked)} disabled={busy} style={{ marginTop: 2 }} />
-              <span>Keep 10% in Loan Guard. It tops up your position if {sym} drops, so you get liquidated later or not at all.</span>
+              <span>Keep 10% in Loan Guard</span>
             </label>
             {levPreview && (
               <>
@@ -372,9 +358,6 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
                 )}
               </>
             )}
-            <div style={{ fontSize: 13, color: "var(--g60)" }}>
-              Max slippage {BUY_SLIPPAGE_BPS / 100}% on each buy, checked against Chainlink NAV. We stop if health would end under {MIN_HEALTH} ({WEEKEND_MIN_HEALTH} while the US market is closed). Close anytime from Repay.
-            </div>
           </div>
           <AttestBox attest={attest} setAttest={setAttest} />
           <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
@@ -412,7 +395,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
           {address && b.acct.debtRaw > 0n && row.supplied > 0n && row.usingAsCollateral && (
             <div className="soft" style={{ padding: 16, borderRadius: 18, marginTop: 14, display: "grid", gap: 8 }}>
               <div style={{ fontSize: 14 }}>
-                <strong>Close position.</strong> Sells just enough {sym} to pay off your {usdN(b.acct.debtUsd)} loan, and sends the rest of your {sym} to your wallet. No USDC needed.
+                <strong>Close position.</strong> Repays your {usdN(b.acct.debtUsd)} loan with {sym}. The rest comes back to you.
               </div>
               <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={!attest || busy || !b.builderCodeConfigured} onClick={() => b.closePosition(row, BUY_SLIPPAGE_BPS, attest)}>
                 {busy ? b.step ?? "Working…" : `Close position with ${sym}`}
@@ -428,7 +411,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
           <div className="soft" style={{ padding: 18, borderRadius: 18, marginTop: 16, display: "grid", gap: 8, fontSize: 14 }}>
             <div className="rule">
               <span>
-                <Term label="NAV">{row.reserve.symbol} NAV (Chainlink)</Term>
+                <Term label="NAV">{row.reserve.symbol} price</Term>
               </span>
               <span className="num">{usdN(row.price)}</span>
             </div>
@@ -473,7 +456,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
             </label>
             <HealthBar h={preview.h} />
             {cf <= 0 ? (
-              <p className="err" role="alert">{row.reserve.symbol} isn&apos;t accepted as collateral on Aave right now. You can still repay and withdraw.</p>
+              <p className="err" role="alert">{row.reserve.symbol} isn&apos;t accepted as collateral right now. You can still repay and withdraw.</p>
             ) : preview.debtAfter > 0 && preview.liq > 0 ? (
               <WorstCase
                 dropPct={Math.max(0, (1 - preview.liq / row.price) * 100)}
@@ -525,7 +508,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
           {address && b.acct.debtRaw > 0n && row.supplied > 0n && row.usingAsCollateral && (
             <div className="soft" style={{ padding: 16, borderRadius: 18, marginTop: 14, display: "grid", gap: 8 }}>
               <div style={{ fontSize: 14 }}>
-                <strong>Close position.</strong> Sells just enough {sym} to pay off your {usdN(b.acct.debtUsd)} loan, and sends the rest of your {sym} to your wallet. No USDC needed.
+                <strong>Close position.</strong> Repays your {usdN(b.acct.debtUsd)} loan with {sym}. The rest comes back to you.
               </div>
               <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={!attest || busy || !b.builderCodeConfigured} onClick={() => b.closePosition(row, BUY_SLIPPAGE_BPS, attest)}>
                 {busy ? b.step ?? "Working…" : `Close position with ${sym}`}
@@ -534,11 +517,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
           )}
           <Result b={b} />
           <p style={{ fontSize: 12, color: "var(--g60)", marginTop: 14 }}>
-            Self-custody: your stock sits in{" "}
-            <a href={basescanAddress(AAVE_SPOKE)} target="_blank" rel="noreferrer">
-              Aave&apos;s contract
-            </a>
-            , never with us. Approvals are exact. Variable rate. Prices update 24/5 and loans can be liquidated if the stock falls.
+            Self-custody. Variable rate. Loans can be liquidated if the stock falls.
           </p>
         </>
       )}

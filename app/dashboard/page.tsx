@@ -4,7 +4,7 @@ import DashTabs from "@/components/DashTabs";
 
 export const metadata = {
   title: "Dashboard · Stock Port",
-  description: "Manage your positions on Base: what you borrowed on Aave V4, health, liquidation price, collateral and Loan Guard.",
+  description: "Manage your positions on Base: what you borrowed, health, liquidation price, collateral and Loan Guard.",
 };
 
 export default function DashboardPage() {

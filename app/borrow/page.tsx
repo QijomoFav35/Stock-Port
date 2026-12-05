@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Borrow · Stock Port",
-  description: "Borrow USDC against your tokenized stocks on Aave V4, with Loan Guard repaying before liquidation. Self-custody.",
+  description: "Borrow USDC against your tokenized stocks, with Loan Guard repaying before liquidation. Self-custody.",
 };
 
 export default async function BorrowPage({ searchParams }: { searchParams: Promise<{ stock?: string | string[] }> }) {
@@ -60,7 +60,7 @@ export default async function BorrowPage({ searchParams }: { searchParams: Promi
               An agent that <em>watches your loan.</em>
             </>
           }
-          sub="Stocks can dump while you sleep, and NAV goes stale when TradFi closes for the weekend. The Guard Agent reads live pool prices to warn you before the Monday open, and Loan Guard repays from your own USDC reserve, with a stricter trigger over the weekend, before Aave can liquidate you."
+          sub="Loan Guard repays from your own USDC reserve before your loan can be liquidated, with a stricter trigger over the weekend."
         />
         <div className="sec-narrow">
           <GuardCard />

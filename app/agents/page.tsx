@@ -4,17 +4,17 @@ import GateHead from "@/components/GateHead";
 
 export const metadata = {
   title: "Connect your AI agent · Stock Port",
-  description: "Stock Port MCP server: any MCP-capable AI agent can read markets and get ready-to-sign Base txs for baskets, Aave V4 loans, Loan Guard and the Spend Agent.",
+  description: "Stock Port MCP server: any MCP-capable AI agent can read markets and get ready-to-sign Base txs for baskets, loans, Loan Guard and the Spend Agent.",
 };
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://www.stockport.pro";
 
 const TOOLS: [string, string][] = [
   ["stockport_markets", "Pool price vs NAV, gap %, pool depth, market open or closed"],
-  ["stockport_scan", "Baskets ranked right now by gap risk, Aave yield and pool depth"],
+  ["stockport_scan", "Baskets ranked right now by gap risk, yield and depth"],
   ["stockport_baskets", "Every themed basket and its weights"],
-  ["stockport_buy_basket", "Ready-to-sign txs to buy a basket with USDC, minimum out from Chainlink"],
-  ["stockport_loan", "Aave V4 loan status, or txs to borrow, top up or repay"],
+  ["stockport_buy_basket", "Ready-to-sign txs to buy a basket with USDC"],
+  ["stockport_loan", "Loan status, or txs to borrow, top up or repay"],
   ["stockport_loan_guard", "Loan Guard status, or txs to turn it on, fund or withdraw"],
   ["stockport_spend", "The Spend Agent payment: borrow and pay, never sell"],
   ["stockport_gap_brief_offer", "Price and memo for the paid Monday gap brief"],

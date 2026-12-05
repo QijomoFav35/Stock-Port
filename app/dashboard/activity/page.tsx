@@ -4,7 +4,7 @@ import DashTabs from "@/components/DashTabs";
 
 export const metadata = {
   title: "My activity · Stock Port",
-  description: "Your own Stock Port txs on Base: buys, switches, Aave loans and Loan Guard actions, each verifiable on Basescan.",
+  description: "Your own Stock Port txs on Base: buys, switches, loans and Loan Guard actions, each verifiable on Basescan.",
 };
 
 export default function ActivityPage() {

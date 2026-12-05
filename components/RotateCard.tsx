@@ -12,7 +12,6 @@ import type { Basket } from "@/lib/baskets";
 import type { StockInfo } from "@/components/BasketDesk";
 
 const ATTEST_KEY = "sp_attest_non_us";
-const ROUTE = { aerodrome: "Aerodrome", o1: "o1 Exchange", "0x": "0x" } as const;
 const qty = (raw: string, dec: number) => Number(formatUnits(BigInt(raw), dec)).toLocaleString("en-US", { maximumSignificantDigits: 4 });
 
 /** Rotate out of one basket into the selected one, in one batch. */
@@ -149,7 +148,7 @@ export default function RotateCard({
           {r.quote.sells.legs.map((l) => (
             <div key={l.token} className="rule" style={{ fontSize: 14 }}>
               <span>
-                {qty(l.amountIn, l.decimals)} {l.symbol} <span style={{ color: "var(--g60)" }}>via {ROUTE[l.provider]}</span>
+                {qty(l.amountIn, l.decimals)} {l.symbol}
               </span>
               <span className="num">min {usdText(l.minUsdc)}</span>
             </div>
@@ -158,7 +157,7 @@ export default function RotateCard({
           {r.quote.buy.legs.map((l) => (
             <div key={l.token} className="rule" style={{ fontSize: 14 }}>
               <span>
-                {l.symbol} <span style={{ color: "var(--g60)" }}>via {ROUTE[r.quote!.buy.provider]}</span>
+                {l.symbol}
               </span>
               <span className="num">{usdText(l.sellAmount)}</span>
             </div>

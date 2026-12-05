@@ -6,7 +6,6 @@ import PegChip from "@/components/PegChip";
 
 const fmtUsd = (s: string) => `$${Number(s).toFixed(2)}`;
 const fmtQty = (s: string) => Number(s).toLocaleString("en-US", { maximumSignificantDigits: 4 });
-const ROUTE: Record<PortPlan["provider"], string> = { aerodrome: "Aerodrome", "0x": "0x", o1: "o1 Exchange" };
 
 function Dot({ n }: { n: number }) {
   return (
@@ -48,7 +47,7 @@ export default function ReviewPanel({ plan, onConfirm, onCancel }: { plan: PortP
         {fmtUsd(plan.totalUsdc)}
       </div>
       <div style={{ textAlign: "center", fontSize: 14, color: "var(--g60)", display: "flex", gap: 6, justifyContent: "center", alignItems: "center" }}>
-        <Icon name="tok-usdc" size={16} /> USDC into the basket via {ROUTE[plan.provider]}
+        <Icon name="tok-usdc" size={16} /> USDC into the basket
       </div>
 
       <div style={{ marginTop: 16, fontWeight: 600 }}>You&apos;ll sign</div>

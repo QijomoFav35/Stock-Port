@@ -4,20 +4,20 @@ import Link from "next/link";
 const QA: [string, string][] = [
   [
     "What is Stock Port?",
-    "A port for tokenized stocks on Base. Buy themed stock baskets from $1, lend them on Aave to earn, borrow USDC against them without selling, protect the loan with Loan Guard, and run a crew treasury for your community.",
+    "A port for tokenized stocks on Base. Buy stock baskets from $1, earn on them, loop them up to 2x, borrow USDC without selling, and run a crew treasury for your community.",
   ],
   [
     "What are tokenized stocks?",
-    "Tokens on Base, like TSLAc or NVDAc, issued by Coinbase. They track the stock's price through a Chainlink reference. They give no shareholder or voting rights.",
+    "Tokens on Base, like TSLAc or NVDAc, issued by Coinbase. They track the stock's price. They give no shareholder or voting rights.",
   ],
   ["Who can use it?", "Anyone outside the US, the UK and other restricted regions. You need a wallet on Base, such as Base Account, MetaMask, Rabby, Rainbow or Phantom."],
   [
     "Does Stock Port hold my funds?",
-    "No. Everything is self-custody. Stocks you buy land in your wallet. Stocks you borrow against sit in Aave's contract under your address. We never take custody and never ask for infinite approvals.",
+    "No. Everything is self-custody. Stocks you buy land in your wallet. Stocks you borrow against stay under your own address. We never take custody and never ask for infinite approvals.",
   ],
   [
     "How does borrowing work?",
-    "You supply tokenized stocks on Aave V4 and borrow USDC against them. There is no due date, interest just adds up until you repay. If prices fall too far, part of your collateral can be liquidated, so keep an eye on your health factor.",
+    "You deposit tokenized stocks and borrow USDC against them. There is no due date, interest just adds up until you repay. If prices fall too far, part of your collateral can be liquidated, so keep an eye on your health factor.",
   ],
   [
     "What is Loan Guard?",
@@ -27,7 +27,7 @@ const QA: [string, string][] = [
     "What are Crews?",
     "A crew is a community with a shared stock treasury. Coin fees flow into a stock basket that keeps earning, and the crew can borrow USDC against it instead of selling.",
   ],
-  ["What does it cost?", "Stock Port charges no fee. You pay Aave's interest if you borrow, the pool fee when you buy, and Base gas, usually a few cents."],
+  ["What does it cost?", "Loop charges 0.3% when you open. Everything else has no Stock Port fee. You pay interest if you borrow, the pool fee when you buy, and gas, usually a few cents."],
 ];
 
 export default function Faq() {

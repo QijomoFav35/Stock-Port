@@ -9,7 +9,7 @@ const RULES: { icon: IconName; title: string; body: string; live: boolean }[] = 
   {
     icon: "ph-scales",
     title: `${NAV_DRIFT_MAX_PCT}% NAV drift guard`,
-    body: `Buys pause when a pool trades more than ${NAV_DRIFT_MAX_PCT}% away from its Chainlink NAV.`,
+    body: `Buys pause when a pool trades more than ${NAV_DRIFT_MAX_PCT}% away from its reference price.`,
     live: DRIFT_GUARD_ON,
   },
   { icon: "ph-eye", title: "Verified contracts only", body: "Every call is checked against an allowlist before your wallet opens.", live: true },

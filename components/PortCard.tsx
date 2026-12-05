@@ -11,7 +11,6 @@ import { MAX_PORT_USDC, MIN_PORT_USDC } from "@/lib/constants";
 
 const ATTEST_KEY = "sp_attest_non_us";
 const PRESETS = [1, 5, 25, 100];
-const ROUTE = { o1: "o1 Exchange", "0x": "0x", aerodrome: "Aerodrome" } as const;
 
 export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; basket: { id: string; name: string } }) {
   const { address } = useAccount();
@@ -71,7 +70,7 @@ export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; 
           You&apos;re in.
         </h3>
         <p className="muted" style={{ marginTop: 8 }}>
-          Your bag now matches the basket. ${spent.toFixed(2)} routed via {ROUTE[result.quote.provider]}
+          Your bag now matches the basket. ${spent.toFixed(2)}
           {result.mode === "batch" ? " in one batched tx." : ` in ${result.txHashes.length} txs.`}
         </p>
         <ShareButtons hashes={result.txHashes} spent={spent} basket={basket} />

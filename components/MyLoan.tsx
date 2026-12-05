@@ -47,8 +47,8 @@ export default function MyLoan() {
       </div>
     );
   }
-  if (b.loadError) return <p className="err" role="alert">Couldn&apos;t read Aave: {b.loadError}</p>;
-  if (!b.acct || !b.rows) return <div className="card pad muted">Reading your loan on Aave…</div>;
+  if (b.loadError) return <p className="err" role="alert">Couldn&apos;t load your loan: {b.loadError}</p>;
+  if (!b.acct || !b.rows) return <div className="card pad muted">Reading your loan…</div>;
 
   const a = b.acct;
   const held = b.rows.filter((r) => r.supplied > 0n);
@@ -88,7 +88,7 @@ export default function MyLoan() {
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
         <Box label="You owe" value={usd(a.debtUsd)} sub="USDC, grows with interest" />
-        <Box label="Collateral" value={usd(a.collateralUsd)} sub="at Aave's oracle price" />
+        <Box label="Collateral" value={usd(a.collateralUsd)} />
         <Box label="Health" value={hasLoan ? a.health.toFixed(2) : "No loan"} sub="Liquidation at 1.00" />
       </div>
 
@@ -167,7 +167,7 @@ export default function MyLoan() {
             )}
             {!armed && hasLoan && (
               <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
-                Nothing repays for you if the stock drops while you sleep. Aave may also add a risk premium to your rate.
+                Nothing repays for you if the stock drops while you sleep.
               </div>
             )}
           </div>
@@ -182,7 +182,7 @@ export default function MyLoan() {
           Borrow more or repay
         </Link>
         <a href={basescanAddress(AAVE_SPOKE)} target="_blank" rel="noreferrer" className="btn btn-ghost">
-          See Aave&apos;s contract
+          View on Basescan
         </a>
       </div>
     </div>

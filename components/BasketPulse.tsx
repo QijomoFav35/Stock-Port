@@ -1,5 +1,5 @@
 "use client";
-/** Three live numbers for the picked basket, shown inside the basket box: past 7 days, earn on Aave now, borrow USDC. */
+/** Three live numbers for the picked basket, shown inside the basket box: past 7 days, earn now, borrow USDC. */
 import { useEffect, useState } from "react";
 import type { BasketPulse as Pulse } from "@/lib/basketPulse";
 import Term from "@/components/Term";
@@ -56,7 +56,7 @@ export default function BasketPulse({ id }: { id: string }) {
     <div style={{ marginTop: 20, paddingTop: 18, borderTop: "1px solid var(--line)" }}>
       {all === null ? (
         <p className="muted" style={{ fontSize: 14, margin: 0 }}>
-          Reading live numbers from Base and Aave…
+          Reading live numbers…
         </p>
       ) : !p ? (
         <p className="muted" style={{ fontSize: 14, margin: 0 }}>
@@ -72,15 +72,15 @@ export default function BasketPulse({ id }: { id: string }) {
             )}
             {p.earnShare > 0 ? (
               <Tile
-                label="Earn on Aave now"
+                label="Earn now"
                 value={`${((p.earnApy / p.earnShare) * 100).toFixed(1)}%`}
                 note={`a year in USDC${p.earnShare < 0.99 ? ` on ${Math.round(p.earnShare * 100)}%` : ""}${p.earnEnds ? `, ends ${day(p.earnEnds)}` : ""}`}
               />
             ) : (
-              <Tile label="Earn on Aave now" value="None" note="Aave doesn't reward these yet" />
+              <Tile label="Earn now" value="None" note="No rewards on these yet" />
             )}
             {p.borrowNet !== undefined && (
-              <Tile label="Borrow USDC" value={`${(p.borrowNet * 100).toFixed(1)}%`} note={`a year after Aave rewards (${((p.borrowApy ?? 0) * 100).toFixed(1)}% before)`} />
+              <Tile label="Borrow USDC" value={`${(p.borrowNet * 100).toFixed(1)}%`} note={`a year after rewards (${((p.borrowApy ?? 0) * 100).toFixed(1)}% before)`} />
             )}
           </div>
         </>

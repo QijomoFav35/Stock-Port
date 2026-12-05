@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
   return {
     title: `${slug} crew · Stock Port`,
-    description: `The ${slug} crew turns its coin fees into a stock basket that earns on Aave, and borrows USDC against it instead of selling. Join with one tx.`,
+    description: `The ${slug} crew turns its coin fees into a stock basket that keeps earning, and borrows USDC against it instead of selling. Join with one tx.`,
   };
 }
 

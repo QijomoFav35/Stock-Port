@@ -289,7 +289,7 @@ function OpenTreasury({
   const plan = (
     <ul style={{ fontSize: 14, paddingLeft: 18, margin: "0 0 12px", display: "grid", gap: 6 }}>
       <li>Your coin&apos;s fees flow to one address.</li>
-      <li>Anyone presses Invest: fees pay down the crew loan first, then buy {legs.map((l) => `${l.symbol} ${(l.weightBps / 100).toFixed(0)}%`).join(", ")} on Aave, where it keeps earning.</li>
+      <li>Anyone presses Invest: fees pay down the crew loan first, then buy {legs.map((l) => `${l.symbol} ${(l.weightBps / 100).toFixed(0)}%`).join(", ")}, which keeps earning.</li>
       <li>The crew Safe can borrow USDC against it instead of selling, with a health floor the contract enforces.</li>
     </ul>
   );
@@ -311,7 +311,7 @@ function OpenTreasury({
   return (
     <div style={{ display: "grid", gap: 10, minWidth: 0 }}>
       {plan}
-      {fallback && <p className="muted" style={{ fontSize: 13 }}>This crew&apos;s basket can&apos;t back an Aave loan yet, so the treasury holds Big 7.</p>}
+      {fallback && <p className="muted" style={{ fontSize: 13 }}>This crew&apos;s basket can&apos;t back a loan yet, so the treasury holds Big 7.</p>}
       <input aria-label="Crew Safe address (0x…)" className="input" placeholder="Crew Safe address (0x…)" value={safe} onChange={(e) => setSafe(e.target.value.trim())} />
       {check && <p className={check.startsWith("not") ? "err" : "muted"} style={{ fontSize: 13, margin: 0 }}>{check}</p>}
       <p className="muted" style={{ fontSize: 13, margin: 0 }}>

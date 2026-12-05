@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { basescanTx } from "@/lib/txGuard";
 import type { UsageSummary, UsageKind } from "@/lib/usage";
 
-const KIND: Record<UsageKind, string> = { trade: "Basket buy or rotate", borrow: "Aave V4 loan", guard: "Loan Guard", autopilot: "AutoPilot agent", spend: "Spend Agent pay", crew: "Crew" };
+const KIND: Record<UsageKind, string> = { trade: "Basket buy or rotate", borrow: "Loan", guard: "Loan Guard", autopilot: "AutoPilot agent", spend: "Spend Agent pay", crew: "Crew" };
 
 function ago(ms: number) {
   const s = Math.max(0, Math.round(ms / 1000));
@@ -58,7 +58,7 @@ export default function UsageBoard() {
         ))}
       </div>
       <p className="muted" style={{ fontSize: 13, marginTop: 10 }}>
-        {by.trade} basket · {by.borrow} Aave V4 loan · {by.guard} Loan Guard · {by.autopilot} AutoPilot · {by.spend} Spend Agent · {by.crew} Crews txs.{" "}
+        {by.trade} basket · {by.borrow} loan · {by.guard} Loan Guard · {by.autopilot} AutoPilot · {by.spend} Spend Agent · {by.crew} Crews txs.{" "}
         {u.stalled
           ? `Checked up to block ${u.scannedTo?.toLocaleString("en-US")}. Paused by the RPC rate limit, it resumes in a minute.`
           : u.behind && u.behind > 1000

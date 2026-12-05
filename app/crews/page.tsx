@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Crews · Stock Port",
   description:
-    "Start a crew for your memecoin community on Base, pick the stock basket you all hold, and send your coin's fees to a crew treasury that buys the basket and earns on Aave.",
+    "Start a crew for your memecoin community on Base, pick the stock basket you all hold, and send your coin's fees to a crew treasury that buys the basket and keeps earning.",
 };
 
 export default async function CrewsPage() {

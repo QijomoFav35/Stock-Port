@@ -7,17 +7,17 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 const GLOSSARY: Record<string, string> = {
   health:
-    "Your loan's safety score. At 1.00 or below, Aave can sell part of your stock to repay the loan. Higher is safer, and 1.5 or more is comfortable.",
+    "Your loan's safety score. At 1.00 or below, part of your stock can be sold to repay the loan. Higher is safer, and 1.5 or more is comfortable.",
   "health floor now":
     "The lowest health this action may leave. It's stricter while US markets are closed, because prices can jump at the Monday open.",
-  collateral: "The stock you deposited on Aave to back your loan. It stays yours, and you get it back when you repay.",
-  nav: "The stock's reference price from Chainlink, based on the real stock market. It freezes while US markets are closed.",
+  collateral: "The stock you deposited to back your loan. It stays yours, and you get it back when you repay.",
+  nav: "The stock's reference price, based on the real stock market. It freezes while US markets are closed.",
   loan: "USDC borrowed so far, plus interest. There's no due date.",
-  basket: "What the stocks held on Aave are worth right now, at their reference price.",
+  basket: "What your deposited stocks are worth right now, at their reference price.",
   "max slippage": "The most the price may move against you during a trade. If it moves more, the trade cancels and you keep your money.",
   "past 7 days": "How much this basket's stocks moved over the last 7 days, weighted like the basket. Past results don't predict future ones.",
-  "earn on aave now": "Rewards Aave pays right now for depositing these stocks, per year. The rate changes over time.",
-  "borrow usdc": "What borrowing USDC on Aave costs per year right now, after Aave's rewards.",
+  "earn now": "Rewards paid right now for depositing these stocks, per year. The rate changes over time.",
+  "borrow usdc": "What borrowing USDC costs per year right now, after rewards.",
 };
 
 const keyOf = (label: string) =>

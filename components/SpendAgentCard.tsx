@@ -11,7 +11,7 @@ import { useAccount, useWalletClient } from "wagmi";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import { useSpendAgent, type SpendExpect } from "@/hooks/useSpendAgent";
 import { hf } from "@/lib/loanGuard";
-import { SPEND_AGENT, SPEND_PRESETS, TAKER, type SpendPreset } from "@/lib/spendAgent";
+import { SPEND_AGENT, SPEND_PRESETS, type SpendPreset } from "@/lib/spendAgent";
 import { basescanAddress, basescanTx } from "@/lib/txGuard";
 import Term from "@/components/Term";
 import { usd, shortAddr as short } from "@/lib/format";
@@ -134,7 +134,7 @@ export default function SpendAgentCard() {
           ))}
         </div>
         <p className="muted" style={{ fontSize: 14 }}>
-          When the agent needs USDC, it borrows exactly that against your stocks on Aave V4 and pays, in one transaction. It can&apos;t sell or move your stocks.
+          It borrows exactly what a payment needs against your stocks. It can&apos;t sell or move them.
         </p>
         <div style={{ maxWidth: 320, margin: "16px auto 0" }}>
           <ConnectPrompt />
@@ -191,7 +191,7 @@ export default function SpendAgentCard() {
       <div className="card pad">
         <div className="eyebrow">Right now</div>
         <div className="soft" style={{ padding: 18, borderRadius: 18, marginTop: 12, display: "grid", gap: 8, fontSize: 14 }}>
-          <Row k="Status" v={!takerOn ? "Waiting on Aave" : !st.rules ? "Off" : st.rules.on ? "On" : "Paused"} />
+          <Row k="Status" v={!takerOn ? "Not available yet" : !st.rules ? "Off" : st.rules.on ? "On" : "Paused"} />
           <Row k="Collateral" v={usd(st.collateralUsd)} />
           <Row k="You owe" v={usd(st.debtUsd)} />
           <Row k="Loan to value" v={st.ltvPct === null ? "n/a" : `${st.ltvPct.toFixed(1)}% of ${st.maxLtvPct?.toFixed(0)}% max`} />
@@ -199,12 +199,12 @@ export default function SpendAgentCard() {
           <Row k="Health floor now" v={`${st.floorNow.toFixed(2)}${st.marketClosed ? " (market closed, stricter)" : ""}`} />
           <Row k="Room to borrow before the floor" v={usd(st.healthRoomUsd)} />
           <Row k="Agent can still spend today" v={usd(st.roomTodayUsd)} />
-          <Row k="Aave limit left" v={usd(st.allowanceUsd)} />
+          <Row k="Borrow limit left" v={usd(st.allowanceUsd)} />
           <Row k="Loan Guard" v={st.guardArmed ? "Armed" : <Link href="/borrow">Not armed, turn it on</Link>} />
         </div>
         {noCollateral && (
           <p className="muted" style={{ fontSize: 14, marginTop: 12 }}>
-            No stocks on Aave yet. <Link href="/borrow">Supply stocks on Borrow</Link> first, the agent borrows against them.
+            No stocks deposited yet. <Link href="/borrow">Deposit stocks on Borrow</Link> first.
           </p>
         )}
       </div>
@@ -240,7 +240,7 @@ export default function SpendAgentCard() {
         <div className="eyebrow">Your rules</div>
         {!takerOn ? (
           <p className="err" role="alert" style={{ marginTop: 12 }}>
-            Aave hasn&apos;t switched on its Taker for this market yet, so nothing can be borrowed through it. Your stocks are untouched.
+            Agent borrowing isn&apos;t switched on for this market yet. Your stocks are untouched.
           </p>
         ) : (
           <>
@@ -278,7 +278,7 @@ export default function SpendAgentCard() {
               </label>
             </div>
             <label className="field" style={{ display: "block", marginTop: 12 }}>
-              Total borrow limit on Aave ($)
+              Total borrow limit ($)
               <input className="input num" inputMode="decimal" value={allowance} onChange={(e) => {
                   setAllowance(e.target.value);
                   setAllowanceTouched(true);
@@ -310,12 +310,12 @@ export default function SpendAgentCard() {
               )}
               {st.rules && (st.rules.on || st.allowanceUsd > 0) && (
                 <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={busy} onClick={() => stopAll(false)}>
-                  Stop the agent and set its Aave limit to $0
+                  Stop the agent and set its limit to $0
                 </button>
               )}
               {st.ready.userApproved && (
                 <button type="button" className="linkish" style={{ fontSize: 13 }} disabled={busy} onClick={() => stopAll(true)}>
-                  Stop everything and take back Aave&apos;s Taker permission
+                  Stop everything and revoke its permission
                 </button>
               )}
             </div>
@@ -423,14 +423,7 @@ export default function SpendAgentCard() {
       </div>
 
       <p style={{ fontSize: 12, color: "var(--g60)" }}>
-        Two locks: Aave&apos;s own borrow limit (on Aave&apos;s Taker,{" "}
-        <a href={basescanAddress(TAKER)} target="_blank" rel="noreferrer">
-          contract
-        </a>
-        ) and your rules in the Spend Agent. It can only borrow USDC and pay you or your approved payees. It has no way to sell or move your stocks or
-        touch your Loan Guard reserve: payments always stop above your guard&apos;s trigger. No owner, no admin key, not upgradeable. Allowing Aave&apos;s
-        Taker also means a signed Aave permit could move your collateral, so never sign an Aave &quot;withdraw permit&quot; you didn&apos;t ask for, and use the
-        last button above to take the permission back when you&apos;re done.
+        It can only borrow USDC and pay you or your approved payees. Never sign a withdraw permit you didn&apos;t ask for.
         {SPEND_AGENT && (
           <>
             {" "}

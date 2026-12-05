@@ -4,7 +4,7 @@ import GuardLog from "@/components/GuardLog";
 
 export const metadata = {
   title: "Onchain stats · Stock Port",
-  description: "Every Stock Port tx on Base, found onchain by its Builder Code. Live counts of baskets, Aave V4 loans and Loan Guard top-ups.",
+  description: "Every Stock Port tx on Base, found onchain by its Builder Code. Live counts of baskets, loans and Loan Guard top-ups.",
 };
 
 export default function StatsPage() {

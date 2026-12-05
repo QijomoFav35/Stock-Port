@@ -67,7 +67,7 @@ export default async function Home() {
     </span>,
     <span key="c" className="mq-i">
       <Icon name="ph-lightning" size={20} />
-      Loop up to 2x on Aave
+      Loop up to 2x
     </span>,
     <span key="e" className="mq-i">
       <Icon name="net-base" size={18} />
