@@ -215,18 +215,22 @@ export default function DocsPage() {
 
           <Sec id="crews" title="Crews">
             <p>
-              A crew is a coin community with a shared stock treasury. Set the treasury address as your coin&apos;s fee or reward recipient on
-              Clanker, Bankr or Zora. USDC and WETH fees land there.
+              A crew is a coin community with a shared stock vault. The crew creator opens it in one tx, no multisig needed. Set the vault address
+              as your coin&apos;s fee or reward recipient on Clanker, Bankr or Zora. USDC and WETH fees land there, and anyone can pull Clanker fees
+              into it with one tap.
             </p>
             <p>
               Anyone can press Invest. The fees first pay down the crew&apos;s loan, then buy the crew&apos;s basket and deposit it on Aave, where
-              it earns. Only the crew&apos;s Safe (a multisig chosen when the treasury opens) can borrow USDC or take stock out, and the contract
-              refuses anything that would leave health under 1.60, or 2.00 while US markets are closed. Nobody else, including Stock Port, can
-              move the treasury.
+              it earns. Nobody else, including Stock Port, can move the vault.
             </p>
             <p>
-              To borrow: open the crew page, fill in the amount and the address, copy the call, paste it into the Safe Transaction Builder, and
-              collect the signatures.
+              <b>Starter vault.</b> It opens controlled by the creator&apos;s wallet, with tighter limits: the loan can&apos;t pass $1,000 and health
+              must stay at 2.00 or more (2.50 while US markets are closed).
+            </p>
+            <p>
+              <b>Safe vault.</b> The creator can hand control to the crew&apos;s Safe multisig, once and for good. Then the cap is lifted and the
+              floor is 1.60 (2.00 while closed). To borrow, open the crew page, fill in the amount and the address, copy the call, paste it into
+              the Safe Transaction Builder, and collect the signatures.
             </p>
           </Sec>
 

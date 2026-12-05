@@ -32,7 +32,7 @@ export default async function CrewsPage() {
               Meme crews, <em>backed by stocks.</em>
             </>
           }
-          sub="Start a crew for your memecoin community and pick one stock basket. Send your coin's trading fees to the crew treasury, and anyone can tap Invest to turn them into that basket, which then earns on Aave. If the crew needs cash, its Safe can borrow USDC against the basket instead of selling it."
+          sub="Start a crew for your memecoin community and pick one stock basket. Send your coin's trading fees to the crew vault, and anyone can tap Invest to turn them into that basket, which keeps earning. If the crew needs cash, it borrows USDC against the basket instead of selling it."
         />
 
         <div style={{ display: "grid", gap: 20, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", alignItems: "stretch" }}>

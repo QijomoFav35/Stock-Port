@@ -1,5 +1,5 @@
 "use client";
-/** Dev only: deploy CrewTreasuryFactory to Base from the connected wallet. Run `npm run treasury:build` first. */
+/** Dev only: deploy CrewVaultFactory to Base from the connected wallet. Run `npm run vault:build` first. */
 import { useState } from "react";
 import { useAccount, useChainId, useConfig, useWalletClient } from "wagmi";
 import { getWalletClient } from "wagmi/actions";
@@ -48,7 +48,7 @@ export default function DeployTreasury() {
       const code = rec.status === "success" ? await publicClient.getCode({ address: contractAddress }) : undefined;
       if (!code || code === "0x") throw new Error(`Deploy failed in tx ${hash}`);
       setOut(
-        `Deployed.\n\nAdd these to .env.local and Render:\nNEXT_PUBLIC_CREW_TREASURY_FACTORY=${contractAddress}\n\nhttps://basescan.org/tx/${hash}`,
+        `Deployed.\n\nAdd these to .env.local and Render:\nNEXT_PUBLIC_CREW_VAULT_FACTORY=${contractAddress}\n\nhttps://basescan.org/tx/${hash}`,
       );
     } catch (e) {
       setOut((e as Error).message);
@@ -61,7 +61,7 @@ export default function DeployTreasury() {
     <main style={{ padding: "40px 16px", maxWidth: 640, margin: "0 auto" }}>
       <h1 className="disp" style={{ fontSize: 28 }}>Deploy crew treasuries</h1>
       <p className="muted" style={{ marginTop: 8, fontSize: 14 }}>
-        Local dev only. Deploys CrewTreasuryFactory (contracts/CrewTreasury.sol) from build/ to Base mainnet with your connected wallet. It has no owner, so the deployer gets no
+        Local dev only. Deploys CrewVaultFactory (contracts/CrewVault.sol) from build/ to Base mainnet with your connected wallet. It has no owner, so the deployer gets no
         special rights.
       </p>
       <div style={{ marginTop: 20 }}>

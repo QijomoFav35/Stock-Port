@@ -19,7 +19,7 @@ import { LOAN_GUARD } from "@/lib/loanGuard";
 import { AUTOPILOT } from "@/lib/autopilotContract";
 import { SPEND_AGENT } from "@/lib/spendAgent";
 import { CREWS } from "@/lib/crews";
-import { TREASURY_FACTORY } from "@/lib/crewTreasury";
+import { TREASURY_FACTORY, VAULT_FACTORY } from "@/lib/crewTreasury";
 import { UNIVERSE } from "@/lib/baskets";
 import { listTokenizedStocks } from "@/lib/tokenizedStocks";
 import { DATA_SUFFIX, hasBuilderCode } from "@/lib/attribution";
@@ -87,7 +87,7 @@ async function watchList(): Promise<Address[]> {
   const stocks = all.filter((t) => (UNIVERSE as readonly string[]).includes(t.symbol)).map((t) => getAddress(t.contract_address));
   // Without the stock list we'd skip every basket buy for good, so fail and let the next request retry.
   if (stocks.length === 0) throw new Error("tokenized stock list unavailable");
-  const extra = [LOAN_GUARD, AUTOPILOT, SPEND_AGENT, CREWS, TREASURY_FACTORY].filter((a): a is Address => !!a);
+  const extra = [LOAN_GUARD, AUTOPILOT, SPEND_AGENT, CREWS, TREASURY_FACTORY, VAULT_FACTORY].filter((a): a is Address => !!a);
   return [...stocks, AAVE_SPOKE, ...extra];
 }
 
@@ -109,7 +109,7 @@ async function inspect(hash: Hex, emitters: Set<string>, block: bigint, st: Stat
       ? "autopilot"
       : has(SPEND_AGENT)
         ? "spend"
-        : has(CREWS) || has(TREASURY_FACTORY)
+        : has(CREWS) || has(TREASURY_FACTORY) || has(VAULT_FACTORY)
           ? "crew"
           : emitters.has(AAVE_SPOKE.toLowerCase())
             ? "borrow"

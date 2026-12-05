@@ -1,7 +1,8 @@
 "use client";
 /**
- * A crew's stock treasury: coin fees come in, pay down the loan, then buy the basket on Aave.
- * Anyone can press Invest; only the crew Safe can borrow (we hand it the call to paste into Safe).
+ * A crew's stock vault: coin fees come in, pay down the loan, then buy the basket on Aave.
+ * Anyone can press Invest. The crew creator controls it from their wallet (starter limits) until they upgrade it to
+ * the crew Safe; after that we hand the Safe the call to paste into its Transaction Builder.
  */
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useAccount, useWalletClient } from "wagmi";
@@ -12,13 +13,14 @@ import { withBuilderCode } from "@/lib/attribution";
 import { publicClient } from "@/lib/publicClient";
 import { isUserRejection, shortError } from "@/lib/walletCaps";
 import { reserveById } from "@/lib/aave";
-import { TREASURY_FACTORY, treasuryFactoryAbi, treasuryAbi, feedAbi, safeAbi, treasuryLegs } from "@/lib/crewTreasury";
+import { CLANKER_FEE_LOCKER, VAULT_FACTORY, WETH_BASE, vaultFactoryAbi, treasuryAbi, feedAbi, safeAbi, treasuryLegs } from "@/lib/crewTreasury";
 import Term from "@/components/Term";
 import { resolveSigner } from "@/lib/signer";
 
 type State = {
   treasury: Address;
-  safe: Address;
+  controller: Address;
+  isSafe: boolean;
   legs: { symbol: string; amount: number; usd: number }[];
   debt: number;
   health: number;
@@ -39,13 +41,14 @@ export default function CrewTreasury({ crewId, basketId, creator }: { crewId: He
   const [hash, setHash] = useState<Hash>();
 
   useEffect(() => {
-    if (!TREASURY_FACTORY) return;
+    if (!VAULT_FACTORY) return;
     let live = true;
     (async () => {
-      const t = await publicClient.readContract({ address: TREASURY_FACTORY!, abi: treasuryFactoryAbi, functionName: "treasuryOf", args: [crewId] });
+      const t = await publicClient.readContract({ address: VAULT_FACTORY!, abi: vaultFactoryAbi, functionName: "vaultOf", args: [crewId] });
       if (t === zeroAddress) return live && setState(null);
-      const [safe, legs, pos, floor] = await Promise.all([
-        publicClient.readContract({ address: t, abi: treasuryAbi, functionName: "safe" }),
+      const [controller, isSafe, legs, pos, floor] = await Promise.all([
+        publicClient.readContract({ address: t, abi: treasuryAbi, functionName: "controller" }),
+        publicClient.readContract({ address: t, abi: treasuryAbi, functionName: "isSafe" }),
         publicClient.readContract({ address: t, abi: treasuryAbi, functionName: "basket" }),
         publicClient.readContract({ address: t, abi: treasuryAbi, functionName: "position" }),
         publicClient.readContract({ address: t, abi: treasuryAbi, functionName: "healthFloor" }),
@@ -56,7 +59,8 @@ export default function CrewTreasury({ crewId, basketId, creator }: { crewId: He
       if (!live) return;
       setState({
         treasury: t,
-        safe,
+        controller,
+        isSafe,
         legs: legs.map((l, i) => {
           const amount = Number(formatUnits(pos[0][i] ?? 0n, l.decimals));
           return { symbol: reserveById(BigInt(l.reserveId))?.symbol ?? l.token.slice(0, 8), amount, usd: amount * prices[i] };
@@ -97,8 +101,8 @@ export default function CrewTreasury({ crewId, basketId, creator }: { crewId: He
     [signer, address],
   );
 
-  if (!TREASURY_FACTORY) return <p className="muted" style={{ fontSize: 14 }}>Crew treasuries open as soon as the treasury contract is live.</p>;
-  if (state === undefined) return <p className="muted" style={{ fontSize: 14 }}>Reading the treasury…</p>;
+  if (!VAULT_FACTORY) return <p className="muted" style={{ fontSize: 14 }}>Crew vaults open as soon as the vault contract is live.</p>;
+  if (state === undefined) return <p className="muted" style={{ fontSize: 14 }}>Reading the vault…</p>;
 
   const status = (
     <>
@@ -173,11 +177,32 @@ export default function CrewTreasury({ crewId, basketId, creator }: { crewId: He
               Swap WETH fees to USDC
             </button>
           )}
+          {CLANKER_FEE_LOCKER && (
+            <button aria-busy={Boolean(!!step) || undefined}
+              className="btn btn-ghost"
+              style={{ flex: "1 1 160px" }}
+              disabled={!!step}
+              onClick={() => send(state.treasury, encodeFunctionData({ abi: treasuryAbi, functionName: "claimFees", args: [CLANKER_FEE_LOCKER, WETH_BASE] }))}
+            >
+              Claim Clanker fees
+            </button>
+          )}
         </div>
       )}
       {status}
       <FeeAddress treasury={state.treasury} />
-      <SafeBorrow treasury={state.treasury} safe={state.safe} floor={state.floor} />
+      {state.isSafe ? (
+        <SafeBorrow treasury={state.treasury} safe={state.controller} floor={state.floor} />
+      ) : (
+        <StarterControls
+          treasury={state.treasury}
+          controller={state.controller}
+          floor={state.floor}
+          address={address}
+          busy={!!step}
+          send={send}
+        />
+      )}
     </div>
   );
 }
@@ -203,6 +228,94 @@ function FeeAddress({ treasury }: { treasury: Address }) {
         {copied ? "Copied" : "Copy address"}
       </button>
     </div>
+  );
+}
+
+/** Starter mode: the crew creator borrows straight from their wallet, and can hand control to a Safe for good. */
+function StarterControls({
+  treasury,
+  controller,
+  floor,
+  address,
+  busy,
+  send,
+}: {
+  treasury: Address;
+  controller: Address;
+  floor: number;
+  address: Address | undefined;
+  busy: boolean;
+  send: (to: Address, data: Hex) => Promise<void>;
+}) {
+  const [amount, setAmount] = useState("");
+  const [safe, setSafe] = useState("");
+  const [check, setCheck] = useState<string>();
+  const mine = !!address && getAddress(address) === getAddress(controller);
+
+  useEffect(() => {
+    setCheck(undefined);
+    if (!isAddress(safe)) return;
+    let live = true;
+    Promise.all([
+      publicClient.readContract({ address: getAddress(safe), abi: safeAbi, functionName: "getThreshold" }),
+      publicClient.readContract({ address: getAddress(safe), abi: safeAbi, functionName: "getOwners" }),
+    ])
+      .then(([t, o]) => live && setCheck(`${t} of ${o.length} Safe on Base`))
+      .catch(() => live && setCheck("not a Safe on Base"));
+    return () => {
+      live = false;
+    };
+  }, [safe]);
+
+  if (!mine)
+    return (
+      <p className="muted" style={{ fontSize: 13, margin: 0 }}>
+        Starter vault: the crew creator can borrow up to $1,000 against it, keeping health at {floor.toFixed(2)} or more.
+      </p>
+    );
+
+  let amt = 0n;
+  try {
+    amt = Number(amount) > 0 ? parseUnits(amount, 6) : 0n;
+  } catch {
+    amt = 0n;
+  }
+  return (
+    <details className="soft" style={{ padding: "0 14px", borderRadius: 14 }}>
+      <summary style={{ cursor: "pointer", padding: "12px 0", fontWeight: 600, fontSize: 14 }}>Borrow USDC for the crew</summary>
+      <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
+        Starter vault: up to $1,000 in total, and health stays at {floor.toFixed(2)} or more. Upgrade to a Safe to lift the cap.
+      </p>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <input aria-label="USDC amount" className="input" style={{ flex: "1 1 140px" }} inputMode="decimal" placeholder="USDC amount" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} />
+        <button
+          aria-busy={busy || undefined}
+          className="btn btn-blue"
+          style={{ flex: "1 1 140px" }}
+          disabled={busy || amt === 0n}
+          onClick={() => send(treasury, encodeFunctionData({ abi: treasuryAbi, functionName: "borrow", args: [amt, address!] }))}
+        >
+          Borrow
+        </button>
+      </div>
+      <div style={{ display: "grid", gap: 8, margin: "16px 0 12px" }}>
+        <div style={{ fontWeight: 600, fontSize: 14 }}>Upgrade to a Safe</div>
+        <input aria-label="Crew Safe address (0x…)" className="input" placeholder="Crew Safe address (0x…)" value={safe} onChange={(e) => setSafe(e.target.value.trim())} />
+        {check && <p className={check.startsWith("not") ? "err" : "muted"} style={{ fontSize: 13, margin: 0 }}>{check}</p>}
+        <p className="muted" style={{ fontSize: 13, margin: 0 }}>
+          One way: the Safe takes over for good. No Safe yet? Create one at{" "}
+          <a href="https://app.safe.global/new-safe/create?chain=base" target="_blank" rel="noreferrer">app.safe.global</a>.
+        </p>
+        <button
+          aria-busy={busy || undefined}
+          className="btn btn-ghost"
+          disabled={busy || !check || check.startsWith("not")}
+          onClick={() => send(treasury, encodeFunctionData({ abi: treasuryAbi, functionName: "upgradeToSafe", args: [getAddress(safe)] }))}
+        >
+          Hand control to the Safe
+        </button>
+      </div>
+    </details>
   );
 }
 
@@ -266,31 +379,13 @@ function OpenTreasury({
   send: (to: Address, data: Hex) => Promise<void>;
   status: ReactNode;
 }) {
-  const [safe, setSafe] = useState("");
-  const [check, setCheck] = useState<string>();
   const { legs, fallback } = treasuryLegs(basketId);
-  const ok = isAddress(safe);
-
-  useEffect(() => {
-    setCheck(undefined);
-    if (!isAddress(safe)) return;
-    let live = true;
-    Promise.all([
-      publicClient.readContract({ address: getAddress(safe), abi: safeAbi, functionName: "getThreshold" }),
-      publicClient.readContract({ address: getAddress(safe), abi: safeAbi, functionName: "getOwners" }),
-    ])
-      .then(([t, o]) => live && setCheck(`${t} of ${o.length} Safe on Base`))
-      .catch(() => live && setCheck("not a Safe on Base"));
-    return () => {
-      live = false;
-    };
-  }, [safe]);
 
   const plan = (
     <ul style={{ fontSize: 14, paddingLeft: 18, margin: "0 0 12px", display: "grid", gap: 6 }}>
       <li>Your coin&apos;s fees flow to one address.</li>
       <li>Anyone presses Invest: fees pay down the crew loan first, then buy {legs.map((l) => `${l.symbol} ${(l.weightBps / 100).toFixed(0)}%`).join(", ")}, which keeps earning.</li>
-      <li>The crew Safe can borrow USDC against it instead of selling, with a health floor the contract enforces.</li>
+      <li>The crew can borrow USDC against it instead of selling, with a health floor the contract enforces. Starts with your wallet in control, upgrade to a Safe any time.</li>
     </ul>
   );
 
@@ -304,35 +399,29 @@ function OpenTreasury({
     return (
       <>
         {plan}
-        <p className="muted" style={{ fontSize: 14 }}>The person who started this crew can open its treasury.</p>
+        <p className="muted" style={{ fontSize: 14 }}>The person who started this crew can open its vault.</p>
       </>
     );
 
   return (
     <div style={{ display: "grid", gap: 10, minWidth: 0 }}>
       {plan}
-      {fallback && <p className="muted" style={{ fontSize: 13 }}>This crew&apos;s basket can&apos;t back a loan yet, so the treasury holds Big 7.</p>}
-      <input aria-label="Crew Safe address (0x…)" className="input" placeholder="Crew Safe address (0x…)" value={safe} onChange={(e) => setSafe(e.target.value.trim())} />
-      {check && <p className={check.startsWith("not") ? "err" : "muted"} style={{ fontSize: 13, margin: 0 }}>{check}</p>}
-      <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-        No Safe yet? Create one at <a href="https://app.safe.global/new-safe/create?chain=base" target="_blank" rel="noreferrer">app.safe.global</a> with a few crew
-        members as signers. The Safe can&apos;t be changed later.
-      </p>
+      {fallback && <p className="muted" style={{ fontSize: 13 }}>This crew&apos;s basket can&apos;t back a loan yet, so the vault holds Big 7.</p>}
       <button aria-busy={Boolean(busy) || undefined}
         className="btn btn-blue"
-        disabled={busy || !ok || !check || check.startsWith("not")}
+        disabled={busy}
         onClick={() =>
           send(
-            TREASURY_FACTORY!,
+            VAULT_FACTORY!,
             encodeFunctionData({
-              abi: treasuryFactoryAbi,
+              abi: vaultFactoryAbi,
               functionName: "create",
-              args: [crewId, getAddress(safe), legs.map((l) => l.token), legs.map((l) => l.weightBps)],
+              args: [crewId, legs.map((l) => l.token), legs.map((l) => l.weightBps)],
             }),
           )
         }
       >
-        Open the crew treasury
+        Open the crew vault
       </button>
       {status}
     </div>
