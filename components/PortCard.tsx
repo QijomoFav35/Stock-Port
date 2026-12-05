@@ -167,8 +167,10 @@ export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; 
         {!address ? (
           <ConnectPrompt />
         ) : status === "review" && plan ? (
-          <ReviewPanel plan={plan} onConfirm={confirm} onCancel={cancel} />
-          <BatchHint />
+          <>
+            <ReviewPanel plan={plan} onConfirm={confirm} onCancel={cancel} />
+            <BatchHint />
+          </>
         ) : (
           <>
             <button aria-busy={Boolean(busy) || undefined}
