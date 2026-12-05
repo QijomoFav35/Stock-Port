@@ -483,6 +483,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
         if (!row) throw new Error("This stock can't be used as collateral on Aave.");
         const r = row.reserve;
         const debt = (p.margin * (p.levBps - 10_000n)) / 10_000n;
+        if (p.levBps !== 15_000n && p.levBps !== 20_000n) throw new Error("Pick 1.5x or 2x.");
         if (debt <= 0n) throw new Error("Pick 1.5x or 2x.");
         const fee = FEE_WALLET ? ((p.margin + debt) * LEVERAGE_FEE_BPS) / 10_000n : 0n;
         const first = p.margin - fee;
@@ -553,9 +554,10 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
 
         const calls: SendCall[] = [];
         const spendUsdc = first + borrowed;
-        const routerAllowance = await publicClient.readContract({ address: USDC_BASE, abi: erc20Abi, functionName: "allowance", args: [account, a.q.approval!.spender] });
+        // Approve exactly what the buys spend, only to the pinned Aerodrome router (never a spender taken from the quote).
+        const routerAllowance = await publicClient.readContract({ address: USDC_BASE, abi: erc20Abi, functionName: "allowance", args: [account, AERODROME_ROUTER] });
         if (routerAllowance < spendUsdc) {
-          calls.push({ to: USDC_BASE, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [a.q.approval!.spender, spendUsdc] }), label: "Approve USDC", checked: true });
+          calls.push({ to: USDC_BASE, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [AERODROME_ROUTER, spendUsdc] }), label: "Approve USDC", checked: true });
         }
         if (fee > 0n && FEE_WALLET) {
           calls.push({ to: USDC_BASE, data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [FEE_WALLET, fee] }), label: "Stock Port fee", checked: true });
