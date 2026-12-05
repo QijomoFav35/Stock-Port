@@ -116,10 +116,14 @@ async function permitDomain(token: Address): Promise<TypedDataDomain | undefined
   }
 }
 
-async function signPermit(wc: WalletClient, account: Address, token: Address, spender: Address, value: bigint, deadline: bigint) {
+/** Two permits for the same token in one plan need consecutive nonces: `used` counts the ones already signed. */
+async function signPermit(wc: WalletClient, account: Address, token: Address, spender: Address, value: bigint, deadline: bigint, used: Map<string, bigint>) {
   const domain = await permitDomain(token);
   if (!domain) return undefined;
-  const nonce = await publicClient.readContract({ address: token, abi: permitAbi, functionName: "nonces", args: [account] });
+  const key = token.toLowerCase();
+  const onchain = await publicClient.readContract({ address: token, abi: permitAbi, functionName: "nonces", args: [account] });
+  const nonce = onchain + (used.get(key) ?? 0n);
+  used.set(key, (used.get(key) ?? 0n) + 1n);
   const sig = await wc.signTypedData({
     account,
     domain,
@@ -145,6 +149,7 @@ export async function compressCalls(
   onSign?: (text: string) => void,
 ): Promise<PlanCall[]> {
   const deadline = BigInt(Math.floor(Date.now() / 1000) + 1800);
+  const used = new Map<string, bigint>();
   const out: PlanCall[] = [];
   let spoke: { data: Hex[]; labels: string[] } = { data: [], labels: [] };
   let routerPermits: Hex[] = [];
@@ -176,7 +181,7 @@ export async function compressCalls(
         const sym = isAddressEqual(c.to, USDC_BASE) ? "USDC" : (STOCK_RESERVES.find((r) => isAddressEqual(r.token, c.to))?.symbol ?? "token");
         const amt = Number(formatUnits(a.amount, sym === "USDC" ? 6 : 8)).toLocaleString("en-US", { maximumFractionDigits: sym === "USDC" ? 2 : 6 });
         onSign?.(`Sign ${signed} of ${nSigs} in your wallet: allow ${toRouter ? "the swap" : "the deposit"} to use ${amt} ${sym}. No gas`);
-        const sig = toSpoke && rid === undefined ? undefined : await signPermit(wc, account, c.to, a.spender, a.amount, deadline);
+        const sig = toSpoke && rid === undefined ? undefined : await signPermit(wc, account, c.to, a.spender, a.amount, deadline, used);
         if (!sig) {
           // No permit on this token: keep the approval as its own transaction.
           flush();
