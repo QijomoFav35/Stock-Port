@@ -9,22 +9,52 @@ import BankrCard from "@/components/BankrCard";
 import MarketClock from "@/components/MarketClock";
 import { STOCK_RESERVES } from "@/lib/aave";
 import { getT } from "@/lib/i18nServer";
+import EarnCard, { type EarnRates } from "@/components/EarnCard";
+import LendTabs from "@/components/LendTabs";
+import { getAaveYield } from "@/lib/aaveYield";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Borrow · Stock Port",
-  description: "Borrow USDC against your tokenized stocks, with Loan Guard repaying before liquidation. Self-custody.",
+  title: "Lending · Stock Port",
+  description: "Earn on USDC by lending to stock borrowers, or borrow USDC against your tokenized stocks with Loan Guard on. Self-custody.",
 };
 
-export default async function BorrowPage({ searchParams }: { searchParams: Promise<{ stock?: string | string[] }> }) {
-  const raw = (await searchParams).stock;
+export default async function BorrowPage({ searchParams }: { searchParams: Promise<{ stock?: string | string[]; tab?: string | string[] }> }) {
+  const sp = await searchParams;
+  const raw = sp.stock;
+  const earn = (Array.isArray(sp.tab) ? sp.tab[0] : sp.tab) === "earn";
   const want = Array.isArray(raw) ? raw[0] : raw;
   const initial = STOCK_RESERVES.find((r) => r.symbol.toLowerCase() === want?.toLowerCase())?.symbol;
   const t = await getT();
   const geoBlocked = isTradingBlocked((await headers()).get(GEO_HEADER));
+  if (earn) {
+    const y = await getAaveYield().catch(() => undefined);
+    const rates: EarnRates | undefined = y ? { base: y.usdcSupplyApy, reward: y.usdcSupplyReward, rewardEnds: y.usdcRewardEnds } : undefined;
+    return (
+      <main className="glowbg">
+        <section className="wrap sec-page" style={{ paddingBottom: 64 }}>
+          <GateHead
+            page
+            gate="A1"
+            label="Lending"
+            title={
+              <>
+                Lend USDC. <em>Earn from stock loans.</em>
+              </>
+            }
+            sub="Withdraw anytime."
+          />
+          <LendTabs on="earn" />
+          <div className="sec-narrow">
+            <EarnCard rates={rates} geoBlocked={geoBlocked} />
+          </div>
+        </section>
+      </main>
+    );
+  }
   return (
     <main className="glowbg">
       <section className="wrap sec-page">
@@ -39,6 +69,7 @@ export default async function BorrowPage({ searchParams }: { searchParams: Promi
           }
           sub={t("borrow.sub")}
         />
+        <LendTabs on="borrow" />
         <div className="sec-narrow" style={{ marginBottom: 16 }}>
           <MarketClock />
         </div>

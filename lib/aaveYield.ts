@@ -10,6 +10,10 @@ export type AaveYield = {
   /** Yearly supply reward per stock symbol (0.03 = 3%) and when it ends (ISO). */
   earn: Record<string, { apy: number; ends?: string }>;
   borrowApy: number;
+  /** USDC lenders: base rate paid by borrowers, plus live supply rewards and when they end. */
+  usdcSupplyApy: number;
+  usdcSupplyReward: number;
+  usdcRewardEnds?: string;
   borrowDiscount: number;
   /** Borrow rate after discounts, never below 0. */
   borrowNet: number;
@@ -18,11 +22,11 @@ export type AaveYield = {
 };
 
 type Reward = { extraApy?: { value: string }; discountApy?: { value: string }; endDate?: string };
-type Row = { asset: { underlying: { info: { symbol: string } } }; summary: { borrowApy: { value: string }; rewards: Reward[] } };
+type Row = { asset: { underlying: { info: { symbol: string } } }; summary: { supplyApy?: { value: string }; borrowApy: { value: string }; rewards: Reward[] } };
 
 const QUERY = `{ reserves(request:{query:{spoke:{address:"${AAVE_SPOKE}",chainId:8453}}, filter:ALL, orderBy:{assetName:ASC}}){
   asset{ underlying{ info{ symbol } } }
-  summary{ borrowApy{ value } rewards{
+  summary{ supplyApy{ value } borrowApy{ value } rewards{
     ... on MerklSupplyReward { extraApy{ value } endDate }
     ... on MerklBorrowReward { discountApy{ value } endDate }
   } }
@@ -49,6 +53,9 @@ export async function getAaveYield(): Promise<AaveYield> {
   let borrowApy = 0;
   let borrowDiscount = 0;
   let discountEnds: string | undefined;
+  let usdcSupplyApy = 0;
+  let usdcSupplyReward = 0;
+  let usdcRewardEnds: string | undefined;
   for (const r of body.data.reserves) {
     const sym = r.asset.underlying.info.symbol;
     const rewards = (r.summary.rewards ?? []).filter(live);
@@ -57,13 +64,17 @@ export async function getAaveYield(): Promise<AaveYield> {
       const disc = rewards.filter((x) => x.discountApy);
       borrowDiscount = disc.reduce((s, x) => s + (Number(x.discountApy!.value) || 0), 0);
       discountEnds = earliest(disc);
+      usdcSupplyApy = Number(r.summary.supplyApy?.value) || 0;
+      const sup = rewards.filter((x) => x.extraApy);
+      usdcSupplyReward = sup.reduce((s, x) => s + (Number(x.extraApy!.value) || 0), 0);
+      usdcRewardEnds = earliest(sup);
       continue;
     }
     const sup = rewards.filter((x) => x.extraApy);
     const apy = sup.reduce((s, x) => s + (Number(x.extraApy!.value) || 0), 0);
     if (apy > 0) earn[sym] = { apy, ends: earliest(sup) };
   }
-  const value: AaveYield = { earn, borrowApy, borrowDiscount, borrowNet: Math.max(0, borrowApy - borrowDiscount), discountEnds, asOf: now };
+  const value: AaveYield = { earn, borrowApy, borrowDiscount, borrowNet: Math.max(0, borrowApy - borrowDiscount), discountEnds, usdcSupplyApy, usdcSupplyReward, usdcRewardEnds, asOf: now };
   cache = { at: now, value };
   return value;
 }

@@ -180,6 +180,19 @@ export default function DocsPage() {
             </p>
           </Sec>
 
+          <Sec id="earn" title="Earn (lend USDC)">
+            <p>
+              Earn deposits your USDC into the Aave V4 pool on Base that stock borrowers borrow from. You earn the interest they pay, plus any
+              live Merkl rewards on USDC supply. The base rate is variable and moves with how much of the pool is borrowed; the rewards run for a
+              set period and are claimed separately on Merkl.
+            </p>
+            <p>
+              You can withdraw any time the pool has free USDC. When nearly all of it is borrowed, a withdrawal waits until borrowers repay or new
+              lenders join; the rate rises sharply at that point, which pulls USDC back in. Your USDC deposit isn&apos;t used as collateral, so
+              it never affects any loan you have. Stock Port takes no fee on Earn.
+            </p>
+          </Sec>
+
           <Sec id="buy" title="Buy and borrow">
             <p>
               Don&apos;t hold a tokenized stock yet? Spend USDC and Stock Port buys the stock (or the Big 7 basket) on Aerodrome, deposits

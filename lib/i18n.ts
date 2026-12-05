@@ -16,7 +16,7 @@ export const isLang = (v: unknown): v is Lang => LANGS.some((l) => l.code === v)
 
 const en = {
   "nav.markets": "Markets",
-  "nav.borrow": "Borrow",
+  "nav.borrow": "Lending",
   "nav.loop": "Loop",
   "nav.loan": "Dashboard",
   "nav.agent": "Spend Agent",
@@ -137,7 +137,7 @@ type Dict = Partial<Record<Key, string>>;
 
 const fr: Dict = {
   "nav.markets": "Marchés",
-  "nav.borrow": "Emprunter",
+  "nav.borrow": "Prêts",
   "nav.loop": "Loop",
   "nav.loan": "Tableau de bord",
   "nav.agent": "Agent de paiement",
@@ -246,7 +246,7 @@ const fr: Dict = {
 
 const es: Dict = {
   "nav.markets": "Mercados",
-  "nav.borrow": "Pedir prestado",
+  "nav.borrow": "Préstamos",
   "nav.loop": "Loop",
   "nav.loan": "Panel",
   "nav.agent": "Agente de pagos",
