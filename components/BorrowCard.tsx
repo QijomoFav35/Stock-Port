@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { formatUnits, parseUnits } from "viem";
+import Link from "next/link";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import { useBorrow, healthAfter, liquidationPrice, safeBorrowUsd, type StockRow } from "@/hooks/useBorrow";
 import { AAVE_SPOKE, MIN_HEALTH, WEEKEND_MIN_HEALTH } from "@/lib/aave";
@@ -195,7 +196,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
       <div className="disp card-title">
         {mode === "lev" ? (
           <>
-            Go 2x long. <em>One confirm.</em>
+            Loop a stock. <em>One confirm.</em>
           </>
         ) : (
           <>
@@ -332,7 +333,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
       {src === "lev" && b.acct && row && (
         <>
           <p className="muted" style={{ fontSize: 14, marginTop: 16 }}>
-            Go {lev / 10_000}x long {sym} with your USDC. We buy {sym}, deposit it on Aave, borrow USDC, buy more {sym} and deposit that too. One confirm. Gains and losses are {lev / 10_000}x what {sym} does.
+            Loop {sym} to {lev / 10_000}x: we buy {sym}, deposit it on Aave, borrow USDC against it, buy more {sym} and deposit that too, all in one confirm. Gains and losses are about {lev / 10_000}x what {sym} does, minus the borrow rate. Long only. <Link href="/docs#loop">How Loop works</Link>
           </p>
           <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
             {([15000, 20000] as const).map((x) => (
@@ -404,7 +405,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
                   })
                 }
               >
-                {busy ? b.step ?? "Working…" : `Go ${lev / 10_000}x long ${sym}`}
+                {busy ? b.step ?? "Working…" : `Loop ${sym} ${lev / 10_000}x`}
               </button>
             )}
           </div>

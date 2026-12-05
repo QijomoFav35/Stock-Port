@@ -516,15 +516,34 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
           }
           return { q, min };
         };
-        const [a, b2] = await Promise.all([quote(first), quote(debt)]);
-
         const cf = market.factors[r.symbol] ?? r.collateralFactor;
-        const weighted = [
-          [a.min, first],
-          [b2.min, debt],
-        ].reduce((sum, [min, paid]) => sum + Math.min((Number(min) / 1e8) * row.price, Number(paid) / 1e6) * cf, 0);
+        // Counted value of a buy: the lower of NAV and what was paid, times the Max LTV.
+        const counted = (min: bigint, paid: bigint) => Math.min((Number(min) / 1e8) * row.price, Number(paid) / 1e6) * cf;
+        const a = await quote(first);
+        // Aave checks health on every borrow, so the loan is taken in rounds: each borrow stays inside 90% of
+        // what the stock deposited so far allows, buys more, deposits it, and frees room for the next round.
+        let weighted = acct.collateralUsd * acct.avgCollateralFactor + counted(a.min, first);
+        let owed = acct.debtUsd;
+        let left = debt;
+        const loops: { amount: bigint; q: PortQuote; min: bigint }[] = [];
+        for (let i = 0; i < 6 && left >= 1_000_000n; i++) {
+          const room = BigInt(Math.floor((weighted * 0.9 - owed) * 1e6));
+          let amount = left < room ? left : room;
+          if (amount < 1_000_000n) throw new Error("Too much leverage for this stock. Try 1.5x.");
+          if (left - amount > 0n && left - amount < 1_000_000n) amount = left; // no leg under $1
+          if (amount > room) amount = room;
+          setStep(`Getting prices from Aerodrome (loop ${i + 1})`);
+          const x = await quote(amount);
+          loops.push({ amount, q: x.q, min: x.min });
+          weighted += counted(x.min, amount);
+          owed += Number(amount) / 1e6;
+          left -= amount;
+        }
+        const borrowed = debt - left;
+        if (left * 10n > debt) throw new Error("Too much leverage for this stock. Try 1.5x.");
+
         const floor = minHealthNow();
-        if (healthAfter(acct, weighted, 1, Number(debt + p.guard) / 1e6) < floor) {
+        if (healthAfter(acct, weighted - acct.collateralUsd * acct.avgCollateralFactor, 1, Number(borrowed + p.guard) / 1e6) < floor) {
           throw new Error(
             floor > MIN_HEALTH
               ? "Too much leverage while the US market is closed. Try 1.5x, or turn off the Loan Guard reserve."
@@ -533,7 +552,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
         }
 
         const calls: SendCall[] = [];
-        const spendUsdc = first + debt;
+        const spendUsdc = first + borrowed;
         const routerAllowance = await publicClient.readContract({ address: USDC_BASE, abi: erc20Abi, functionName: "allowance", args: [account, a.q.approval!.spender] });
         if (routerAllowance < spendUsdc) {
           calls.push({ to: USDC_BASE, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [a.q.approval!.spender, spendUsdc] }), label: "Approve USDC", checked: true });
@@ -550,9 +569,14 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
         if (!row.usingAsCollateral) {
           calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "setUsingAsCollateral", args: [r.reserveId, true, account] }), label: `Use ${r.symbol} as collateral` });
         }
-        calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "borrow", args: [USDC_RESERVE.reserveId, debt + p.guard, account] }), label: "Borrow USDC" });
-        for (const c of b2.q.calls) calls.push({ to: c.to, data: c.data, label: `Buy more ${r.symbol}`, checked: true });
-        calls.push(...deposit(b2.min));
+        for (const l of loops) {
+          calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "borrow", args: [USDC_RESERVE.reserveId, l.amount, account] }), label: "Borrow USDC" });
+          for (const c of l.q.calls) calls.push({ to: c.to, data: c.data, label: `Buy more ${r.symbol}`, checked: true });
+          calls.push(...deposit(l.min));
+        }
+        if (p.guard > 0n) {
+          calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "borrow", args: [USDC_RESERVE.reserveId, p.guard, account] }), label: "Borrow USDC for Loan Guard" });
+        }
         if (p.guard > 0n) calls.push(...(await guardCalls(account, p.guard)));
         return send(calls, p.attestNonUS);
       } catch (e) {

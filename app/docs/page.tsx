@@ -22,6 +22,7 @@ const SECTIONS = [
   ["guard", "Loan Guard"],
   ["weekend", "The weekend gap"],
   ["buy", "Buy and borrow"],
+  ["loop", "Loop (1.5x or 2x long)"],
   ["baskets", "Baskets"],
   ["crews", "Crews"],
   ["agent", "Spend Agent"],
@@ -147,6 +148,47 @@ export default function DocsPage() {
             </p>
           </Sec>
 
+          <Sec id="loop" title="Loop (1.5x or 2x long)">
+            <p>
+              Loop gives you more exposure to one stock than the USDC you put in. It is the same looping that lending apps on other chains call
+              Multiply or one-click leverage, built on Aave V4 and Aerodrome. Everything happens from your own wallet in one confirmation.
+            </p>
+            <p>
+              <b>Opening, step by step</b> (example: $10 at 2x on NVDAc):
+            </p>
+            <ol>
+              <li>The 0.3% Stock Port fee is taken from your USDC ($0.06 on a $20 position).</li>
+              <li>The rest of your USDC buys NVDAc on Aerodrome, and the NVDAc is deposited on Aave as collateral.</li>
+              <li>
+                You borrow USDC against it. Aave checks your loan on every borrow, so this happens in small rounds: borrow, buy more NVDAc, deposit
+                it, borrow again, until you owe $10.
+              </li>
+              <li>If Loan Guard is on, 10% of your USDC is borrowed on top and kept in your Loan Guard reserve.</li>
+            </ol>
+            <p>You end with about $20 of NVDAc on Aave and about $10 of debt. Every buy is checked against the Chainlink price, max 1% slippage.</p>
+            <p>
+              <b>What to expect.</b> Leverage works both ways. At 2x, if NVDAc rises 10% your $10 becomes about $12. If it falls 10%, it becomes about
+              $8. Your debt grows with Aave&apos;s variable USDC borrow rate, so the position slowly costs money while it is open. There is no
+              funding rate and no expiry. Loop is long only: Aave doesn&apos;t lend tokenized stocks, so you can&apos;t short with it.
+            </p>
+            <p>
+              <b>Liquidation.</b> Health is the stock you have on Aave, valued at the Max LTV, divided by what you owe. Under 1, Aave liquidators can
+              sell part of your stock to repay the loan and keep a bonus. At 2x on a stock with a 70% Max LTV, health starts near 1.4, so a drop of
+              roughly 28% can trigger it. The screen shows the exact drop for your stock before you confirm. A Loop is refused if health would start
+              under {MIN_HEALTH} ({WEEKEND_MIN_HEALTH} while US markets are closed). Loan Guard repays from its reserve when health falls toward its
+              trigger.
+            </p>
+            <p>
+              <b>Closing.</b> Press Close position. In one confirmation it withdraws some stock, sells it for USDC, repays the loan, and repeats until
+              the loan is paid off. The rest of your stock comes back to your wallet. You don&apos;t need USDC to close. You can also repay with your
+              own USDC and withdraw everything.
+            </p>
+            <p>
+              <b>Costs:</b> 0.3% of the position when you open, Aave borrow interest while it is open, Aerodrome pool fees and price impact on every
+              buy and sell, and gas.
+            </p>
+          </Sec>
+
           <Sec id="baskets" title="Baskets">
             <p>
               A basket is a themed set of tokenized stocks, like Big 7 or IPO Szn, with fixed weights. Buying one swaps your USDC into every stock in
@@ -194,14 +236,14 @@ export default function DocsPage() {
           <Sec id="fees" title="Fees">
             <ul>
               <li>
-                <b>Stock Port fee: none.</b>
+                <b>Stock Port fee:</b> none on borrowing, baskets and swaps. Loop charges 0.3% of the position size when you open it.
               </li>
               <li>
                 <b>Interest:</b> Aave&apos;s variable USDC borrow rate, paid to Aave lenders. It changes with demand. The base rate is on the{" "}
                 <Link href="/markets">Markets page</Link>. Aave V4 can add a risk premium per position, so your rate can be higher than the base.
               </li>
               <li>
-                <b>Swaps (Buy and borrow only):</b> the Aerodrome pool fee and any price impact, capped by the 1% slippage limit.
+                <b>Swaps (Buy and borrow, Loop, Close position):</b> the Aerodrome pool fee and any price impact, capped by the 1% slippage limit.
               </li>
               <li>
                 <b>Liquidation:</b> if it happens, Aave gives liquidators a bonus paid from your collateral.
@@ -221,6 +263,10 @@ export default function DocsPage() {
               <li>
                 <b>Liquidation.</b> If the stock falls far enough, part of your collateral is sold to repay the loan, plus a fee. You keep the USDC you
                 borrowed.
+              </li>
+              <li>
+                <b>Leverage.</b> A Loop gains and loses about 1.5x or 2x what the stock does, and the borrow rate adds a cost every day it is open.
+                Liquidation comes sooner than on a plain loan.
               </li>
               <li>
                 <b>Weekend and holiday gaps.</b> Prices can jump at the open with nothing in between. Loan Guard reduces this risk only if it is armed and

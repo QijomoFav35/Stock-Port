@@ -8,11 +8,11 @@ import { STOCK_RESERVES } from "@/lib/aave";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Multiply · Stock Port",
-  description: "Multiply your exposure: go 1.5x or 2x long a tokenized stock on Base in one confirm, built on Aave V4 and Aerodrome, with Loan Guard on by default. Self-custody.",
+  title: "Loop · Stock Port",
+  description: "Loop a tokenized stock on Aave: go 1.5x or 2x long a tokenized stock on Base in one confirm, built on Aave V4 and Aerodrome, with Loan Guard on by default. Self-custody.",
 };
 
-export default async function MultiplyPage({ searchParams }: { searchParams: Promise<{ stock?: string | string[] }> }) {
+export default async function LoopPage({ searchParams }: { searchParams: Promise<{ stock?: string | string[] }> }) {
   const raw = (await searchParams).stock;
   const want = Array.isArray(raw) ? raw[0] : raw;
   const initial = STOCK_RESERVES.find((r) => r.symbol.toLowerCase() === want?.toLowerCase())?.symbol;
@@ -23,7 +23,7 @@ export default async function MultiplyPage({ searchParams }: { searchParams: Pro
         <GateHead
           page
           gate="B2"
-          label="Multiply"
+          label="Loop"
           title={
             <>
               More upside on <em>the stocks you like.</em>
