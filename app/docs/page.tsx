@@ -240,6 +240,11 @@ export default function DocsPage() {
               per day, and a health floor. It can&apos;t move your stocks, withdraw collateral, or pay anyone you didn&apos;t approve. Switch it off
               any time.
             </p>
+            <p>
+              <b>Paid APIs.</b> Stock Port&apos;s gap brief (<code>/api/brief</code>) takes standard x402 (a signed USDC authorization, any x402
+              client) or a Spend Agent payment (USDC borrowed against your stocks). Our own live agent pays for it on its stock-backed budget and
+              publishes every receipt on the AI Agents page.
+            </p>
           </Sec>
 
           <Sec id="x" title="Borrow from X">

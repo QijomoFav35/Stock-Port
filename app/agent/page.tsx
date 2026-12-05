@@ -1,6 +1,7 @@
 import AgentTabs from "@/components/AgentTabs";
 import GateHead from "@/components/GateHead";
 import SpendAgentCard from "@/components/SpendAgentCard";
+import LiveAgentCard from "@/components/LiveAgentCard";
 
 export const metadata = {
   title: "Spend Agent · Stock Port",
@@ -25,6 +26,7 @@ export default function AgentPage() {
         />
         <AgentTabs on="/agent" />
         <SpendAgentCard />
+        <LiveAgentCard />
       </section>
     </main>
   );

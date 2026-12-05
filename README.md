@@ -129,24 +129,29 @@ agent at it (coding agents, Bankr, OpenClaw...).
 The server never holds keys or sends anything. Every tx carries the Stock Port Builder Code, and the agent's wallet
 signs after the user approves. Not for persons in the US, UK or other restricted regions.
 
-## For AI agents: a paid API the Spend Agent can pay
+## For AI agents: a paid API, standard x402 or stock-backed
 
 `GET /api/brief` is the Monday gap brief: pool price vs NAV for every Stock Port stock, ranked by gap risk.
+Ask without payment and you get `402 Payment Required` with two ways to pay:
 
-1. Ask without payment. You get `402 Payment Required` with `payTo`, `amount` (USDC, 6 decimals) and a one-time `memo`.
-2. Pay with `SpendAgent.spend(user, payTo, amount, memo)`. The agent borrows exactly that USDC against the user's
-   stocks on Aave V4 and pays, in one tx. The stocks are never sold.
-3. Ask again with header `X-PAYMENT: <tx hash>`. The server finds the `Spent` event onchain, checks payee, amount and
-   memo, and returns the brief. Each payment works once.
+**Standard x402 (any x402 client).** The 402 carries the x402 v1 body (`accepts`, scheme `exact`, USDC on Base) and
+the v2 `PAYMENT-REQUIRED` header. Sign an EIP-3009 `TransferWithAuthorization` and retry with `PAYMENT-SIGNATURE` (v2)
+or `X-PAYMENT` (v1). Stock Port verifies and settles it onchain itself (no outside facilitator) and answers with the
+brief plus `PAYMENT-RESPONSE`.
 
-Same request, 402, retry shape as x402, settled by an onchain Spend Agent payment instead of a signed USDC
-authorization, because the payer is a contract borrowing for the user. Try it on `/agent` under "Make a payment".
+**Stock-backed (Spend Agent).** Pay with `SpendAgent.spend(user, payTo, amount, memo)` using the `spendAgent` block
+of the 402: the agent borrows exactly that USDC against the user's stocks on Aave V4 and pays, in one tx, stocks never
+sold. Retry with `X-PAYMENT: <tx hash>`. The server finds the `Spent` event onchain and checks payee, amount and memo.
+Each payment works once.
+
+**Live agent.** Stock Port runs its own agent on this loop: it buys the brief with its stock-backed budget, decides
+what the gap means for the loan, and publishes every receipt at `GET /api/agent/live` and on `/agent`.
 
 ## Known limits
 
 - Loan Guard repays only from the reserve you fund. If the gap is bigger than your reserve can cover, the loan can still be liquidated.
-- Loan Guard acts on Aave's health, which uses the last NAV over the weekend. Weekend pool drift is shown by the Guard
-  Agent as a warning; the contract does not repay on pool prices alone.
+- Loan Guard v2 can repay early on a weekend pool drift (30-minute pool TWAP at least 5% under the frozen NAV, counted
+  up to 30%). A drift that closes before Monday means your reserve simply paid down debt early.
 - Contracts price stocks per token against the Chainlink feed. Dividend reinvestment moves the B20 multiplier by
   under 0.1% (checked onchain Dec 4), well inside the slippage cap. A stock split would need the cap raised for that stock.
 - A crew treasury is controlled by a Safe, so a crew needs a Safe before it opens one. Creating and joining a crew does not.
