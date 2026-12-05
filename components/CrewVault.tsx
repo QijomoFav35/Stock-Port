@@ -13,7 +13,7 @@ import { withBuilderCode } from "@/lib/attribution";
 import { publicClient } from "@/lib/publicClient";
 import { isUserRejection, shortError } from "@/lib/walletCaps";
 import { reserveById } from "@/lib/aave";
-import { CLANKER_FEE_LOCKER, VAULT_FACTORY, WETH_BASE, vaultFactoryAbi, treasuryAbi, feedAbi, safeAbi, treasuryLegs } from "@/lib/crewTreasury";
+import { CLANKER_FEE_LOCKER, VAULT_FACTORY, WETH_BASE, vaultFactoryAbi, vaultAbi, feedAbi, safeAbi, treasuryLegs } from "@/lib/crewVault";
 import Term from "@/components/Term";
 import { resolveSigner } from "@/lib/signer";
 import { reportTxs } from "@/lib/reportTx";
@@ -32,7 +32,7 @@ type State = {
 
 const usd = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: n < 100 ? 2 : 0 })}`;
 
-export default function CrewTreasury({ crewId, basketId, creator }: { crewId: Hex; basketId: string; creator: Address }) {
+export default function CrewVault({ crewId, basketId, creator }: { crewId: Hex; basketId: string; creator: Address }) {
   const { address } = useAccount();
   const { data: signer } = useWalletClient();
   const [state, setState] = useState<State | null>();
@@ -48,11 +48,11 @@ export default function CrewTreasury({ crewId, basketId, creator }: { crewId: He
       const t = await publicClient.readContract({ address: VAULT_FACTORY!, abi: vaultFactoryAbi, functionName: "vaultOf", args: [crewId] });
       if (t === zeroAddress) return live && setState(null);
       const [controller, isSafe, legs, pos, floor] = await Promise.all([
-        publicClient.readContract({ address: t, abi: treasuryAbi, functionName: "controller" }),
-        publicClient.readContract({ address: t, abi: treasuryAbi, functionName: "isSafe" }),
-        publicClient.readContract({ address: t, abi: treasuryAbi, functionName: "basket" }),
-        publicClient.readContract({ address: t, abi: treasuryAbi, functionName: "position" }),
-        publicClient.readContract({ address: t, abi: treasuryAbi, functionName: "healthFloor" }),
+        publicClient.readContract({ address: t, abi: vaultAbi, functionName: "controller" }),
+        publicClient.readContract({ address: t, abi: vaultAbi, functionName: "isSafe" }),
+        publicClient.readContract({ address: t, abi: vaultAbi, functionName: "basket" }),
+        publicClient.readContract({ address: t, abi: vaultAbi, functionName: "position" }),
+        publicClient.readContract({ address: t, abi: vaultAbi, functionName: "healthFloor" }),
       ]);
       const prices = await Promise.all(
         legs.map((l) => publicClient.readContract({ address: l.feed, abi: feedAbi, functionName: "latestRoundData" }).then((r) => Number(r[1]) / 10 ** l.feedDecimals).catch(() => 0)),
@@ -165,7 +165,7 @@ export default function CrewTreasury({ crewId, basketId, creator }: { crewId: He
             className="btn btn-blue"
             style={{ flex: "1 1 160px" }}
             disabled={!!step || !canInvest}
-            onClick={() => send(state.treasury, encodeFunctionData({ abi: treasuryAbi, functionName: "invest" }))}
+            onClick={() => send(state.treasury, encodeFunctionData({ abi: vaultAbi, functionName: "invest" }))}
           >
             {state.debt > 0 ? "Repay and invest fees" : "Invest fees"}
           </button>
@@ -174,7 +174,7 @@ export default function CrewTreasury({ crewId, basketId, creator }: { crewId: He
               className="btn btn-ghost"
               style={{ flex: "1 1 160px" }}
               disabled={!!step}
-              onClick={() => send(state.treasury, encodeFunctionData({ abi: treasuryAbi, functionName: "harvestWeth" }))}
+              onClick={() => send(state.treasury, encodeFunctionData({ abi: vaultAbi, functionName: "harvestWeth" }))}
             >
               Swap WETH fees to USDC
             </button>
@@ -184,7 +184,7 @@ export default function CrewTreasury({ crewId, basketId, creator }: { crewId: He
               className="btn btn-ghost"
               style={{ flex: "1 1 160px" }}
               disabled={!!step}
-              onClick={() => send(state.treasury, encodeFunctionData({ abi: treasuryAbi, functionName: "claimFees", args: [CLANKER_FEE_LOCKER!, WETH_BASE] }))}
+              onClick={() => send(state.treasury, encodeFunctionData({ abi: vaultAbi, functionName: "claimFees", args: [CLANKER_FEE_LOCKER!, WETH_BASE] }))}
             >
               Claim Clanker fees
             </button>
@@ -295,7 +295,7 @@ function StarterControls({
           className="btn btn-blue"
           style={{ flex: "1 1 140px" }}
           disabled={busy || amt === 0n}
-          onClick={() => send(treasury, encodeFunctionData({ abi: treasuryAbi, functionName: "borrow", args: [amt, address!] }))}
+          onClick={() => send(treasury, encodeFunctionData({ abi: vaultAbi, functionName: "borrow", args: [amt, address!] }))}
         >
           Borrow
         </button>
@@ -312,7 +312,7 @@ function StarterControls({
           aria-busy={busy || undefined}
           className="btn btn-ghost"
           disabled={busy || !check || check.startsWith("not")}
-          onClick={() => send(treasury, encodeFunctionData({ abi: treasuryAbi, functionName: "upgradeToSafe", args: [getAddress(safe)] }))}
+          onClick={() => send(treasury, encodeFunctionData({ abi: vaultAbi, functionName: "upgradeToSafe", args: [getAddress(safe)] }))}
         >
           Hand control to the Safe
         </button>
@@ -327,7 +327,7 @@ function SafeBorrow({ treasury, safe, floor }: { treasury: Address; safe: Addres
   const [copied, setCopied] = useState(false);
   let data: Hex | undefined;
   try {
-    if (Number(amount) > 0 && isAddress(to)) data = encodeFunctionData({ abi: treasuryAbi, functionName: "borrow", args: [parseUnits(amount, 6), getAddress(to)] });
+    if (Number(amount) > 0 && isAddress(to)) data = encodeFunctionData({ abi: vaultAbi, functionName: "borrow", args: [parseUnits(amount, 6), getAddress(to)] });
   } catch {
     data = undefined;
   }

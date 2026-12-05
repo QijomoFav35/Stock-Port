@@ -13,7 +13,7 @@ Swap routes: stock buys go to Aerodrome by default. The o1 and 0x routes stay of
 and `SWAP_PROVIDER=o1` (or `0x`) are both set, plus that route's API key. With the flag unset, `SWAP_PROVIDER=o1` does nothing.
 
 Public: `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_BASE_BUILDER_CODE`, `NEXT_PUBLIC_LOAN_GUARD_ADDRESS`,
-`NEXT_PUBLIC_AUTOPILOT_ADDRESS`, `NEXT_PUBLIC_CREW_TREASURY_FACTORY` (from /deploy-treasury), analytics ids. Never set `NEXT_PUBLIC_GUARD_PREVIEW` on Render.
+`NEXT_PUBLIC_AUTOPILOT_ADDRESS`, `NEXT_PUBLIC_CREW_VAULT_FACTORY` (from /deploy-treasury), analytics ids. Never set `NEXT_PUBLIC_GUARD_PREVIEW` on Render.
 
 Rule: anything starting with `NEXT_PUBLIC_` ends up in the browser. Keys never get that prefix.
 

@@ -61,7 +61,7 @@ export default function DeployGuard() {
     <main style={{ padding: "40px 16px", maxWidth: 640, margin: "0 auto" }}>
       <h1 className="disp" style={{ fontSize: 28 }}>Deploy Loan Guard</h1>
       <p className="muted" style={{ marginTop: 8, fontSize: 14 }}>
-        Local dev only. Deploys contracts/LoanGuard.sol from build/ to Base mainnet with your connected wallet. The contract has no owner, so
+        Local dev only. Deploys contracts/LoanGuardV2.sol from build/ to Base mainnet with your connected wallet. The contract has no owner, so
         the deployer gets no special rights.
       </p>
       <div style={{ marginTop: 20 }}>

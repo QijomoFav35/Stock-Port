@@ -1,5 +1,5 @@
 /**
- * LoanGuard (contracts/LoanGuard.sol): repay-only liquidation shield for Aave V4 stock loans.
+ * LoanGuardV2 (contracts/LoanGuardV2.sol): repay-only liquidation shield for Aave V4 stock loans.
  * Set NEXT_PUBLIC_LOAN_GUARD_ADDRESS after deploying. Health factors use 1e18 = 1.00.
  */
 import { getAddress, isAddress, type Address } from "viem";

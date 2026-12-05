@@ -57,7 +57,7 @@ export default function MyLoan() {
   const gs = guardStatus(g.state);
   const armed = gs === "armed" || gs === "acting";
   const configured = gs !== "off";
-  // Same rule as the LoanSafety contract: a gap at the open can jump past any trigger, so the guard only widens
+  // Same rule as lib/loanSafety.ts: a gap at the open can jump past any trigger, so the guard only widens
   // the buffer when health is already under the trigger that applies now, and only up to the target.
   const reserveUsd = armed && g.state ? Number(g.state.reserve) / 1e6 : 0;
   const activeTrigger = g.state ? (marketClosed(Date.now()) && g.state.weekendTrigger > 0 ? g.state.weekendTrigger : g.state.trigger) : 0;

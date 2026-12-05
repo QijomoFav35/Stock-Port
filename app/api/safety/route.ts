@@ -1,6 +1,6 @@
 /**
  * GET /api/safety?wallet=0x… : the Loan Safety Score for any wallet's Aave V4 stock loan.
- * Public and read-only, for apps, wallets and agents. Reads the LoanSafety contract when it is deployed.
+ * Public and read-only, for apps, wallets and agents. Computed from the lending pool and Loan Guard reads.
  */
 import { NextResponse, type NextRequest } from "next/server";
 import { getAddress } from "viem";

@@ -31,11 +31,6 @@ export async function guardWatches(account: Address, include: string[] = []): Pr
 /** The setWatches call for the wallet's current collateral, or undefined when there is nothing to watch. */
 export async function setWatchesCall(account: Address, include: string[] = []) {
   if (!LOAN_GUARD) return undefined;
-  // Only LoanGuardV2 has watches: on the v1 contract this read reverts and the arm flow stays as it was.
-  const isV2 = await publicClient
-    .readContract({ address: LOAN_GUARD, abi: loanGuardAbi, functionName: "driftBps", args: [account] })
-    .then(() => true, () => false);
-  if (!isV2) return undefined;
   const list = await guardWatches(account, include).catch(() => []);
   if (list.length === 0) return undefined;
   return {

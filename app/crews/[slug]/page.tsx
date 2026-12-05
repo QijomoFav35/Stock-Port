@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getAddress, type Address } from "viem";
 import GateHead from "@/components/GateHead";
 import CrewActions from "@/components/CrewActions";
-import CrewTreasury from "@/components/CrewTreasury";
+import CrewVault from "@/components/CrewVault";
 import { publicClient } from "@/lib/publicClient";
 import { CREWS, crewId, crewPortsAbi, isSlug } from "@/lib/crews";
 import { LOAN_GUARD, loanGuardAbi } from "@/lib/loanGuard";
@@ -98,7 +98,7 @@ export default async function CrewPage({ params }: Props) {
           <div style={{ display: "grid", gap: 20, minWidth: 0 }}>
             <div className="card" style={{ padding: 22, minWidth: 0 }}>
               <h2 className="card-title" style={{ marginTop: 0 }}>Crew treasury</h2>
-              <CrewTreasury crewId={id} basketId={basket.id} creator={getAddress(creator)} />
+              <CrewVault crewId={id} basketId={basket.id} creator={getAddress(creator)} />
             </div>
             <div className="card" style={{ padding: 22 }}>
               <h2 className="card-title" style={{ marginTop: 0 }}>Join the crew</h2>
