@@ -109,7 +109,7 @@ function WorstCase({ dropPct, line }: { dropPct: number; line: ReactNode }) {
 }
 
 /** Borrow USDC against a tokenized stock on Aave V4, without selling it. */
-export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlocked: boolean; initial?: string }) {
+export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { geoBlocked: boolean; initial?: string; mode?: "lev" }) {
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
   const b = useBorrow(walletClient, address);
@@ -120,7 +120,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
   const [attest, setAttest] = useState(false);
   // One-click Loan Guard: park this share of the loan in your own Loan Guard reserve, in the same confirmation.
   const [guardOn, setGuardOn] = useState(true);
-  const [src, setSrc] = useState<"hold" | "buy" | "lev">("hold");
+  const [src, setSrc] = useState<"hold" | "buy" | "lev">(mode ?? "hold");
   const [margin, setMargin] = useState("");
   const [lev, setLev] = useState<15000 | 20000>(20000);
   const [basket, setBasket] = useState(false);
@@ -193,7 +193,15 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
     <section className="card pad">
       <div className="eyebrow">Aave V4 on Base</div>
       <div className="disp card-title">
-        {t("borrow.card1")} <em>{t("borrow.card2")}</em>
+        {mode === "lev" ? (
+          <>
+            Go 2x long. <em>One confirm.</em>
+          </>
+        ) : (
+          <>
+            {t("borrow.card1")} <em>{t("borrow.card2")}</em>
+          </>
+        )}
       </div>
       <p className="muted" style={{ fontSize: 14, marginTop: 8 }}>
         {b.market ? (
@@ -203,12 +211,11 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
         )}
       </p>
 
-      <div role="tablist" aria-label="Where the collateral comes from" style={{ display: "flex", gap: 4, padding: 4, borderRadius: 999, background: "var(--raised)", marginTop: 16 }}>
+      {mode !== "lev" && <div role="tablist" aria-label="Where the collateral comes from" style={{ display: "flex", gap: 4, padding: 4, borderRadius: 999, background: "var(--raised)", marginTop: 16 }}>
         {(
           [
             ["hold", t("borrow.hold")],
             ["buy", t("borrow.buy")],
-            ["lev", "Leverage"],
           ] as const
         ).map(([k, label]) => (
           <button aria-busy={Boolean(busy) || undefined}
@@ -227,7 +234,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc" }: { geoBlock
             {label}
           </button>
         ))}
-      </div>
+      </div>}
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
         {src === "buy" && (

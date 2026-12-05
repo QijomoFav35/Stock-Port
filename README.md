@@ -16,7 +16,7 @@ different thing you can do with your stocks.
 | **Dust Sweep** | Sweep small token balances into a basket: every dust token sold for USDC and the basket bought, in one confirm on batching wallets |
 | **Earn** | Lend your stocks on Aave and collect the live incentive, shown before you deposit |
 | **Borrow + Loan Guard** | Borrow USDC against your stocks without selling. A guard repays before a weekend gap can liquidate you |
-| **Leverage** | Go 1.5x or 2x long one stock in one confirm: buy, deposit on Aave, borrow USDC, buy more, deposit. Loan Guard reserve on by default. Close in one confirm by selling just enough stock to repay. 0.3% fee |
+| **Leverage** (/leverage) | Go 1.5x or 2x long one stock in one confirm: buy, deposit on Aave, borrow USDC, buy more, deposit. Loan Guard reserve on by default. Close in one confirm by selling just enough stock to repay. 0.3% fee |
 | **Spend Agent** | Give an AI agent a USDC budget backed by your stocks, inside limits set onchain |
 | **Crews** | A memecoin community picks a basket and turns its fees into a shared stock treasury |
 | **Market insights** | Plain-language cards on what moved this week, built from live data |

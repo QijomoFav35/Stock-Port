@@ -28,6 +28,7 @@ export function LogoMark({ size = 30, inverted = false }: { size?: number; inver
 const LINKS: { href: string; label: Key; short?: Key; icon: IconName }[] = [
   { href: "/dashboard", label: "nav.loan", icon: "ph-chart-line-up" },
   { href: "/baskets", label: "nav.baskets", icon: "ph-scales" },
+  { href: "/leverage", label: "nav.leverage", icon: "ph-lightning" },
   { href: "/borrow", label: "nav.borrow", icon: "ph-wallet" },
   { href: "/crews", label: "nav.crews", icon: "ph-sparkle" },
   { href: "/agent", label: "nav.agent", short: "nav.agentShort", icon: "ph-robot" },
