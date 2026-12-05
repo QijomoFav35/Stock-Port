@@ -238,7 +238,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
   }, [account, tick]);
 
   const send = useCallback(
-    async (calls: SendCall[], attestNonUS: boolean) => {
+    async (calls: SendCall[], attestNonUS: boolean, atomicOnly = false) => {
       setError(undefined);
       setHashes([]);
       const out: Hash[] = [];
@@ -269,6 +269,8 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
           out.push(...new Set((st.receipts ?? []).map((r) => r.transactionHash)));
           if (st.status !== "success") throw new Error(`Transaction reverted (status ${st.statusCode}). Nothing moved.`);
         } else {
+          // Loop and Close are only safe all-or-nothing: one by one, a failed step could leave a fee paid or a loan half closed.
+          if (atomicOnly) throw new Error("This needs a wallet that bundles everything into one confirm, like Coinbase Wallet, MetaMask, Rabby or Rainbow. Nothing was sent.");
           for (const [i, c] of calls.entries()) {
             setStatus("confirming");
             setStep(`${c.label} (${i + 1}/${calls.length}): confirm in wallet`);
@@ -580,7 +582,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
           calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "borrow", args: [USDC_RESERVE.reserveId, p.guard, account] }), label: "Borrow USDC for Loan Guard" });
         }
         if (p.guard > 0n) calls.push(...(await guardCalls(account, p.guard)));
-        return send(calls, p.attestNonUS);
+        return send(calls, p.attestNonUS, true);
       } catch (e) {
         setStatus(isUserRejection(e) ? "idle" : "error");
         setStep(undefined);
@@ -652,7 +654,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
         if (supplied > 0n) {
           calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "withdraw", args: [r.reserveId, supplied, account] }), label: `Withdraw ${r.symbol}` });
         }
-        return send(calls, attestNonUS);
+        return send(calls, attestNonUS, true);
       } catch (e) {
         setStatus(isUserRejection(e) ? "idle" : "error");
         setStep(undefined);

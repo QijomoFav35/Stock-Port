@@ -234,6 +234,8 @@ export async function buildAerodromeSells(p: {
       if (!best) throw new Error(`${leg.symbol}: no Aerodrome USDC pool with enough liquidity`);
       const answer = round[1];
       if (answer <= 0n) throw new Error(`${leg.symbol}: price feed returned no price`);
+      // A stale reference price would set a wrong floor for the sale; refuse rather than guess.
+      if (Date.now() / 1000 - Number(round[3]) > 4 * 86_400) throw new Error(`${leg.symbol}: price feed is out of date, try again later`);
       // USDC out = amountIn * price. Stock has `decimals`, feed `feedDecimals`, USDC 6.
       const expected = (leg.amountIn * answer * 10n ** 6n) / 10n ** BigInt(leg.decimals + feedDecimals);
       const minUsdc = (expected * BigInt(10_000 - p.slippageBps)) / 10_000n;
