@@ -16,6 +16,7 @@ import { USDC_BASE } from "@/lib/constants";
 import { AAVE_SPOKE, RAY, VALUE_SCALE, spokeAbi } from "@/lib/aave";
 import { GIVER, GUARD_PRESETS, LOAN_GUARD, hf, loanGuardAbi, positionManagerAbi } from "@/lib/loanGuard";
 import { PlanError, type AgentTx } from "@/lib/loanPlan";
+import { setWatchesCall } from "@/lib/guardWatches";
 
 export type GuardAction = "arm" | "fund" | "withdraw" | "status";
 export type GuardPlan = {
@@ -126,5 +127,7 @@ export async function buildGuardPlan(p: {
       push(AAVE_SPOKE, encodeFunctionData({ abi: positionManagerAbi, functionName: "setUserPositionManager", args: [GIVER, true] }), "Let Aave's Giver repay your loan from your guard reserve");
     }
     push(LOAN_GUARD!, encodeFunctionData({ abi: loanGuardAbi, functionName: "configure", args: [hf(pr.trigger), hf(pr.target), hf(pr.weekend)] }), `Set Loan Guard to ${pr.name}`);
+    const watch = await setWatchesCall(wallet);
+    if (watch) push(watch.to, watch.data, "Watch your stocks over the weekend and repay early if they gap down");
   }
 }

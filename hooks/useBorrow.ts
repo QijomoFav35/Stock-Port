@@ -40,6 +40,7 @@ import {
 import { NAV_DRIFT_MAX_PCT } from "@/lib/peg";
 import { GIVER, GUARD_PRESETS, LOAN_GUARD, hf, loanGuardAbi, positionManagerAbi } from "@/lib/loanGuard";
 import { resolveSigner } from "@/lib/signer";
+import { setWatchesCall } from "@/lib/guardWatches";
 
 export type StockRow = {
   reserve: AaveReserve;
@@ -72,7 +73,7 @@ function assertSafe(c: SendCall, account: Address) {
   // Loan Guard legs of a borrow: only configure/fund on Loan Guard, an exact USDC approval to it, and Aave's Giver.
   if (LOAN_GUARD && isAddressEqual(c.to, LOAN_GUARD)) {
     const d = decodeFunctionData({ abi: loanGuardAbi, data: c.data });
-    if (!["configure", "fund"].includes(d.functionName)) stop("unexpected Loan Guard function");
+    if (!["configure", "fund", "setWatches"].includes(d.functionName)) stop("unexpected Loan Guard function");
     return;
   }
   if (LOAN_GUARD && isAddressEqual(c.to, USDC_BASE)) {
@@ -125,7 +126,7 @@ export function liquidationPrice(a: Account, row: StockRow, addQty: number, addD
 }
 
 /** Arm Loan Guard and fund it with `guardFund` USDC (raw): Giver permission and Balanced preset the first time. */
-async function guardCalls(account: Address, guardFund: bigint): Promise<SendCall[]> {
+async function guardCalls(account: Address, guardFund: bigint, stock?: string): Promise<SendCall[]> {
   const calls: SendCall[] = [];
   if (!LOAN_GUARD || guardFund <= 0n) return calls;
   const [g, giverOk, allowance] = await publicClient.multicall({
@@ -151,6 +152,8 @@ async function guardCalls(account: Address, guardFund: bigint): Promise<SendCall
       label: "Turn on Loan Guard",
     });
   }
+  const watch = await setWatchesCall(account, stock ? [stock] : []);
+  if (watch) calls.push(watch);
   if ((allowance as bigint) < guardFund) {
     calls.push({ to: USDC_BASE, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [LOAN_GUARD, guardFund] }), label: "Approve USDC for Loan Guard" });
   }
@@ -346,7 +349,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
       if (amount > 0n) {
         calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "borrow", args: [USDC_RESERVE.reserveId, amount, account] }), label: "Borrow USDC" });
       }
-      if (LOAN_GUARD && guardFund > 0n && guardFund <= amount) calls.push(...(await guardCalls(account, guardFund)));
+      if (LOAN_GUARD && guardFund > 0n && guardFund <= amount) calls.push(...(await guardCalls(account, guardFund, r.symbol)));
       if (!calls.length) return;
       return send(calls, attestNonUS);
     },
@@ -581,7 +584,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
         if (p.guard > 0n && LOAN_GUARD) {
           calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "borrow", args: [USDC_RESERVE.reserveId, p.guard, account] }), label: "Borrow USDC for Loan Guard" });
         }
-        if (p.guard > 0n) calls.push(...(await guardCalls(account, p.guard)));
+        if (p.guard > 0n) calls.push(...(await guardCalls(account, p.guard, r.symbol)));
         return send(calls, p.attestNonUS, true);
       } catch (e) {
         setStatus(isUserRejection(e) ? "idle" : "error");

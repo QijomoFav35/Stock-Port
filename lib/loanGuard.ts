@@ -45,6 +45,46 @@ export const loanGuardAbi = [
   { type: "function", name: "users", stateMutability: "view", inputs: [{ type: "uint256" }], outputs: [{ type: "address" }] },
   { type: "function", name: "totalRepaid", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
   { type: "function", name: "protectCount", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
+  // v2: weekend drift watches and keeper bounty
+  {
+    type: "function",
+    name: "setWatches",
+    stateMutability: "nonpayable",
+    inputs: [
+      { type: "tuple[]", name: "list", components: [{ type: "address", name: "pool" }, { type: "address", name: "feed" }] },
+      { type: "uint256", name: "drift" },
+    ],
+    outputs: [],
+  },
+  {
+    type: "function",
+    name: "getWatches",
+    stateMutability: "view",
+    inputs: [{ type: "address", name: "user" }],
+    outputs: [{ type: "tuple[]", components: [{ type: "address", name: "pool" }, { type: "address", name: "feed" }] }],
+  },
+  { type: "function", name: "driftBps", stateMutability: "view", inputs: [{ type: "address" }], outputs: [{ type: "uint256" }] },
+  { type: "function", name: "weekendDrift", stateMutability: "view", inputs: [{ type: "address", name: "user" }], outputs: [{ type: "uint256", name: "drift" }, { type: "address", name: "pool" }] },
+  { type: "function", name: "totalBounties", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
+  {
+    type: "event",
+    name: "BountyPaid",
+    inputs: [
+      { type: "address", name: "user", indexed: true },
+      { type: "address", name: "keeper", indexed: true },
+      { type: "uint256", name: "amount", indexed: false },
+    ],
+  },
+  {
+    type: "event",
+    name: "DriftProtect",
+    inputs: [
+      { type: "address", name: "user", indexed: true },
+      { type: "address", name: "pool", indexed: true },
+      { type: "uint256", name: "driftBps", indexed: false },
+      { type: "uint256", name: "effectiveTarget", indexed: false },
+    ],
+  },
   {
     type: "event",
     name: "Configured",

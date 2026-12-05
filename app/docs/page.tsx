@@ -120,8 +120,14 @@ export default function DocsPage() {
               bring health back to your target.
             </p>
             <p>
-              It can only do two things with your money: repay your own Aave debt, or send your reserve back to you. It never touches your stock, has no
-              owner, no admin key and no upgrade path. You can withdraw whatever the guard hasn&apos;t used yet.
+              It can only do three things with your money: repay your own Aave debt, pay a small bounty to whoever saved your loan, or send your
+              reserve back to you. It never touches your stock, has no owner, no admin key and no upgrade path. You can withdraw whatever the guard
+              hasn&apos;t used yet.
+            </p>
+            <p>
+              <b>Keeper bounty.</b> Whoever calls the guard for you earns 0.5% of the amount it repays, capped at $0.50, paid from your reserve. That
+              turns every bot on Base into a possible rescuer, so the save doesn&apos;t depend on one keeper winning the race at the Monday open. When you
+              call it yourself, there is no bounty.
             </p>
             <p>
               Setup includes a one-time approval on Aave that lets Aave&apos;s Giver (a position manager that can only add funds) repay on your behalf.
@@ -137,6 +143,13 @@ export default function DocsPage() {
             <p>
               Loan Guard has a separate, higher <b>weekend trigger</b> that applies from Friday 20:00 UTC to Monday 01:00 UTC and on US market holidays,
               so it can top up before the open instead of after. The weekend clock on the site shows which window you are in.
+            </p>
+            <p>
+              <b>Weekend drift trigger.</b> The NAV is frozen, but the stocks keep trading onchain. When you switch Loan Guard on, it also watches the
+              pools of the stocks you borrow against (up to four). If, during the weekend window, a pool&apos;s 30-minute average price sits 5% or more
+              under the frozen NAV, the guard treats your loan as if NAV had already fallen by that gap and repays up to the health that survives it,
+              before Monday&apos;s print. It uses a 30-minute average, not the spot price, so one large swap can&apos;t fake a gap, and it counts any gap
+              above 30% as 30%. Pools without enough price history are skipped.
             </p>
           </Sec>
 
@@ -282,8 +295,8 @@ export default function DocsPage() {
                 new and have not had an external audit.
               </li>
               <li>
-                <b>Keepers can be late.</b> Loan Guard needs someone to call it. Anyone can, including our keeper, but no keeper is guaranteed to be on
-                time.
+                <b>Keepers can be late.</b> Loan Guard needs someone to call it. Anyone can, and the bounty pays them to, but no keeper is guaranteed
+                to be on time. A weekend drift repay can also fire on a gap that closes before Monday; your reserve then simply paid down debt early.
               </li>
               <li>
                 <b>No shareholder rights.</b> Tokenized stocks track a reference price. They give no voting rights or ownership in the company.

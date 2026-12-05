@@ -15,6 +15,7 @@ import { USDC_BASE } from "@/lib/constants";
 import { AAVE_SPOKE } from "@/lib/aave";
 import { GIVER, LOAN_GUARD, hf, loanGuardAbi, positionManagerAbi } from "@/lib/loanGuard";
 import { resolveSigner } from "@/lib/signer";
+import { setWatchesCall } from "@/lib/guardWatches";
 
 export type GuardState = {
   reserve: bigint;
@@ -66,7 +67,7 @@ function assertSafe(c: SendCall, guard: Address) {
   }
   if (!isAddressEqual(c.to, guard)) stop("call to an unknown contract");
   const d = decodeFunctionData({ abi: loanGuardAbi, data: c.data });
-  if (!["configure", "fund", "withdraw"].includes(d.functionName)) stop("unexpected Loan Guard function");
+  if (!["configure", "fund", "withdraw", "setWatches"].includes(d.functionName)) stop("unexpected Loan Guard function");
 }
 
 export function useLoanGuard(signer: WalletClient | undefined, account: Address | undefined) {
@@ -180,6 +181,8 @@ export function useLoanGuard(signer: WalletClient | undefined, account: Address 
         data: encodeFunctionData({ abi: loanGuardAbi, functionName: "configure", args: [hf(trigger), hf(target), weekendTrigger ? hf(weekendTrigger) : 0n] }),
         label: "Set your guard",
       });
+      const watch = await setWatchesCall(account);
+      if (watch) calls.push(watch);
       if (fund > 0n) {
         const allowance = await publicClient.readContract({ address: USDC_BASE, abi: erc20Abi, functionName: "allowance", args: [account, LOAN_GUARD] });
         if (allowance < fund) {
