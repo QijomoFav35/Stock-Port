@@ -278,10 +278,12 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
           if (st.status !== "success") throw new Error(`Transaction reverted (status ${st.statusCode}). Nothing moved.`);
         } else {
           // Loop and Close are only safe all-or-nothing: one by one, a failed step could leave a fee paid or a loan half closed.
-          if (atomicOnly) throw new Error("This runs all-or-nothing in one confirm, which your wallet can't do yet. Use Coinbase Wallet, the Base app or MetaMask (smart account on). Nothing was sent.");
+          // Loop and Close in a wallet that confirms one by one: every step is a normal loan state (Aave checks health
+          // on each borrow and withdraw), and the Stock Port fee is taken last, so stopping halfway never costs the fee.
+          const ordered = atomicOnly ? [...calls.filter((c) => c.label !== "Stock Port fee"), ...calls.filter((c) => c.label === "Stock Port fee")] : calls;
           // Approvals become gasless signatures and pool calls share one transaction, then the whole plan is simulated.
           setStatus("confirming");
-          plan = await compressCalls(walletClient, account, calls, (t) => setStep(t));
+          plan = await compressCalls(walletClient, account, ordered, (t) => setStep(t));
           setStep("Simulating on Base");
           const bad = await simulatePlan(account, plan);
           if (bad) throw new Error(`Simulation says "${bad}" would fail, so nothing was sent. Refresh and try again.`);
@@ -310,7 +312,9 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
         if (sent > 0) {
           setStatus("error");
           setError(
-            `Stopped after ${sent} of ${plan.length} steps (${plan[sent]?.label ?? "next step"} didn't go through). The first ${sent} are done onchain: check your wallet below before trying again.`,
+            atomicOnly
+              ? `Stopped after ${sent} of ${plan.length} steps. Your loan is open and any borrowed USDC is in your wallet. Repay it below, or close the position.`
+              : `Stopped after ${sent} of ${plan.length} steps (${plan[sent]?.label ?? "next step"} didn't go through). The first ${sent} are done onchain: check your wallet below before trying again.`,
           );
           refresh();
           return;
