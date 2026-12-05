@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAccount, useWalletClient } from "wagmi";
-import BatchHint from "@/components/BatchHint";
+import BatchHint, { useAtomic } from "@/components/BatchHint";
 import { formatUnits, parseUnits } from "viem";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import { useBorrow, healthAfter, liquidationPrice, safeBorrowUsd, type StockRow } from "@/hooks/useBorrow";
@@ -120,6 +120,11 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
   const [attest, setAttest] = useState(false);
   // One-click Loan Guard: park this share of the loan in your own Loan Guard reserve, in the same confirmation.
   const [guardOn, setGuardOn] = useState(true);
+  // Wallets that confirm one by one: Loan Guard is opt-in, so the loan itself stays a short flow.
+  const atomic = useAtomic();
+  useEffect(() => {
+    if (atomic === false) setGuardOn(false);
+  }, [atomic]);
   const [src, setSrc] = useState<"hold" | "buy" | "lev">(mode ?? "hold");
   const [margin, setMargin] = useState("");
   const [lev, setLev] = useState<15000 | 20000>(20000);
@@ -484,7 +489,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
             <label className="rule" style={{ minHeight: 44, fontSize: 14, gap: 10, justifyContent: "flex-start", cursor: "pointer", marginTop: 12 }}>
               <input type="checkbox" checked={guardOn} onChange={(e) => setGuardOn(e.target.checked)} disabled={busy} />
               <span>
-                Keep {usdN(Number((amtRaw * GUARD_SHARE_BPS) / 10_000n) / 1e6)} (15%) in Loan Guard. It repays your loan if health drops. Same confirmation.
+                Keep {usdN(Number((amtRaw * GUARD_SHARE_BPS) / 10_000n) / 1e6)} (15%) in Loan Guard. It repays your loan if health drops. {atomic === false ? "Adds a few confirms." : "Same confirmation."}
               </span>
             </label>
           )}

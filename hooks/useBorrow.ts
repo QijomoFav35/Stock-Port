@@ -8,7 +8,8 @@
  *   minimum to the Spoke, use as collateral, borrow USDC]. Anything above the minimum stays in your wallet.
  * Borrow can also arm Loan Guard in the same confirmation: [..., borrow, let Aave's Giver repay (first time),
  *   set the guard (first time), approve USDC to Loan Guard, fund it with part of the loan].
- * One EIP-5792 atomic batch when the wallet supports it, otherwise sequential txs.
+ * One EIP-5792 atomic batch when the wallet supports it. Otherwise approvals become permit signatures and pool
+ * calls share one pool multicall (lib/permit.ts), simulated on Base before the first prompt.
  * Every call is checked before the wallet opens: only the Aave Spoke or an exact approval to it,
  * only known reserves, and every position is the connected wallet's own.
  */
@@ -43,6 +44,7 @@ import { GIVER, GUARD_PRESETS, LOAN_GUARD, hf, loanGuardAbi, positionManagerAbi 
 import { resolveSigner } from "@/lib/signer";
 import { setWatchesCall } from "@/lib/guardWatches";
 import { reportTxs } from "@/lib/reportTx";
+import { compressCalls, simulatePlan } from "@/lib/permit";
 
 export type StockRow = {
   reserve: AaveReserve;
@@ -247,6 +249,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
       setError(undefined);
       setHashes([]);
       const out: Hash[] = [];
+      let plan: SendCall[] = calls;
       try {
         if (!account) throw new Error("Connect your wallet to continue.");
         const walletClient = await resolveSigner(signer);
@@ -276,9 +279,15 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
         } else {
           // Loop and Close are only safe all-or-nothing: one by one, a failed step could leave a fee paid or a loan half closed.
           if (atomicOnly) throw new Error("This needs a wallet that bundles everything into one confirm, like Coinbase Wallet, MetaMask, Rabby or Rainbow. Nothing was sent.");
-          for (const [i, c] of calls.entries()) {
+          // Approvals become gasless signatures and pool calls share one transaction, then the whole plan is simulated.
+          setStatus("confirming");
+          plan = await compressCalls(walletClient, account, calls, (t) => setStep(t));
+          setStep("Simulating on Base");
+          const bad = await simulatePlan(account, plan);
+          if (bad) throw new Error(`Simulation says "${bad}" would fail, so nothing was sent. Refresh and try again.`);
+          for (const [i, c] of plan.entries()) {
             setStatus("confirming");
-            setStep(`${c.label} (${i + 1}/${calls.length}): confirm in wallet`);
+            setStep(`${bad === null ? "Simulated \u2713 " : ""}Step ${i + 1} of ${plan.length}: ${c.label}. Confirm in wallet`);
             const hash = await walletClient.sendTransaction({ account, chain: base, to: c.to, data: withBuilderCode(c.data) });
             out.push(hash);
             setHashes([...out]);
@@ -301,7 +310,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
         if (sent > 0) {
           setStatus("error");
           setError(
-            `Stopped after ${sent} of ${calls.length} steps (${calls[sent]?.label ?? "next step"} didn't go through). The first ${sent} are done onchain: check your wallet below before trying again.`,
+            `Stopped after ${sent} of ${plan.length} steps (${plan[sent]?.label ?? "next step"} didn't go through). The first ${sent} are done onchain: check your wallet below before trying again.`,
           );
           refresh();
           return;

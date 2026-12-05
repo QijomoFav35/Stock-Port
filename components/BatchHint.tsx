@@ -7,7 +7,8 @@ import { useEffect, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { getBaseCapabilities } from "@/lib/walletCaps";
 
-export default function BatchHint({ steps }: { steps?: number }) {
+/** true: the wallet bundles calls into one confirm. false: it asks one by one. undefined: not known yet. */
+export function useAtomic() {
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
   const [atomic, setAtomic] = useState<boolean>();
@@ -20,11 +21,15 @@ export default function BatchHint({ steps }: { steps?: number }) {
       dead = true;
     };
   }, [walletClient, address]);
+  return atomic;
+}
 
+export default function BatchHint() {
+  const atomic = useAtomic();
   if (atomic !== false) return null;
   return (
     <p className="muted" style={{ fontSize: 13, marginTop: 8, textAlign: "center" }}>
-      Your wallet signs {steps && steps > 1 ? `${steps} steps` : "each step"} one by one. In Coinbase Wallet or Base Account it&apos;s one confirm.
+      Quick signatures first, then your wallet confirms each transaction. Every step is simulated first. In Coinbase Wallet or Base app it&apos;s one confirm.
     </p>
   );
 }

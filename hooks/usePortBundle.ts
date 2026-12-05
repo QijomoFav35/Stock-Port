@@ -27,6 +27,7 @@ import { sendCallsCapabilities } from "@/lib/paymaster";
 import type { PegHealth } from "@/lib/peg";
 import { resolveSigner } from "@/lib/signer";
 import { reportTxs } from "@/lib/reportTx";
+import { compressCalls, simulatePlan } from "@/lib/permit";
 
 export type PortStatus = "idle" | "quoting" | "review" | "signing" | "confirming" | "pending" | "success" | "error";
 export type PortResult = { mode: "batch" | "sequential"; txHashes: Hash[]; quote: PortQuote };
@@ -235,9 +236,23 @@ export function usePortBundle(signer: WalletClient | undefined, account: Address
           if (st.status !== "success") throw new Error(`Bundle failed (status ${st.statusCode})`);
         } else {
           mode = "sequential";
-          for (const [i, c] of calls.entries()) {
+          // Router approval becomes a gasless permit signature inside the swap tx; then the plan is simulated on Base.
+          let plan = calls;
+          let simulated = false;
+          if (calls.every((c) => BigInt(c.value) === 0n)) {
+            const short = await compressCalls(walletClient, account, calls.map((c) => ({ to: c.to, data: c.data, label: c.label })), (t) => {
+              setStatus("signing");
+              setStep(t);
+            });
+            plan = short.map((c) => ({ ...c, value: "0x0" as Hex }));
+            setStep("Simulating on Base");
+            const bad = await simulatePlan(account, plan);
+            if (bad) throw new Error(`Simulation says "${bad}" would fail, so nothing was sent. Refresh and try again.`);
+            simulated = bad === null;
+          }
+          for (const [i, c] of plan.entries()) {
             setStatus("confirming");
-            setStep(`${c.label} (${i + 1}/${calls.length}): confirm in wallet`);
+            setStep(`${simulated ? "Simulated \u2713 " : ""}Step ${i + 1} of ${plan.length}: ${c.label}. Confirm in wallet`);
             const hash = await walletClient.sendTransaction({
               account,
               chain: base,
