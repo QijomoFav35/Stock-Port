@@ -204,7 +204,10 @@ export default function DocsPage() {
           <Sec id="loop" title="Loop (1.5x or 2x long)">
             <p>
               Loop gives you more exposure to one stock than the USDC you put in. It is the same looping that lending apps on other chains call
-              Multiply or one-click leverage, built on Aave V4 and Aerodrome. Everything happens from your own wallet in one confirmation.
+              Multiply or one-click leverage, built on Aave V4 and Aerodrome. It is one transaction through the StockLoop contract, in any wallet: wallets that bundle calls
+              confirm once; other wallets sign two gasless permits (an exact borrow allowance and an exact USDC approval, plus one-time setup
+              signatures on your first Loop), then confirm one transaction. StockLoop has no owner, holds nothing between transactions, and can
+              only act for the wallet that sends the transaction.
             </p>
             <p>
               <b>Opening, step by step</b> (example: $10 at 2x on NVDAc):
@@ -216,7 +219,6 @@ export default function DocsPage() {
                 You borrow USDC against it. Aave checks your loan on every borrow, so this happens in small rounds: borrow, buy more NVDAc, deposit
                 it, borrow again, until you owe $10.
               </li>
-              <li>If Loan Guard is on, 10% of your USDC is borrowed on top and kept in your Loan Guard reserve.</li>
             </ol>
             <p>You end with about $20 of NVDAc on Aave and about $10 of debt. Every buy is checked against the Chainlink price, max 1% slippage.</p>
             <p>
@@ -227,12 +229,12 @@ export default function DocsPage() {
             <p>
               <b>Liquidation.</b> Health is the stock you have on Aave, valued at the Max LTV, divided by what you owe. Under 1, Aave liquidators can
               sell part of your stock to repay the loan and keep a bonus. At 2x on a stock with a 70% Max LTV, health starts near 1.4, so a drop of
-              roughly 28% can trigger it. The screen shows the exact drop for your stock before you confirm. A Loop is refused if health would start
-              under {MIN_HEALTH} ({WEEKEND_MIN_HEALTH} while US markets are closed). Loan Guard repays from its reserve when health falls toward its
-              trigger.
+              roughly 28% can trigger it. The screen shows the exact drop for your stock before you confirm. A Loop is refused onchain if health would start
+              under {MIN_HEALTH} ({WEEKEND_MIN_HEALTH} while US markets are closed), if the stock had a split or trading halt in the last day, or
+              if its price feed is stale. Loan Guard repays from its reserve when health falls toward its trigger.
             </p>
             <p>
-              <b>Closing.</b> Press Close position. In one confirmation it withdraws some stock, sells it for USDC, repays the loan, and repeats until
+              <b>Closing.</b> Press Close position. In one transaction (after one signature for the exact withdraw allowance) it withdraws some stock, sells it for USDC, repays the loan, and repeats until
               the loan is paid off. The rest of your stock comes back to your wallet. You don&apos;t need USDC to close. You can also repay with your
               own USDC and withdraw everything.
             </p>

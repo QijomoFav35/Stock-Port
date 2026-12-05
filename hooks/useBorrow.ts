@@ -10,6 +10,7 @@
  *   set the guard (first time), approve USDC to Loan Guard, fund it with part of the loan].
  * One EIP-5792 atomic batch when the wallet supports it. Otherwise approvals become permit signatures and pool
  * calls share one pool multicall (lib/permit.ts), simulated on Base before the first prompt.
+ * Loop and Close: one StockLoop transaction (lib/stockLoop.ts), approvals signed into it for wallets that don't batch.
  * Every call is checked before the wallet opens: only the Aave Spoke or an exact approval to it,
  * only known reserves, and every position is the connected wallet's own.
  */
@@ -20,9 +21,9 @@ import { DATA_SUFFIX, requireDataSuffix, withBuilderCode } from "@/lib/attributi
 import { publicClient } from "@/lib/publicClient";
 import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCaps";
 import { sendCallsCapabilities } from "@/lib/paymaster";
-import { FEE_WALLET, LEVERAGE_FEE_BPS, USDC_BASE } from "@/lib/constants";
-import { checkApproval, checkSellCall, checkSwapCall } from "@/lib/txGuard";
-import { AERODROME_ROUTER, buildAerodromeSells, decodeRouterSwaps } from "@/lib/aerodrome";
+import { USDC_BASE } from "@/lib/constants";
+import { checkApproval, checkSwapCall } from "@/lib/txGuard";
+import { decodeRouterSwaps } from "@/lib/aerodrome";
 import type { PortQuote } from "@/lib/basketQuote";
 import {
   AAVE_ORACLE,
@@ -45,6 +46,7 @@ import { resolveSigner } from "@/lib/signer";
 import { setWatchesCall } from "@/lib/guardWatches";
 import { reportTxs } from "@/lib/reportTx";
 import { compressCalls, simulatePlan } from "@/lib/permit";
+import { STOCK_LOOP, closePlan, loopPlan, signLoopPlan } from "@/lib/stockLoop";
 import { refreshSoon } from "@/lib/refreshSoon";
 
 export type StockRow = {
@@ -246,7 +248,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
   }, [account, tick]);
 
   const send = useCallback(
-    async (calls: SendCall[], attestNonUS: boolean, atomicOnly = false) => {
+    async (calls: SendCall[], attestNonUS: boolean) => {
       setError(undefined);
       setHashes([]);
       const out: Hash[] = [];
@@ -278,13 +280,11 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
           out.push(...new Set((st.receipts ?? []).map((r) => r.transactionHash)));
           if (st.status !== "success") throw new Error(`Transaction reverted (status ${st.statusCode}). Nothing moved.`);
         } else {
-          // Loop and Close are only safe all-or-nothing: one by one, a failed step could leave a fee paid or a loan half closed.
-          // Loop and Close in a wallet that confirms one by one: every step is a normal loan state (Aave checks health
-          // on each borrow and withdraw), and the Stock Port fee is taken last, so stopping halfway never costs the fee.
-          const ordered = atomicOnly ? [...calls.filter((c) => c.label !== "Stock Port fee"), ...calls.filter((c) => c.label === "Stock Port fee")] : calls;
           // Approvals become gasless signatures and pool calls share one transaction, then the whole plan is simulated.
+          // Loop and Close: every approval is signed and rides inside the single StockLoop transaction.
           setStatus("confirming");
-          plan = await compressCalls(walletClient, account, ordered, (t) => setStep(t));
+          const one = await signLoopPlan(walletClient, account, calls, (t) => setStep(t));
+          plan = one ? [one] : await compressCalls(walletClient, account, calls, (t) => setStep(t));
           setStep("Simulating on Base");
           const bad = await simulatePlan(account, plan);
           if (bad) throw new Error(`Simulation says "${bad}" would fail, so nothing was sent. Refresh and try again.`);
@@ -313,9 +313,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
         if (sent > 0) {
           setStatus("error");
           setError(
-            atomicOnly
-              ? `Stopped after ${sent} of ${plan.length} steps. Your loan is open and any borrowed USDC is in your wallet. Repay it below, or close the position.`
-              : `Stopped after ${sent} of ${plan.length} steps (${plan[sent]?.label ?? "next step"} didn't go through). The first ${sent} are done onchain: check your wallet below before trying again.`,
+            `Stopped after ${sent} of ${plan.length} steps (${plan[sent]?.label ?? "next step"} didn't go through). The first ${sent} are done onchain: check your wallet below before trying again.`,
           );
           refreshSoon(refresh);
           return;
@@ -492,120 +490,36 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
   );
 
   /**
-   * Leverage: go `levBps`/10000 x long one Aave stock with `margin` USDC, in one confirmation.
-   * [approve USDC to Aerodrome, Stock Port fee (0.3% of the position) to the fee wallet, buy with the rest of the margin,
-   *  deposit it, use it as collateral, borrow (levBps - 1x) x margin, buy more with it, deposit that too].
-   * `guard` (raw USDC): borrow this much more and park it in Loan Guard in the same confirmation.
-   * Every buy deposits its guaranteed minimum; the health check counts each buy at the lower of NAV and what was paid.
+   * Loop: go `levBps`/10000 x long one stock with `margin` USDC, in ONE transaction through StockLoop
+   * (contracts/StockLoop.sol): fee, buy, deposit, collateral on, borrow in rounds, buy more, health check.
+   * Batching wallets: the approvals and loop() in one confirm. Others: approvals become signatures inside loop().
    */
   const leverage = useCallback(
-    async (p: { stock: string; margin: bigint; levBps: bigint; guard: bigint; slippageBps: number; attestNonUS: boolean }) => {
+    async (p: { stock: string; margin: bigint; levBps: bigint; slippageBps: number; attestNonUS: boolean }) => {
       if (!account || !acct || !market || !rows) return;
       setError(undefined);
       try {
         if (!p.attestNonUS) throw new Error("Please confirm you are not a US person");
+        if (!STOCK_LOOP) throw new Error("Loop is switching on soon.");
         const row = rows.find((r) => r.reserve.symbol === p.stock);
-        if (!row) throw new Error("This stock can't be used as collateral on Aave.");
-        const r = row.reserve;
-        const debt = (p.margin * (p.levBps - 10_000n)) / 10_000n;
+        if (!row) throw new Error("This stock can't be used as collateral.");
         if (p.levBps !== 15_000n && p.levBps !== 20_000n) throw new Error("Pick 1.5x or 2x.");
-        if (debt <= 0n) throw new Error("Pick 1.5x or 2x.");
-        const fee = FEE_WALLET ? ((p.margin + debt) * LEVERAGE_FEE_BPS) / 10_000n : 0n;
-        const first = p.margin - fee;
-
+        if (p.margin < 3_000_000n) throw new Error("Minimum is $3.");
+        const debt = (p.margin * (p.levBps - 10_000n)) / 10_000n;
         const usdc = await publicClient.readContract({ address: USDC_BASE, abi: erc20Abi, functionName: "balanceOf", args: [account] });
         if (usdc < p.margin) throw new Error("Not enough USDC in your wallet.");
-        if (Number(debt + p.guard) / 1e6 > market.usdcAvailable) throw new Error("Not enough USDC left to borrow on Aave right now. Try a smaller amount.");
-
+        if (Number(debt) / 1e6 > market.usdcAvailable) throw new Error("Not enough USDC left to borrow right now. Try a smaller amount.");
         setStatus("confirming");
-        setStep("Getting prices from Aerodrome");
-        const quote = async (amount: bigint) => {
-          const res = await fetch("/api/swap/quote", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ taker: account, usdcAmount: formatUnits(amount, 6), attestNonUS: true, slippageBps: p.slippageBps, provider: "aerodrome", stock: p.stock }),
-          });
-          const q = (await res.json()) as PortQuote & { error?: string; message?: string };
-          if (res.status === 451) throw new Error("Trading is not available in your region.");
-          if (!res.ok) throw new Error(q.message ?? q.error ?? "Quote failed");
-          if (q.provider !== "aerodrome") throw new Error("Only the Aerodrome route can be used for leverage.");
-          checkApproval(q.provider, q.approval, amount);
-          for (const c of q.calls) checkSwapCall(q.provider, c, account);
-          const swaps = q.calls.flatMap((c) => decodeRouterSwaps(c.data));
-          if (swaps.reduce((t, x) => t + x.amountIn, 0n) !== amount) throw new Error("Stopped for your safety: the swaps don't add up to what you're spending.");
-          if (swaps.some((x) => !isAddressEqual(x.tokenOut, r.token))) throw new Error("Stopped for your safety: a swap buys a token you didn't pick.");
-          const min = swaps.reduce((t, x) => t + x.amountOutMinimum, 0n);
-          // Price check: the guaranteed minimum must be close to what `amount` buys at NAV.
-          const fair = Number(amount) / 1e6 / row.price;
-          if (row.price <= 0 || Number(min) / 1e8 < fair * (1 - (p.slippageBps / 1e4 + NAV_DRIFT_MAX_PCT / 100))) {
-            throw new Error(`Stopped for your safety: the ${p.stock} buy pays too far above its reference price. Try again later or go smaller.`);
-          }
-          return { q, min };
-        };
-        const cf = market.factors[r.symbol] ?? r.collateralFactor;
-        // Counted value of a buy: the lower of NAV and what was paid, times the Max LTV.
-        const counted = (min: bigint, paid: bigint) => Math.min((Number(min) / 1e8) * row.price, Number(paid) / 1e6) * cf;
-        const a = await quote(first);
-        // Aave checks health on every borrow, so the loan is taken in rounds: each borrow stays inside 90% of
-        // what the stock deposited so far allows, buys more, deposits it, and frees room for the next round.
-        let weighted = acct.collateralUsd * acct.avgCollateralFactor + counted(a.min, first);
-        let owed = acct.debtUsd;
-        let left = debt;
-        const loops: { amount: bigint; q: PortQuote; min: bigint }[] = [];
-        for (let i = 0; i < 6 && left >= 1_000_000n; i++) {
-          const room = BigInt(Math.floor((weighted * 0.9 - owed) * 1e6));
-          let amount = left < room ? left : room;
-          if (amount < 1_000_000n) throw new Error("Too much leverage for this stock. Try 1.5x.");
-          if (left - amount > 0n && left - amount < 1_000_000n) amount = left; // no leg under $1
-          if (amount > room) amount = room;
-          setStep(`Getting prices from Aerodrome (loop ${i + 1})`);
-          const x = await quote(amount);
-          loops.push({ amount, q: x.q, min: x.min });
-          weighted += counted(x.min, amount);
-          owed += Number(amount) / 1e6;
-          left -= amount;
-        }
-        const borrowed = debt - left;
-        if (left * 10n > debt) throw new Error("Too much leverage for this stock. Try 1.5x.");
-
-        const floor = minHealthNow();
-        if (healthAfter(acct, weighted - acct.collateralUsd * acct.avgCollateralFactor, 1, Number(borrowed + p.guard) / 1e6) < floor) {
-          throw new Error(
-            floor > MIN_HEALTH
-              ? "Too much leverage while the US market is closed. Try 1.5x, or turn off the Loan Guard reserve."
-              : "Too much leverage for this stock. Try 1.5x, or turn off the Loan Guard reserve.",
-          );
-        }
-
-        const calls: SendCall[] = [];
-        const spendUsdc = first + borrowed;
-        // Approve exactly what the buys spend, only to the pinned Aerodrome router (never a spender taken from the quote).
-        const routerAllowance = await publicClient.readContract({ address: USDC_BASE, abi: erc20Abi, functionName: "allowance", args: [account, AERODROME_ROUTER] });
-        if (routerAllowance < spendUsdc) {
-          calls.push({ to: USDC_BASE, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [AERODROME_ROUTER, spendUsdc] }), label: "Approve USDC", checked: true });
-        }
-        if (fee > 0n && FEE_WALLET) {
-          calls.push({ to: USDC_BASE, data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [FEE_WALLET, fee] }), label: "Stock Port fee", checked: true });
-        }
-        const deposit = (min: bigint) => [
-          { to: r.token, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [AAVE_SPOKE, min] }), label: `Approve ${r.symbol}` },
-          { to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "supply", args: [r.reserveId, min, account] }), label: `Deposit ${r.symbol}` },
-        ];
-        for (const c of a.q.calls) calls.push({ to: c.to, data: c.data, label: `Buy ${r.symbol}`, checked: true });
-        calls.push(...deposit(a.min));
-        if (!row.usingAsCollateral) {
-          calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "setUsingAsCollateral", args: [r.reserveId, true, account] }), label: `Use ${r.symbol} as collateral` });
-        }
-        for (const l of loops) {
-          calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "borrow", args: [USDC_RESERVE.reserveId, l.amount, account] }), label: "Borrow USDC" });
-          for (const c of l.q.calls) calls.push({ to: c.to, data: c.data, label: `Buy more ${r.symbol}`, checked: true });
-          calls.push(...deposit(l.min));
-        }
-        if (p.guard > 0n && LOAN_GUARD) {
-          calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "borrow", args: [USDC_RESERVE.reserveId, p.guard, account] }), label: "Borrow USDC for Loan Guard" });
-        }
-        if (p.guard > 0n) calls.push(...(await guardCalls(account, p.guard, r.symbol)));
-        return send(calls, p.attestNonUS, true);
+        setStep("Planning the loop");
+        const calls = await loopPlan(account, {
+          stock: row.reserve.token,
+          reserveId: row.reserve.reserveId,
+          collateralOn: row.usingAsCollateral,
+          margin: p.margin,
+          levBps: p.levBps,
+          slippageBps: p.slippageBps,
+        });
+        return send(calls, p.attestNonUS);
       } catch (e) {
         setStatus(isUserRejection(e) ? "idle" : "error");
         setStep(undefined);
@@ -615,76 +529,30 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
     [account, acct, market, rows, send],
   );
 
-  /** Repay all USDC debt, then withdraw this stock. */
   /**
-   * Close position: pay off the whole loan with the stock itself, in one confirmation. Each round
-   * withdraws as much stock as Aave allows (health stays above 1 with a 10% margin), sells it on
-   * Aerodrome for at least the Chainlink price minus slippage, and repays with that guaranteed
-   * minimum. When the loan is gone, the rest of the stock comes back to the wallet. If a sell fills
-   * worse than its minimum, the whole bundle reverts and nothing moves.
+   * Close position in ONE transaction through StockLoop: withdraw stock in rounds, sell it for at least NAV minus
+   * slippage, repay, then the rest of the stock and any spare USDC come back to the wallet.
    */
   const closePosition = useCallback(
     async (row: StockRow, slippageBps: number, attestNonUS: boolean) => {
-      if (!account || !acct || !market) return;
+      if (!account || !acct) return;
       setError(undefined);
       try {
         if (!attestNonUS) throw new Error("Please confirm you are not a US person");
+        if (!STOCK_LOOP) throw new Error("Close is switching on soon.");
         if (acct.debtRaw <= 0n) throw new Error("There is no loan to close.");
         if (row.supplied <= 0n || !row.usingAsCollateral) throw new Error(`No ${row.reserve.symbol} deposited as collateral.`);
-        const r = row.reserve;
-        const cf = market.factors[r.symbol] ?? r.collateralFactor;
-        if (row.price <= 0 || cf <= 0) throw new Error(`No price for ${r.symbol} right now.`);
         setStatus("confirming");
         setStep("Planning the close");
-
-        const repayTotal = acct.debtRaw + (acct.debtRaw * REPAY_BUFFER_BPS) / 10_000n + REPAY_BUFFER_MIN;
-        const keep = 1 - slippageBps / 10_000 - 0.005; // planning haircut: slippage plus feed drift
-        let weighted = acct.collateralUsd * acct.avgCollateralFactor;
-        let debtUsd = Number(repayTotal) / 1e6;
-        let owed = repayTotal;
-        let supplied = row.supplied;
-        const rounds: { qty: bigint; repay: bigint; call: SendCall }[] = [];
-        for (let i = 0; i < 8 && owed > 0n; i++) {
-          const room = ((weighted - debtUsd) / cf) * 0.9; // USD of stock Aave lets us take out now
-          if (room <= 0) throw new Error("This loan is too close to liquidation to close with the stock. Repay some USDC first.");
-          const need = Number(owed) / 1e6 / keep;
-          const sellUsd = Math.min(room, need * 1.002);
-          let qty = BigInt(Math.floor((sellUsd / row.price) * 1e8));
-          if (qty > supplied) qty = supplied;
-          if (qty <= 0n) break;
-          const [sell] = await buildAerodromeSells({ legs: [{ symbol: r.symbol, token: r.token, decimals: 8, amountIn: qty }], recipient: account, slippageBps });
-          checkSellCall("aerodrome", sell.call, account, [{ token: r.token }]);
-          const repay = sell.minUsdc >= owed ? owed : sell.minUsdc;
-          if (repay <= 0n) throw new Error("The sell is too small to repay anything.");
-          rounds.push({ qty, repay, call: { to: AERODROME_ROUTER, data: sell.call.data, label: `Sell ${r.symbol}`, checked: true } });
-          supplied -= qty;
-          owed -= repay;
-          weighted -= (Number(qty) / 1e8) * row.price * cf;
-          debtUsd -= Number(repay) / 1e6;
-        }
-        if (owed > 0n) throw new Error(`Not enough ${r.symbol} to pay off the whole loan. Repay part of it with USDC first.`);
-
-        const sold = rounds.reduce((t, x) => t + x.qty, 0n);
-        const calls: SendCall[] = [
-          { to: r.token, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [AERODROME_ROUTER, sold] }), label: `Approve ${r.symbol}`, checked: true },
-          { to: USDC_BASE, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [AAVE_SPOKE, repayTotal] }), label: "Approve USDC" },
-        ];
-        for (const x of rounds) {
-          calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "withdraw", args: [r.reserveId, x.qty, account] }), label: `Withdraw ${r.symbol}` });
-          calls.push(x.call);
-          calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "repay", args: [USDC_RESERVE.reserveId, x.repay, account] }), label: "Repay USDC" });
-        }
-        if (supplied > 0n) {
-          calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "withdraw", args: [r.reserveId, supplied, account] }), label: `Withdraw ${r.symbol}` });
-        }
-        return send(calls, attestNonUS, true);
+        const calls = await closePlan(account, { stock: row.reserve.token, reserveId: row.reserve.reserveId, supplied: row.supplied, slippageBps });
+        return send(calls, attestNonUS);
       } catch (e) {
         setStatus(isUserRejection(e) ? "idle" : "error");
         setStep(undefined);
         if (!isUserRejection(e)) setError(shortError(e));
       }
     },
-    [account, acct, market, send],
+    [account, acct, send],
   );
 
   const repayAndWithdraw = useCallback(

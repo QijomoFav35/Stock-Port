@@ -7,6 +7,7 @@ import ConnectPrompt from "@/components/ConnectPrompt";
 import { useBorrow, healthAfter, liquidationPrice, safeBorrowUsd, type StockRow } from "@/hooks/useBorrow";
 import { MIN_HEALTH, WEEKEND_MIN_HEALTH, minHealthNow } from "@/lib/aave";
 import { LOAN_GUARD } from "@/lib/loanGuard";
+import { STOCK_LOOP } from "@/lib/stockLoop";
 
 /** Share of a new loan parked in Loan Guard when the one-click option is on. */
 const GUARD_SHARE_BPS = 1500n;
@@ -181,11 +182,10 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
     const m = Number(marginRaw) / 1e6;
     const debt = (m * (lev - 10_000)) / 10_000;
     const fee = FEE_WALLET ? ((m + debt) * Number(LEVERAGE_FEE_BPS)) / 10_000 : 0;
-    const guard = LOAN_GUARD && guardOn ? m * 0.1 : 0;
     const size = (m - fee + debt) * (1 - BUY_SLIPPAGE_BPS / 10_000);
-    const h = healthAfter(b.acct, size * cf, 1, debt + guard);
-    return { m, debt, fee, guard, size, h, firstOk: m - fee >= MIN_PORT_USDC, debtOk: debt >= MIN_PORT_USDC };
-  }, [src, b.acct, row, marginRaw, lev, guardOn, cf]);
+    const h = healthAfter(b.acct, size * cf, 1, debt);
+    return { m, debt, fee, size, h, firstOk: m - fee >= MIN_PORT_USDC, debtOk: debt >= MIN_PORT_USDC };
+  }, [src, b.acct, row, marginRaw, lev, cf]);
 
   if (geoBlocked) {
     return (
@@ -349,16 +349,11 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
               Your USDC (min $3, max ${MAX_PORT_USDC})
               <input className="input num" inputMode="decimal" placeholder="0" value={margin} onChange={(e) => setMargin(e.target.value)} disabled={busy} />
             </label>
-            <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 13, color: "var(--g60)" }}>
-              <input type="checkbox" checked={guardOn} onChange={(e) => setGuardOn(e.target.checked)} disabled={busy} style={{ marginTop: 2 }} />
-              <span>Keep 10% in Loan Guard</span>
-            </label>
             {levPreview && (
               <>
                 <div className="soft" style={{ padding: 18, borderRadius: 18, display: "grid", gap: 8, fontSize: 14 }}>
                   <div className="rule"><span>Position size</span><span className="num">{usdN(levPreview.size)} of {sym}</span></div>
-                  <div className="rule"><span>USDC borrowed</span><span className="num">{usdN(levPreview.debt + levPreview.guard)}</span></div>
-                  {levPreview.guard > 0 && <div className="rule"><span>Loan Guard reserve</span><span className="num">{usdN(levPreview.guard)}</span></div>}
+                  <div className="rule"><span>USDC borrowed</span><span className="num">{usdN(levPreview.debt)}</span></div>
                   <div className="rule"><span>Fee ({Number(LEVERAGE_FEE_BPS) / 100}%)</span><span className="num">{usdN(levPreview.fee)}</span></div>
                   <div className="rule"><span>Borrow APY</span><span className="num">{b.market ? pct(b.market.borrowApy) : "…"}</span></div>
                 </div>
@@ -393,6 +388,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
                   levPreview.m < 3 ||
                   levPreview.m > MAX_PORT_USDC ||
                   levPreview.h < minHealthNow() ||
+                  !STOCK_LOOP ||
                   !b.builderCodeConfigured
                 }
                 onClick={() => {
@@ -401,13 +397,12 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
                     stock: sym,
                     margin: marginRaw,
                     levBps: BigInt(lev),
-                    guard: LOAN_GUARD && guardOn ? marginRaw / 10n : 0n,
                     slippageBps: BUY_SLIPPAGE_BPS,
                     attestNonUS: attest,
                   });
                 }}
               >
-                {busy && !closing ? b.step ?? "Working…" : `Loop ${sym} ${lev / 10_000}x`}
+                {busy && !closing ? b.step ?? "Working…" : !STOCK_LOOP ? "Loop is switching on soon" : `Loop ${sym} ${lev / 10_000}x`}
               </button>
             )}
           </div>
@@ -421,7 +416,6 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
               </button>
             </div>
           )}
-          <BatchHint />
           <Result b={b} />
         </>
       )}

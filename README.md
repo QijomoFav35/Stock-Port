@@ -16,7 +16,7 @@ different thing you can do with your stocks.
 | **Dust Sweep** | Sweep small token balances into a basket: every dust token sold for USDC and the basket bought, in one confirm on batching wallets |
 | **Earn** | Lend your stocks on Aave and collect the live incentive, shown before you deposit |
 | **Borrow + Loan Guard** | Borrow USDC against your stocks without selling. A guard repays before a weekend gap can liquidate you |
-| **Loop** (/loop) | Go 1.5x or 2x long one stock in one confirm: buy, deposit on Aave, borrow USDC, buy more, deposit. Loan Guard reserve on by default. Close in one confirm by selling just enough stock to repay. 0.3% fee |
+| **Loop** (/loop) | Go 1.5x or 2x long one stock in one transaction in any wallet (StockLoop contract): buy, deposit on Aave, borrow USDC, buy more, deposit. Wallets that don't bundle sign 2 permits first. Close in one transaction by selling just enough stock to repay. 0.3% fee |
 | **Spend Agent** | Give an AI agent a USDC budget backed by your stocks, inside limits set onchain |
 | **Crews** | A memecoin community picks a basket and turns its fees into a shared stock treasury |
 | **Market insights** | Plain-language cards on what moved this week, built from live data |
@@ -73,6 +73,7 @@ All deployed on Base. No owner, no admin key, no upgrade path.
 | [AutoPilot](https://basescan.org/address/0x08Fe7734de2C6EF29766a281ce2e1BA0106fF299#code) | Only your chosen agent trades, only between USDC and the stocks fixed at deploy, at most one rebalance per interval, never while the market is closed, each swap within your slippage cap of NAV. `exit()` returns everything |
 | [Crews](https://basescan.org/address/0xD321f682c743dEC488361866273f3e42f37Cd80c#code) | A community starts a crew and picks a basket. Records membership only, never holds tokens |
 | [WeekendStop](https://basescan.org/address/0xcD8fE628434Fda6752765Fb38a10B43d2Da38CeC#code) | Anyone may call `stop(user)`, but only from Friday 20:00 UTC to Monday 01:00 UTC and on NYSE holidays, only when the user's health at the stock's 30-minute pool price is under their floor, and only if Loan Guard has nothing left to repay. It withdraws just enough of that one stock (half the need on the first step, 30 min between steps, at most 2% of the pool), sells it within the user's slippage of the TWAP, repays their Aave debt and sends any rest back. The call must leave debt lower and health no worse. Caller bounty 0.5%, capped at $0.50 |
+| StockLoop (deploying) | `loop()` and `close()` act only for `msg.sender`, inside exact Aave borrow/withdraw allowances. Forwards only the user's own permit signatures (Aave position managers, Taker allowances, USDC permit). 1.5x or 2x, final health 1.3+ (1.5+ market closed), swaps at NAV minus max 3% slippage, corporate-action and stale-feed checks, sweeps everything back. No owner |
 | [CrewVaultFactory](https://basescan.org/address/0x1c1A8e83fE3162D6344E62c0D102e6Da835FC990#code) | One vault per crew, opened in one tx by the crew's creator, no Safe needed. Starter vaults borrow up to 1,000 USDC at health 2.0 or more (2.5 while the market is closed). `upgradeToSafe` hands control to the crew's Safe for good and lifts the cap. Anyone can call `claimFees` to pull the crew coin's Clanker fees into the vault, where they buy the basket |
 
 Simulations against live Base state (no deploy, no funds):
