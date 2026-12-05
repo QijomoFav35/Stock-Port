@@ -25,9 +25,9 @@ export function LogoMark({ size = 30, inverted = false }: { size?: number; inver
   );
 }
 
-/** desk: top bar only. Phones get six tabs; Dashboard sits behind the wallet icon next to Connect. */
+/** desk: top bar only. Phones get six tabs; Dashboard is a grid icon next to Connect. */
 const LINKS: { href: string; label: Key; icon: IconName; desk?: boolean }[] = [
-  { href: "/dashboard", label: "nav.loan", icon: "ph-wallet", desk: true },
+  { href: "/dashboard", label: "nav.loan", icon: "ph-squares-four", desk: true },
   { href: "/markets", label: "nav.markets", icon: "ph-chart-line-up" },
   { href: "/baskets", label: "nav.baskets", icon: "ph-scales" },
   { href: "/loop", label: "nav.loop", icon: "ph-lightning" },
@@ -65,7 +65,7 @@ export default function Navbar() {
             <Icon name="ph-chart-line-up" size={20} />
           </Link>
           <Link href="/dashboard" className={`dash-icon${isOn(path, "/dashboard") ? " on" : ""}`} aria-label={t("nav.loan")} title={t("nav.loan")}>
-            <Icon name="ph-wallet" size={20} />
+            <Icon name="ph-squares-four" size={20} />
           </Link>
           <ConnectButton />
         </div>
