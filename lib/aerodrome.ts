@@ -171,6 +171,7 @@ export async function buildAerodromeBuys(p: {
       const tickSpacing = best.tickSpacing;
       const answer = round[1];
       if (answer <= 0n) throw new Error(`${leg.symbol}: price feed returned no price`);
+      if (Date.now() / 1000 - Number(round[3]) > 4 * 86_400) throw new Error(`${leg.symbol}: price feed is out of date, try again later`);
 
       // tokens out = usdcIn / price. USDC has 6 decimals; the feed has `feedDecimals`; the stock `leg.decimals`.
       // Feeds report price per token, so the B20 multiplier is NOT applied again (same as Glacier).
