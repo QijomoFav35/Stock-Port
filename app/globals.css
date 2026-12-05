@@ -1938,7 +1938,7 @@ a.card:active,
   mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
 }
 .desk-chips > .btn {
-  flex: none; /* never squeeze a pill: the row scrolls instead (Crypto Bros clipped at 1280px) */
+  flex: none; /* never squeeze a pill: the row scrolls instead (Crypto Port clipped at 1280px) */
   height: 38px;
   padding: 0 14px;
   font-size: 14px;
@@ -2023,7 +2023,7 @@ a.card:active,
 @media (prefers-reduced-motion: reduce) {
   .skel { animation: none; }
 }
-/* Basket pills on desktop: all five fit the card, sharing the width (no clipped "Crypto Bros"). */
+/* Basket pills on desktop: all five fit the card, sharing the width (no clipped "Crypto Port"). */
 @media (min-width: 721px) {
   .chiprow.desk-chips {
     gap: 6px;

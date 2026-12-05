@@ -72,7 +72,7 @@ export const BASKETS: Basket[] = [
   },
   {
     id: "crypto-bros",
-    name: "Crypto Bros",
+    name: "Crypto Port",
     thesis: "The stocks that react when BTC moves.",
     color: "#FFD12F",
     ink: "#0A0B0D",

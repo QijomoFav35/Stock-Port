@@ -12,7 +12,7 @@ different thing you can do with your stocks.
 
 | Gate | What you do there |
 |---|---|
-| **Baskets** | Buy Big 7, AI Bubble, IPO Szn, Port Elon or Crypto Bros from $1 in one tx, or rotate between them |
+| **Baskets** | Buy Big 7, AI Bubble, IPO Szn, Port Elon or Crypto Port from $1 in one tx, or rotate between them |
 | **Dust Sweep** | Sweep small token balances into a basket: every dust token sold for USDC and the basket bought, in one confirm on batching wallets |
 | **Earn** | Lend your stocks on Aave and collect the live incentive, shown before you deposit |
 | **Borrow + Loan Guard** | Borrow USDC against your stocks without selling. A guard repays before a weekend gap can liquidate you |
