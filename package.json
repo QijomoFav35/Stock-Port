@@ -17,6 +17,7 @@
     "spend:build": "npx -y solc@0.8.24 --optimize --bin --abi -o build contracts/SpendAgent.sol",
     "crews:build": "npx -y solc@0.8.24 --optimize --bin --abi -o build contracts/Crews.sol",
     "treasury:build": "npx -y solc@0.8.24 --optimize --bin --abi -o build contracts/CrewTreasury.sol",
+    "gap:build": "npx -y solc@0.8.24 --optimize --bin --abi -o build contracts/GapPools.sol",
     "autopilot:sim": "node scripts/simulate-autopilot.mjs"
   },
   "dependencies": {
