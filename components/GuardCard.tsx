@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { formatUnits, parseUnits } from "viem";
 import ConnectPrompt from "@/components/ConnectPrompt";
+import { useAtomic } from "@/components/BatchHint";
 import { useLoanGuard, type GuardState, guardStatus, GUARD_STATUS_LABEL } from "@/hooks/useLoanGuard";
 import { GUARD_PRESETS, GUARD_PREVIEW, LOAN_GUARD, type GuardPreset } from "@/lib/loanGuard";
 import { basescanAddress } from "@/lib/txGuard";
@@ -31,6 +32,7 @@ export default function GuardCard() {
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
   const live = useLoanGuard(walletClient, address);
+  const atomic = useAtomic();
   const [previewNote, setPreviewNote] = useState(false);
   // Dates are formatted in the viewer's locale and time zone, so render them only after hydration.
   const [mounted, setMounted] = useState(false);
@@ -232,6 +234,17 @@ export default function GuardCard() {
               </button>
             )}
           </div>
+          {atomic === false && valid && !busy && (
+            <div className="soft" style={{ marginTop: 12, padding: 14, borderRadius: 14, fontSize: 14 }}>
+              <strong>Your wallet will ask you to confirm:</strong>
+              <ol style={{ margin: "8px 0 0", paddingLeft: 20, display: "grid", gap: 4 }}>
+                {!g.state?.giverApproved && <li>Let repayments come from your reserve. It can only repay, never withdraw.</li>}
+                <li>Save your guard settings.</li>
+                {fundRaw > 0n && <li>Allow exactly {usd(fundRaw)} USDC. Skipped if already allowed.</li>}
+                {fundRaw > 0n && <li>Move {usd(fundRaw)} into your reserve. Withdraw it anytime.</li>}
+              </ol>
+            </div>
+          )}
           {previewNote && (
             <p className="muted" style={{ fontSize: 14, marginTop: 12 }}>
               Preview mode: nothing was sent. This button opens your wallet once the contract is live.
