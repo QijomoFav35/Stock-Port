@@ -13,7 +13,6 @@ const RULES: { icon: IconName; title: string; body: string; live: boolean }[] = 
     live: DRIFT_GUARD_ON,
   },
   { icon: "ph-eye", title: "Verified contracts only", body: "Every call is checked against an allowlist before your wallet opens.", live: true },
-  { icon: "ph-receipt", title: "Split and dividend aware", body: "Holdings read with B20 scaledBalanceOf, so splits don't skew your balance.", live: false },
 ];
 
 export default function Guardrails() {
