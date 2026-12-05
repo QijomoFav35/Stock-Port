@@ -1,0 +1,68 @@
+/**
+ * Server-side keeper for WeekendStop. Lists every user with a stop, asks preview(user), and sends stop(user)
+ * for anyone ready. stop() is permissionless and the contract enforces every rule (weekend window, pool-price
+ * trigger, step size, slippage), so the keeper key only pays gas. Uses KEEPER_PRIVATE_KEY, like Loan Guard.
+ */
+import { createWalletClient, encodeFunctionData, fallback, http, type Address, type Hash } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { base } from "viem/chains";
+import { publicClient } from "@/lib/publicClient";
+import { publicMessage } from "@/lib/safeError";
+import { DATA_SUFFIX, withBuilderCode } from "@/lib/attribution";
+import { WEEKEND_STOP, weekendStopAbi } from "@/lib/weekendStop";
+
+export type StopEntry = { user: Address; projected: number; tx?: Hash; error?: string };
+export type StopRun = { at: number; checked: number; ready: number; stopped: number; entries: StopEntry[] };
+
+const g = globalThis as unknown as { __stopRunning?: boolean };
+
+/** One pass; returns undefined when the contract isn't set or a pass is already running. */
+export async function runStopKeeper(): Promise<StopRun | undefined> {
+  if (!WEEKEND_STOP || g.__stopRunning) return undefined;
+  g.__stopRunning = true;
+  try {
+    const stop = WEEKEND_STOP;
+    const n = await publicClient.readContract({ address: stop, abi: weekendStopAbi, functionName: "userCount" });
+    const run: StopRun = { at: Date.now(), checked: Number(n), ready: 0, stopped: 0, entries: [] };
+    if (!n) return run;
+    const users = (await publicClient.multicall({
+      allowFailure: false,
+      contracts: Array.from({ length: Number(n) }, (_, i) => ({ address: stop, abi: weekendStopAbi, functionName: "users", args: [BigInt(i)] }) as const),
+    })) as unknown as Address[];
+    // preview() is false outside the weekend window, for cleared stops, and for safe positions.
+    const previews = await publicClient.multicall({
+      allowFailure: true,
+      contracts: users.map((u) => ({ address: stop, abi: weekendStopAbi, functionName: "preview", args: [u] }) as const),
+    });
+    const pk = process.env.KEEPER_PRIVATE_KEY as `0x${string}` | undefined;
+    const wallet = pk
+      ? createWalletClient({ account: privateKeyToAccount(pk), chain: base, transport: fallback([http(process.env.BASE_RPC_URL || undefined), http("https://mainnet.base.org")]) })
+      : undefined;
+    for (const [i, p] of previews.entries()) {
+      if (p.status !== "success") continue;
+      const [ready, projected] = p.result as readonly [boolean, bigint, bigint, bigint, bigint, bigint];
+      if (!ready) continue;
+      run.ready++;
+      const entry: StopEntry = { user: users[i], projected: Number(projected) / 1e18 };
+      if (!wallet) entry.error = "keeper key not set";
+      else {
+        try {
+          const data = encodeFunctionData({ abi: weekendStopAbi, functionName: "stop", args: [users[i]] });
+          // Simulate first: a step that would revert (too soon, pool moved, guard first) costs no gas.
+          await publicClient.call({ account: wallet.account, to: stop, data });
+          const hash = await wallet.sendTransaction({ to: stop, data: DATA_SUFFIX ? withBuilderCode(data) : data });
+          const r = await publicClient.waitForTransactionReceipt({ hash });
+          entry.tx = hash;
+          if (r.status === "success") run.stopped++;
+          else entry.error = "reverted";
+        } catch (e) {
+          entry.error = publicMessage(e).slice(0, 160);
+        }
+      }
+      run.entries.push(entry);
+    }
+    return run;
+  } finally {
+    g.__stopRunning = false;
+  }
+}

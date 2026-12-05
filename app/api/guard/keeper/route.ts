@@ -8,6 +8,7 @@ import { KeeperBusyError, runKeeper } from "@/lib/guardKeeper";
 import { logAndMask } from "@/lib/safeError";
 import { cronAuthorized } from "@/lib/cronAuth";
 import { getUsage } from "@/lib/usage";
+import { runStopKeeper } from "@/lib/stopKeeper";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,10 @@ export async function POST(req: NextRequest) {
   // Keep the public /stats scan warm, so visitors never wait for the first pass.
   getUsage().catch(() => {});
   try {
-    return NextResponse.json(await runKeeper());
+    const guard = await runKeeper();
+    // Weekend Stop rides the same 5-minute cron; its failure never hides the guard result.
+    const weekendStop = await runStopKeeper().catch((e) => ({ error: logAndMask("stop-keeper", e) }));
+    return NextResponse.json({ ...guard, weekendStop });
   } catch (e) {
     if (e instanceof KeeperBusyError) return NextResponse.json({ error: "busy", message: e.message }, { status: 409 });
     return NextResponse.json({ error: "keeper_failed", message: logAndMask("keeper", e) }, { status: 500 });

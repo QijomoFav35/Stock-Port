@@ -45,6 +45,9 @@ Contracts have no owner, no admin key and no upgrade path. They have had interna
 | Risk | What stops it | Where | Proof |
 |---|---|---|---|
 | Keeper repays someone who is healthy | `protect()` reverts above the user's trigger | `LoanGuardV2.protect` | `guard2:sim` case C |
+| Weekend Stop sells a healthy position | `stop()` reverts outside the weekend window, above the user's floor at the 30-min pool TWAP, and while Loan Guard can still repay | `contracts/WeekendStop.sol` | `npm run stop:sim` cases B, C |
+| Weekend Stop dumps the whole position | Half the need on the first step, 30 min between steps, at most 2% of pool depth, capped by the user's withdraw allowance; must lower debt and not lower health | `WeekendStop._size`, `_checkImproved` | `stop:sim` case A |
+| Weekend Stop sold into a manipulated pool | Min-out = 30-min TWAP value minus user slippage (max 3%); pool must hold 1,000+ USDC; corporate-action registry checked | `WeekendStop._withdrawAndSell` | `stop:sim` case A |
 | Keeper drains the reserve via bounty | Bounty 0.5% of the repay, capped at 0.50 USDC, none on a self-call | `LoanGuardV2` `BOUNTY_BPS`, `BOUNTY_CAP` | `guard2:sim` case A |
 | Over-borrow from a crew vault | Starter: debt cap 1,000 USDC and health 2.0 (2.5 market closed), Safe mode 1.6 / 2.0 | `contracts/CrewVault.sol` | `npm run vault:sim` (StarterCap) |
 | Stranger borrows from a crew vault | Only the controller | `CrewVault` | `vault:sim` (NotController) |
@@ -61,12 +64,14 @@ Contracts have no owner, no admin key and no upgrade path. They have had interna
 | RPC key abuse | Key server-only, `/api/rpc` locked to our origin, rate limits | `app/api/rpc`, `lib/rateLimit.ts` |
 | Restricted-region users | Trading refused for US and UK by IP, plus a non-US attestation | `lib/geo.ts`, `middleware.ts` |
 | Keeper or agent key leak | Keys live only in server env; each has its own key and can only do what its contract allows | Render env |
-| Our keeper is down | `protect()` is open to anyone and pays a bounty, so other keepers can step in | `LoanGuardV2` |
+| Our keeper is down | `protect()` and `WeekendStop.stop()` are open to anyone and pays a bounty, so other keepers can step in | `LoanGuardV2` |
 
 ## Known gaps
 
 - No Foundry unit tests yet; contract checks are simulations against live Base state (`npm run guard2:sim`,
-  `vault:sim`, `autopilot:sim`).
+  `vault:sim`, `autopilot:sim`, `stop:sim`).
+- Weekend Stop sells stock at the weekend pool price; if Monday opens higher, the user sold below it. That is the cost of not
+  being liquidated at a 5-10% penalty.
 - The deployed contracts don't read the corporate-actions registry themselves; the brake is in the app.
 - Loan Guard v2: when a repay uses the whole reserve, the keeper bounty for that call is 0.
 - `AutoPilot` (deployed Nov 27) is pinned to older Aerodrome pools, which are thinner than the pools the app uses.

@@ -153,6 +153,33 @@ export default function DocsPage() {
             </p>
           </Sec>
 
+          <Sec id="weekend-stop" title="Weekend Stop">
+            <p>
+              Weekend Stop protects a loan without a USDC reserve. It is a contract on Base that, while US markets are closed, can sell a small
+              part of your stock collateral and use the USDC to repay your Aave debt, so the Monday NAV print can&apos;t liquidate you.
+            </p>
+            <p>
+              <b>When it fires.</b> Only from Friday 20:00 UTC to Monday 01:00 UTC and on NYSE holidays, and only when your health, priced at the
+              stock&apos;s 30-minute Aerodrome pool average instead of the frozen Chainlink NAV, falls under the floor you picked (1.3 to 1.6). If you
+              also run Loan Guard with USDC left, Loan Guard goes first.
+            </p>
+            <p>
+              <b>How much it sells.</b> Just enough to bring that projected health back to your target. The first step sells half of that, then it
+              waits 30 minutes before the next one, and no single step sells more than 2% of the pool. Each sale must fill within your slippage
+              (2% by default) of the 30-minute average, the call must lower your debt and must not lower your health, or it reverts. Any USDC left
+              after the repay goes back to your wallet.
+            </p>
+            <p>
+              <b>What you approve.</b> Once: Aave&apos;s Taker (withdraws) and Giver (repays) as position managers, plus a withdraw allowance for one
+              stock that you can set back to zero any time with Turn off. The contract has no owner, no admin key and no upgrade path. Anyone can call
+              it and earn 0.5% of the repay, capped at $0.50.
+            </p>
+            <p>
+              <b>Trade-off.</b> If Monday opens higher than the weekend pool price, you sold below it. That costs less than the liquidation penalty it
+              prevents.
+            </p>
+          </Sec>
+
           <Sec id="buy" title="Buy and borrow">
             <p>
               Don&apos;t hold a tokenized stock yet? Spend USDC and Stock Port buys the stock (or the Big 7 basket) on Aerodrome, deposits

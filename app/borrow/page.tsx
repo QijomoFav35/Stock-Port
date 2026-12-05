@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { GEO_HEADER, isTradingBlocked } from "@/lib/geo";
 import BorrowCard from "@/components/BorrowCard";
 import GuardCard from "@/components/GuardCard";
+import WeekendStopCard from "@/components/WeekendStopCard";
 import GuardAgent from "@/components/GuardAgent";
 import GateHead from "@/components/GateHead";
 import BankrCard from "@/components/BankrCard";
@@ -64,6 +65,9 @@ export default async function BorrowPage({ searchParams }: { searchParams: Promi
         />
         <div className="sec-narrow">
           <GuardCard />
+        </div>
+        <div className="sec-narrow" style={{ marginTop: 16 }}>
+          <WeekendStopCard />
         </div>
         <div style={{ marginTop: 24 }}>
           <GuardAgent />

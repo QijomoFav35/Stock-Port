@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { GEO_HEADER, isTradingBlocked } from "@/lib/geo";
 import BorrowCard from "@/components/BorrowCard";
+import WeekendStopCard from "@/components/WeekendStopCard";
 import GateHead from "@/components/GateHead";
 import MarketClock from "@/components/MarketClock";
 import { STOCK_RESERVES } from "@/lib/aave";
@@ -36,6 +37,9 @@ export default async function LoopPage({ searchParams }: { searchParams: Promise
         </div>
         <div className="sec-narrow">
           <BorrowCard geoBlocked={geoBlocked} initial={initial} mode="lev" />
+        </div>
+        <div className="sec-narrow" style={{ marginTop: 16 }}>
+          <WeekendStopCard />
         </div>
       </section>
     </main>
