@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import PortCard from "@/components/PortCard";
 import RotateCard from "@/components/RotateCard";
 import AutoPilotCard from "@/components/AutoPilotCard";
+import SweepCard from "@/components/SweepCard";
 import PegChip from "@/components/PegChip";
 import BasketPulse from "@/components/BasketPulse";
 import type { Basket } from "@/lib/baskets";
@@ -50,7 +51,7 @@ export default function BasketDesk({
   geoBlocked: boolean;
 }) {
   const [id, setId] = useState(initialId);
-  const [mode, setMode] = useState<"buy" | "rotate" | "auto">("buy");
+  const [mode, setMode] = useState<"buy" | "rotate" | "sweep" | "auto">("buy");
   const [rotateFrom, setRotateFrom] = useState<string>();
   // Routes link to /baskets?mode=rotate and /baskets?mode=autopilot.
   useEffect(() => {
@@ -59,6 +60,7 @@ export default function BasketDesk({
     const f = new URLSearchParams(window.location.search).get("from");
     if (m === "rotate" && f) setRotateFrom(f);
     if (m === "autopilot") setMode("auto");
+    if (m === "sweep") setMode("sweep");
     // No basket in the link: open the one you looked at last time.
     if (!new URLSearchParams(window.location.search).get("basket")) {
       try {
@@ -169,20 +171,22 @@ export default function BasketDesk({
 
         <div className="card desk-trade">
           <div role="tablist" aria-label="Buy or rotate" className="desk-tabs">
-            {(["buy", "rotate", "auto"] as const).map((m) => (
+            {(["buy", "rotate", "sweep", "auto"] as const).map((m) => (
               <button
                 key={m}
                 role="tab"
                 aria-selected={mode === m}
                 onClick={() => setMode(m)}
               >
-                {m === "buy" ? "Buy" : m === "rotate" ? "Rotate" : "AutoPilot"}
+                {m === "buy" ? "Buy" : m === "rotate" ? "Rotate" : m === "sweep" ? "Sweep" : "AutoPilot"}
               </button>
             ))}
           </div>
           <div className="desk-body">
           {mode === "buy" ? (
             <PortCard key={basket.id} geoBlocked={geoBlocked} basket={{ id: basket.id, name: basket.name }} />
+          ) : mode === "sweep" ? (
+            <SweepCard key={basket.id} geoBlocked={geoBlocked} basket={{ id: basket.id, name: basket.name }} />
           ) : mode === "rotate" ? (
             <RotateCard key={basket.id + (rotateFrom ?? "")} baskets={baskets} to={basket} stocks={stocks} geoBlocked={geoBlocked} initialFrom={rotateFrom} />
           ) : (

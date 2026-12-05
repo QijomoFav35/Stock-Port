@@ -13,6 +13,7 @@ export type ZeroExQuote = {
   issues?: { allowance?: { actual: string; spender: Address } | null; balance?: unknown };
   transaction: { to: Address; data: Hex; value: string; gas?: string; gasPrice?: string };
   route?: unknown;
+  tokenMetadata?: { sellToken?: { sellTaxBps?: string | null }; buyToken?: { buyTaxBps?: string | null } };
 };
 
 export async function getZeroExQuote(p: {

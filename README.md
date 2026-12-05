@@ -12,7 +12,8 @@ different thing you can do with your stocks.
 
 | Gate | What you do there |
 |---|---|
-| **Baskets** | Buy Big 7, AI Bubble, IPO Szn, Port Elon or Crypto Bros from $1, or rotate between them in one tx |
+| **Baskets** | Buy Big 7, AI Bubble, IPO Szn, Port Elon or Crypto Bros from $1 in one tx, or rotate between them |
+| **Dust Sweep** | Sweep small token balances into a basket: every dust token sold for USDC and the basket bought, in one confirm on batching wallets |
 | **Earn** | Lend your stocks on Aave and collect the live incentive, shown before you deposit |
 | **Borrow + Loan Guard** | Borrow USDC against your stocks without selling. A guard repays before a weekend gap can liquidate you |
 | **Spend Agent** | Give an AI agent a USDC budget backed by your stocks, inside limits set onchain |
@@ -86,6 +87,8 @@ npm run autopilot:build && npm run autopilot:sim
 ## Safety in the app
 
 - `lib/txGuard.ts`: every call is checked before the wallet opens. Exact approvals only (never infinite), known contracts only.
+  A basket buy is one Aerodrome Slipstream V3 `multicall`, and every swap inside it is decoded and checked (USDC in, stock out, to the user, min-out from the Chainlink feed).
+  Dust Sweep sells go through the 0x AllowanceHolder, approved for exactly the dust being sold and never USDC or stocks.
 - `lib/aave.ts` `minHealthNow()`: new loans need health 1.3, or 1.5 while the US market is closed.
 - `middleware.ts`, `lib/geo.ts`, `lib/rateLimit.ts`: country check and per-IP rate limits on every request.
 - `/api/rpc`: read-only RPC proxy, so the RPC key never reaches the browser. The browser falls back to the public Base RPC.
@@ -133,7 +136,9 @@ authorization, because the payer is a contract borrowing for the user. Try it on
   under 0.1% (checked onchain Dec 4), well inside the slippage cap. A stock split would need the cap raised for that stock.
 - A crew treasury is controlled by a Safe, so a crew needs a Safe before it opens one. Creating and joining a crew does not.
 - The keeper runs every 5 minutes from one server. `protect()` is open to anyone, so another keeper can step in, but we run only one.
-- Stock pools on Aerodrome are thin (tens of thousands of USDC). Large buys move the price, so the app caps slippage and sizes small.
+- Stock pools on Aerodrome Slipstream V3 hold $5k to $600k of USDC each (scan Dec 5). Large buys move the price, so the app caps slippage and sizes small.
+- Only stocks with a Coinbase Chainlink NAV feed are traded (that feed sets the minimum out). PLTRc, AMDc and HOODc have none yet, so they're left out.
+- Dust Sweep needs `ZEROX_API_KEY`. Wallets without EIP-5792 batching confirm each approval and sell one by one, so a sweep is capped at 10 tokens.
 - The NYSE holiday list in the contracts runs to the end of 2027.
 - The contracts have had internal reviews, not a third-party audit.
 

@@ -83,6 +83,43 @@ export function checkApproval(
   if (BigInt(approval.amount) > maxAmount) throw new UnsafeTransactionError("approval larger than the amount you are spending");
 }
 
+const allowanceHolderAbi = [
+  {
+    type: "function",
+    name: "exec",
+    stateMutability: "payable",
+    inputs: [
+      { type: "address", name: "operator" },
+      { type: "address", name: "token" },
+      { type: "uint256", name: "amount" },
+      { type: "address", name: "target" },
+      { type: "bytes", name: "data" },
+    ],
+    outputs: [{ type: "bytes" }],
+  },
+] as const;
+
+/**
+ * Dust Sweep sell (0x AllowanceHolder): the approval is for exactly this token and amount, to the
+ * AllowanceHolder only, and the sell spends exactly that. The swap inside exec can't be fully read
+ * here, so the most a bad route could touch is the dust being sold, never USDC or stocks.
+ */
+export function checkDustSell(
+  sell: { token: Address; amount: string },
+  approval: { token: Address; spender: Address; amount: string },
+  call: Call,
+) {
+  const holder = KNOWN_CONTRACTS.zeroExAllowanceHolder.address;
+  if (isAddressEqual(sell.token, USDC_BASE) || isTokenizedStock(sell.token)) throw new UnsafeTransactionError("a sweep tried to sell USDC or a stock");
+  if (!isAddressEqual(approval.token, sell.token) || !isAddressEqual(approval.spender, holder)) throw new UnsafeTransactionError("approval to an unknown contract");
+  if (BigInt(approval.amount) !== BigInt(sell.amount)) throw new UnsafeTransactionError("approval different from the amount being swept");
+  if (!isAddressEqual(call.to, holder)) throw new UnsafeTransactionError("a sell pointed at an unknown contract");
+  if (BigInt(call.value || "0") !== 0n) throw new UnsafeTransactionError("a sell asked for ETH");
+  const { functionName, args } = decodeFunctionData({ abi: allowanceHolderAbi, data: call.data });
+  if (functionName !== "exec") throw new UnsafeTransactionError("unexpected sell function");
+  if (!isAddressEqual(args[1], sell.token) || args[2] !== BigInt(sell.amount)) throw new UnsafeTransactionError("the sell would spend a different token or amount");
+}
+
 /** Each swap call must target the route's official contract and pay out to the user. */
 export function checkSwapCall(provider: Provider, call: Call, account: Address) {
   if (provider !== "aerodrome" && !AGGREGATORS_ON) throw new UnsafeTransactionError(`the ${provider} route is off`);
