@@ -1,6 +1,6 @@
 /**
  * POST /api/mcp: Stock Port as an MCP server (Streamable HTTP, JSON responses, no session, no API key).
- * Any agent runtime that speaks MCP (Claude-style coding agents, Bankr, OpenClaw...) can read Stock Port and get
+ * Any agent runtime that speaks MCP (AI coding agents, Bankr, OpenClaw...) can read Stock Port and get
  * ready-to-sign Base transactions. It never holds keys, signs or sends: the agent's own wallet does that, after the
  * user approves. Every transaction carries the Stock Port Builder Code.
  *
