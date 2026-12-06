@@ -27,4 +27,6 @@ export const KNOWN_TXS: Hex[] = [
   "0x3f838d5c2ad44888a62b7276561409ac9ce790b013527b68b9c3d18b86813ec6", // 66676542 Loop close
   "0x74dd004fb660144abd5a2b949d12116d66b029075a0cc116261025df110a239e", // 66678379 Loan Guard: configure
   "0xd98d08666b5fca8f44f62d1e90fd2ab84de83fadaa3d72fe9180dbdac54935b5", // 66678484 Loan Guard: fund
+  "0x84e6940751a0ec2fde345ddf7c1ecd145f6144e290f3376bb2add24b8c723773", // 66751343 Community started (stocksmaxxing)
+  "0x9c2fceec106c22802e518bae492e44563819ba6c8527bcd86dab17b41d0c99c1", // 66752023 Big 7 basket buy
 ];
