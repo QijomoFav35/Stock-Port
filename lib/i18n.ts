@@ -27,6 +27,7 @@ const en = {
   "nav.agentsShort": "Agents",
   "nav.baskets": "Baskets",
   "nav.stats": "Onchain stats",
+  "nav.more": "More",
   "nav.next": "What's next",
 
   "foot.disclaimer":
@@ -148,6 +149,7 @@ const fr: Dict = {
   "nav.agentsShort": "Agents",
   "nav.baskets": "Paniers",
   "nav.stats": "Stats onchain",
+  "nav.more": "Plus",
   "nav.next": "À venir",
   "foot.disclaimer":
     "Non disponible aux États-Unis, au Royaume-Uni et dans les autres régions restreintes. Les actions tokenisées suivent un prix de référence et ne donnent aucun droit d'actionnaire ni droit de vote dans les sociétés sous-jacentes. Les prix de référence sont des valeurs NAV Chainlink, pas des prix d'exécution. Les résultats passés ne préjugent pas des résultats futurs. Ceci n'est pas un conseil en investissement.",
@@ -257,6 +259,7 @@ const es: Dict = {
   "nav.agentsShort": "Agentes",
   "nav.baskets": "Cestas",
   "nav.stats": "Estadísticas onchain",
+  "nav.more": "Más",
   "nav.next": "Próximamente",
   "foot.disclaimer":
     "No disponible en EE. UU., el Reino Unido ni otras regiones restringidas. Las acciones tokenizadas siguen un precio de referencia y no otorgan derechos de accionista ni de voto en las empresas subyacentes. Los precios de referencia son valores NAV de Chainlink, no precios de ejecución. Los resultados pasados no garantizan los futuros. No es asesoramiento de inversión.",
@@ -366,6 +369,7 @@ const pt: Dict = {
   "nav.agentsShort": "Agentes",
   "nav.baskets": "Cestas",
   "nav.stats": "Estatísticas onchain",
+  "nav.more": "Mais",
   "nav.next": "Em breve",
   "foot.disclaimer":
     "Não disponível nos EUA, no Reino Unido ou em outras regiões restritas. Ações tokenizadas seguem um preço de referência e não dão direitos de acionista nem de voto nas empresas subjacentes. Os preços de referência são valores NAV da Chainlink, não preços de execução. Resultados passados não garantem resultados futuros. Não é recomendação de investimento.",
@@ -475,6 +479,7 @@ const zh: Dict = {
   "nav.agentsShort": "智能体",
   "nav.baskets": "组合",
   "nav.stats": "链上数据",
+  "nav.more": "更多",
   "nav.next": "即将推出",
   "foot.disclaimer":
     "不向美国、英国及其他受限地区提供。代币化股票跟踪参考价格,不赋予对应公司的股东权利或投票权。参考价格为 Chainlink NAV 数值,并非成交价格。过往表现不代表未来结果。不构成投资建议。",

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
 import { usePathname } from "next/navigation";
 import ConnectButton from "./ConnectButton";
 import Icon from "./Icon";
@@ -25,7 +25,7 @@ export function LogoMark({ size = 30, inverted = false }: { size?: number; inver
   );
 }
 
-/** desk: top bar only. Phones get six tabs; Dashboard is a grid icon next to Connect. */
+/** desk: top bar only. Phones get five tabs (Apple's 3 to 5 rule): four here plus More, which holds MORE below. */
 const LINKS: { href: string; label: Key; icon: IconName; desk?: boolean }[] = [
   { href: "/dashboard", label: "nav.loan", icon: "ph-squares-four", desk: true },
   { href: "/markets", label: "nav.markets", icon: "ph-chart-line-up" },
@@ -36,6 +36,16 @@ const LINKS: { href: string; label: Key; icon: IconName; desk?: boolean }[] = [
   { href: "/agent", label: "nav.agents", icon: "sp-agent" },
 ];
 
+/** Phones: what the More tab opens, as a bottom sheet. */
+const MORE: { href: string; label: Key; icon: IconName }[] = [
+  { href: "/communities", label: "nav.crews", icon: "ph-sparkle" },
+  { href: "/agent", label: "nav.agents", icon: "sp-agent" },
+  { href: "/dashboard", label: "nav.loan", icon: "ph-squares-four" },
+  { href: "/learn", label: "nav.learn", icon: "ph-book" },
+  { href: "/stats", label: "nav.stats", icon: "ph-eye" },
+];
+const TABS = ["/markets", "/baskets", "/loop", "/borrow"];
+
 const DESK = [...LINKS.filter((l) => l.href !== "/markets" && l.href !== "/agent"), LINKS.find((l) => l.href === "/markets")!, LINKS.find((l) => l.href === "/agent")!];
 
 /** Dashboard covers its tabs (positions, activity). */
@@ -44,6 +54,9 @@ const isOn = (path: string, href: string) => path === href || (href === "/agent"
 export default function Navbar() {
   const path = usePathname();
   const t = useT();
+  const [more, setMore] = useState(false);
+  useEffect(() => setMore(false), [path]);
+  const moreOn = MORE.some((m) => isOn(path, m.href) || path.startsWith(m.href + "/"));
   return (
     <>
     <nav
@@ -73,13 +86,32 @@ export default function Navbar() {
     </nav>
       {/* Phones: the links above are hidden, so show them as a bottom tab bar, in thumb reach. */}
       <nav className="mnav" aria-label="Pages">
-        {LINKS.filter((l) => !l.desk).map((l) => (
+        {LINKS.filter((l) => TABS.includes(l.href)).map((l) => (
           <Link key={l.href} href={l.href} className={isOn(path, l.href) ? "on" : undefined} aria-current={isOn(path, l.href) ? "page" : undefined}>
             <Icon name={l.icon} size={22} />
             <span>{t(l.label)}</span>
           </Link>
         ))}
+        <button type="button" className={moreOn || more ? "on" : undefined} aria-haspopup="dialog" aria-expanded={more} onClick={() => setMore(true)}>
+          <Icon name="ph-dots-three" size={22} />
+          <span>{t("nav.more")}</span>
+        </button>
       </nav>
+      {more && (
+        <div className="sheet-back more-back" role="presentation" onClick={() => setMore(false)}>
+          <div className="sheet more-sheet" role="dialog" aria-modal="true" aria-label={t("nav.more")} onClick={(e) => e.stopPropagation()}>
+            <div className="more-grab" aria-hidden="true" />
+            <nav className="more-list" aria-label={t("nav.more")}>
+              {MORE.map((m) => (
+                <Link key={m.href} href={m.href} className={isOn(path, m.href) ? "on" : undefined} aria-current={isOn(path, m.href) ? "page" : undefined}>
+                  <Icon name={m.icon} size={22} />
+                  <span>{t(m.label)}</span>
+                </Link>
+              ))}
+            </nav>
+          </div>
+        </div>
+      )}
     </>
   );
 }

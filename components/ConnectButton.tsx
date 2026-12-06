@@ -173,7 +173,7 @@ export default function ConnectButton({ className = "", full = false }: { classN
               )}
               <span style={{ flex: 1 }}>{c.name === "Injected" ? "Browser wallet" : c.name}</span>
               {i === 0 && (
-                <span className="tag" style={{ background: "var(--lime)", color: "var(--ink)", fontSize: 10, padding: "2px 8px" }}>
+                <span className="tag" style={{ background: "var(--lime)", color: "var(--ink)", fontSize: 11, padding: "2px 8px" }}>
                   Recommended
                 </span>
               )}

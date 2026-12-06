@@ -183,7 +183,8 @@ export default function MyLoan() {
       </div>
 
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-        <Link href="/borrow" className="btn btn-blue">
+        {/* One primary button per screen: while the loan is unguarded, turning on Loan Guard is the primary. */}
+        <Link href="/borrow" className={`btn ${hasLoan && !armed ? "btn-ghost" : "btn-blue"}`}>
           Borrow more or repay
         </Link>
         <a href={basescanAddress(AAVE_SPOKE)} target="_blank" rel="noreferrer" className="btn btn-ghost">

@@ -1151,6 +1151,7 @@ input[type="checkbox"] {
   padding: 16px;
 }
 .sheet {
+  box-sizing: border-box;
   background: #fff;
   border-radius: 22px;
   padding: 20px;
@@ -1337,7 +1338,7 @@ body {
     bottom: 0;
     z-index: 40;
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 0;
     overflow: visible;
     padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
@@ -1346,7 +1347,8 @@ body {
     -webkit-backdrop-filter: saturate(180%) blur(20px);
     border-top: 1px solid var(--line);
   }
-  .mnav a {
+  .mnav a,
+  .mnav button {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1356,18 +1358,57 @@ body {
     border-radius: 12px;
     background: transparent;
     color: var(--g60);
-    font-size: clamp(8.5px, 2.75vw, 11px); /* fits "Communities" in a 6-tab bar down to 320px */
+    font-size: clamp(10px, 2.9vw, 11px);
+    font-family: inherit;
+    cursor: pointer;
+    min-height: 48px;
     font-weight: 600;
     min-width: 0;
     white-space: nowrap;
   }
-  .mnav a span {
+  .mnav a span,
+  .mnav button span {
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .mnav a.on {
+  .mnav a.on,
+  .mnav button.on {
     background: transparent;
+    color: var(--blue);
+  }
+  /* More: a bottom sheet of the pages that aren't tabs, every row a full-width 52px target. */
+  .more-back {
+    z-index: 70;
+  }
+  .more-sheet {
+    padding: 8px 12px calc(16px + env(safe-area-inset-bottom));
+    gap: 4px;
+  }
+  .more-grab {
+    width: 36px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--line-hi);
+    margin: 4px auto 8px;
+  }
+  .more-list {
+    display: grid;
+    gap: 2px;
+  }
+  .more-list a {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 52px;
+    padding: 0 14px;
+    border-radius: 14px;
+    color: var(--ink);
+    font-size: 17px;
+    font-weight: 600;
+  }
+  .more-list a.on {
+    background: var(--raised);
     color: var(--blue);
   }
   body {
@@ -1606,10 +1647,12 @@ body {
 
 /* ---- Phone tab labels: full words, wrap to two lines when narrow ---- */
 @media (max-width: 720px) {
-  .mnav a {
+  .mnav a,
+  .mnav button {
     white-space: normal;
   }
-  .mnav a span {
+  .mnav a span,
+  .mnav button span {
     display: block;
     text-align: center;
     line-height: 1.15;
@@ -2091,5 +2134,34 @@ a.card:active,
 @media (max-width: 380px) {
   .topbar .wordmark {
     letter-spacing: 0.14em;
+  }
+}
+
+/* ---- Touch: every control is at least 44x44 (Apple HIG). Small visuals keep their look and get a bigger hit area. ---- */
+@media (pointer: coarse) {
+  .desk-chips > .btn,
+  .ap-modes button,
+  .desk-tabs > button {
+    height: 44px;
+  }
+  .topbar .navlinks a.mkt-icon,
+  .topbar .navlinks a.dash-icon,
+  .firstrun-x {
+    position: relative;
+  }
+  .topbar .navlinks a.mkt-icon::after,
+  .topbar .navlinks a.dash-icon::after,
+  .firstrun-x::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+  }
+  .linkish {
+    position: relative;
+  }
+  .linkish::after {
+    content: "";
+    position: absolute;
+    inset: -12px -6px;
   }
 }
