@@ -42,7 +42,8 @@ const ENTRYPOINTS = new Set(
 /** keccak256("UserOperationEvent(bytes32,address,address,uint256,bool,uint256,uint256)"), same in v0.6 and v0.7. */
 const USER_OP_EVENT = "0x49628fd1471006c1482da88028e9ce4dbb080b815c9b0344d39e5a8e6ec1419f";
 
-const STEP = 2000n; // largest getLogs range we try
+// Largest getLogs range we try: 10,000 blocks on a dedicated stats RPC (STATS_RPC_URL), 2,000 on the free public ones.
+const STEP = process.env.STATS_RPC_URL ? 10_000n : 2000n;
 const MIN_STEP = 10n; // some free RPC plans only allow 10 blocks per getLogs call
 const BUDGET_MS = 8000; // max scan time per request, the rest continues on the next one
 
