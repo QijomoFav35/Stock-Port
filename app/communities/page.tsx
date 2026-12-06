@@ -2,7 +2,7 @@ import Link from "next/link";
 import GateHead from "@/components/GateHead";
 import CrewActions from "@/components/CrewActions";
 import { getCrewBoard, type CrewBoard } from "@/lib/crewBoard";
-import { CREWS } from "@/lib/communities";
+import { CREWS } from "@/lib/crews";
 
 export const dynamic = "force-dynamic";
 

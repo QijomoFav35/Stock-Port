@@ -5,7 +5,7 @@ import GateHead from "@/components/GateHead";
 import CrewActions from "@/components/CrewActions";
 import CrewVault from "@/components/CrewVault";
 import { publicClient } from "@/lib/publicClient";
-import { CREWS, crewId, crewPortsAbi, isSlug } from "@/lib/communities";
+import { CREWS, crewId, crewPortsAbi, isSlug } from "@/lib/crews";
 import { LOAN_GUARD, loanGuardAbi } from "@/lib/loanGuard";
 import { getBasket } from "@/lib/baskets";
 import { shortAddr as short } from "@/lib/format";

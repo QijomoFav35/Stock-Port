@@ -12,7 +12,7 @@ import { AUTOPILOT } from "@/lib/autopilotContract";
 import { WEEKEND_STOP } from "@/lib/weekendStop";
 import { STOCK_LOOP } from "@/lib/stockLoop";
 import { SPEND_AGENT } from "@/lib/spendAgent";
-import { CREWS } from "@/lib/communities";
+import { CREWS } from "@/lib/crews";
 import { VAULT_FACTORY } from "@/lib/crewVault";
 import { basescanAddress } from "@/lib/txGuard";
 
