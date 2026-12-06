@@ -3,16 +3,17 @@
  *
  * How it works (no database, nothing self-reported):
  * 1. Read all logs from the Aave V4 spoke and our own contracts (LoanGuard, WeekendStop, AutoPilot, SpendAgent, Crews,
- *    the crew factories) from STATS_FROM_BLOCK to the latest block. Txs that only touch stock tokens (basket buys)
- *    are reported by the app right after they confirm and checked onchain the same way (verifyReported).
+ *    the crew factories) from STATS_FROM_BLOCK to the latest block, plus the Swap logs our pinned router made in each
+ *    stock's USDC pool (basket buys, rotates). The app also reports txs right after they confirm, checked onchain
+ *    the same way (verifyReported), so they show before the scan reaches them.
  * 2. For each tx in those logs, fetch its calldata and keep it only if it carries our Builder Code (ERC-8021).
  * 3. Classify by which contract emitted logs: LoanGuard = "guard", AutoPilot = "autopilot", SpendAgent = "spend",
  *    Crews or the crew vault factory = "crew", Aave spoke = "borrow", otherwise "trade".
  *
  * Anyone can repeat this with a block explorer, so the numbers can't be faked. State lives in server memory and is
- * rebuilt from the chain after a restart.
+ * rebuilt from the chain after a restart: nothing is lost on a deploy, it only takes a few minutes to catch up.
  */
-import { createPublicClient, fallback, getAddress, http, type Address, type Hex, type Log } from "viem";
+import { createPublicClient, fallback, getAddress, http, parseAbiItem, type Address, type Hex, type Log } from "viem";
 import { base } from "viem/chains";
 import { AAVE_SPOKE } from "@/lib/aave";
 import { LOAN_GUARD } from "@/lib/loanGuard";
@@ -25,6 +26,9 @@ import { UNIVERSE } from "@/lib/baskets";
 import { listTokenizedStocks } from "@/lib/tokenizedStocks";
 import { DATA_SUFFIX, hasBuilderCode } from "@/lib/attribution";
 import { shortAddr as mask } from "@/lib/format";
+import { AERODROME_ROUTER, findDeepestPool } from "@/lib/aerodrome";
+
+const SWAP_EVENT = parseAbiItem("event Swap(address indexed sender, address indexed recipient, int256 amount0, int256 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick)");
 
 export type UsageKind = "trade" | "borrow" | "guard" | "autopilot" | "spend" | "crew";
 export const emptyKinds = (): Record<UsageKind, number> => ({ trade: 0, borrow: 0, guard: 0, autopilot: 0, spend: 0, crew: 0 });
@@ -69,6 +73,8 @@ type State = {
   txs: Map<Hex, UsageTx>;
   seen: Set<Hex>; // every tx hash already checked, attributed or not
   watch?: Address[];
+  /** Each stock's deepest USDC pool on our router: basket buys show up there as Swap logs sent by the router. */
+  pools?: Address[];
   running?: Promise<void>;
   /** Range that last worked, so we don't restart at STEP and fail again on every request. */
   step?: bigint;
@@ -100,6 +106,13 @@ async function watchList(): Promise<Address[]> {
 function scanList(): Address[] {
   const extra = [LOAN_GUARD, WEEKEND_STOP, AUTOPILOT, SPEND_AGENT, CREWS, VAULT_FACTORY].filter((a): a is Address => !!a);
   return [AAVE_SPOKE, ...extra];
+}
+
+/** Deepest router pool per stock (skips any stock whose lookup fails; the stock list is the watch list minus our contracts). */
+async function stockPools(watch: Address[]): Promise<Address[]> {
+  const skip = new Set(scanList().map((a) => a.toLowerCase()));
+  const picks = await Promise.all(watch.filter((a) => !skip.has(a.toLowerCase())).map((a) => findDeepestPool(a).catch(() => undefined)));
+  return picks.filter((p): p is NonNullable<typeof p> => !!p).map((p) => p.pool);
 }
 
 function carriesCode(input: Hex): boolean {
@@ -148,6 +161,7 @@ async function scan(st: State) {
   const started = Date.now();
   try {
     st.watch ??= await watchList();
+    st.pools ??= await stockPools(st.watch);
     st.head = await logsClient.getBlockNumber();
   } catch (e) {
     st.lastError = (e as Error).message?.slice(0, 160) ?? "rpc error";
@@ -158,7 +172,13 @@ async function scan(st: State) {
     const to = st.cursor + step - 1n > st.head ? st.head : st.cursor + step - 1n;
     let logs: Log[];
     try {
-      logs = await logsClient.getLogs({ address: scanList(), fromBlock: st.cursor, toBlock: to });
+      const [ours, swaps] = await Promise.all([
+        logsClient.getLogs({ address: scanList(), fromBlock: st.cursor, toBlock: to }),
+        st.pools?.length
+          ? logsClient.getLogs({ address: st.pools, event: SWAP_EVENT, args: { sender: AERODROME_ROUTER }, fromBlock: st.cursor, toBlock: to })
+          : Promise.resolve([] as Log[]),
+      ]);
+      logs = [...ours, ...(swaps as Log[])];
     } catch (e) {
       st.lastError = (e as Error).message?.slice(0, 160) ?? "rpc error";
       if (step > MIN_STEP) {

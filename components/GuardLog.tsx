@@ -71,7 +71,7 @@ export default function GuardLog() {
     <div style={{ marginTop: 12 }}>
       <div className="grid-3">
         {[
-          ["Loans guarded", String(stats.guarded ?? 0)],
+          ["Guards set up", String(stats.guarded ?? 0)],
           ["Top-ups", String(stats.protectCount ?? 0)],
           ["USDC repaid", usd(stats.totalRepaid ?? "0")],
         ].map(([k, v]) => (

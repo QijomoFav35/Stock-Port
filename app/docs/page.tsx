@@ -9,6 +9,11 @@ import { AAVE_SPOKE, MIN_HEALTH, STOCK_RESERVES, WEEKEND_MIN_HEALTH } from "@/li
 import { NAV_DRIFT_MAX_PCT } from "@/lib/peg";
 import { LOAN_GUARD } from "@/lib/loanGuard";
 import { AUTOPILOT } from "@/lib/autopilotContract";
+import { WEEKEND_STOP } from "@/lib/weekendStop";
+import { STOCK_LOOP } from "@/lib/stockLoop";
+import { SPEND_AGENT } from "@/lib/spendAgent";
+import { CREWS } from "@/lib/crews";
+import { VAULT_FACTORY } from "@/lib/crewVault";
 import { basescanAddress } from "@/lib/txGuard";
 
 export const metadata = {
@@ -21,6 +26,8 @@ const SECTIONS = [
   ["borrow", "How borrowing works"],
   ["guard", "Loan Guard"],
   ["weekend", "The weekend gap"],
+  ["weekend-stop", "Weekend Stop"],
+  ["earn", "Earn (lend USDC)"],
   ["buy", "Buy and borrow"],
   ["loop", "Loop (1.5x or 2x long)"],
   ["baskets", "Baskets"],
@@ -284,8 +291,7 @@ export default function DocsPage() {
             </p>
             <p>
               <b>Paid APIs.</b> Stock Port&apos;s gap brief (<code>/api/brief</code>) takes standard x402 (a signed USDC authorization, any x402
-              client) or a Spend Agent payment (USDC borrowed against your stocks). Our own live agent pays for it on its stock-backed budget and
-              publishes every receipt on the AI Agents page.
+              client) or a Spend Agent payment (USDC borrowed against your stocks).
             </p>
           </Sec>
 
@@ -363,6 +369,11 @@ export default function DocsPage() {
             <ul>
               <Addr label="Aave V4 Spoke (Coinbase Stocks)" a={AAVE_SPOKE} />
               {LOAN_GUARD && <Addr label="Loan Guard" a={LOAN_GUARD} />}
+              {WEEKEND_STOP && <Addr label="Weekend Stop" a={WEEKEND_STOP} />}
+              {STOCK_LOOP && <Addr label="StockLoop (Loop and Close)" a={STOCK_LOOP} />}
+              {SPEND_AGENT && <Addr label="Spend Agent" a={SPEND_AGENT} />}
+              {CREWS && <Addr label="Crews" a={CREWS} />}
+              {VAULT_FACTORY && <Addr label="Crew vault factory" a={VAULT_FACTORY} />}
               {AUTOPILOT && <Addr label="AutoPilot" a={AUTOPILOT} />}
               {STOCK_RESERVES.map((r) => (
                 <Addr key={r.symbol} label={r.symbol} a={r.token} />

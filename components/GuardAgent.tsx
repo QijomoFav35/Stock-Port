@@ -78,8 +78,8 @@ export default function GuardAgent({ compact = false }: { compact?: boolean }) {
         <>
           <div className="grid-3" style={{ marginTop: 14 }}>
             {[
-              ["Stock loans watched", String(r.borrowers)],
-              ["Guarded by Loan Guard", String(r.guarded)],
+              ["Open stock loans", String(r.borrowers)],
+              ["Open loans guarded", String(r.guarded)],
               ["Flagged right now", String(r.loans.filter((l) => l.decision !== "hold").length)],
             ].map(([k, v]) => (
               <div key={k} className="soft stat">
