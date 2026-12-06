@@ -27,6 +27,7 @@ import { listTokenizedStocks } from "@/lib/tokenizedStocks";
 import { DATA_SUFFIX, hasBuilderCode } from "@/lib/attribution";
 import { shortAddr as mask } from "@/lib/format";
 import { AERODROME_ROUTER, findDeepestPool } from "@/lib/aerodrome";
+import { KNOWN_TXS } from "@/lib/usageKnown";
 
 const SWAP_EVENT = parseAbiItem("event Swap(address indexed sender, address indexed recipient, int256 amount0, int256 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick)");
 
@@ -284,8 +285,15 @@ export function startUsageLoop() {
   const gl = globalThis as unknown as { __usageLoop?: boolean };
   if (gl.__usageLoop || !usageState()) return;
   gl.__usageLoop = true;
+  let known = false;
   const tick = async () => {
     const st = usageState()!;
+    // Count the txs we already know about first, so /stats never shows 0 while the scan catches up after a deploy.
+    // Each one is checked onchain with the same rules as an app report; the scan still finds every other tx.
+    if (!known) {
+      await verifyReported(KNOWN_TXS).catch(() => 0);
+      known = KNOWN_TXS.every((h) => st.seen.has(h)); // any read that failed is retried on the next pass
+    }
     try {
       st.running ??= scan(st).finally(() => {
         st.running = undefined;
