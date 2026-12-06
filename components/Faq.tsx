@@ -4,7 +4,7 @@ import Link from "next/link";
 const QA: [string, string][] = [
   [
     "What is Stock Port?",
-    "A port for tokenized stocks on Base. Buy stock baskets from $1, earn on them, loop them up to 2x, borrow USDC without selling, and run a crew treasury for your community.",
+    "A port for tokenized stocks on Base. Buy stock baskets from $1, earn on them, loop them up to 2x, borrow USDC without selling, and run a shared stock treasury for your community.",
   ],
   [
     "What are tokenized stocks?",
@@ -24,8 +24,8 @@ const QA: [string, string][] = [
     "US markets close for the weekend, and prices can jump at Monday's open. Loan Guard repays part of your loan from a USDC reserve you set, before that gap, under rules you choose onchain. You can turn it off any time.",
   ],
   [
-    "What are Crews?",
-    "A crew is a community with a shared stock treasury. Coin fees flow into a stock basket that keeps earning, and the crew can borrow USDC against it instead of selling.",
+    "What are Communities?",
+    "A community is a community with a shared stock treasury. Coin fees flow into a stock basket that keeps earning, and the community can borrow USDC against it instead of selling.",
   ],
   ["What does it cost?", "Loop charges 0.3% when you open. Everything else has no Stock Port fee. You pay interest if you borrow, the pool fee when you buy, and gas, usually a few cents."],
 ];

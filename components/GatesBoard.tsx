@@ -17,7 +17,7 @@ const GATES: Gate[] = [
   { gate: "B1", action: "BUY", what: "board.b1", status: "Open", href: "/baskets" },
   { gate: "B2", action: "LOOP", what: "board.b3", status: "Open", href: "/loop" },
   { gate: "B3", action: "AUTOPILOT", what: "board.b2", status: "Open", href: "/baskets?mode=autopilot" },
-  { gate: "C1", action: "CREWS", what: "board.d1", status: "Open", href: "/crews" },
+  { gate: "C1", action: "COMMUNITIES", what: "board.d1", status: "Open", href: "/communities" },
   { gate: "C2", action: "STATS", what: "board.c1", status: "Open", href: "/stats" },
 ];
 

@@ -32,7 +32,7 @@ const LINKS: { href: string; label: Key; icon: IconName; desk?: boolean }[] = [
   { href: "/baskets", label: "nav.baskets", icon: "ph-scales" },
   { href: "/loop", label: "nav.loop", icon: "ph-lightning" },
   { href: "/borrow", label: "nav.borrow", icon: "ph-receipt" },
-  { href: "/crews", label: "nav.crews", icon: "ph-sparkle" },
+  { href: "/communities", label: "nav.crews", icon: "ph-sparkle" },
   { href: "/agent", label: "nav.agents", icon: "sp-agent" },
 ];
 

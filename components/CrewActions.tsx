@@ -1,5 +1,5 @@
 "use client";
-/** Open a crew, join one, or leave: one small onchain tx each, with the Builder Code. */
+/** Open a community, join one, or leave: one small onchain tx each, with the Builder Code. */
 import { useEffect, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { base } from "viem/chains";
@@ -8,7 +8,7 @@ import ConnectPrompt from "@/components/ConnectPrompt";
 import { withBuilderCode } from "@/lib/attribution";
 import { publicClient } from "@/lib/publicClient";
 import { isUserRejection, shortError } from "@/lib/walletCaps";
-import { CREWS, crewId, crewPortsAbi, isSlug, toSlug } from "@/lib/crews";
+import { CREWS, crewId, crewPortsAbi, isSlug, toSlug } from "@/lib/communities";
 import { BASKETS } from "@/lib/baskets";
 import { resolveSigner } from "@/lib/signer";
 import { reportTxs } from "@/lib/reportTx";
@@ -25,7 +25,7 @@ function useCrewTx() {
     setError(undefined);
     setHash(undefined);
     try {
-      if (!CREWS) throw new Error("Crews isn't deployed yet.");
+      if (!CREWS) throw new Error("Communities aren't live yet.");
       if (!address) throw new Error("Connect your wallet to continue.");
       const walletClient = await resolveSigner(signer);
       if ((await walletClient.getChainId()) !== base.id) await walletClient.switchChain({ id: base.id });
@@ -62,7 +62,7 @@ export default function CrewActions({ mode }: { mode: Mode }) {
       .catch(() => setMine(undefined));
   }, [tx.address, tick]);
 
-  if (!CREWS) return <p className="muted">Crews open as soon as the Crews contract is live.</p>;
+  if (!CREWS) return <p className="muted">Communities open as soon as the contract is live.</p>;
   if (!tx.address) return <ConnectPrompt />;
 
   const busy = !!tx.step;
@@ -86,11 +86,11 @@ export default function CrewActions({ mode }: { mode: Mode }) {
         .then((j) => !!j.crew)
         .catch(() => false);
       if (exists) {
-        window.location.href = `/crews/${slug}`;
+        window.location.href = `/communities/${slug}`;
         return;
       }
       if (await tx.send(encodeFunctionData({ abi: crewPortsAbi, functionName: "createCrew", args: [slug, basket] }))) {
-        window.location.href = `/crews/${slug}`;
+        window.location.href = `/communities/${slug}`;
       }
     };
     return (
@@ -100,11 +100,11 @@ export default function CrewActions({ mode }: { mode: Mode }) {
           <input className="input" placeholder="e.g. brett" value={name} maxLength={30} onChange={(e) => setName(e.target.value)} />
         </label>
         <div className="muted" style={{ fontSize: 13 }}>
-          Link: <span className="num">stockport.pro/crews/{slug || "…"}</span>
+          Link: <span className="num">stockport.pro/communities/{slug || "…"}</span>
           {name && !ok ? " · use 3 to 24 letters, numbers or dashes" : ""}
         </div>
         <label style={{ display: "grid", gap: 6, fontSize: 14 }}>
-          The stock basket your crew will hold
+          The stock basket your community will hold
           <select className="input" value={basket} onChange={(e) => setBasket(e.target.value)}>
             {BASKETS.map((b) => (
               <option key={b.id} value={b.id}>
@@ -114,10 +114,10 @@ export default function CrewActions({ mode }: { mode: Mode }) {
           </select>
         </label>
         <button aria-busy={Boolean(busy) || undefined} className="btn btn-blue" style={{ height: 50 }} disabled={!ok || busy} onClick={go}>
-          {tx.step ?? "Start the crew"}
+          {tx.step ?? "Start the community"}
         </button>
         <p className="muted" style={{ fontSize: 12 }}>
-          One small Base tx. You join your new crew in the same step. If the name is taken, we take you to that crew instead.
+          One small Base tx. You join your new community in the same step. If the name is taken, we take you to that community instead.
         </p>
         {err}
       </div>
@@ -130,9 +130,9 @@ export default function CrewActions({ mode }: { mode: Mode }) {
     <div style={{ display: "grid", gap: 10 }}>
       {inThis ? (
         <>
-          <p style={{ fontSize: 15 }}>You&apos;re in this crew.</p>
+          <p style={{ fontSize: 15 }}>You&apos;re in this community.</p>
           <a className="btn btn-blue" style={{ height: 50, display: "flex", alignItems: "center", justifyContent: "center" }} href={`/baskets?basket=${mode.basket}`}>
-            Buy the crew basket from $1
+            Buy the community basket from $1
           </a>
           <a className="btn btn-ghost" style={{ height: 50, display: "flex", alignItems: "center", justifyContent: "center" }} href="/borrow">
             Borrow against it and switch on Loan Guard
@@ -143,7 +143,7 @@ export default function CrewActions({ mode }: { mode: Mode }) {
             disabled={busy}
             onClick={async () => (await tx.send(encodeFunctionData({ abi: crewPortsAbi, functionName: "leave" }))) && setTick((t) => t + 1)}
           >
-            {tx.step ?? "Leave this crew"}
+            {tx.step ?? "Leave this community"}
           </button>
         </>
       ) : (
@@ -154,10 +154,10 @@ export default function CrewActions({ mode }: { mode: Mode }) {
             disabled={busy}
             onClick={async () => (await tx.send(encodeFunctionData({ abi: crewPortsAbi, functionName: "join", args: [id] }))) && setTick((t) => t + 1)}
           >
-            {tx.step ?? (mine ? "Move to this crew" : "Join this crew")}
+            {tx.step ?? (mine ? "Move to this community" : "Join this community")}
           </button>
           <p className="muted" style={{ fontSize: 12 }}>
-            One small Base tx. You can be in one crew at a time{mine ? ", so joining moves you out of your current one" : ""}.
+            One small Base tx. You can be in one community at a time{mine ? ", so joining moves you out of your current one" : ""}.
           </p>
         </>
       )}

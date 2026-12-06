@@ -12,7 +12,7 @@ import { AUTOPILOT } from "@/lib/autopilotContract";
 import { WEEKEND_STOP } from "@/lib/weekendStop";
 import { STOCK_LOOP } from "@/lib/stockLoop";
 import { SPEND_AGENT } from "@/lib/spendAgent";
-import { CREWS } from "@/lib/crews";
+import { CREWS } from "@/lib/communities";
 import { VAULT_FACTORY } from "@/lib/crewVault";
 import { basescanAddress } from "@/lib/txGuard";
 
@@ -31,7 +31,7 @@ const SECTIONS = [
   ["buy", "Buy and borrow"],
   ["loop", "Loop (1.5x or 2x long)"],
   ["baskets", "Baskets"],
-  ["crews", "Crews"],
+  ["communities", "Communities"],
   ["agent", "Spend Agent"],
   ["x", "Borrow from X"],
   ["fees", "Fees"],
@@ -93,7 +93,7 @@ export default function DocsPage() {
             <p>
               Stock Port is your terminal for tokenized stocks on Base: one simple place to do everything with them. Buy your first stock or a
               themed basket from $1. Earn on what you hold by lending it on Aave. Borrow USDC against it without selling, with Loan Guard watching the
-              loan. Give an AI agent a budget backed by your stocks, or build a stock treasury with your crew. More gates open as we build.
+              loan. Give an AI agent a budget backed by your stocks, or build a stock treasury with your community. More gates open as we build.
             </p>
             <p>
               It is non-custodial. Your stocks go into Aave&apos;s contract, never to a Stock Port wallet. Every transaction is built in your browser,
@@ -262,14 +262,14 @@ export default function DocsPage() {
             </p>
           </Sec>
 
-          <Sec id="crews" title="Crews">
+          <Sec id="communities" title="Communities">
             <p>
-              A crew is a coin community with a shared stock vault. The crew creator opens it in one tx, no multisig needed. Set the vault address
+              A community is a coin community with a shared stock vault. The community creator opens it in one tx, no multisig needed. Set the vault address
               as your coin&apos;s fee or reward recipient on Clanker, Bankr or Zora. USDC and WETH fees land there, and anyone can pull Clanker fees
               into it with one tap.
             </p>
             <p>
-              Anyone can press Invest. The fees first pay down the crew&apos;s loan, then buy the crew&apos;s basket and deposit it on Aave, where
+              Anyone can press Invest. The fees first pay down the community&apos;s loan, then buy the community&apos;s basket and deposit it on Aave, where
               it earns. Nobody else, including Stock Port, can move the vault.
             </p>
             <p>
@@ -277,8 +277,8 @@ export default function DocsPage() {
               must stay at 2.00 or more (2.50 while US markets are closed).
             </p>
             <p>
-              <b>Safe vault.</b> The creator can hand control to the crew&apos;s Safe multisig, once and for good. Then the cap is lifted and the
-              floor is 1.60 (2.00 while closed). To borrow, open the crew page, fill in the amount and the address, copy the call, paste it into
+              <b>Safe vault.</b> The creator can hand control to the community&apos;s Safe multisig, once and for good. Then the cap is lifted and the
+              floor is 1.60 (2.00 while closed). To borrow, open the community page, fill in the amount and the address, copy the call, paste it into
               the Safe Transaction Builder, and collect the signatures.
             </p>
           </Sec>
@@ -372,8 +372,8 @@ export default function DocsPage() {
               {WEEKEND_STOP && <Addr label="Weekend Stop" a={WEEKEND_STOP} />}
               {STOCK_LOOP && <Addr label="StockLoop (Loop and Close)" a={STOCK_LOOP} />}
               {SPEND_AGENT && <Addr label="Spend Agent" a={SPEND_AGENT} />}
-              {CREWS && <Addr label="Crews" a={CREWS} />}
-              {VAULT_FACTORY && <Addr label="Crew vault factory" a={VAULT_FACTORY} />}
+              {CREWS && <Addr label="Communities" a={CREWS} />}
+              {VAULT_FACTORY && <Addr label="Community vault factory" a={VAULT_FACTORY} />}
               {AUTOPILOT && <Addr label="AutoPilot" a={AUTOPILOT} />}
               {STOCK_RESERVES.map((r) => (
                 <Addr key={r.symbol} label={r.symbol} a={r.token} />

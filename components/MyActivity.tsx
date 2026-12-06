@@ -5,7 +5,7 @@ import { useAccount } from "wagmi";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import type { UsageKind, WalletActivity } from "@/lib/usage";
 
-const LABEL: Record<UsageKind, string> = { trade: "Buy or switch", borrow: "Loan", guard: "Loan Guard", autopilot: "AutoPilot", spend: "Spend Agent", crew: "Crew" };
+const LABEL: Record<UsageKind, string> = { trade: "Buy or switch", borrow: "Loan", guard: "Loan Guard", autopilot: "AutoPilot", spend: "Spend Agent", crew: "Community" };
 
 function ago(ms: number) {
   const m = Math.round(ms / 60_000);

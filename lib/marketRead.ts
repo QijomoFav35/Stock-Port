@@ -146,7 +146,7 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
       today.byKind.guard ? `${today.byKind.guard} Loan Guard actions` : "",
       today.byKind.autopilot ? `${today.byKind.autopilot} AutoPilot moves` : "",
       today.byKind.spend ? `${today.byKind.spend} Spend Agent pays` : "",
-      today.byKind.crew ? `${today.byKind.crew} crew actions` : "",
+      today.byKind.crew ? `${today.byKind.crew} community actions` : "",
     ].filter(Boolean);
     cards.push({
       kind: "port",

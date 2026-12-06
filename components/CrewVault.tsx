@@ -1,8 +1,8 @@
 "use client";
 /**
- * A crew's stock vault: coin fees come in, pay down the loan, then buy the basket on Aave.
- * Anyone can press Invest. The crew creator controls it from their wallet (starter limits) until they upgrade it to
- * the crew Safe; after that we hand the Safe the call to paste into its Transaction Builder.
+ * A community's stock vault: coin fees come in, pay down the loan, then buy the basket on Aave.
+ * Anyone can press Invest. The community creator controls it from their wallet (starter limits) until they upgrade it to
+ * the community Safe; after that we hand the Safe the call to paste into its Transaction Builder.
  */
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useAccount, useWalletClient } from "wagmi";
@@ -103,7 +103,7 @@ export default function CrewVault({ crewId, basketId, creator }: { crewId: Hex; 
     [signer, address],
   );
 
-  if (!VAULT_FACTORY) return <p className="muted" style={{ fontSize: 14 }}>Crew vaults open as soon as the vault contract is live.</p>;
+  if (!VAULT_FACTORY) return <p className="muted" style={{ fontSize: 14 }}>Community vaults open as soon as the vault contract is live.</p>;
   if (state === undefined) return <p className="muted" style={{ fontSize: 14 }}>Reading the vault…</p>;
 
   const status = (
@@ -233,7 +233,7 @@ function FeeAddress({ treasury }: { treasury: Address }) {
   );
 }
 
-/** Starter mode: the crew creator borrows straight from their wallet, and can hand control to a Safe for good. */
+/** Starter mode: the community creator borrows straight from their wallet, and can hand control to a Safe for good. */
 function StarterControls({
   treasury,
   controller,
@@ -272,7 +272,7 @@ function StarterControls({
   if (!mine)
     return (
       <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-        Starter vault: the crew creator can borrow up to $1,000 against it, keeping health at {floor.toFixed(2)} or more.
+        Starter vault: the community creator can borrow up to $1,000 against it, keeping health at {floor.toFixed(2)} or more.
       </p>
     );
 
@@ -284,7 +284,7 @@ function StarterControls({
   }
   return (
     <details className="soft" style={{ padding: "0 14px", borderRadius: 14 }}>
-      <summary style={{ cursor: "pointer", padding: "12px 0", fontWeight: 600, fontSize: 14 }}>Borrow USDC for the crew</summary>
+      <summary style={{ cursor: "pointer", padding: "12px 0", fontWeight: 600, fontSize: 14 }}>Borrow USDC for the community</summary>
       <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
         Starter vault: up to $1,000 in total, and health stays at {floor.toFixed(2)} or more. Upgrade to a Safe to lift the cap.
       </p>
@@ -302,7 +302,7 @@ function StarterControls({
       </div>
       <div style={{ display: "grid", gap: 8, margin: "16px 0 12px" }}>
         <div style={{ fontWeight: 600, fontSize: 14 }}>Upgrade to a Safe</div>
-        <input aria-label="Crew Safe address (0x…)" className="input" placeholder="Crew Safe address (0x…)" value={safe} onChange={(e) => setSafe(e.target.value.trim())} />
+        <input aria-label="Community Safe address (0x…)" className="input" placeholder="Community Safe address (0x…)" value={safe} onChange={(e) => setSafe(e.target.value.trim())} />
         {check && <p className={check.startsWith("not") ? "err" : "muted"} style={{ fontSize: 13, margin: 0 }}>{check}</p>}
         <p className="muted" style={{ fontSize: 13, margin: 0 }}>
           One way: the Safe takes over for good. No Safe yet? Create one at{" "}
@@ -333,9 +333,9 @@ function SafeBorrow({ treasury, safe, floor }: { treasury: Address; safe: Addres
   }
   return (
     <details className="soft" style={{ padding: "0 14px", borderRadius: 14 }}>
-      <summary style={{ cursor: "pointer", padding: "12px 0", fontWeight: 600, fontSize: 14 }}>Borrow USDC from the crew Safe</summary>
+      <summary style={{ cursor: "pointer", padding: "12px 0", fontWeight: 600, fontSize: 14 }}>Borrow USDC from the community Safe</summary>
       <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
-        Only the crew Safe can borrow. The contract refuses any loan that would push health under {floor.toFixed(2)}. Fill this in, then paste the
+        Only the community Safe can borrow. The contract refuses any loan that would push health under {floor.toFixed(2)}. Fill this in, then paste the
         call into the Safe Transaction Builder and collect the signatures.
       </p>
       <div style={{ display: "grid", gap: 8 }}>
@@ -386,8 +386,8 @@ function OpenTreasury({
   const plan = (
     <ul style={{ fontSize: 14, paddingLeft: 18, margin: "0 0 12px", display: "grid", gap: 6 }}>
       <li>Your coin&apos;s fees flow to one address.</li>
-      <li>Anyone presses Invest: fees pay down the crew loan first, then buy {legs.map((l) => `${l.symbol} ${(l.weightBps / 100).toFixed(0)}%`).join(", ")}, which keeps earning.</li>
-      <li>The crew can borrow USDC against it instead of selling, with a health floor the contract enforces. Starts with your wallet in control, upgrade to a Safe any time.</li>
+      <li>Anyone presses Invest: fees pay down the community loan first, then buy {legs.map((l) => `${l.symbol} ${(l.weightBps / 100).toFixed(0)}%`).join(", ")}, which keeps earning.</li>
+      <li>The community can borrow USDC against it instead of selling, with a health floor the contract enforces. Starts with your wallet in control, upgrade to a Safe any time.</li>
     </ul>
   );
 
@@ -401,14 +401,14 @@ function OpenTreasury({
     return (
       <>
         {plan}
-        <p className="muted" style={{ fontSize: 14 }}>The person who started this crew can open its vault.</p>
+        <p className="muted" style={{ fontSize: 14 }}>The person who started this community can open its vault.</p>
       </>
     );
 
   return (
     <div style={{ display: "grid", gap: 10, minWidth: 0 }}>
       {plan}
-      {fallback && <p className="muted" style={{ fontSize: 13 }}>This crew&apos;s basket can&apos;t back a loan yet, so the vault holds Big 7.</p>}
+      {fallback && <p className="muted" style={{ fontSize: 13 }}>This community&apos;s basket can&apos;t back a loan yet, so the vault holds Big 7.</p>}
       <button aria-busy={Boolean(busy) || undefined}
         className="btn btn-blue"
         disabled={busy}
@@ -423,7 +423,7 @@ function OpenTreasury({
           )
         }
       >
-        Open the crew vault
+        Open the community vault
       </button>
       {status}
     </div>
