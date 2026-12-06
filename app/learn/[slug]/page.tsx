@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import GateHead from "@/components/GateHead";
 import { GUIDES, guideBySlug } from "@/lib/learn";
 
+export const dynamicParams = false;
+
 type Props = { params: Promise<{ slug: string }> };
 
 export function generateStaticParams() {

@@ -1585,69 +1585,6 @@ body {
   content: "\2192";
 }
 
-/* ---- First-visit guide ---- */
-.firstrun {
-  max-width: none;
-  margin: 0 auto 28px;
-  padding: clamp(16px, 4vw, 22px);
-}
-.firstrun-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 16px;
-}
-.firstrun-x {
-  width: 36px;
-  height: 36px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--raised);
-  color: var(--g80);
-  font-size: 20px;
-  line-height: 1;
-  cursor: pointer;
-  flex: none;
-}
-.firstrun-steps {
-  list-style: none;
-  margin: 14px 0 0;
-  padding: 0;
-  display: grid;
-  gap: 14px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-}
-.firstrun-steps li {
-  display: flex;
-  gap: 12px;
-  min-width: 0;
-}
-.firstrun-n {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--blue);
-  color: #fff;
-  font-size: 13px;
-  flex: none;
-}
-.firstrun-t {
-  font-weight: 600;
-  font-size: 15px;
-}
-.firstrun-steps p {
-  margin: 4px 0 6px;
-  font-size: 13px;
-  line-height: 1.45;
-}
-.firstrun-steps a {
-  font-size: 14px;
-  font-weight: 600;
-}
-
 /* ---- Phone tab labels: full words, wrap to two lines when narrow ---- */
 @media (max-width: 720px) {
   .mnav a,
@@ -1712,7 +1649,6 @@ a.card,
 .chiprow > a,
 .board-row,
 .faq details,
-.firstrun-steps li,
 .tag,
 .steps > * {
   transition: transform 0.35s var(--spring), box-shadow 0.25s ease, background 0.2s ease, color 0.2s ease;
@@ -1730,8 +1666,7 @@ a.card,
   }
   .chiprow > button:hover,
   .chiprow > a:hover,
-  .tag:hover,
-  .firstrun-steps li:hover {
+  .tag:hover {
     transform: translateY(-2px);
   }
   .board-row:hover {
@@ -1757,7 +1692,6 @@ a.card:active,
 .board-row:active,
 .mnav a:active,
 .term-i:active,
-.firstrun-x:active,
 .topbar .navlinks a:active,
 .faq summary:active {
   transform: scale(0.95);
@@ -2148,13 +2082,11 @@ a.card:active,
     height: 44px;
   }
   .topbar .navlinks a.mkt-icon,
-  .topbar .navlinks a.dash-icon,
-  .firstrun-x {
+  .topbar .navlinks a.dash-icon {
     position: relative;
   }
   .topbar .navlinks a.mkt-icon::after,
-  .topbar .navlinks a.dash-icon::after,
-  .firstrun-x::after {
+  .topbar .navlinks a.dash-icon::after {
     content: "";
     position: absolute;
     inset: -4px;

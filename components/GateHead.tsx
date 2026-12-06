@@ -1,6 +1,5 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import FirstRun from "@/components/FirstRun";
 
 /** Where "How it works" points for each page header. Pages not listed get the docs home. */
 const HELP: Record<string, string> = {
@@ -53,7 +52,6 @@ export default function GateHead({
           </Link>
         )}
       </div>
-      {page && !NO_HELP.has(label) && <FirstRun />}
     </>
   );
 }

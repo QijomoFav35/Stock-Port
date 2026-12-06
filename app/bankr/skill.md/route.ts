@@ -20,6 +20,8 @@ description: Borrow USDC against tokenized stocks (NVDAc, AAPLc, MSFTc, GOOGLc, 
 
 Stock Port builds the exact transactions. You only fetch them and submit them in order from the user's Bankr wallet on Base (chainId 8453).
 
+Not available to persons in the US, UK or other restricted regions. Don't build or send txs for them.
+
 ## 1. Get the plan
 
 GET ${SITE}/api/bankr/loan with these query params:

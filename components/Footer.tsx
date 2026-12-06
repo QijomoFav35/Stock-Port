@@ -33,6 +33,7 @@ export default async function Footer() {
             <Link href="/stats">Onchain stats</Link>
             <Link href="/docs">Docs</Link>
             <Link href="/risks">Risks</Link>
+            <Link href="/terms">Terms</Link>
             <Link href="/privacy">{t("foot.privacy")}</Link>
             {/* Hidden until FEEDBACK_WEBHOOK_URL is set on the server */}
             {process.env.FEEDBACK_WEBHOOK_URL && <FeedbackBox />}

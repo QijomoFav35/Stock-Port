@@ -76,6 +76,8 @@ Contracts have no owner, no admin key and no upgrade path. They have had interna
   `vault:sim`, `autopilot:sim`, `stop:sim`).
 - Weekend Stop sells stock at the weekend pool price; if Monday opens higher, the user sold below it. That is the cost of not
   being liquidated at a 5-10% penalty.
-- The deployed contracts don't read the corporate-actions registry themselves; the trading halt check is in the app.
+- `StockLoop` and `WeekendStop` read the corporate-actions registry `0xC455…6Fe2` onchain (`assertStable`); Loan Guard and
+  Spend Agent don't. The registry is not ours and its source is not verified on Basescan. If it reverts, Loop, Close and
+  Weekend Stop pause; the plain Repay tab on `/borrow` (repay and withdraw on the Aave spoke) does not use it and stays open.
 - Loan Guard v2: when a repay uses the whole reserve, the keeper bounty for that call is 0.
 - `AutoPilot` (deployed Nov 27) is pinned to older Aerodrome pools, which are thinner than the pools the app uses.
