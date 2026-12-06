@@ -91,15 +91,15 @@ Every one of these is a real transaction from the app, signed in a normal wallet
 
 | What | Size | Transaction |
 |---|---|---|
-| Buy a basket (Big 7) | $1 | _pending_ |
-| Dust Sweep into a basket | under $1 | _pending_ |
-| Deposit stock and borrow USDC | $5 | _pending_ |
-| Loan Guard armed and funded | $1 | _pending_ |
-| 2x Loop on one stock | $3 | _pending_ |
-| Close position with the stock | full | _pending_ |
-| Spend Agent pays for a brief | $1 | _pending_ |
-
-<!-- Fill each row with [tx](https://basescan.org/tx/0x...) after the run. -->
+| Earn: lend USDC | $5 | [tx](https://basescan.org/tx/0x9436ad20a844086c9e43c609d2bc15b699b64ab9a9d7c020d8f8d191d42f5305) |
+| Earn: withdraw | $1 | [tx](https://basescan.org/tx/0x4f7e13225e10ac0697aa5350a18c1c79114423e0476f58638c9cf0a2959b393e) |
+| Earn: lend with a permit (1 signature + 1 tx) | $1 | [tx](https://basescan.org/tx/0x7583168d47d5bdb2df9f40920c724caebdd3f4e64913aad8287dcbc47230a7fb) |
+| Buy a basket (Big 7, all 7 stocks in one tx) | $5 | [tx](https://basescan.org/tx/0x30afa5d79bd92ebd12a37046d052440d92618bd116f8c25275579cd3aacbe979) |
+| Buy NVDAc, deposit it and borrow USDC | $15 / $5 | [tx](https://basescan.org/tx/0x5e0b0918c461d022c1ec6eb9045b52912e4352a57a371db2cdcbe08243b06ddb) · [tx](https://basescan.org/tx/0xb97d440643699097088b63da48d3c6a6ca2d8b3fced369ab3ba9c9a710357963) |
+| Spend Agent pays, borrowing against stock | $1 | [tx](https://basescan.org/tx/0xcac63b7737e523cf26516293c1c270d0eed6cf0dc8113f6b81250e375cb32818) |
+| Weekend Stop armed on NVDAc | floor 1.4 | [tx](https://basescan.org/tx/0xfdb32b866e88f1b418799ecb2c8528d1a1d15651d7281cb34e44b3038a2b18ac) |
+| Loop 1.5x on NVDAc (one tx, StockLoop) | $3 | [tx](https://basescan.org/tx/0x32743bdf16f76b579028b5293455b71524a42a7847be57c812926c90f43e6178) |
+| Close position with the stock: whole $7.50 loan repaid, rest of the NVDAc back (one tx) | full | [tx](https://basescan.org/tx/0x3f838d5c2ad44888a62b7276561409ac9ce790b013527b68b9c3d18b86813ec6) |
 
 **Bankr:** "borrow against my stocks" and "guard my loan" also work from Bankr, via `/bankr/skill.md`.
 
