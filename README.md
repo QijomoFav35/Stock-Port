@@ -96,6 +96,7 @@ Every one of these is a real transaction from the app, signed in a normal wallet
 | Earn: lend with a permit (1 signature + 1 tx) | $1 | [tx](https://basescan.org/tx/0x7583168d47d5bdb2df9f40920c724caebdd3f4e64913aad8287dcbc47230a7fb) |
 | Buy a basket (Big 7, all 7 stocks in one tx) | $5 | [tx](https://basescan.org/tx/0x30afa5d79bd92ebd12a37046d052440d92618bd116f8c25275579cd3aacbe979) |
 | Buy NVDAc, deposit it and borrow USDC | $15 / $5 | [tx](https://basescan.org/tx/0x5e0b0918c461d022c1ec6eb9045b52912e4352a57a371db2cdcbe08243b06ddb) · [tx](https://basescan.org/tx/0xb97d440643699097088b63da48d3c6a6ca2d8b3fced369ab3ba9c9a710357963) |
+| Loan Guard reserve funded | $1 | [tx](https://basescan.org/tx/0xd98d08666b5fca8f44f62d1e90fd2ab84de83fadaa3d72fe9180dbdac54935b5) |
 | Spend Agent pays, borrowing against stock | $1 | [tx](https://basescan.org/tx/0xcac63b7737e523cf26516293c1c270d0eed6cf0dc8113f6b81250e375cb32818) |
 | Weekend Stop armed on NVDAc | floor 1.4 | [tx](https://basescan.org/tx/0xfdb32b866e88f1b418799ecb2c8528d1a1d15651d7281cb34e44b3038a2b18ac) |
 | Loop 1.5x on NVDAc (one tx, StockLoop) | $3 | [tx](https://basescan.org/tx/0x32743bdf16f76b579028b5293455b71524a42a7847be57c812926c90f43e6178) |
