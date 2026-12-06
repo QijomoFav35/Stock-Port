@@ -63,8 +63,8 @@ export default function Navbar() {
       className="topbar"
     >
       <div className="wrap" style={{ height: 68, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
-        <Link href="/" style={{ display: "flex", alignItems: "center", gap: 12, color: "#fff" }}>
-          <LogoMark inverted />
+        <Link href="/" style={{ display: "flex", alignItems: "center", gap: 12, color: "var(--ink)" }}>
+          <LogoMark />
           <span className="wordmark nowrap">Stock Port</span>
         </Link>
         <div className="navlinks" style={{ display: "flex", alignItems: "center", gap: 30, fontSize: 15, fontWeight: 600 }}>

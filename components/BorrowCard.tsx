@@ -126,7 +126,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
   useEffect(() => {
     if (atomic === false) setGuardOn(false);
   }, [atomic]);
-  const [src, setSrc] = useState<"hold" | "buy" | "lev">(mode ?? "hold");
+  const [src, setSrc] = useState<"hold" | "buy" | "lev" | "repay">(mode ?? "hold");
   const [margin, setMargin] = useState("");
   const [lev, setLev] = useState<15000 | 20000>(20000);
   const [basket, setBasket] = useState(false);
@@ -142,6 +142,11 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
   const depRaw = parse(dep, 8);
   const amtRaw = parse(amt, 6);
   const busy = b.status === "confirming" || b.status === "pending";
+  // The Repay tab only exists while there is a loan or a deposit; once it is all paid back, go back to Borrow.
+  const hasPosition = !!b.acct && (b.acct.debtRaw > 0n || (b.rows ?? []).some((r) => r.supplied > 0n));
+  useEffect(() => {
+    if (src === "repay" && b.acct && !hasPosition && !busy) setSrc("hold");
+  }, [src, hasPosition, b.acct, busy]);
   // Which button started the running flow, so only that one shows the step text.
   const [closing, setClosing] = useState(false);
   const cf = row ? b.market?.factors[row.reserve.symbol] ?? row.reserve.collateralFactor : 0;
@@ -223,6 +228,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
           [
             ["hold", t("borrow.hold")],
             ["buy", t("borrow.buy")],
+            ...(address && hasPosition ? ([["repay", t("borrow.repayTab")]] as const) : []),
           ] as const
         ).map(([k, label]) => (
           <button aria-busy={Boolean(busy) || undefined}
@@ -236,7 +242,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
               b.reset();
             }}
             className="btn btn-sm"
-            style={{ flex: 1, boxShadow: "none", background: src === k ? "#fff" : "transparent", color: "var(--ink)" }}
+            style={{ flex: 1, minWidth: 0, padding: "0 8px", whiteSpace: "normal", lineHeight: 1.15, boxShadow: "none", background: src === k ? "#fff" : "transparent", color: "var(--ink)" }}
           >
             {label}
           </button>
@@ -433,22 +439,6 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
               <span>Max LTV</span>
               <span className="num">{Math.round(cf * 100)}%</span>
             </div>
-            {address && (
-              <>
-                <div className="rule">
-                  <span>{row.reserve.symbol} deposited · in wallet</span>
-                  <span className="num">
-                    {qty(row.supplied)} · {qty(row.wallet)}
-                  </span>
-                </div>
-                <div className="rule">
-                  <span>Your loan</span>
-                  <span className="num">
-                    {usdN(b.acct.debtUsd)} owed · health {Number.isFinite(b.acct.health) ? b.acct.health.toFixed(2) : "∞"}
-                  </span>
-                </div>
-              </>
-            )}
           </div>
 
           <div style={{ display: "grid", gap: 12, marginTop: 16 }}>
@@ -511,29 +501,59 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
                       ? `${depRaw > 0n ? "Deposit and borrow" : "Borrow"} ${usdN(Number(amtRaw) / 1e6)}${LOAN_GUARD && guardOn ? " + Loan Guard" : ""}`
                       : "Deposit"}
                 </button>
-                {(b.acct.debtRaw > 0n || row.supplied > 0n) && (
-                  <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={!attest || busy} onClick={() => { setClosing(false); b.repayAndWithdraw(row, attest); }}>
-                    {b.acct.debtRaw > 0n ? `Repay ${usdN(b.acct.debtUsd)} and withdraw ${row.reserve.symbol}` : `Withdraw ${row.reserve.symbol}`}
-                  </button>
-                )}
               </>
             )}
           </div>
-          {address && b.acct.debtRaw > 0n && row.supplied > 0n && row.usingAsCollateral && (
-            <div className="soft" style={{ padding: 16, borderRadius: 18, marginTop: 14, display: "grid", gap: 8 }}>
-              <div style={{ fontSize: 14 }}>
-                <strong>Close position.</strong> Repays your {usdN(b.acct.debtUsd)} loan with {sym}. The rest comes back to you.
-              </div>
-              <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={!attest || busy || !b.builderCodeConfigured} onClick={() => { setClosing(true); b.closePosition(row, BUY_SLIPPAGE_BPS, attest); }}>
-                {busy && closing ? b.step ?? "Working…" : `Close position with ${sym}`}
-              </button>
-            </div>
-          )}
           <BatchHint />
           <Result b={b} />
           <p style={{ fontSize: 12, color: "var(--g60)", marginTop: 14 }}>
             Self-custody. Variable rate. Loans can be liquidated if the stock falls.
           </p>
+        </>
+      )}
+
+      {src === "repay" && row && b.acct && address && (
+        <>
+          <div className="soft" style={{ padding: 18, borderRadius: 18, marginTop: 16, display: "grid", gap: 8, fontSize: 14 }}>
+            <div className="rule">
+              <span>Your loan</span>
+              <span className="num">{usdN(b.acct.debtUsd)}</span>
+            </div>
+            <div className="rule">
+              <span>Health</span>
+              <span className="num">{Number.isFinite(b.acct.health) ? b.acct.health.toFixed(2) : "∞"}</span>
+            </div>
+            <div className="rule">
+              <span>{row.reserve.symbol} deposited</span>
+              <span className="num">{qty(row.supplied)}</span>
+            </div>
+          </div>
+          <AttestBox attest={attest} setAttest={setAttest} />
+          <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
+            {b.acct.debtRaw > 0n || row.supplied > 0n ? (
+              <button aria-busy={Boolean(busy) || undefined}
+                className="btn btn-blue"
+                style={{ width: "100%", height: 54, fontSize: 16 }}
+                disabled={!attest || busy}
+                onClick={() => { setClosing(false); b.repayAndWithdraw(row, attest); }}
+              >
+                {busy && !closing
+                  ? b.step ?? "Working…"
+                  : b.acct.debtRaw > 0n
+                    ? row.supplied > 0n ? `Repay ${usdN(b.acct.debtUsd)} and withdraw ${row.reserve.symbol}` : `Repay ${usdN(b.acct.debtUsd)}`
+                    : `Withdraw ${row.reserve.symbol}`}
+              </button>
+            ) : (
+              <p className="muted" style={{ fontSize: 14, margin: 0 }}>No {row.reserve.symbol} deposited. Pick another stock above.</p>
+            )}
+            {b.acct.debtRaw > 0n && row.supplied > 0n && row.usingAsCollateral && (
+              <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={!attest || busy || !b.builderCodeConfigured} onClick={() => { setClosing(true); b.closePosition(row, BUY_SLIPPAGE_BPS, attest); }}>
+                {busy && closing ? b.step ?? "Working…" : `No USDC? Repay with ${sym}`}
+              </button>
+            )}
+          </div>
+          <BatchHint />
+          <Result b={b} />
         </>
       )}
     </section>

@@ -1420,43 +1420,46 @@ body {
   }
 }
 
-/* ---- Top bar: its own solid Base Blue, nothing shows through while scrolling ---- */
+/* ---- Top bar: quiet frosted white (Apple's "content first"), blue only for the logo, the active page and Connect ---- */
 .topbar {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: var(--blue);
-  color: #fff;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .topbar {
+    background: #fff;
+  }
 }
 .topbar .wordmark {
-  color: #fff;
+  color: var(--ink);
 }
 .topbar .navlinks a {
-  color: rgba(255, 255, 255, 0.72);
+  color: var(--g60);
   transition: color 0.15s;
 }
-.topbar .navlinks a:hover,
+.topbar .navlinks a:hover {
+  color: var(--ink);
+}
 .topbar .navlinks a.on {
-  color: #fff;
+  color: var(--blue);
 }
 .topbar .navlinks a,
 .topbar .navlinks a:hover,
 .topbar .navlinks a.on {
   text-decoration: none;
 }
-.topbar .btn-blue,
-.topbar .btn-ghost {
-  background: #fff;
-  color: var(--blue);
+.topbar .btn-blue {
   box-shadow: none;
-}
-.topbar .btn-ghost {
-  color: var(--ink);
 }
 .topbar a:focus-visible,
 .topbar button:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--blue);
   outline-offset: 3px;
 }
 /* Phone tab bar: solid too */
@@ -2101,13 +2104,13 @@ a.card:active,
     width: 36px;
     height: 36px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.14);
-    color: #fff;
+    background: var(--raised);
+    color: var(--ink);
     text-decoration: none;
   }
   .topbar .navlinks a.mkt-icon.on {
-    background: #fff;
-    color: var(--blue);
+    background: var(--blue);
+    color: #fff;
   }
 }
 @media (max-width: 720px) {
@@ -2122,13 +2125,13 @@ a.card:active,
     width: 36px;
     height: 36px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.14);
-    color: #fff;
+    background: var(--raised);
+    color: var(--ink);
     text-decoration: none;
   }
   .topbar .navlinks a.dash-icon.on {
-    background: #fff;
-    color: var(--blue);
+    background: var(--blue);
+    color: #fff;
   }
 }
 @media (max-width: 380px) {
