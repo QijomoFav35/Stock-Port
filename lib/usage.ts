@@ -337,6 +337,8 @@ export function startUsageLoop() {
       await verifyReported(KNOWN_TXS).catch(() => 0);
       known = KNOWN_TXS.every((h) => st.seen.has(h)); // any read that failed is retried on the next pass
     }
+    // A tx whose block time couldn't be read (RPC hiccup) gets it on a later pass, so it never sits at "0s ago".
+    for (const t of [...st.txs.values()].filter((x) => !x.ts).slice(0, 20)) t.ts = await blockTs(logsClient, t.block);
     try {
       st.running ??= scan(st).finally(() => {
         st.running = undefined;
