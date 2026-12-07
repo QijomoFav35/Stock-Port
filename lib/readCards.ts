@@ -1,6 +1,6 @@
 /** Market read cards: shared types and the color for each signal (Base palette). Client-safe, no server imports. */
 
-export type ReadKind = "flow" | "aave" | "port" | "now" | "mood" | "hot" | "rotation" | "weekend" | "fear" | "earn";
+export type ReadKind = "flow" | "aave" | "port" | "now" | "backed" | "gap" | "risk" | "corp" | "mood" | "hot" | "rotation" | "weekend" | "fear" | "earn";
 export type ReadTone = "green" | "red" | "white" | "blue" | "yellow" | "cerulean" | "lime";
 
 export type ReadCard = {
@@ -17,7 +17,7 @@ export type ReadCard = {
   cta?: { href: string; label: string };
 };
 
-export const READ_KINDS: ReadKind[] = ["flow", "aave", "port", "now", "mood", "hot", "rotation", "weekend", "fear", "earn"];
+export const READ_KINDS: ReadKind[] = ["flow", "aave", "port", "now", "backed", "gap", "risk", "corp", "mood", "hot", "rotation", "weekend", "fear", "earn"];
 
 export const TONES: Record<ReadTone, { bg: string; fg: string; chip: string; border?: string; button: string; buttonText: string }> = {
   green: { bg: "#66C800", fg: "#0A0B0D", chip: "rgba(10,11,13,0.10)", button: "#0A0B0D", buttonText: "#FFFFFF" },

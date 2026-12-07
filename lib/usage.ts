@@ -28,6 +28,7 @@ import { DATA_SUFFIX, hasBuilderCode } from "@/lib/attribution";
 import { shortAddr as mask } from "@/lib/format";
 import { AERODROME_ROUTER, findDeepestPool } from "@/lib/aerodrome";
 import { KNOWN_TXS } from "@/lib/usageKnown";
+import { blockTs } from "@/lib/blockTime";
 import { USDC_BASE } from "@/lib/constants";
 
 const SWAP_EVENT = parseAbiItem("event Swap(address indexed sender, address indexed recipient, int256 amount0, int256 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick)");
@@ -36,7 +37,7 @@ export type UsageKind = "trade" | "borrow" | "guard" | "autopilot" | "spend" | "
 export const emptyKinds = (): Record<UsageKind, number> => ({ trade: 0, borrow: 0, guard: 0, autopilot: 0, spend: 0, crew: 0 });
 /** What a tx moved: USDC in dollars, or (when no USDC moved) a stock quantity. */
 export type TxAmount = { usd: number } | { qty: number; symbol: string };
-export type UsageTx = { hash: Hex; kind: UsageKind; wallet: Address; block: number; amount?: TxAmount };
+export type UsageTx = { hash: Hex; kind: UsageKind; wallet: Address; block: number; ts?: number; amount?: TxAmount };
 
 const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 const topicAddr = (t?: Hex) => (t ? `0x${t.slice(26)}`.toLowerCase() : "");
@@ -189,8 +190,8 @@ async function inspect(hash: Hex, emitters: Set<string>, block: bigint, st: Stat
     const topic = guardLog?.topics[1] ?? (viaEntryPoint ? op?.topics[2] : undefined);
     if (topic) wallet = getAddress(`0x${topic.slice(26)}`);
   }
-  const amount = await txAmount(rc.logs as Log[], wallet).catch(() => undefined);
-  st.txs.set(hash, { hash, kind, wallet, block: Number(block), amount });
+  const [amount, ts] = await Promise.all([txAmount(rc.logs as Log[], wallet).catch(() => undefined), blockTs(logsClient, Number(block))]);
+  st.txs.set(hash, { hash, kind, wallet, block: Number(block), ts, amount });
 }
 
 /**
@@ -295,6 +296,9 @@ export async function verifyReported(hashes: Hex[]): Promise<number> {
   return added;
 }
 
+/** How long ago a tx happened, from its block's real timestamp (the same time Basescan shows). */
+const age = (t: UsageTx) => (t.ts ? Math.max(0, Date.now() - t.ts * 1000) : 0);
+
 export type UsageSummary = {
   configured: boolean;
   fromBlock?: number;
@@ -333,6 +337,8 @@ export function startUsageLoop() {
       await verifyReported(KNOWN_TXS).catch(() => 0);
       known = KNOWN_TXS.every((h) => st.seen.has(h)); // any read that failed is retried on the next pass
     }
+    // A tx whose block time couldn't be read (RPC hiccup) gets it on a later pass, so it never sits at "0s ago".
+    for (const t of [...st.txs.values()].filter((x) => !x.ts).slice(0, 20)) t.ts = await blockTs(logsClient, t.block);
     try {
       st.running ??= scan(st).finally(() => {
         st.running = undefined;
@@ -374,16 +380,15 @@ export async function getUsage(): Promise<UsageSummary> {
     txs: list.length,
     wallets: new Set(list.map((t) => t.wallet.toLowerCase())).size,
     byKind,
-    // Base makes a block every 2 seconds, close enough for "how long ago".
     stalled: !!st.lastError,
     last24h: (() => {
-      const floor = Number(st.head) - 43_200;
-      const day = list.filter((t) => t.block > floor);
+      const since = Date.now() / 1000 - 86_400;
+      const day = list.filter((t) => (t.ts ?? 0) > since);
       const k = emptyKinds();
       for (const t of day) k[t.kind]++;
       return { txs: day.length, wallets: new Set(day.map((t) => t.wallet.toLowerCase())).size, byKind: k };
     })(),
-    recent: list.slice(0, 12).map((t) => ({ hash: t.hash, kind: t.kind, wallet: mask(t.wallet), block: t.block, ago: Number(st.head - BigInt(t.block)) * 2000, amount: t.amount })),
+    recent: list.slice(0, 12).map((t) => ({ hash: t.hash, kind: t.kind, wallet: mask(t.wallet), block: t.block, ago: age(t), amount: t.amount })),
   };
 }
 
@@ -406,7 +411,7 @@ export async function getWalletActivity(wallet: Address): Promise<WalletActivity
   for (const t of mine) byKind[t.kind]++;
   return {
     configured: true,
-    txs: mine.slice(0, 100).map((t) => ({ hash: t.hash, kind: t.kind, block: t.block, ago: Number(st.head - BigInt(t.block)) * 2000 })),
+    txs: mine.slice(0, 100).map((t) => ({ hash: t.hash, kind: t.kind, block: t.block, ago: age(t) })),
     byKind,
     behind: Number(st.head - (st.cursor - 1n)),
   };

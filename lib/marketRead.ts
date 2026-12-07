@@ -12,6 +12,20 @@ import { getLeaderboard } from "@/lib/leaderboard";
 import { BASKETS } from "@/lib/baskets";
 import { getEcoPulse, type EcoPulse } from "@/lib/ecoPulse";
 import { getUsage, type UsageSummary } from "@/lib/usage";
+import { getAgentReport, type AgentReport } from "@/lib/guardAgent";
+import { STOCK_RESERVES } from "@/lib/aave";
+import { corpActionStatuses, type CorpActionStatus } from "@/lib/corporateActions";
+
+/** The loan scan and corporate actions change slowly: read them at most every 5 minutes for the cards, not on every 30s warm. */
+const SLOW_MS = 300_000;
+const slowCache = new Map<string, { at: number; value: unknown }>();
+async function slow<T>(key: string, read: () => Promise<T>): Promise<T> {
+  const hit = slowCache.get(key);
+  if (hit && Date.now() - hit.at < SLOW_MS) return hit.value as T;
+  const value = await read();
+  slowCache.set(key, { at: Date.now(), value });
+  return value;
+}
 
 /** Wait at most `ms` for slow onchain scans; they keep running in the background and the next visit gets the result. */
 function within<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
@@ -89,12 +103,14 @@ export async function getMarketRead(): Promise<MarketRead | undefined> {
 export const warmMarketRead = rebuild;
 
 async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined> {
-  const [pulse, fg, board, eco, usage] = await Promise.all([
+  const [pulse, fg, board, eco, usage, agent, corp] = await Promise.all([
     getBasketPulse(),
     fearGreed(),
     getLeaderboard().catch(() => undefined),
     within<EcoPulse>(getEcoPulse(), 1500),
     within<UsageSummary>(getUsage(), 1500),
+    within<AgentReport>(slow("agent", () => getAgentReport()), 1500),
+    within<CorpActionStatus[]>(slow("corp", () => corpActionStatuses(STOCK_RESERVES.map((r) => ({ symbol: r.symbol, token: r.token })))), 1500),
   ]);
   const baskets = pulse.baskets.filter((b) => b.covered > 0);
   const asOf = pulse.asOf;
@@ -184,6 +200,96 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
     });
   }
 
+  const tick = (s: string) => s.replace(/c$/, "");
+  // 0b · Is the money behind the biggest move? Today's top price mover against the 24 hour onchain flow.
+  if (top && Math.abs(top.d1) >= 0.01 && eco?.ready && eco.top && eco.usd > 0) {
+    const sym = tick(top.symbol);
+    const same = tick(eco.top.symbol) === sym; // eco.top.symbol is already without the trailing "c"
+    const share = eco.top.usd / eco.usd;
+    cards.push({
+      kind: "backed",
+      tone: same ? (top.d1 > 0 ? "green" : "red") : "white",
+      tag: "Behind the move",
+      headline: same
+        ? `${sym}'s ${top.d1 > 0 ? "rise" : "drop"} comes with the most money moved`
+        : `${sym} moved the most, but the money went to ${tick(eco.top.symbol)}`,
+      line: same
+        ? `${sym} is ${top.d1 > 0 ? "up" : "down"} ${p1(top.d1)} and also had the most onchain flow: ${usd(eco.top.usd)}, ${Math.round(share * 100)}% of all tokenized stock transfers on Base in 24 hours.`
+        : `${sym} is ${top.d1 > 0 ? "up" : "down"} ${p1(top.d1)}, but ${tick(eco.top.symbol)} drew the most onchain flow: ${usd(eco.top.usd)} of ${usd(eco.usd)} moved on Base in 24 hours. A move with little money behind it can turn faster.`,
+      source: "Live prices and every transfer, read from Base",
+      share: same
+        ? `${sym} ${top.d1 > 0 ? "+" : "-"}${p1(top.d1)} in 24 hours, and the most onchain money moved with it: ${usd(eco.top.usd)} on @base. Live on Stock Port.`
+        : `${sym} ${top.d1 > 0 ? "+" : "-"}${p1(top.d1)} in 24 hours, but the onchain money went to ${tick(eco.top.symbol)} (${usd(eco.top.usd)} on @base). Live on Stock Port.`,
+    });
+  }
+  // 0c · What the onchain market expects at the open: while US markets are closed the reference price stands still,
+  // the Base pools keep trading. The gap is what traders are paying now, not our forecast.
+  const gapTop = agent?.drift?.[0];
+  if (closedNow && gapTop && Math.abs(gapTop.pct) >= 0.5) {
+    const sym = tick(gapTop.symbol);
+    const above = gapTop.pct > 0;
+    const others = (agent?.drift ?? []).slice(1).filter((d) => Math.abs(d.pct) >= 0.5).slice(0, 2).map((d) => `${tick(d.symbol)} ${d.pct > 0 ? "+" : "-"}${Math.abs(d.pct).toFixed(1)}%`);
+    cards.push({
+      kind: "gap",
+      tone: above ? "green" : "red",
+      tag: "Before the open",
+      headline: `Base traders price ${sym} ${Math.abs(gapTop.pct).toFixed(1)}% ${above ? "above" : "below"} the last close`,
+      line:
+        `US markets are closed, so the reference price for ${sym} is frozen. Its Base pool kept trading and now sits ${Math.abs(gapTop.pct).toFixed(1)}% ${above ? "higher" : "lower"}.` +
+        (others.length ? ` Also off: ${others.join(", ")}.` : "") +
+        " This is what traders are paying now, not a forecast.",
+      source: "Base pool prices vs Chainlink reference",
+      share: `US markets are closed, but ${sym} keeps trading on @base: its pool sits ${Math.abs(gapTop.pct).toFixed(1)}% ${above ? "above" : "below"} the last close. Live on Stock Port.`,
+      cta: { href: "/markets", label: "See every gap" },
+    });
+  }
+  // 0d · What a further drop would put at risk: open stock loans on Aave close to liquidation, if their stocks fall together.
+  const loans = agent?.loans ?? [];
+  if (loans.length) {
+    const dropToLiq = (h: number) => (h > 1 ? 1 - 1 / h : 0);
+    const near = loans.filter((l) => dropToLiq(l.health) <= 0.1);
+    const nearUsd = near.reduce((s, l) => s + l.debtUsd, 0);
+    const closest = [...loans].sort((a, b) => a.health - b.health)[0];
+    const unguarded = near.filter((l) => !l.guarded).length;
+    if (near.length) {
+      cards.push({
+        kind: "risk",
+        tone: "yellow",
+        tag: "At risk",
+        headline: `${near.length} stock ${near.length === 1 ? "loan is" : "loans are"} within a 10% drop of liquidation`,
+        line: `${usd(nearUsd)} borrowed against tokenized stocks on Aave could be liquidated if their stocks fall 10% together. The closest needs only a ${p1(dropToLiq(closest.health))} drop.${unguarded ? ` ${unguarded} of them ${unguarded === 1 ? "has" : "have"} no Loan Guard.` : ""}`,
+        source: "Every open stock loan, read from Aave on Base",
+        share: `${near.length} tokenized stock ${near.length === 1 ? "loan sits" : "loans sit"} within a 10% drop of liquidation on Aave on @base (${usd(nearUsd)} borrowed). Loan Guard repays before that happens. Live on Stock Port.`,
+        cta: { href: "/borrow", label: "Turn on Loan Guard" },
+      });
+    }
+  }
+  // 0e · Coming up: a corporate action Coinbase has scheduled onchain for a stock (a split or similar), in the next 7 days.
+  const nowS = Math.floor(now / 1000);
+  const soon = (corp ?? [])
+    .filter((c) => c.state === "paused" || (c.effectiveAt && c.next && c.effectiveAt > nowS && c.effectiveAt - nowS <= 7 * 86_400))
+    .sort((a, b) => (a.effectiveAt ?? 0) - (b.effectiveAt ?? 0));
+  if (soon.length) {
+    const c = soon[0];
+    const sym = tick(c.symbol);
+    const paused = c.state === "paused";
+    const days = c.effectiveAt ? Math.max(0, Math.round((c.effectiveAt - nowS) / 86_400)) : 0;
+    const whenTxt = days <= 0 ? "within a day" : `in ${days} ${days === 1 ? "day" : "days"}`;
+    cards.push({
+      kind: "corp",
+      tone: "white",
+      tag: "Coming up",
+      headline: paused ? `${sym} transfers are paused for a corporate action` : `${sym} has a corporate action ${whenTxt}`,
+      line: paused
+        ? `Coinbase paused ${sym} onchain while a corporate action goes through. Buying and depositing it waits until it's done.`
+        : `Coinbase scheduled a change to ${sym}'s share multiplier onchain, from ${c.multiplier?.toFixed(4)} to ${c.next?.toFixed(4)}. That's how a split or similar change shows up in the token.`,
+      source: "Coinbase's corporate action contract on Base",
+      share: paused
+        ? `${sym} transfers are paused onchain on @base for a corporate action. Live on Stock Port.`
+        : `${sym} has a corporate action scheduled onchain on @base ${whenTxt}. Live on Stock Port.`,
+      cta: { href: "/markets", label: "See Markets" },
+    });
+  }
   // 1 · This week: are stocks up or down?
   const mood = up * 3 >= n * 2 && avg7 > 0 ? "up" : up * 3 <= n && avg7 < 0 ? "down" : "flat";
   const moodHead =
