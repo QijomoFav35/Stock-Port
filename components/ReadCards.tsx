@@ -2,7 +2,7 @@
 /** The Market read cards, each with Save (downloads the card image) and Share (pop-up with a ready post for X). */
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { TONES, type ReadCard } from "@/lib/readCards";
+import { CALM_TONES, type ReadCard } from "@/lib/readCards";
 
 function cardUrl(kind: string) {
   return `${window.location.origin}/read/${kind}`;
@@ -26,14 +26,14 @@ async function saveImage(kind: string) {
 }
 
 function Card({ c, onShare, compact = false }: { c: ReadCard; onShare?: () => void; compact?: boolean }) {
-  const t = TONES[c.tone];
+  const t = CALM_TONES[c.tone];
   const btn = { font: "600 13px var(--font-inter), system-ui, sans-serif", borderRadius: 999, padding: "7px 13px", cursor: "pointer" } as const;
   return (
     <div
       style={{
         background: t.bg,
         color: t.fg,
-        border: t.border ? `1px solid ${t.border}` : "1px solid transparent",
+        border: `1px solid ${t.border}`,
         borderRadius: 22,
         padding: compact ? 16 : "20px 20px 16px",
         display: "flex",
@@ -42,7 +42,7 @@ function Card({ c, onShare, compact = false }: { c: ReadCard; onShare?: () => vo
         minHeight: compact ? 0 : 230,
       }}
     >
-      <span style={{ alignSelf: "flex-start", fontWeight: 700, fontSize: 12, padding: "5px 10px", borderRadius: 999, background: t.chip }}>{c.tag}</span>
+      <span style={{ alignSelf: "flex-start", fontWeight: 700, fontSize: 12, padding: "5px 10px", borderRadius: 999, background: t.chip, color: t.chipText }}>{c.tag}</span>
       <div style={{ fontWeight: 600, fontSize: compact ? 22 : 26, lineHeight: 1.15, letterSpacing: -0.5 }}>{c.headline}</div>
       {c.meter !== undefined && (
         <div>
