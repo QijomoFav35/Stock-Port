@@ -5,11 +5,11 @@ import GuardAgent from "@/components/GuardAgent";
 import GatesBoard from "@/components/GatesBoard";
 import Icon from "@/components/Icon";
 import type { IconName } from "@/lib/icons";
-import type { ReactNode } from "react";
 import { getT } from "@/lib/i18nServer";
 import Faq from "@/components/Faq";
 import StockIcon from "@/components/StockIcon";
 import ProofStrip from "@/components/ProofStrip";
+import Marquee from "@/components/Marquee";
 
 export const dynamic = "force-dynamic";
 
@@ -75,12 +75,6 @@ export default async function Home() {
       Built on Base · every tx verifiable onchain
     </span>,
   ];
-  const track = (items: ReactNode[], hidden = false) => (
-    <div className="mq-track" aria-hidden={hidden || undefined}>
-      {items}
-      {items}
-    </div>
-  );
 
   return (
     <main>
@@ -171,16 +165,7 @@ export default async function Home() {
         </section>
       </div>
 
-      <div className="mq" role="marquee" aria-label="Basket tokens and how Stock Port works">
-        <div className="mq-band mq-a">
-          {track(tickerItems)}
-          {track(tickerItems, true)}
-        </div>
-        <div className="mq-band mq-b">
-          {track(infoItems)}
-          {track(infoItems, true)}
-        </div>
-      </div>
+      <Marquee top={tickerItems} bottom={infoItems} label="Basket tokens and how Stock Port works" />
 
       <section className="wrap sec" style={{ paddingBottom: 8 }}>
         <div className="gate-head">

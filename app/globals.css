@@ -251,12 +251,37 @@ input[type="checkbox"] {
 }
 
 /* Marquee: two flat rows, one below the other, faded at both edges */
+.mq-wrap {
+  position: relative;
+  margin-top: 40px;
+}
+.mq-paused .mq-track {
+  animation-play-state: paused;
+}
+.mq-toggle {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+}
+.mq-toggle:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
 .mq {
   position: relative;
   display: grid;
   gap: 18px;
   padding: 12px 0;
-  margin-top: 40px;
   overflow: hidden;
   -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
   mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
@@ -397,11 +422,14 @@ input[type="checkbox"] {
   .hide-sm {
     display: none !important;
   }
+  .mq-wrap {
+    margin-top: 24px;
+  }
   .mq {
     gap: 12px;
-    margin-top: 24px;
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
-    mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+    /* Right fade ends before the 44px pause button so no text sits under it */
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 calc(100% - 88px), transparent calc(100% - 44px));
+    mask-image: linear-gradient(to right, transparent, #000 8%, #000 calc(100% - 88px), transparent calc(100% - 44px));
   }
   .mq-i {
     font-size: 15px;
@@ -433,6 +461,9 @@ input[type="checkbox"] {
   .live,
   .mq-track {
     animation: none;
+  }
+  .mq-toggle {
+    display: none;
   }
 }
 
