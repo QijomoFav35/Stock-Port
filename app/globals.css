@@ -2324,3 +2324,86 @@ ol.steps {
     grid-column: 1 / -1;
   }
 }
+
+/* Home: latest transactions feed (small board that keeps moving, like base.org/payments) */
+.txf {
+  max-width: 520px;
+  margin: 24px auto 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  text-align: left;
+  overflow: hidden;
+}
+.txf-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 600;
+}
+.txf-net {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  color: var(--g60);
+}
+.txf-view {
+  position: relative;
+  overflow: hidden;
+}
+.txf-moving {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
+}
+.txf-moving .txf-track {
+  animation: txf-up linear infinite;
+}
+.txf-view:hover .txf-track {
+  animation-play-state: paused;
+}
+@keyframes txf-up {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-50%);
+  }
+}
+.txf-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 16px;
+  height: 40px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--ink);
+}
+.txf-row:hover {
+  color: var(--blue);
+}
+.txf-wallet {
+  font-size: 13px;
+  color: var(--g60);
+}
+.txf-ago {
+  font-size: 13px;
+  color: var(--g60);
+  min-width: 56px;
+  text-align: right;
+}
+@media (prefers-reduced-motion: reduce) {
+  .txf-moving .txf-track {
+    animation: none;
+  }
+  .txf-moving {
+    overflow-y: auto;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
