@@ -357,7 +357,8 @@ input[type="checkbox"] {
 
 @media (max-width: 720px) {
   .wrap {
-    padding: 0 16px;
+    padding-left: 16px;
+    padding-right: 16px;
   }
   .navlinks a {
     display: none;
@@ -1203,7 +1204,8 @@ textarea {
 @media (max-width: 380px) {
   /* Small Androids and iPhone SE: a little less padding, a little more room for content. */
   .wrap {
-    padding: 0 14px;
+    padding-left: 14px;
+    padding-right: 14px;
   }
   .pad {
     padding: 18px !important;

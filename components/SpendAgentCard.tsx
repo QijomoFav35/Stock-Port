@@ -8,7 +8,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { getAddress, isAddress, parseUnits, type Address } from "viem";
 import { useAccount, useWalletClient } from "wagmi";
-import ConnectPrompt from "@/components/ConnectPrompt";
+import ConnectButton from "@/components/ConnectButton";
 import { useSpendAgent, type SpendExpect } from "@/hooks/useSpendAgent";
 import { hf } from "@/lib/loanGuard";
 import { SPEND_AGENT, SPEND_PRESETS, type SpendPreset } from "@/lib/spendAgent";
@@ -117,31 +117,29 @@ export default function SpendAgentCard() {
   }
   if (!address) {
     return (
-      <div className="card pad">
-        <div className="eyebrow">Preview: the rules you set</div>
-        <div style={{ display: "grid", gap: 6, marginTop: 12 }} aria-label="Example Spend Agent rules">
-          {[
-            ["Agent wallet", "Your AI agent's address"],
-            ["Allowed payees", "Only the addresses you approve"],
-            ["Max per payment", "$5"],
-            ["Daily cap", "$20"],
-            ["Health floor (example)", "1.60"],
-          ].map(([k, v]) => (
-            <div key={k} className="rule" style={{ minHeight: 44, fontSize: 14 }}>
-              <span className="muted">{k}</span>
-              <span className="num">{v}</span>
-            </div>
+      <div className="card pad" style={{ display: "grid", gap: 16 }}>
+        <div className="presets" role="radiogroup" aria-label="Spend Agent presets">
+          {SPEND_PRESETS.map((p) => (
+            <button key={p.id} type="button" role="radio" aria-checked={preset === p.id} className={`preset${preset === p.id ? " on" : ""}`} onClick={() => pick(p)}>
+              <span className="preset-name">{p.name}</span>
+              <span className="preset-body">
+                ${p.maxPerPay}/pay · ${p.dailyCap}/day · HF ≥ {p.minHealth.toFixed(2)}
+              </span>
+            </button>
           ))}
         </div>
-        <p className="muted" style={{ fontSize: 14 }}>
-          It borrows exactly what a payment needs against your stocks. It can&apos;t sell or move them.
-        </p>
-        <div style={{ maxWidth: 320, margin: "16px auto 0" }}>
-          <ConnectPrompt />
+        <div className="soft" style={{ padding: 14, display: "grid", gap: 8, fontSize: 14 }}>
+          <Row k="Min health floor" v={`${Number(minHealth || 1.7).toFixed(2)} (1.50 min when market closed)`} />
+          <Row k="Max per payment / daily" v={`$${maxPerPay} / $${dailyCap} USDC`} />
+          <Row k="Loan Guard lock" v="Always ≥ trigger + 0.05" />
+        </div>
+        <div style={{ maxWidth: 320, margin: "0 auto", width: "100%" }}>
+          <ConnectButton full />
         </div>
       </div>
     );
   }
+
   if (s.loadError) return <p className="err" role="alert">Couldn&apos;t read the Spend Agent: {s.loadError}</p>;
   if (!st) return <div className="card pad muted">Reading your loan and rules…</div>;
 
