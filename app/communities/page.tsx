@@ -87,8 +87,9 @@ export default async function CrewsPage() {
               </div>
             )}
             <p className="muted" style={{ fontSize: 12, marginTop: 14 }}>
-              Communities rank by members with Loan Guard on, never by trading volume. Read live from Base. Loan Guard on = at least $1 in the Loan Guard reserve. Holders = at least $1 of the community&apos;s basket in the wallet, or
-              Loan Guard on. {CREWS && (
+              Ranked by members with Loan Guard on, read live from Base. A member counts as Loan Guard on with at least $1 in the Loan Guard
+              reserve, and as a holder with at least $1 of the community&apos;s basket in the wallet or with Loan Guard on.{" "}
+              {CREWS && (
                 <a href={`https://basescan.org/address/${CREWS}#events`} target="_blank" rel="noreferrer">
                   Every join is public on Basescan.
                 </a>

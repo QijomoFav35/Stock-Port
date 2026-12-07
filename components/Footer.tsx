@@ -4,42 +4,72 @@ import FeedbackBox from "@/components/FeedbackBox";
 import LangSelect from "@/components/LangSelect";
 import { getT, I18N_ON } from "@/lib/i18nServer";
 
+/** Link columns, as on base.org, then the disclaimer. */
+const COLUMNS: [string, [string, string][]][] = [
+  [
+    "Products",
+    [
+      ["/baskets", "Baskets"],
+      ["/loop", "Loop"],
+      ["/borrow", "Borrow"],
+      ["/earn", "Earn"],
+      ["/markets", "Markets"],
+      ["/communities", "Communities"],
+      ["/agent", "AI Agents"],
+    ],
+  ],
+  [
+    "Resources",
+    [
+      ["/learn", "Learn"],
+      ["/docs", "Docs"],
+      ["/#faq", "FAQ"],
+      ["/next", "Roadmap"],
+    ],
+  ],
+  [
+    "Trust",
+    [
+      ["/stats", "Onchain stats"],
+      ["/risks", "Risks"],
+      ["/terms", "Terms"],
+    ],
+  ],
+];
+
 export default async function Footer() {
   const t = await getT();
   return (
-    <footer style={{ borderTop: "1px solid var(--line)", marginTop: 48 }}>
-      <div
-        className="wrap"
-        style={{
-          padding: "32px 24px 48px",
-          fontSize: 13,
-          color: "var(--g60)",
-          display: "flex",
-          justifyContent: "space-between",
-          gap: 24,
-          flexWrap: "wrap",
-          alignItems: "center",
-        }}
-      >
-        <span style={{ maxWidth: 720 }}>{t("foot.disclaimer")}</span>
-        <span style={{ display: "grid", gap: 8, justifyItems: "end" }} className="foot-links">
-          <span className="nowrap" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+    <footer className="foot">
+      <div className="wrap foot-top">
+        <div className="foot-brand">
+          <span className="wordmark" style={{ fontSize: 15 }}>
+            Stock Port
+          </span>
+          <span className="foot-built">
             <Icon name="net-base" size={16} />
             {t("foot.builtOn")}
           </span>
-          <span style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
-            <Link href="/learn">Learn</Link>
-            <Link href="/#faq">FAQ</Link>
-            <Link href="/stats">Onchain stats</Link>
-            <Link href="/docs">Docs</Link>
-            <Link href="/risks">Risks</Link>
-            <Link href="/terms">Terms</Link>
-            <Link href="/privacy">{t("foot.privacy")}</Link>
-            {/* Hidden until FEEDBACK_WEBHOOK_URL is set on the server */}
-            {process.env.FEEDBACK_WEBHOOK_URL && <FeedbackBox />}
-          </span>
+        </div>
+        {COLUMNS.map(([title, links]) => (
+          <nav key={title} className="foot-col" aria-label={title}>
+            <div className="foot-head">{title}</div>
+            {links.map(([href, label]) => (
+              <Link key={href} href={href}>
+                {label}
+              </Link>
+            ))}
+            {title === "Trust" && <Link href="/privacy">{t("foot.privacy")}</Link>}
+          </nav>
+        ))}
+      </div>
+      <div className="wrap foot-bottom">
+        <p>{t("foot.disclaimer")}</p>
+        <div className="foot-extra">
+          {/* Hidden until FEEDBACK_WEBHOOK_URL is set on the server */}
+          {process.env.FEEDBACK_WEBHOOK_URL && <FeedbackBox />}
           {I18N_ON && <LangSelect />}
-        </span>
+        </div>
       </div>
     </footer>
   );

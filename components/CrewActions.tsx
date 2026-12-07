@@ -62,7 +62,7 @@ export default function CrewActions({ mode }: { mode: Mode }) {
       .catch(() => setMine(undefined));
   }, [tx.address, tick]);
 
-  if (!CREWS) return <p className="muted">Communities open as soon as the contract is live.</p>;
+  if (!CREWS) return <p className="muted" style={{ fontSize: 14 }}>Communities open as soon as the contract is live.</p>;
   if (!tx.address) return <ConnectPrompt />;
 
   const busy = !!tx.step;

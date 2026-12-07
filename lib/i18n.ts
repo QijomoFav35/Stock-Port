@@ -32,7 +32,7 @@ const en = {
 
   "foot.disclaimer":
     "Not available in the US, UK or other restricted regions. Tokenized stocks track a reference price and grant no shareholder or voting rights in the underlying companies. Reference prices are not execution prices. Past results don't predict future ones. Not investment advice.",
-  "foot.builtOn": "Stock Port · built on Base",
+  "foot.builtOn": "Built on Base",
   "foot.privacy": "Privacy",
   "foot.language": "Language",
 

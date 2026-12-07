@@ -42,8 +42,8 @@ const SECTIONS = [
 
 function Sec({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section id={id} data-doc className="card pad" style={{ scrollMarginTop: "var(--nav-h)" }}>
-      <h2 className="disp" style={{ fontSize: 22, margin: 0 }}>
+    <section id={id} data-doc className="doc-sec" style={{ scrollMarginTop: "var(--nav-h)" }}>
+      <h2 className="disp" style={{ fontSize: 24, margin: 0 }}>
         {title}
       </h2>
       <div className="docs-body" style={{ marginTop: 10, fontSize: 15, lineHeight: 1.65, color: "var(--g80, #32353d)" }}>
@@ -66,29 +66,32 @@ export default function DocsPage() {
   const drop = ((1 - 1 / MIN_HEALTH) * 100).toFixed(0);
   return (
     <main className="glowbg">
-      <section className="wrap sec-page" style={{ paddingBottom: 64, maxWidth: 820 }}>
+      <section className="wrap sec-page" style={{ paddingBottom: 64 }}>
         <GateHead
           page
           gate="DOC"
           label="Docs"
           title={
             <>
-              How the port <em>works.</em>
+              How Stock Port works.
             </>
           }
           sub="Where your stocks and USDC go, what it costs, what can go wrong."
         />
 
-        <nav aria-label="On this page" className="card pad" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        <div className="docs-layout">
+        <nav aria-label="On this page" className="docs-nav">
+          <div className="eyebrow">On this page</div>
           {SECTIONS.map(([id, label]) => (
-            <a key={id} href={`#${id}`} className="tag" style={{ fontSize: 13, padding: "6px 12px" }}>
+            <a key={id} href={`#${id}`}>
               {label}
             </a>
           ))}
         </nav>
+        <div className="docs-main">
         <DocsSearch />
 
-        <div style={{ display: "grid", gap: 16, marginTop: 16 }}>
+        <div>
           <Sec id="what" title="What Stock Port is">
             <p>
               Stock Port is your port of entry to tokenized stocks on Base: one place to do everything with them. Buy your first stock or a
@@ -401,6 +404,8 @@ export default function DocsPage() {
               <b>Where do I see my loan?</b> On the <Link href="/dashboard">Dashboard</Link>, after connecting your wallet.
             </p>
           </Sec>
+        </div>
+        </div>
         </div>
       </section>
     </main>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import GateHead from "@/components/GateHead";
 import { LOAN_GUARD } from "@/lib/loanGuard";
 import { AUTOPILOT } from "@/lib/autopilotContract";
 
@@ -19,7 +20,7 @@ const ITEMS: Item[] = [
   { tag: "Live", title: "Borrow and guard from X", body: "Ask @bankrbot to open, top up, repay or guard your Stock Port loan from a post." },
   { tag: "Live", title: "Loan Safety Score", body: `How far your stocks can fall before liquidation, with and without your Loan Guard. Open to any app or agent at /api/safety.` },
   { tag: process.env.NEXT_PUBLIC_SPEND_AGENT_ADDRESS ? "Live" : "Next", title: "Spend Agent", body: "Pay with your stocks without selling them. Your agent borrows the exact USDC a payment needs, inside onchain rules, with Aave's own borrow limit as a second lock." },
-  { tag: "Soon", title: "Open rescue market", body: "Any agent can rescue a guarded loan and earn a small fee for it, so loans are watched around the clock by more than our robot." },
+  { tag: "Soon", title: "Open rescue market", body: "Any agent can rescue a guarded loan and earn a small fee for it, so more than our own keeper watches loans around the clock." },
 ];
 
 const TAG_STYLE: Record<Item["tag"], { background: string; color: string }> = {
@@ -30,14 +31,8 @@ const TAG_STYLE: Record<Item["tag"], { background: string; color: string }> = {
 
 export default function NextPage() {
   return (
-    <main className="wrap" style={{ paddingTop: 72, paddingBottom: 96, maxWidth: 820 }}>
-      <div className="eyebrow">Roadmap</div>
-      <h1 className="disp" style={{ fontSize: "clamp(40px,6vw,64px)", lineHeight: 1.04, margin: "12px 0 0" }}>
-        What&apos;s <em>next.</em>
-      </h1>
-      <p className="muted" style={{ fontSize: 18, marginTop: 16, maxWidth: 600 }}>
-        Stock Port is your port of entry to Tokenized Stocks. Here&apos;s what&apos;s live and what ships next.
-      </p>
+    <main className="wrap sec-page" style={{ paddingBottom: 96, maxWidth: 820 }}>
+      <GateHead page label="Roadmap" help="" title="What's next." sub="What's live on Stock Port and what ships next." />
       <div style={{ display: "grid", gap: 12, marginTop: 36 }}>
         {ITEMS.map((i) => (
           <div key={i.title} className="card" style={{ padding: 22, display: "flex", gap: 16, alignItems: "flex-start" }}>

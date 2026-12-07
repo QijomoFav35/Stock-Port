@@ -40,7 +40,9 @@ export default function MyLoan() {
   if (!address) {
     return (
       <div className="card pad" style={{ textAlign: "center" }}>
-        <p className="muted" style={{ marginTop: 0 }}>Connect the wallet that holds your loan. Nothing is signed on this page.</p>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Connect the wallet that holds your loan to see its health, liquidation price and Loan Guard reserve. Nothing is signed on this page.
+        </p>
         <div style={{ maxWidth: 320, margin: "16px auto 0" }}>
           <ConnectPrompt />
         </div>
