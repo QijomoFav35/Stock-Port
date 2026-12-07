@@ -203,18 +203,13 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
 
   return (
     <section className="card pad">
-      <div className="disp card-title" style={{ marginTop: 0 }}>
-        {mode === "lev" ? (
-          <>
-            Loop <em>a stock.</em>
-          </>
-        ) : (
-          <>
-            {t("borrow.card1")} <em>{t("borrow.card2")}</em>
-          </>
-        )}
-      </div>
-      <p className="muted" style={{ fontSize: 14, marginTop: 8 }}>
+      {/* On /borrow the page heading already says "without selling", so only the Loop card has its own title */}
+      {mode === "lev" && (
+        <div className="disp card-title" style={{ marginTop: 0 }}>
+          Loop a stock.
+        </div>
+      )}
+      <p className="muted" style={{ fontSize: 14, marginTop: mode === "lev" ? 8 : 0 }}>
         {b.market ? (
           t("borrow.ready", { amount: big(b.market.usdcAvailable), apy: pct(b.market.borrowApy) })
         ) : (
