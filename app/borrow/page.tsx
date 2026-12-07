@@ -10,6 +10,7 @@ import MarketClock from "@/components/MarketClock";
 import { STOCK_RESERVES } from "@/lib/aave";
 import { getT } from "@/lib/i18nServer";
 import LendTabs from "@/components/LendTabs";
+import MoneyFlow from "@/components/MoneyFlow";
 import { redirect } from "next/navigation";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
@@ -51,23 +52,34 @@ export default async function BorrowPage({ searchParams }: { searchParams: Promi
         <div className="sec-narrow">
           <BorrowCard geoBlocked={geoBlocked} initial={initial} />
         </div>
-        {!geoBlocked && (
-          <div id="x" className="sec-narrow" style={{ marginTop: 24 }}>
-            <BankrCard site={SITE} />
-          </div>
-        )}
       </section>
 
-      <section id="guard" className="wrap sec" style={{ paddingBottom: 64 }}>
+      <section id="flow" className="wrap sec">
+        <GateHead
+          gate="A1"
+          label="The Stack"
+          title={
+            <>
+              The stack behind <em>every loan.</em>
+            </>
+          }
+          sub="Who holds your assets, and what each contract can do."
+        />
+        <div className="sec-narrow">
+          <MoneyFlow />
+        </div>
+      </section>
+
+      <section id="guard" className="wrap sec" style={{ paddingBottom: 24 }}>
         <GateHead
           gate="A2"
           label="Loan Guard"
           title={
             <>
-              Repays before <em>liquidation.</em>
+              Repays part of the loan <em>before liquidation.</em>
             </>
           }
-          sub="From your own USDC reserve. Stricter on weekends."
+          sub="From your own USDC reserve. A higher trigger applies on weekends."
         />
         <div className="sec-narrow">
           <GuardCard />
@@ -75,10 +87,18 @@ export default async function BorrowPage({ searchParams }: { searchParams: Promi
         <div className="sec-narrow" style={{ marginTop: 16 }}>
           <WeekendStopCard />
         </div>
-        <div style={{ marginTop: 24 }}>
+        <div className="sec-narrow" style={{ marginTop: 16 }}>
           <GuardAgent />
         </div>
       </section>
+
+      {!geoBlocked && (
+        <section id="x" className="wrap" style={{ paddingBottom: 64, scrollMarginTop: 80 }}>
+          <div className="sec-narrow">
+            <BankrCard site={SITE} />
+          </div>
+        </section>
+      )}
     </main>
   );
 }

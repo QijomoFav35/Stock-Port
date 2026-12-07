@@ -32,9 +32,9 @@ export default async function BasketsPage({ searchParams }: { searchParams: Prom
               {BASKETS.length} baskets. <em>Rotate anytime.</em>
             </>
           }
-          sub="Buy a themed basket from $1 in USDC. Switch themes anytime."
+          sub="Buy a themed tokenized stock basket from $1 in USDC or rotate themes in one transaction."
         />
-        {error && <p className="err" role="alert">Prices unavailable right now: {error}</p>}
+        {error && <p className="err" role="alert">Prices are unavailable right now. Try again in a minute.</p>}
         <BasketDesk
           key={`${initial.id}-${typeof sp.mode === "string" ? sp.mode : ""}-${typeof sp.from === "string" ? sp.from : ""}`}
           baskets={BASKETS}

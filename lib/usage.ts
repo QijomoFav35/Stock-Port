@@ -28,12 +28,49 @@ import { DATA_SUFFIX, hasBuilderCode } from "@/lib/attribution";
 import { shortAddr as mask } from "@/lib/format";
 import { AERODROME_ROUTER, findDeepestPool } from "@/lib/aerodrome";
 import { KNOWN_TXS } from "@/lib/usageKnown";
+import { USDC_BASE } from "@/lib/constants";
 
 const SWAP_EVENT = parseAbiItem("event Swap(address indexed sender, address indexed recipient, int256 amount0, int256 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick)");
 
 export type UsageKind = "trade" | "borrow" | "guard" | "autopilot" | "spend" | "crew";
 export const emptyKinds = (): Record<UsageKind, number> => ({ trade: 0, borrow: 0, guard: 0, autopilot: 0, spend: 0, crew: 0 });
-export type UsageTx = { hash: Hex; kind: UsageKind; wallet: Address; block: number };
+/** What a tx moved: USDC in dollars, or (when no USDC moved) a stock quantity. */
+export type TxAmount = { usd: number } | { qty: number; symbol: string };
+export type UsageTx = { hash: Hex; kind: UsageKind; wallet: Address; block: number; amount?: TxAmount };
+
+const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+const topicAddr = (t?: Hex) => (t ? `0x${t.slice(26)}`.toLowerCase() : "");
+
+/**
+ * The amount a tx moved, from its ERC-20 Transfer logs. USDC first: what left or reached the user's wallet
+ * (a basket buy's spend, a loan's borrowed USDC), else the largest single USDC transfer (a Loan Guard repay from
+ * its reserve). With no USDC at all (a stock deposit), the same for tokenized stocks, as a quantity.
+ */
+async function txAmount(logs: Log[], wallet: Address): Promise<TxAmount | undefined> {
+  const me = wallet.toLowerCase();
+  const transfers = logs
+    .filter((l) => l.topics[0] === TRANSFER_TOPIC && l.topics.length === 3 && l.data && l.data !== "0x")
+    .map((l) => ({ token: l.address.toLowerCase(), from: topicAddr(l.topics[1]), to: topicAddr(l.topics[2]), value: BigInt(l.data) }));
+  const pick = (token: string) => {
+    const mine = transfers.filter((x) => x.token === token);
+    if (!mine.length) return 0n;
+    const out = mine.filter((x) => x.from === me).reduce((s, x) => s + x.value, 0n);
+    const inn = mine.filter((x) => x.to === me).reduce((s, x) => s + x.value, 0n);
+    const own = out > inn ? out : inn;
+    return own > 0n ? own : mine.reduce((m, x) => (x.value > m ? x.value : m), 0n);
+  };
+  const usdc = pick(USDC_BASE.toLowerCase());
+  if (usdc > 0n) return { usd: Number(usdc) / 1e6 };
+  const stocks = await listTokenizedStocks().catch(() => []);
+  let best: TxAmount | undefined;
+  for (const s of stocks) {
+    const v = pick(s.contract_address.toLowerCase());
+    if (v === 0n) continue;
+    const qty = Number(v) / 10 ** s.decimals;
+    if (!best || ("qty" in best && qty > best.qty)) best = { qty, symbol: s.symbol };
+  }
+  return best;
+}
 
 /** ERC-4337 EntryPoints (v0.6, v0.7). Smart wallet txs are sent by a bundler, so the wallet comes from the UserOp event. */
 const ENTRYPOINTS = new Set(
@@ -144,15 +181,16 @@ async function inspect(hash: Hex, emitters: Set<string>, block: bigint, st: Stat
   const agentContract = kind === "guard" ? (has(LOAN_GUARD) ? LOAN_GUARD : WEEKEND_STOP) : kind === "autopilot" ? AUTOPILOT : kind === "spend" ? SPEND_AGENT : undefined;
   let wallet: Address = tx.from;
   const viaEntryPoint = !!tx.to && ENTRYPOINTS.has(tx.to.toLowerCase());
+  const rc = await logsClient.getTransactionReceipt({ hash });
   if (viaEntryPoint || agentContract) {
-    const rc = await logsClient.getTransactionReceipt({ hash });
     // A keeper top-up or agent rebalance is sent by the agent wallet, but it counts for the user it acted for.
     const guardLog = agentContract ? rc.logs.find((l) => l.address.toLowerCase() === agentContract.toLowerCase() && l.topics[1]) : undefined;
     const op = rc.logs.find((l) => l.topics[0] === USER_OP_EVENT && l.topics[2]);
     const topic = guardLog?.topics[1] ?? (viaEntryPoint ? op?.topics[2] : undefined);
     if (topic) wallet = getAddress(`0x${topic.slice(26)}`);
   }
-  st.txs.set(hash, { hash, kind, wallet, block: Number(block) });
+  const amount = await txAmount(rc.logs as Log[], wallet).catch(() => undefined);
+  st.txs.set(hash, { hash, kind, wallet, block: Number(block), amount });
 }
 
 /**
@@ -265,7 +303,7 @@ export type UsageSummary = {
   txs?: number;
   wallets?: number;
   byKind?: Record<UsageKind, number>;
-  recent?: { hash: Hex; kind: UsageKind; wallet: string; block: number; ago: number }[];
+  recent?: { hash: Hex; kind: UsageKind; wallet: string; block: number; ago: number; amount?: TxAmount }[];
   /** True while the last pass stopped on an RPC error (rate limit). Counts so far are still real. */
   stalled?: boolean;
   /** Stock Port txs and wallets in the last 24 hours (43,200 Base blocks). */
@@ -345,7 +383,7 @@ export async function getUsage(): Promise<UsageSummary> {
       for (const t of day) k[t.kind]++;
       return { txs: day.length, wallets: new Set(day.map((t) => t.wallet.toLowerCase())).size, byKind: k };
     })(),
-    recent: list.slice(0, 12).map((t) => ({ hash: t.hash, kind: t.kind, wallet: mask(t.wallet), block: t.block, ago: Number(st.head - BigInt(t.block)) * 2000 })),
+    recent: list.slice(0, 12).map((t) => ({ hash: t.hash, kind: t.kind, wallet: mask(t.wallet), block: t.block, ago: Number(st.head - BigInt(t.block)) * 2000, amount: t.amount })),
   };
 }
 

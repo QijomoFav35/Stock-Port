@@ -335,13 +335,13 @@ export default function AutoPilotCard({
                   )}
                   <p className="muted" style={{ fontSize: 12, marginTop: 10 }}>
                     Contract:{" "}
-                    <a href={basescanAddress(apAddr)} target="_blank" rel="noreferrer" className="num">
+                    <a href={basescanAddress(apAddr)} target="_blank" rel="noreferrer" className="mono">
                       {apAddr.slice(0, 6)}…{apAddr.slice(-4)}
                     </a>
                     {agentAddr && (
                       <>
                         {" · "}Agent:{" "}
-                        <a href={basescanAddress(agentAddr)} target="_blank" rel="noreferrer" className="num">
+                        <a href={basescanAddress(agentAddr)} target="_blank" rel="noreferrer" className="mono">
                           {agentAddr.slice(0, 6)}…{agentAddr.slice(-4)}
                         </a>
                       </>

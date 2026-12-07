@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { AgentReport, LoanView } from "@/lib/guardAgent";
+import { signedPct } from "@/lib/format";
 
 function dur(ms: number) {
   const h = Math.floor(ms / 3600_000);
@@ -62,7 +63,7 @@ export default function GuardAgent({ compact = false }: { compact?: boolean }) {
     <div className="card pad ag">
       <div className="ag-head">
         <span className="live-dot" aria-hidden="true" />
-        <span className="eyebrow">Guard Agent · live</span>
+        <span className="card-title">Guard Agent</span>
         {r && (
           <span className={`ag-clock ${r.marketClosed ? "ag-closed" : ""}`}>
             {r.marketClosed ? "Markets closed, NAV frozen" : "Markets open"}
@@ -93,7 +94,7 @@ export default function GuardAgent({ compact = false }: { compact?: boolean }) {
             <div className="ag-drift" aria-label="Pool price versus NAV">
               {r.drift.slice(0, compact ? 4 : 8).map((d) => (
                 <span key={d.symbol} className="ag-chip num">
-                  {d.symbol} <b className={d.pct < 0 ? "ag-neg" : "ag-pos"}>{d.pct >= 0 ? "+" : ""}{d.pct.toFixed(2)}%</b> vs NAV
+                  {d.symbol} <b className={d.pct < 0 ? "ag-neg" : "ag-pos"}>{signedPct(d.pct, 2)}</b> vs NAV
                 </span>
               ))}
             </div>

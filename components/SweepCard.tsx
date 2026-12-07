@@ -5,6 +5,7 @@ import { useAccount, useWalletClient } from "wagmi";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import ShareButtons from "@/components/ShareButtons";
 import Icon from "@/components/Icon";
+import GeoBlocked from "@/components/GeoBlocked";
 import { useDustSweep } from "@/hooks/useDustSweep";
 import type { DustToken } from "@/lib/dust";
 
@@ -52,10 +53,7 @@ export default function SweepCard({ geoBlocked, basket }: { geoBlocked: boolean;
 
   if (geoBlocked) {
     return (
-      <section className="card pad" style={{ background: "var(--raised)" }}>
-        <div className="eyebrow">Dust Sweep</div>
-        <p style={{ marginTop: 12, fontWeight: 600 }}>Trading isn&apos;t available in your region.</p>
-      </section>
+      <GeoBlocked />
     );
   }
 

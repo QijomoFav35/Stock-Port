@@ -15,6 +15,7 @@ import { SPEND_AGENT } from "@/lib/spendAgent";
 import { CREWS } from "@/lib/crews";
 import { VAULT_FACTORY } from "@/lib/crewVault";
 import { basescanAddress } from "@/lib/txGuard";
+import { getMetadata, listTokenizedStocks } from "@/lib/tokenizedStocks";
 
 export const metadata = {
   title: "Docs · Stock Port",
@@ -37,13 +38,14 @@ const SECTIONS = [
   ["fees", "Fees"],
   ["risks", "Risks"],
   ["contracts", "Contracts"],
+  ["stocks", "Stock contracts"],
   ["faq", "FAQ"],
 ] as const;
 
 function Sec({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section id={id} data-doc className="card pad" style={{ scrollMarginTop: "var(--nav-h)" }}>
-      <h2 className="disp" style={{ fontSize: 22, margin: 0 }}>
+    <section id={id} data-doc className="doc-sec" style={{ scrollMarginTop: "var(--nav-h)" }}>
+      <h2 className="disp" style={{ fontSize: 24, margin: 0 }}>
         {title}
       </h2>
       <div className="docs-body" style={{ marginTop: 10, fontSize: 15, lineHeight: 1.65, color: "var(--g80, #32353d)" }}>
@@ -56,42 +58,60 @@ function Sec({ id, title, children }: { id: string; title: string; children: Rea
 const Addr = ({ a, label }: { a: string; label: string }) => (
   <li>
     {label}:{" "}
-    <a href={basescanAddress(a as `0x${string}`)} target="_blank" rel="noreferrer" className="num" style={{ wordBreak: "break-all" }}>
+    <a href={basescanAddress(a as `0x${string}`)} target="_blank" rel="noreferrer" className="mono" style={{ wordBreak: "break-all" }}>
       {a}
     </a>
   </li>
 );
 
-export default function DocsPage() {
+/** Each stock's name and Coinbase prospectus. A failed lookup only hides that piece. */
+async function stockRows() {
+  const [tokens, meta] = await Promise.all([
+    listTokenizedStocks().catch(() => []),
+    Promise.all(STOCK_RESERVES.map((r) => getMetadata(r.symbol).catch(() => undefined))),
+  ]);
+  return STOCK_RESERVES.map((r) => {
+    const p = meta.find((x) => x?.symbol === r.symbol)?.prospectus_url;
+    return { symbol: r.symbol, token: r.token, name: tokens.find((t) => t.symbol === r.symbol)?.name, prospectus: p?.startsWith("https://") ? p : undefined };
+  });
+}
+
+export const revalidate = 3600;
+
+export default async function DocsPage() {
+  const stocks = await stockRows();
   const drop = ((1 - 1 / MIN_HEALTH) * 100).toFixed(0);
   return (
     <main className="glowbg">
-      <section className="wrap sec-page" style={{ paddingBottom: 64, maxWidth: 820 }}>
+      <section className="wrap sec-page" style={{ paddingBottom: 64 }}>
         <GateHead
           page
           gate="DOC"
           label="Docs"
           title={
             <>
-              How the port <em>works.</em>
+              How Stock Port works.
             </>
           }
           sub="Where your stocks and USDC go, what it costs, what can go wrong."
         />
 
-        <nav aria-label="On this page" className="card pad" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        <div className="docs-layout">
+        <nav aria-label="On this page" className="docs-nav">
+          <div className="eyebrow">On this page</div>
           {SECTIONS.map(([id, label]) => (
-            <a key={id} href={`#${id}`} className="tag" style={{ fontSize: 13, padding: "6px 12px" }}>
+            <a key={id} href={`#${id}`}>
               {label}
             </a>
           ))}
         </nav>
+        <div className="docs-main">
         <DocsSearch />
 
-        <div style={{ display: "grid", gap: 16, marginTop: 16 }}>
+        <div>
           <Sec id="what" title="What Stock Port is">
             <p>
-              Stock Port is your terminal for tokenized stocks on Base: one simple place to do everything with them. Buy your first stock or a
+              Stock Port is your port of entry to tokenized stocks on Base: one place to do everything with them. Buy your first stock or a
               themed basket from $1. Earn on what you hold by lending it on Aave. Borrow USDC against it without selling, with Loan Guard watching the
               loan. Give an AI agent a budget backed by your stocks, or build a stock treasury with your community. More gates open as we build.
             </p>
@@ -375,13 +395,33 @@ export default function DocsPage() {
               {CREWS && <Addr label="Communities" a={CREWS} />}
               {VAULT_FACTORY && <Addr label="Community vault factory" a={VAULT_FACTORY} />}
               {AUTOPILOT && <Addr label="AutoPilot" a={AUTOPILOT} />}
-              {STOCK_RESERVES.map((r) => (
-                <Addr key={r.symbol} label={r.symbol} a={r.token} />
-              ))}
             </ul>
             <p>
               Every Stock Port transaction carries our Builder Code, so you can check our real usage on the <Link href="/stats">Stats page</Link>.
             </p>
+          </Sec>
+
+          <Sec id="stocks" title="Stock contracts">
+            <p>Every stock you can buy or borrow against on Stock Port, with its Base address and Coinbase prospectus. Match the address before you buy.</p>
+            <ul>
+              {stocks.map((s) => (
+                <li key={s.symbol}>
+                  <strong>{s.symbol}</strong>
+                  {s.name ? ` · ${s.name}` : ""}:{" "}
+                  <a href={basescanAddress(s.token as `0x${string}`)} target="_blank" rel="noreferrer" className="mono" style={{ wordBreak: "break-all" }}>
+                    {s.token}
+                  </a>
+                  {s.prospectus && (
+                    <>
+                      {" · "}
+                      <a href={s.prospectus} target="_blank" rel="noreferrer">
+                        Prospectus
+                      </a>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
           </Sec>
 
           <Sec id="faq" title="FAQ">
@@ -401,6 +441,8 @@ export default function DocsPage() {
               <b>Where do I see my loan?</b> On the <Link href="/dashboard">Dashboard</Link>, after connecting your wallet.
             </p>
           </Sec>
+        </div>
+        </div>
         </div>
       </section>
     </main>

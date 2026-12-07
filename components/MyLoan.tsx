@@ -20,7 +20,7 @@ const qty = (raw: bigint) => (Number(raw) / 1e8).toLocaleString("en-US", { maxim
 function Box({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="card pad" style={{ flex: "1 1 180px" }}>
-      <div style={{ fontSize: 11, letterSpacing: ".06em", textTransform: "uppercase", color: "var(--g60)" }}>
+      <div style={{ fontSize: 13, color: "var(--g60)" }}>
         <Term label={label} />
       </div>
       <div className="num" style={{ fontSize: 22, fontWeight: 600, marginTop: 6 }}>
@@ -40,7 +40,9 @@ export default function MyLoan() {
   if (!address) {
     return (
       <div className="card pad" style={{ textAlign: "center" }}>
-        <p className="muted" style={{ marginTop: 0 }}>Connect the wallet that holds your loan. Nothing is signed on this page.</p>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Connect the wallet that holds your loan to see its health, liquidation price and Loan Guard reserve. Nothing is signed on this page.
+        </p>
         <div style={{ maxWidth: 320, margin: "16px auto 0" }}>
           <ConnectPrompt />
         </div>

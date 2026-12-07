@@ -10,6 +10,7 @@ import BasketPulse from "@/components/BasketPulse";
 import type { Basket } from "@/lib/baskets";
 import type { PegHealth } from "@/lib/peg";
 import { usd } from "@/lib/format";
+import { stockIcon } from "@/lib/stockIcons";
 
 export type StockInfo = { symbol: string; name: string; icon?: string; nav?: number; address?: string; decimals?: number };
 
@@ -19,12 +20,14 @@ const LEG_COLORS = ["#0000FF", "#3C8AFF", "#FFD12F", "#66C800", "#B6F569", "#FC4
 function Logo({ s, size = 40, color = "#0000FF" }: { s?: StockInfo; size?: number; color?: string }) {
   const [broken, setBroken] = useState(false);
   const ticker = (s?.symbol ?? "?").replace(/c$/, "");
+  // Our own logo file by symbol, so it shows even before the price data arrives.
+  const icon = s?.icon ?? (s?.symbol ? stockIcon(s.symbol) : undefined);
   const light = color === "#FFD12F" || color === "#B6F569";
   return (
-    <span className="logo" style={{ width: size, height: size, flex: "none", background: s?.icon && !broken ? "#fff" : color, border: "1px solid var(--line)" }}>
-      {s?.icon && !broken ? (
+    <span className="logo" style={{ width: size, height: size, flex: "none", background: icon && !broken ? "#fff" : color, border: "1px solid var(--line)" }}>
+      {icon && !broken ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={s.icon} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} />
+        <img src={icon} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} />
       ) : (
         <span className="num" style={{ fontSize: size * (ticker.length > 3 ? 0.26 : 0.32), fontWeight: 700, color: light ? "#0A0B0D" : "#fff" }}>
           {ticker.slice(0, 4)}
@@ -155,7 +158,7 @@ export default function BasketDesk({
           </div>
           <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
             <span style={{ width: 14, height: 14, borderRadius: 7, background: basket.color, flex: "none" }} />
-            <div className="eyebrow">Basket · {basket.legs.length} stocks</div>
+            <span className="muted" style={{ fontSize: 14 }}>{basket.legs.length} stocks</span>
           </div>
           <div className="disp" style={{ fontSize: "clamp(26px, 7vw, 34px)", marginTop: 10 }}>
             {basket.name}
@@ -185,11 +188,6 @@ export default function BasketDesk({
                 </div>
               );
             })}
-          </div>
-          <div aria-hidden="true" style={{ display: "flex", height: 6, borderRadius: 3, overflow: "hidden", marginTop: 20, gap: 3 }}>
-            {basket.legs.map((l, i) => (
-              <span key={l.symbol} style={{ flex: l.weightBps, background: LEG_COLORS[i % LEG_COLORS.length] }} />
-            ))}
           </div>
           <BasketPulse id={basket.id} />
         </div>

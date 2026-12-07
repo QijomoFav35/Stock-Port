@@ -1,5 +1,6 @@
 /** Peg health types and labels. Safe in the browser; the onchain reads live in lib/pegHealth.ts. */
 import type { Address } from "viem";
+import { signedPct } from "@/lib/format";
 
 /** Refuse buys when the pool is further than this from the reference (NAV), in %. */
 const drift = Number(process.env.NEXT_PUBLIC_NAV_DRIFT_MAX_PCT || 2);
@@ -54,7 +55,7 @@ export const PEG_STYLE: Record<PegStatus, { background: string; color: string }>
 export function spreadText(p?: PegHealth) {
   if (!p || p.spreadPct === undefined) return "";
   const s = p.spreadPct;
-  return `${s > 0 ? "+" : ""}${s.toFixed(Math.abs(s) < 10 ? 1 : 0)}% vs NAV`;
+  return `${signedPct(s, Math.abs(s) < 10 ? 1 : 0)} vs NAV`;
 }
 
 /** Legs the drift guard refuses. */

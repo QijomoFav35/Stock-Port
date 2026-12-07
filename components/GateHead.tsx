@@ -37,13 +37,11 @@ export default function GateHead({
   help?: string;
 }) {
   const Title = page ? "h1" : "h2";
-  const href = help ?? (NO_HELP.has(label) ? "" : HELP[label] ?? "/docs#borrow");
+  // "How it works" sits under page headings only, not under every section on a page.
+  const href = help ?? (!page || NO_HELP.has(label) ? "" : HELP[label] ?? "/docs#borrow");
   return (
     <>
       <div className={`gate-head${page ? " gate-head-page" : ""}`}>
-        <div className="gate-tag">
-          <span>{label}</span>
-        </div>
         <Title className="disp gate-title">{title}</Title>
         {sub && <p className="gate-sub">{sub}</p>}
         {href && (

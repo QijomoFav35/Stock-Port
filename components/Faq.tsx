@@ -25,7 +25,7 @@ const QA: [string, string][] = [
   ],
   [
     "What are Communities?",
-    "A community is a community with a shared stock treasury. Coin fees flow into a stock basket that keeps earning, and the community can borrow USDC against it instead of selling.",
+    "A memecoin community with a shared stock treasury. Coin fees flow into a stock basket that keeps earning, and the community can borrow USDC against it instead of selling.",
   ],
   ["What does it cost?", "Loop charges 0.3% when you open. Everything else has no Stock Port fee. You pay interest if you borrow, the pool fee when you buy, and gas, usually a few cents."],
 ];

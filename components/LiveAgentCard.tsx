@@ -35,7 +35,7 @@ export default function LiveAgentCard() {
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <span className="live" />
         <b>Live agent</b>
-        <a className="num muted" style={{ fontSize: 13 }} href={`https://basescan.org/address/${log.agent}`} target="_blank" rel="noreferrer">
+        <a className="mono muted" style={{ fontSize: 13 }} href={`https://basescan.org/address/${log.agent}`} target="_blank" rel="noreferrer">
           {shortAddr(log.agent)}
         </a>
       </div>

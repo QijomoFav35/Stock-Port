@@ -43,7 +43,7 @@ function Card({ c, onShare, compact = false }: { c: ReadCard; onShare?: () => vo
       }}
     >
       <span style={{ alignSelf: "flex-start", fontWeight: 700, fontSize: 12, padding: "5px 10px", borderRadius: 999, background: t.chip }}>{c.tag}</span>
-      <div style={{ fontFamily: "var(--font-montserrat), sans-serif", fontWeight: 800, fontSize: compact ? 22 : 26, lineHeight: 1.15, letterSpacing: -0.5 }}>{c.headline}</div>
+      <div style={{ fontWeight: 600, fontSize: compact ? 22 : 26, lineHeight: 1.15, letterSpacing: -0.5 }}>{c.headline}</div>
       {c.meter !== undefined && (
         <div>
           <div style={{ position: "relative", height: 10, borderRadius: 999, background: "linear-gradient(90deg,#FC401F,#FFD12F 50%,#66C800)", margin: "6px 0 4px" }}>

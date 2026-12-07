@@ -25,10 +25,12 @@ export default async function EarnPage() {
           label="Lending"
           title={
             <>
-              Lend USDC. <em>Earn from stock loans.</em>
+              Lend USDC
+              <br />
+              <em>Earn from stock loans.</em>
             </>
           }
-          sub="Withdraw anytime."
+          sub="Your USDC earns a variable rate from borrowers who post tokenized stocks on Aave."
         />
         <LendTabs on="earn" />
         <div className="sec-narrow">

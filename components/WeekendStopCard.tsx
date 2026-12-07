@@ -33,15 +33,15 @@ export default function WeekendStopCard() {
 
   return (
     <section className="card pad">
-      <div className="eyebrow">Weekend Stop</div>
+      <div className="card-title">Weekend Stop</div>
       {!s.deployed ? (
         <p className="muted" style={{ marginTop: 10, fontSize: 14 }}>
           Launching soon.
         </p>
       ) : !address ? (
-        <div style={{ marginTop: 12 }}>
-          <ConnectPrompt />
-        </div>
+        <p className="muted" style={{ marginTop: 10, fontSize: 14 }}>
+          Turn it on once your wallet is connected.
+        </p>
       ) : !st ? (
         <p className="muted" style={{ marginTop: 10, fontSize: 14 }}>
           Loading…

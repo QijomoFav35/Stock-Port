@@ -34,6 +34,9 @@ const QUERY = `{ reserves(request:{query:{spoke:{address:"${AAVE_SPOKE}",chainId
 const CACHE_MS = 300_000;
 let cache: { at: number; value: AaveMarket[] } | undefined;
 
+/** When the cached Aave figures were read (unix ms), for the "as of" line on /markets. */
+export const aaveMarketsReadAt = () => cache?.at;
+
 export async function getAaveMarkets(): Promise<AaveMarket[]> {
   if (cache && Date.now() - cache.at < CACHE_MS) return cache.value;
   const res = await fetch(AAVE_API, {

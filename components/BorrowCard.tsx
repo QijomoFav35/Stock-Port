@@ -1,4 +1,5 @@
 "use client";
+import GeoBlocked from "@/components/GeoBlocked";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import BatchHint, { useAtomic } from "@/components/BatchHint";
@@ -194,28 +195,19 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
 
   if (geoBlocked) {
     return (
-      <section className="card pad">
-        <div className="eyebrow">Borrow</div>
-        <p className="muted" style={{ marginTop: 12 }}>{t("borrow.blocked")}</p>
-      </section>
+      <GeoBlocked what="Borrowing" note="You can still see the rates and verify every contract onchain." />
     );
   }
 
   return (
     <section className="card pad">
-      <div className="eyebrow">{mode === "lev" ? "Loop" : "Borrow"}</div>
-      <div className="disp card-title">
-        {mode === "lev" ? (
-          <>
-            Loop <em>a stock.</em>
-          </>
-        ) : (
-          <>
-            {t("borrow.card1")} <em>{t("borrow.card2")}</em>
-          </>
-        )}
-      </div>
-      <p className="muted" style={{ fontSize: 14, marginTop: 8 }}>
+      {/* On /borrow the page heading already says "without selling", so only the Loop card has its own title */}
+      {mode === "lev" && (
+        <div className="disp card-title" style={{ marginTop: 0 }}>
+          Loop a stock.
+        </div>
+      )}
+      <p className="muted" style={{ fontSize: 14, marginTop: mode === "lev" ? 8 : 0 }}>
         {b.market ? (
           t("borrow.ready", { amount: big(b.market.usdcAvailable), apy: pct(b.market.borrowApy) })
         ) : (

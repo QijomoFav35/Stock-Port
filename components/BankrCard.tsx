@@ -24,9 +24,8 @@ export default function BankrCard({ site }: { site: string }) {
 
   return (
     <section className="card pad">
-      <div className="eyebrow">Borrow from X</div>
-      <div className="disp card-title">
-        Post it. <em>Bankr signs it.</em>
+      <div className="disp card-title" style={{ marginTop: 0 }}>
+        Borrow from X
       </div>
       <p className="muted" style={{ fontSize: 14, marginTop: 8 }}>
         Open, top up, check, repay or guard your Stock Port loan from a post. Stock Port builds the exact txs, and your own Bankr wallet sends them. Same rules

@@ -32,10 +32,14 @@ export default function EarnCard({ rates, geoBlocked }: { rates?: EarnRates; geo
 
   return (
     <section className="card pad">
-      <div className="eyebrow">Earn on USDC</div>
-      <div className="disp num" style={{ fontSize: "clamp(34px, 10vw, 48px)", marginTop: 8 }}>
-        {total !== undefined ? `${pct(total)} APY` : "n/a"}
-      </div>
+      <div className="card-title">Earn on USDC</div>
+      {total !== undefined ? (
+        <div className="disp num" style={{ fontSize: "clamp(34px, 10vw, 48px)", marginTop: 8 }}>
+          {pct(total)} APY
+        </div>
+      ) : (
+        <p className="muted" style={{ marginTop: 8 }}>The rate is unavailable right now. Try again in a minute.</p>
+      )}
       {rates && (
         <p className="muted" style={{ marginTop: 4, fontSize: 14 }}>
           <span className="num">{pct(rates.base)}</span> paid by stock borrowers

@@ -10,7 +10,7 @@ export const metadata = {
 
 const LEVELS = [
   { name: "Beginner", tone: "learn-beginner", note: "Never owned a stock? Start with these." },
-  { name: "Intermediate", tone: "learn-mid", note: "You hold stocks. Make them work for you." },
+  { name: "Intermediate", tone: "learn-mid", note: "You hold stocks. Earn on them or borrow against them." },
   { name: "Advanced", tone: "learn-adv", note: "Know the risks before you go bigger." },
 ] as const;
 

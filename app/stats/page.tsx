@@ -28,10 +28,7 @@ export default function StatsPage() {
             <UsageBoard />
           </div>
         </div>
-        <div className="card pad" style={{ marginTop: 16 }}>
-          <div className="eyebrow">Guard Agent log</div>
-          <GuardLog />
-        </div>
+        <GuardLog titled />
       </section>
     </main>
   );

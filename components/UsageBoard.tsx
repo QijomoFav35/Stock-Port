@@ -69,7 +69,7 @@ export default function UsageBoard() {
         {recent.map((t) => (
           <a key={t.hash} href={basescanTx(t.hash)} target="_blank" rel="noreferrer" className="rule" style={{ minHeight: 44, fontSize: 13 }}>
             <span>
-              <span className="num">{t.wallet}</span> · {KIND[t.kind]}
+              <span className="mono">{t.wallet}</span> · {KIND[t.kind]}
             </span>
             <span className="num">{ago(t.ago)}</span>
           </a>

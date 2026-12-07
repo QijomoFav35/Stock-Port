@@ -31,10 +31,36 @@ const LINKS: { href: string; label: Key; icon: IconName; desk?: boolean }[] = [
   { href: "/markets", label: "nav.markets", icon: "ph-chart-line-up" },
   { href: "/baskets", label: "nav.baskets", icon: "ph-scales" },
   { href: "/loop", label: "nav.loop", icon: "ph-lightning" },
-  { href: "/borrow", label: "nav.borrow", icon: "ph-receipt" },
+  { href: "/earn", label: "nav.borrow", icon: "ph-receipt" },
   { href: "/communities", label: "nav.crews", icon: "ph-sparkle" },
   { href: "/agent", label: "nav.agents", icon: "sp-agent" },
 ];
+
+/** Small looping motion per tab icon (see "Tab icon motion" in globals.css). */
+const ANIM: Partial<Record<IconName, string>> = {
+  "ph-chart-line-up": "anim-chart",
+  "ph-scales": "anim-scales",
+  "ph-lightning": "anim-bolt",
+  "ph-receipt": "anim-lift",
+  "ph-dots-three": "anim-lift",
+  "ph-sparkle": "anim-twinkle",
+  "sp-agent": "anim-lift",
+  "ph-squares-four": "anim-pulse",
+  "ph-book": "anim-tilt",
+  "ph-eye": "anim-blink",
+};
+
+/** A tab icon with its motion. The bolt also gets a blue and white shine inside it. */
+function TabIcon({ name }: { name: IconName }) {
+  const anim = ANIM[name];
+  if (name !== "ph-lightning") return <Icon name={name} size={22} className={anim} />;
+  return (
+    <span className="ic bolt" style={{ width: 22, height: 22 }} aria-hidden="true">
+      <span className="bolt-fill" />
+      <Icon name={name} size={22} className={anim} />
+    </span>
+  );
+}
 
 /** Phones: what the More tab opens, as a bottom sheet. */
 const MORE: { href: string; label: Key; icon: IconName }[] = [
@@ -44,12 +70,12 @@ const MORE: { href: string; label: Key; icon: IconName }[] = [
   { href: "/learn", label: "nav.learn", icon: "ph-book" },
   { href: "/stats", label: "nav.stats", icon: "ph-eye" },
 ];
-const TABS = ["/markets", "/baskets", "/loop", "/borrow"];
+const TABS = ["/markets", "/baskets", "/loop", "/earn"];
 
 const DESK = [...LINKS.filter((l) => l.href !== "/markets" && l.href !== "/agent"), LINKS.find((l) => l.href === "/markets")!, LINKS.find((l) => l.href === "/agent")!];
 
 /** Dashboard covers its tabs (positions, activity). */
-const isOn = (path: string, href: string) => path === href || (href === "/agent" && path === "/agents") || (href === "/borrow" && path === "/earn") || ((href === "/dashboard" || href === "/learn") && path.startsWith(href + "/"));
+const isOn = (path: string, href: string) => path === href || (href === "/agent" && path === "/agents") || (href === "/earn" && path === "/borrow") || ((href === "/dashboard" || href === "/learn") && path.startsWith(href + "/"));
 
 export default function Navbar() {
   const path = usePathname();
@@ -88,12 +114,12 @@ export default function Navbar() {
       <nav className="mnav" aria-label="Pages">
         {LINKS.filter((l) => TABS.includes(l.href)).map((l) => (
           <Link key={l.href} href={l.href} className={isOn(path, l.href) ? "on" : undefined} aria-current={isOn(path, l.href) ? "page" : undefined}>
-            <Icon name={l.icon} size={22} />
+            <TabIcon name={l.icon} />
             <span>{t(l.label)}</span>
           </Link>
         ))}
         <button type="button" className={moreOn || more ? "on" : undefined} aria-haspopup="dialog" aria-expanded={more} onClick={() => setMore(true)}>
-          <Icon name="ph-dots-three" size={22} />
+          <TabIcon name="ph-dots-three" />
           <span>{t("nav.more")}</span>
         </button>
       </nav>
@@ -104,7 +130,7 @@ export default function Navbar() {
             <nav className="more-list" aria-label={t("nav.more")}>
               {MORE.map((m) => (
                 <Link key={m.href} href={m.href} className={isOn(path, m.href) ? "on" : undefined} aria-current={isOn(path, m.href) ? "page" : undefined}>
-                  <Icon name={m.icon} size={22} />
+                  <TabIcon name={m.icon} />
                   <span>{t(m.label)}</span>
                 </Link>
               ))}

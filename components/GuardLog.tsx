@@ -40,7 +40,8 @@ function sample(): Stats {
 }
 
 /** Public log for Loan Guard. Totals and top-ups are read onchain; anyone can check them on Basescan. */
-export default function GuardLog() {
+/** `titled` wraps it in its own card with a heading, shown only when there is something to show. */
+export default function GuardLog({ titled = false }: { titled?: boolean }) {
   const [stats, setStats] = useState<Stats>();
 
   useEffect(() => {
@@ -68,7 +69,8 @@ export default function GuardLog() {
   const recent = stats.recent ?? [];
 
   return (
-    <div style={{ marginTop: 12 }}>
+    <div className={titled ? "card pad" : undefined} style={{ marginTop: titled ? 16 : 12 }}>
+      {titled && <div className="eyebrow" style={{ marginBottom: 12 }}>Guard Agent log</div>}
       <div className="grid-3">
         {[
           ["Guards set up", String(stats.guarded ?? 0)],

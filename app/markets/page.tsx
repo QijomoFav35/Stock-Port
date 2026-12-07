@@ -8,11 +8,12 @@ import type { ReactNode } from "react";
 import GateHead from "@/components/GateHead";
 import MarketClock from "@/components/MarketClock";
 import { MIN_HEALTH, STOCK_RESERVES } from "@/lib/aave";
-import { getAaveMarkets, type AaveMarket } from "@/lib/aaveMarkets";
+import { aaveMarketsReadAt, getAaveMarkets, type AaveMarket } from "@/lib/aaveMarkets";
 import { listTokenizedStocks, type TokenizedStock } from "@/lib/tokenizedStocks";
 import { getPegHealth } from "@/lib/pegHealth";
 import { PEG_LABEL, PEG_STYLE, type PegHealth } from "@/lib/peg";
 import { getT } from "@/lib/i18nServer";
+import { signedPct } from "@/lib/format";
 import { corpActionStatuses, type CorpActionStatus } from "@/lib/corporateActions";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +34,16 @@ const corp = (a?: CorpActionStatus): { value: string; sub?: string } =>
       : a.state === "pending"
         ? { value: "Split due", sub: a.effectiveAt ? new Date(a.effectiveAt * 1000).toUTCString().slice(5, 22) + " UTC" : undefined }
         : { value: "None due", sub: a.multiplier ? `Multiplier ${a.multiplier.toFixed(4)}` : undefined };
-const gap = (p?: PegHealth) => (p?.spreadPct === undefined ? "n/a" : `${p.spreadPct > 0 ? "+" : ""}${p.spreadPct.toFixed(2)}%`);
+/** "09:12 UTC" for today, "Dec 5, 21:00 UTC" for an older reading (a NAV held over the weekend). */
+const when = (ms?: number) => {
+  if (!ms || !Number.isFinite(ms)) return undefined;
+  const d = new Date(ms);
+  const hm = d.toISOString().slice(11, 16) + " UTC";
+  return d.toISOString().slice(0, 10) === new Date().toISOString().slice(0, 10)
+    ? hm
+    : `${d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}, ${hm}`;
+};
+const gap = (p?: PegHealth) => (p?.spreadPct === undefined ? "n/a" : signedPct(p.spreadPct, 2));
 
 async function load() {
   const [tokens, aave] = await Promise.all([
@@ -53,15 +63,17 @@ async function load() {
     const cf = m?.collateralFactor ?? r.collateralFactor;
     // No live terms from Aave: show launch values, say so, and never call the stock open on a guess.
     const action = actions.find((a) => a.symbol === r.symbol);
-    return { symbol: r.symbol, name: t?.name ?? r.symbol, icon: stockIcon(r.symbol) ?? t?.icon_url, peg, cf, live: !!m, collateral: m ? m.canUseAsCollateral && cf > 0 : true, action };
+    // The address we trade and borrow with must be the one Coinbase lists. Unknown (API down) is not a mismatch.
+    const mismatch = !!t && t.contract_address.toLowerCase() !== r.token.toLowerCase();
+    return { token: r.token, mismatch, symbol: r.symbol, name: t?.name ?? r.symbol, icon: stockIcon(r.symbol) ?? t?.icon_url, peg, cf, live: !!m, collateral: m ? m.canUseAsCollateral && cf > 0 : true, action };
   }).sort((a, b) => (b.peg?.poolUsdc ?? 0) - (a.peg?.poolUsdc ?? 0));
-  return { rows, borrowApy: usdc?.borrowApy, borrowable: usdc?.borrowable };
+  return { rows, borrowApy: usdc?.borrowApy, borrowable: usdc?.borrowable, aaveAt: usdc ? aaveMarketsReadAt() : undefined };
 }
 
 function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
   return (
     <div style={{ minWidth: 0 }}>
-      <div style={{ fontSize: 11, letterSpacing: ".06em", textTransform: "uppercase", color: "var(--g60)" }}>{label}</div>
+      <div style={{ fontSize: 13, color: "var(--g60)" }}>{label}</div>
       <div className="num" style={{ fontSize: 16, fontWeight: 600, marginTop: 4 }}>
         {value}
       </div>
@@ -71,11 +83,11 @@ function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: Re
 }
 
 export default async function MarketsPage() {
-  const [{ rows, borrowApy, borrowable }, t] = await Promise.all([load(), getT()]);
+  const [{ rows, borrowApy, borrowable, aaveAt }, t] = await Promise.all([load(), getT()]);
   const dropToLiquidation = (1 - 1 / MIN_HEALTH) * 100;
   return (
     <main className="glowbg">
-      <section className="wrap sec-page" style={{ paddingBottom: 64, maxWidth: 960 }}>
+      <section className="wrap sec-page" style={{ paddingBottom: 64 }}>
         <GateHead
           page
           gate="MKT"
@@ -101,52 +113,103 @@ export default async function MarketsPage() {
             <Stat label={t("mkt.floor")} value={`Health ${MIN_HEALTH}`} sub={t("mkt.floorSub", { pct: dropToLiquidation.toFixed(0) })} />
           </div>
         </div>
+        <p style={{ fontSize: 12, color: "var(--g60)", marginTop: 10 }}>
+          {when(aaveAt) ? `Aave rates as of ${when(aaveAt)}, updated every 5 minutes.` : "Aave rates unavailable."} Pool prices updated every minute. NAV
+          from Chainlink.
+        </p>
 
-        <div style={{ display: "grid", gap: 12, marginTop: 16 }}>
-          {rows.map((r) => {
-            const style = PEG_STYLE[r.peg?.status ?? "unknown"];
-            return (
-              <div key={r.symbol} className="card pad">
-                <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-                  {r.icon ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={r.icon} alt="" width={36} height={36} style={{ borderRadius: 999 }} />
-                  ) : (
-                    <span style={{ width: 36, height: 36, borderRadius: 999, background: "var(--raised)" }} />
-                  )}
-                  <div style={{ flex: "1 1 160px", minWidth: 0 }}>
-                    <div className="disp" style={{ fontSize: 18 }}>
-                      {r.symbol}
-                    </div>
-                    <div style={{ fontSize: 13, color: "var(--g60)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.name}</div>
-                  </div>
-                  <span className="tag" style={{ ...style, fontSize: 11, padding: "4px 10px" }}>
-                    {PEG_LABEL[r.peg?.status ?? "unknown"]}
-                  </span>
-                  {r.collateral ? (
-                    <Link href={`/borrow?stock=${r.symbol}`} className="btn btn-blue btn-sm">
-                      {t("mkt.borrow")}
-                    </Link>
-                  ) : (
-                    <span className="tag" style={{ fontSize: 11 }}>
-                      {t("mkt.closedLoans")}
-                    </span>
-                  )}
-                </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 16, marginTop: 16 }}>
-                  <Stat label={t("mkt.price")} value={usd(r.peg?.poolPrice)} sub={t("mkt.inPool")} />
-                  <Stat label={t("mkt.gap")} value={gap(r.peg)} sub={r.peg?.refPrice ? `NAV ${usd(r.peg.refPrice)}` : undefined} />
-                  <Stat label={t("mkt.depth")} value={big(r.peg?.poolUsdc)} sub={t("mkt.depthSub")} />
-                  <Stat label="Corporate actions" value={corp(r.action).value} sub={corp(r.action).sub} />
-                  <Stat label={t("mkt.per100")} value={usd((100 * r.cf) / MIN_HEALTH, 0)} sub={r.live ? t("mkt.ltv", { pct: (r.cf * 100).toFixed(0) }) : "launch value, live terms unavailable"} />
-                </div>
-              </div>
-            );
-          })}
+        <div className="mkt-wrap card">
+          <table className="mkt">
+            <thead>
+              <tr>
+                <th scope="col">Stock</th>
+                <th scope="col">{t("mkt.price")}</th>
+                <th scope="col">{t("mkt.gap")}</th>
+                <th scope="col">{t("mkt.depth")}</th>
+                <th scope="col">{t("mkt.per100")}</th>
+                <th scope="col">Corporate actions</th>
+                <th scope="col">
+                  <span className="sr-only">Borrow</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => {
+                const style = PEG_STYLE[r.peg?.status ?? "unknown"];
+                const action = corp(r.action);
+                return (
+                  <tr key={r.symbol}>
+                    <th scope="row" className="mkt-stock">
+                      <div className="mkt-stock-in">
+                        {r.icon ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={r.icon} alt="" width={32} height={32} />
+                        ) : (
+                          <span className="mkt-noicon" />
+                        )}
+                        <span className="mkt-id">
+                          <span className="mkt-sym">
+                            {r.symbol}
+                            <span className="tag" style={{ ...style, fontSize: 11, padding: "2px 8px" }}>
+                              {PEG_LABEL[r.peg?.status ?? "unknown"]}
+                            </span>
+                          </span>
+                          {r.name !== r.symbol && <span className="mkt-name">{r.name}</span>}
+                          {r.mismatch && (
+                            <span className="tag" style={{ fontSize: 11, padding: "2px 8px", background: "var(--yellow)", color: "var(--ink)" }}>
+                              Not the address Coinbase lists
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                    </th>
+                    <td data-label={t("mkt.price")}>
+                      <span className="num">{usd(r.peg?.poolPrice)}</span>
+                    </td>
+                    <td data-label={t("mkt.gap")}>
+                      <span className="num">{gap(r.peg)}</span>
+                      {r.peg?.refPrice !== undefined && <span className="mkt-sub">NAV {usd(r.peg.refPrice)}</span>}
+                      {r.peg?.refPrice !== undefined && when(r.peg.refUpdatedAt) && <span className="mkt-sub">as of {when(r.peg.refUpdatedAt)}</span>}
+                    </td>
+                    <td data-label={t("mkt.depth")}>
+                      <span className="num">{big(r.peg?.poolUsdc)}</span>
+                    </td>
+                    <td data-label={t("mkt.per100")}>
+                      <span className="num">{usd((100 * r.cf) / MIN_HEALTH, 0)}</span>
+                      <span className="mkt-sub">{r.live ? t("mkt.ltv", { pct: (r.cf * 100).toFixed(0) }) : "launch value, live terms unavailable"}</span>
+                    </td>
+                    <td data-label="Corporate actions">
+                      <span>{action.value}</span>
+                      {action.sub && <span className="mkt-sub">{action.sub}</span>}
+                    </td>
+                    <td className="mkt-act">
+                      {r.collateral ? (
+                        <Link href={`/borrow?stock=${r.symbol}`} className="btn btn-blue btn-sm">
+                          {t("mkt.borrow")}
+                        </Link>
+                      ) : (
+                        <span className="tag" style={{ fontSize: 11 }}>
+                          {t("mkt.closedLoans")}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
 
         <p style={{ fontSize: 12, color: "var(--g60)", marginTop: 16 }}>
           {t("mkt.note", { min: MIN_HEALTH })}
+        </p>
+        <p style={{ fontSize: 12, color: "var(--g60)", marginTop: 8 }}>
+          Match the contract address before you buy: every stock&apos;s address and prospectus is in the{" "}
+          <Link href="/docs#stocks">Docs</Link>. Full list at{" "}
+          <a href="https://www.base.org/assets" target="_blank" rel="noreferrer">
+            base.org/assets
+          </a>
+          .
         </p>
       </section>
     </main>
