@@ -2228,6 +2228,11 @@ ol.steps {
   color: var(--g60);
   margin-top: 2px;
 }
+@media (min-width: 1100px) {
+  .mkt-sub {
+    white-space: nowrap;
+  }
+}
 .mkt-act {
   text-align: right !important;
   white-space: nowrap;

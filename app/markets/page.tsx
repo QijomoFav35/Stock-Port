@@ -183,12 +183,8 @@ export default async function MarketsPage() {
                     </td>
                     <td data-label={t("mkt.gap")}>
                       <span className="num">{gap(r.peg)}</span>
-                      {r.peg?.refPrice !== undefined && (
-                        <span className="mkt-sub">
-                          NAV {usd(r.peg.refPrice)}
-                          {when(r.peg.refUpdatedAt) ? ` as of ${when(r.peg.refUpdatedAt)}` : ""}
-                        </span>
-                      )}
+                      {r.peg?.refPrice !== undefined && <span className="mkt-sub">NAV {usd(r.peg.refPrice)}</span>}
+                      {r.peg?.refPrice !== undefined && when(r.peg.refUpdatedAt) && <span className="mkt-sub">as of {when(r.peg.refUpdatedAt)}</span>}
                     </td>
                     <td data-label={t("mkt.depth")}>
                       <span className="num">{big(r.peg?.poolUsdc)}</span>
