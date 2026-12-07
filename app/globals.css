@@ -1016,23 +1016,26 @@ input[type="checkbox"] {
 /* AutoPilot */
 .ap-modes {
   display: flex;
-  gap: 8px;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--raised);
   margin-top: 12px;
 }
 .ap-modes button {
   flex: 1;
   height: 36px;
-  border: 1px solid var(--line-hi);
+  border: 0;
   border-radius: 999px;
-  background: #fff;
-  color: var(--ink);
+  background: transparent;
+  color: var(--g60);
   font-weight: 600;
   cursor: pointer;
 }
 .ap-modes button.on {
-  background: var(--blue);
-  border-color: var(--blue);
-  color: #fff;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(10, 11, 13, 0.08);
 }
 .ap-rules {
   display: grid;
@@ -1831,51 +1834,31 @@ html {
   min-width: 0;
   overflow: hidden;
 }
-/* Tab groups (Buy/Rotate/Sweep/AutoPilot, Earn/Borrow, Positions/Activity, Spend Agent/MCP):
-   same look as the basket buttons, the active one filled blue, the rest outlined */
-.desk-tabs,
-.segtabs {
-  display: flex;
-  gap: 8px;
-}
 .desk-tabs {
+  display: flex;
+  gap: 4px;
   margin: clamp(14px, 3vw, 18px) clamp(14px, 3vw, 18px) 0;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--raised);
 }
-.segtabs {
-  margin: 0 auto 20px;
-  width: 100%;
-}
-.desk-tabs > button,
-.segtabs > a,
-.segtabs > button {
+.desk-tabs > button {
   flex: 1;
   min-width: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   height: 40px;
   padding: 0 4px;
   border-radius: 999px;
-  border: 1px solid var(--line-hi);
+  border: 0;
   cursor: pointer;
   font-weight: 600;
   font-size: clamp(13px, 3.6vw, 15px);
-  white-space: nowrap;
+  background: transparent;
+  color: var(--g60);
+}
+.desk-tabs > button[aria-selected="true"] {
   background: #fff;
   color: var(--ink);
-}
-.desk-tabs > button:hover,
-.segtabs > a:hover,
-.segtabs > button:hover {
-  border-color: var(--g30);
-  color: var(--ink);
-}
-.desk-tabs > button[aria-selected="true"],
-.segtabs > a[aria-current="page"],
-.segtabs > button[aria-selected="true"] {
-  background: var(--blue);
-  border-color: var(--blue);
-  color: #fff;
+  box-shadow: 0 1px 2px rgba(10, 11, 13, 0.08);
 }
 .desk-body {
   flex: 1;
@@ -1998,8 +1981,7 @@ html {
 @media (pointer: coarse) {
   .desk-chips > .btn,
   .ap-modes button,
-  .desk-tabs > button,
-  .segtabs > * {
+  .desk-tabs > button {
     height: 44px;
   }
   .topbar .navlinks a.mkt-icon,
