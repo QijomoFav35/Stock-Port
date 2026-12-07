@@ -172,13 +172,13 @@ export default async function Home() {
       </div>
 
       <div className="mq" role="marquee" aria-label="Basket tokens and how Stock Port works">
-        <div className="mq-band mq-b">
-          {track(infoItems)}
-          {track(infoItems, true)}
-        </div>
         <div className="mq-band mq-a">
           {track(tickerItems)}
           {track(tickerItems, true)}
+        </div>
+        <div className="mq-band mq-b">
+          {track(infoItems)}
+          {track(infoItems, true)}
         </div>
       </div>
 

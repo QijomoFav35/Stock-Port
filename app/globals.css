@@ -250,35 +250,29 @@ input[type="checkbox"] {
   mask-image: radial-gradient(70% 60% at 50% 30%, #000, transparent);
 }
 
-/* Crossing marquee */
+/* Marquee: two flat rows, one below the other, faded at both edges */
 .mq {
   position: relative;
-  height: 200px;
-  overflow: hidden;
+  display: grid;
+  gap: 18px;
+  padding: 12px 0;
   margin-top: 40px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
 }
 .mq-band {
-  position: absolute;
-  left: -6%;
-  width: 112%;
-  top: 50%;
-  padding: 15px 0;
   display: flex;
   overflow: hidden;
 }
 .mq-a {
-  background: var(--blue);
-  color: #fff;
-  transform: translateY(-50%) rotate(-3deg);
-  z-index: 2;
-  box-shadow: 0 18px 40px -18px rgba(0, 0, 255, 0.5);
+  color: var(--ink);
 }
 .mq-b {
-  background: var(--raised);
-  color: var(--ink);
-  transform: translateY(-50%) rotate(3deg);
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
+  color: var(--g60);
+}
+.mq:hover .mq-track {
+  animation-play-state: paused;
 }
 .mq-track {
   display: flex;
@@ -289,7 +283,7 @@ input[type="checkbox"] {
   white-space: nowrap;
   animation: mqL 48s linear infinite;
 }
-.mq-a .mq-track {
+.mq-b .mq-track {
   animation-name: mqR;
 }
 .mq-i {
@@ -404,20 +398,13 @@ input[type="checkbox"] {
     display: none !important;
   }
   .mq {
-    height: 170px;
+    gap: 12px;
     margin-top: 24px;
-  }
-  .mq-a {
-    top: 36%;
-  }
-  .mq-b {
-    top: 66%;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
   }
   .mq-i {
     font-size: 15px;
-  }
-  .mq-band {
-    padding: 11px 0;
   }
   .mbar {
     display: block;
