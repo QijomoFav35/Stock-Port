@@ -4,11 +4,12 @@
  * new page arrives. No full-screen overlay.
  */
 import { useEffect, useRef, useState } from "react";
+import LoaderMark from "@/components/LoaderMark";
 import { usePathname } from "next/navigation";
 
 export default function NavProgress() {
   const path = usePathname();
-  const [state, setState] = useState<"idle" | "bar">("idle");
+  const [state, setState] = useState<"idle" | "bar" | "logo">("idle");
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const clear = () => {
@@ -40,6 +41,7 @@ export default function NavProgress() {
       if (url.pathname === window.location.pathname) return;
       clear();
       setState("bar");
+      timers.current.push(setTimeout(() => setState("logo"), 350));
       // Never spin forever if the navigation was cancelled.
       timers.current.push(setTimeout(() => setState("idle"), 12_000));
     };
@@ -51,5 +53,14 @@ export default function NavProgress() {
   }, []);
 
   if (state === "idle") return null;
-  return <div className="navbar-progress" aria-hidden="true" />;
+  return (
+    <>
+      <div className="navbar-progress" aria-hidden="true" />
+      {state === "logo" && (
+        <div className="page-loader" role="status" aria-label="Loading">
+          <LoaderMark />
+        </div>
+      )}
+    </>
+  );
 }

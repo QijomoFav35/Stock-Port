@@ -102,12 +102,13 @@ export default async function Home() {
         <ProofStrip />
         <div className="wallets">
           <span>{t("home.worksWith")}</span>
-          {WALLETS.map(([icon, name]) => (
-            <span key={name} className="wallet">
-              <Icon name={icon} size={18} />
-              {name}
-            </span>
-          ))}
+          <span style={{ display: "inline-flex", gap: 8 }}>
+            {WALLETS.map(([icon, name]) => (
+              <span key={name} title={name} role="img" aria-label={name} className="wallet-chip">
+                <Icon name={icon} size={22} />
+              </span>
+            ))}
+          </span>
         </div>
       </header>
       </div>
@@ -134,19 +135,23 @@ export default async function Home() {
             {t("home.how1")} {t("home.how2")}
           </h2>
         </div>
-        <ol className="steps">
-          {[
-            [t("home.s1t"), t("home.s1d")],
-            [t("home.s2t"), t("home.s2d")],
-            [t("home.s3t"), t("home.s3d")],
-          ].map(([title, body], i) => (
-            <li key={title} className="step">
-              <span className="step-num">{i + 1}</span>
+        <div className="steps">
+          {(
+            [
+              ["ph-wallet", t("home.s1t"), t("home.s1d")],
+              ["ph-arrows-left-right", t("home.s2t"), t("home.s2d")],
+              ["ph-eye", t("home.s3t"), t("home.s3d")],
+            ] as [IconName, string, string][]
+          ).map(([icon, title, body]) => (
+            <div key={title} className="card pad step">
+              <div className="step-icon">
+                <Icon name={icon} size={22} />
+              </div>
               <div className="step-title">{title}</div>
               <div className="step-body">{body}</div>
-            </li>
+            </div>
           ))}
-        </ol>
+        </div>
       </section>
 
       <Faq />

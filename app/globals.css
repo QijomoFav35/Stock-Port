@@ -1665,7 +1665,7 @@ html {
   z-index: 90;
   display: grid;
   place-items: center;
-  background: rgba(255, 255, 255, 0.72);
+  pointer-events: none;
   animation: fadein 0.2s ease;
 }
 .page-loader-inline {
@@ -2057,11 +2057,16 @@ html {
   font-size: 13px;
   color: var(--g60);
 }
-.wallet {
+/* Each wallet logo sits in its own round chip, as on the live site */
+.wallet-chip {
+  width: 34px;
+  height: 34px;
+  border-radius: 17px;
+  border: 1px solid var(--line);
+  background: #fff;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  color: var(--g80);
+  justify-content: center;
 }
 
 /* Home: numbered steps, no boxes */
@@ -2495,3 +2500,14 @@ ol.steps {
     animation: none;
   }
 }
+
+/* Loader mark: the fin's three pieces pop in 1, 2, 3, hold, then start again. */
+.ldr-p { transform-box: fill-box; transform-origin: 50% 100%; opacity: 0; animation: ldr-pop 1.5s cubic-bezier(.34,1.56,.64,1) infinite; }
+.ldr-p1 { animation-delay: .18s; }
+.ldr-p2 { animation-delay: .36s; }
+@keyframes ldr-pop {
+  0% { opacity: 0; transform: translateY(10%) scale(.6); }
+  22%, 78% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .ldr-p { animation: none; opacity: 1; } }

@@ -1,4 +1,10 @@
-/** Shown while a page's data loads. The top progress bar (NavProgress) is the only visual cue. */
+import LoaderMark from "@/components/LoaderMark";
+
+/** Shown while a page's data loads: the fin's three pieces popping in, centred, no box. */
 export default function Loading() {
-  return <div role="status" aria-label="Loading" style={{ minHeight: "60vh" }} />;
+  return (
+    <div role="status" aria-label="Loading" style={{ minHeight: "60vh", display: "grid", placeItems: "center" }}>
+      <LoaderMark />
+    </div>
+  );
 }
