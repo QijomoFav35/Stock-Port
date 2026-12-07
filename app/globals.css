@@ -2436,3 +2436,80 @@ ol.steps {
     mask-image: none;
   }
 }
+
+/* ---- Tab icon motion: small, looping, with a rest between loops; off for reduced motion ---- */
+.anim-chart {
+  animation: icon-chart 4s ease-in-out infinite;
+}
+@keyframes icon-chart {
+  0%,
+  8% {
+    clip-path: inset(0 100% 0 0);
+  }
+  40%,
+  100% {
+    clip-path: inset(0 0 0 0);
+  }
+}
+.anim-scales {
+  transform-origin: 50% 25%;
+  animation: icon-scales 4s ease-in-out 0.6s infinite;
+}
+@keyframes icon-scales {
+  0%,
+  45%,
+  100% {
+    transform: rotate(0deg);
+  }
+  15%,
+  25% {
+    transform: rotate(-10deg);
+  }
+}
+.anim-lift {
+  animation: icon-lift 4s ease-in-out 1.4s infinite;
+}
+@keyframes icon-lift {
+  0%,
+  30%,
+  100% {
+    transform: translateY(0);
+  }
+  12% {
+    transform: translateY(-3px);
+  }
+}
+/* Loop: the bolt's outline stays as is; inside it a blue and white shine sweeps through */
+.bolt {
+  position: relative;
+}
+.bolt > .ic {
+  position: relative;
+}
+.bolt-fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, var(--blue) 30%, #b9c8ff 48%, #ffffff 50%, #b9c8ff 52%, var(--blue) 70%);
+  background-size: 300% 100%;
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'><path d='M109.37,214l10.47-52.38a8,8,0,0,0-5-9.06L62,132.71l84.62-90.66L136.16,94.43a8,8,0,0,0,5,9.06l52.8,19.8Z'/></svg>")
+    center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'><path d='M109.37,214l10.47-52.38a8,8,0,0,0-5-9.06L62,132.71l84.62-90.66L136.16,94.43a8,8,0,0,0,5,9.06l52.8,19.8Z'/></svg>")
+    center / 100% 100% no-repeat;
+  animation: icon-bolt 2.8s linear infinite;
+}
+@keyframes icon-bolt {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .anim-chart,
+  .anim-scales,
+  .anim-lift,
+  .bolt-fill {
+    animation: none;
+  }
+}

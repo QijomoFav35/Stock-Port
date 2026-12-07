@@ -36,6 +36,27 @@ const LINKS: { href: string; label: Key; icon: IconName; desk?: boolean }[] = [
   { href: "/agent", label: "nav.agents", icon: "sp-agent" },
 ];
 
+/** Small looping motion per tab icon (see "Tab icon motion" in globals.css). */
+const ANIM: Partial<Record<IconName, string>> = {
+  "ph-chart-line-up": "anim-chart",
+  "ph-scales": "anim-scales",
+  "ph-lightning": "anim-bolt",
+  "ph-receipt": "anim-lift",
+  "ph-dots-three": "anim-lift",
+};
+
+/** A tab icon with its motion. The bolt also gets a blue and white shine inside it. */
+function TabIcon({ name }: { name: IconName }) {
+  const anim = ANIM[name];
+  if (name !== "ph-lightning") return <Icon name={name} size={22} className={anim} />;
+  return (
+    <span className="ic bolt" style={{ width: 22, height: 22 }} aria-hidden="true">
+      <span className="bolt-fill" />
+      <Icon name={name} size={22} className={anim} />
+    </span>
+  );
+}
+
 /** Phones: what the More tab opens, as a bottom sheet. */
 const MORE: { href: string; label: Key; icon: IconName }[] = [
   { href: "/communities", label: "nav.crews", icon: "ph-sparkle" },
@@ -88,12 +109,12 @@ export default function Navbar() {
       <nav className="mnav" aria-label="Pages">
         {LINKS.filter((l) => TABS.includes(l.href)).map((l) => (
           <Link key={l.href} href={l.href} className={isOn(path, l.href) ? "on" : undefined} aria-current={isOn(path, l.href) ? "page" : undefined}>
-            <Icon name={l.icon} size={22} />
+            <TabIcon name={l.icon} />
             <span>{t(l.label)}</span>
           </Link>
         ))}
         <button type="button" className={moreOn || more ? "on" : undefined} aria-haspopup="dialog" aria-expanded={more} onClick={() => setMore(true)}>
-          <Icon name="ph-dots-three" size={22} />
+          <TabIcon name="ph-dots-three" />
           <span>{t("nav.more")}</span>
         </button>
       </nav>
