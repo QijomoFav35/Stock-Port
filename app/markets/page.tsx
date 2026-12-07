@@ -162,7 +162,7 @@ export default async function MarketsPage() {
                 </div>
                 <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 16px", marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--line)", fontSize: 13 }}>
                   <span className="muted">Contract</span>
-                  <a href={`https://basescan.org/token/${r.token}`} target="_blank" rel="noreferrer" className="num" title={r.token}>
+                  <a href={`https://basescan.org/token/${r.token}`} target="_blank" rel="noreferrer" className="mono" title={r.token}>
                     {short(r.token)}
                   </a>
                   {r.prospectus && (

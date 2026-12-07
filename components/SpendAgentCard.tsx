@@ -338,7 +338,7 @@ export default function SpendAgentCard() {
             </button>
             {offer && (
               <p style={{ margin: "8px 0 0" }}>
-                Price {usd(offer.amountUsd)} to <span className="num">{short(offer.payTo)}</span>. The form below is filled in. Add this payee to your approved list first if it isn&apos;t there.
+                Price {usd(offer.amountUsd)} to <span className="mono">{short(offer.payTo)}</span>. The form below is filled in. Add this payee to your approved list first if it isn&apos;t there.
               </p>
             )}
             {brief && (

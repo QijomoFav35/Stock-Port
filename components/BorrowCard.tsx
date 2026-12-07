@@ -203,8 +203,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
 
   return (
     <section className="card pad">
-      <div className="eyebrow">{mode === "lev" ? "Loop" : "Borrow"}</div>
-      <div className="disp card-title">
+      <div className="disp card-title" style={{ marginTop: 0 }}>
         {mode === "lev" ? (
           <>
             Loop <em>a stock.</em>

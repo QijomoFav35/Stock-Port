@@ -56,7 +56,7 @@ function Sec({ id, title, children }: { id: string; title: string; children: Rea
 const Addr = ({ a, label }: { a: string; label: string }) => (
   <li>
     {label}:{" "}
-    <a href={basescanAddress(a as `0x${string}`)} target="_blank" rel="noreferrer" className="num" style={{ wordBreak: "break-all" }}>
+    <a href={basescanAddress(a as `0x${string}`)} target="_blank" rel="noreferrer" className="mono" style={{ wordBreak: "break-all" }}>
       {a}
     </a>
   </li>

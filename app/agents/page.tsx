@@ -41,9 +41,9 @@ export default function AgentsPage() {
         <AgentTabs on="/agents" />
         <div className="card pad">
           <div className="eyebrow">Server</div>
-          <pre className="num" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all", margin: "12px 0 0", fontSize: 14 }}>{url}</pre>
+          <pre className="mono" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all", margin: "12px 0 0", fontSize: 14 }}>{url}</pre>
           <p className="muted" style={{ fontSize: 14 }}>Streamable HTTP, no API key. Add it to any MCP client:</p>
-          <pre className="num soft" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all", padding: 14, borderRadius: 14, fontSize: 13, margin: 0 }}>{config}</pre>
+          <pre className="mono soft" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all", padding: 14, borderRadius: 14, fontSize: 13, margin: 0 }}>{config}</pre>
         </div>
         <div className="card pad" style={{ marginTop: 16 }}>
           <div className="eyebrow">Tools</div>

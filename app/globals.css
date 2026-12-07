@@ -55,14 +55,15 @@ a:hover {
   padding: 0 24px;
 }
 .disp {
-  font-family: var(--font-montserrat), system-ui, sans-serif;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-}
-.disp em {
-  font-style: italic;
+  font-family: var(--font-inter), system-ui, sans-serif;
   font-weight: 500;
-  color: var(--blue);
+  letter-spacing: -0.035em;
+}
+/* Headings are one plain sentence: the second half is no longer set apart in blue italic */
+.disp em {
+  font-style: normal;
+  font-weight: inherit;
+  color: inherit;
 }
 .wordmark {
   font-family: var(--font-montserrat), system-ui, sans-serif;
@@ -73,15 +74,17 @@ a:hover {
   color: var(--ink);
 }
 .num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+/* Monospace only for addresses, hashes and code */
+.mono {
   font-family: var(--font-plex-mono), ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
-  font-weight: 500;
 }
 .eyebrow {
-  font: 500 12px var(--font-plex-mono), monospace;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font: 500 13px var(--font-inter), system-ui, sans-serif;
   color: var(--g60);
 }
 .muted {
@@ -101,11 +104,11 @@ a:hover {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 52px;
-  padding: 0 26px;
+  height: 48px;
+  padding: 0 24px;
   border-radius: 999px;
   border: 0;
-  font: 600 16px var(--font-montserrat), sans-serif;
+  font: 600 16px var(--font-inter), system-ui, sans-serif;
   cursor: pointer;
   box-sizing: border-box;
   transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
@@ -170,7 +173,7 @@ a.btn-ghost {
   color: var(--ink);
   border-radius: 999px;
   padding: 2px 10px;
-  font: 500 13px var(--font-plex-mono), monospace;
+  font: 500 13px var(--font-inter), system-ui, sans-serif;
 }
 .tag {
   display: inline-flex;
@@ -178,9 +181,7 @@ a.btn-ghost {
   gap: 6px;
   padding: 4px 12px;
   border-radius: 999px;
-  font: 500 12px var(--font-plex-mono), monospace;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font: 500 12px var(--font-inter), system-ui, sans-serif;
 }
 .logo {
   width: 40px;
@@ -207,7 +208,8 @@ a.btn-ghost {
   border-radius: 999px;
   border: 1px solid var(--line-hi);
   background: transparent;
-  font: 500 15px var(--font-plex-mono), monospace;
+  font: 500 15px var(--font-inter), system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
   color: var(--ink);
   cursor: pointer;
 }
@@ -238,16 +240,9 @@ input[type="checkbox"] {
   accent-color: var(--blue);
 }
 
+/* Plain white behind page headings (the glow and grid backgrounds are gone) */
 .glowbg {
-  background: radial-gradient(60% 50% at 50% 0%, rgba(0, 0, 255, 0.1), rgba(0, 0, 255, 0) 70%),
-    radial-gradient(40% 30% at 80% 20%, rgba(60, 138, 255, 0.1), rgba(255, 255, 255, 0) 70%);
-}
-.gridbg {
-  background-image: linear-gradient(rgba(10, 11, 13, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(10, 11, 13, 0.045) 1px, transparent 1px);
-  background-size: 56px 56px;
-  -webkit-mask-image: radial-gradient(70% 60% at 50% 30%, #000, transparent);
-  mask-image: radial-gradient(70% 60% at 50% 30%, #000, transparent);
+  background: none;
 }
 
 /* Marquee: two flat rows, one below the other, faded at both edges */
@@ -600,16 +595,13 @@ input[type="checkbox"] {
   max-width: 720px;
   margin: 0 auto 28px;
 }
+/* Page label above a heading: small blue sentence case, as on base.org */
 .gate-tag {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 4px 14px 4px 4px;
-  border-radius: 999px;
-  background: var(--ink);
-  color: #fff;
+  color: var(--blue);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
 }
 .gate-code {
   padding: 3px 10px;
@@ -792,7 +784,7 @@ input[type="checkbox"] {
 
 /* Text pages (privacy) */
 .prose h2 {
-  font-family: var(--font-montserrat), system-ui, sans-serif;
+  font-family: var(--font-inter), system-ui, sans-serif;
   font-size: 22px;
   margin: 32px 0 8px;
 }
@@ -1499,14 +1491,7 @@ body {
 }
 .gate-tag {
   justify-content: center;
-  gap: 0;
-  padding: 7px 16px;
-  font-family: var(--font-plex-mono), ui-monospace, monospace;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  line-height: 1;
+  line-height: 1.2;
   width: auto;
   max-width: 100%;
 }
@@ -1532,7 +1517,7 @@ body {
   border-radius: 50%;
   background: var(--raised);
   color: var(--g60);
-  font: 600 10px var(--font-plex-mono), ui-monospace, monospace;
+  font: 600 10px var(--font-inter), system-ui, sans-serif;
   text-transform: none;
   letter-spacing: 0;
   cursor: pointer;

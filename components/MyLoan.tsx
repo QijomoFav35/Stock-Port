@@ -20,7 +20,7 @@ const qty = (raw: bigint) => (Number(raw) / 1e8).toLocaleString("en-US", { maxim
 function Box({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="card pad" style={{ flex: "1 1 180px" }}>
-      <div style={{ fontSize: 11, letterSpacing: ".06em", textTransform: "uppercase", color: "var(--g60)" }}>
+      <div style={{ fontSize: 13, color: "var(--g60)" }}>
         <Term label={label} />
       </div>
       <div className="num" style={{ fontSize: 22, fontWeight: 600, marginTop: 6 }}>

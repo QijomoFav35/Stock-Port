@@ -99,7 +99,7 @@ export default function GuardCard() {
   return (
     <section className="card pad">
       {/* The Guard Agent's log sits next to this card on /borrow; onchain totals are on /stats. */}
-      <div className="eyebrow">Loan Guard · Your guard</div>
+      <div className="eyebrow">Your guard</div>
       {!g.deployed ? (
         <p className="muted" style={{ marginTop: 10, fontSize: 14 }}>
           Launching soon. The contract is being deployed on Base.

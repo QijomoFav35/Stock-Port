@@ -56,7 +56,7 @@ export default function MoneyFlow() {
               </span>
             )}
             {l.contract && (
-              <a href={`https://basescan.org/address/${l.contract}`} target="_blank" rel="noreferrer" className="num flow-addr" title={l.contract}>
+              <a href={`https://basescan.org/address/${l.contract}`} target="_blank" rel="noreferrer" className="mono flow-addr" title={l.contract}>
                 {short(l.contract)}
               </a>
             )}

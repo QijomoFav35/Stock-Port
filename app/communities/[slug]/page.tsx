@@ -85,7 +85,7 @@ export default async function CrewPage({ params }: Props) {
             <div style={{ display: "grid", gap: 6, fontSize: 14 }}>
               {sorted.map((m) => (
                 <div key={m} className="rule" style={{ minHeight: 40 }}>
-                  <a className="num" href={`https://basescan.org/address/${m}`} target="_blank" rel="noreferrer">
+                  <a className="mono" href={`https://basescan.org/address/${m}`} target="_blank" rel="noreferrer">
                     {short(m)}
                     {m === creator ? " · started the community" : ""}
                   </a>
