@@ -10,6 +10,7 @@ import MarketClock from "@/components/MarketClock";
 import { STOCK_RESERVES } from "@/lib/aave";
 import { getT } from "@/lib/i18nServer";
 import LendTabs from "@/components/LendTabs";
+import MoneyFlow from "@/components/MoneyFlow";
 import { redirect } from "next/navigation";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
@@ -58,16 +59,32 @@ export default async function BorrowPage({ searchParams }: { searchParams: Promi
         )}
       </section>
 
+      <section id="flow" className="wrap sec">
+        <GateHead
+          gate="A1"
+          label="Custody"
+          title={
+            <>
+              Where your money goes <em>when you borrow.</em>
+            </>
+          }
+          sub="Each part of a Stock Port loan, what it can do with your funds, and the contract it runs on."
+        />
+        <div className="sec-narrow">
+          <MoneyFlow />
+        </div>
+      </section>
+
       <section id="guard" className="wrap sec" style={{ paddingBottom: 64 }}>
         <GateHead
           gate="A2"
           label="Loan Guard"
           title={
             <>
-              Repays before <em>liquidation.</em>
+              Loan Guard repays <em>before liquidation.</em>
             </>
           }
-          sub="From your own USDC reserve. Stricter on weekends."
+          sub="It repays from a USDC reserve you add, with a higher trigger over the weekend."
         />
         <div className="sec-narrow">
           <GuardCard />

@@ -2118,3 +2118,45 @@ a.card:active,
     inset: -12px -6px;
   }
 }
+
+/* /borrow: where your money goes, one card per layer joined by a line */
+.flow {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+.flow-layer {
+  position: relative;
+  padding: 16px 18px;
+}
+.flow-layer + .flow-layer::before {
+  content: "";
+  position: absolute;
+  left: 28px;
+  top: -15px;
+  width: 2px;
+  height: 14px;
+  background: var(--line);
+}
+.flow-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.flow-name {
+  font-weight: 600;
+  font-size: 16px;
+}
+.flow-addr {
+  margin-left: auto;
+  font-size: 13px;
+}
+.flow-body {
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--g60);
+}
