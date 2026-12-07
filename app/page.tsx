@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { UNIVERSE } from "@/lib/baskets";
 import { listTokenizedStocks, type TokenizedStock } from "@/lib/tokenizedStocks";
-import GuardAgent from "@/components/GuardAgent";
 import GatesBoard from "@/components/GatesBoard";
 import Icon from "@/components/Icon";
 import type { IconName } from "@/lib/icons";
@@ -79,127 +78,77 @@ export default async function Home() {
 
   return (
     <main>
-      <div className="glowbg" style={{ position: "relative" }}>
-        <header className="wrap" style={{ position: "relative", textAlign: "center", paddingTop: "clamp(40px, 9vw, 96px)", paddingBottom: 48 }}>
-          <div
-            className="r1"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 10,
-              padding: "6px 14px",
-              borderRadius: 999,
-              border: "1px solid var(--line-hi)",
-              background: "rgba(10,11,13,.03)",
-              fontSize: 13,
-              fontWeight: 500,
-            }}
-          >
-            <span className="live" />
-            {t("home.boarding")} <Icon name="net-base" size={14} /> {t("home.onBase")}
-          </div>
-          <h1 className="disp r2" style={{ fontSize: "clamp(46px,7.4vw,84px)", lineHeight: 1.02, margin: "22px 0 0" }}>
-            {t("home.title1")} <em>{t("home.title2")}</em>
-          </h1>
-          <p className="r3 muted" style={{ maxWidth: 620, margin: "22px auto 0", fontSize: 19 }}>
-            {t("home.sub")}
-          </p>
-          <div className="r4" style={{ display: "flex", gap: 12, justifyContent: "center", marginTop: 34, flexWrap: "wrap" }}>
-            <a href="/baskets" className="btn btn-blue">
-              {t("home.cta1")}
-            </a>
-            <a href="/loop" className="btn btn-ghost">
-              Loop a stock
-            </a>
-            <a href="/borrow" className="btn btn-ghost">
-              {t("home.cta2")}
-            </a>
-          </div>
-          <p className="r4" style={{ marginTop: 16 }}>
-            <Link href="/learn" className="gate-help">
-              New to stocks? Start with Learn
-            </Link>
-          </p>
-          <ProofStrip />
-          <div
-            className="r4"
-            style={{
-              display: "flex",
-              gap: 14,
-              justifyContent: "center",
-              alignItems: "center",
-              marginTop: 28,
-              color: "var(--g60)",
-              fontSize: 13,
-              flexWrap: "wrap",
-            }}
-          >
-            <span>{t("home.worksWith")}</span>
-            <span style={{ display: "inline-flex", gap: 8 }}>
-              {WALLETS.map(([icon, name]) => (
-                <span
-                  key={name}
-                  title={name}
-                  role="img"
-                  aria-label={name}
-                  style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: 17,
-                    border: "1px solid var(--line)",
-                    background: "#fff",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Icon name={icon} size={22} />
-                </span>
-              ))}
+      <header className="wrap" style={{ textAlign: "center", paddingTop: "clamp(48px, 9vw, 104px)", paddingBottom: 48 }}>
+        <h1 className="disp" style={{ fontSize: "clamp(40px,6vw,72px)", lineHeight: 1.05, margin: 0 }}>
+          {t("home.title1")} {t("home.title2")}
+        </h1>
+        <p className="muted" style={{ maxWidth: 620, margin: "20px auto 0", fontSize: 19 }}>
+          {t("home.sub")}
+        </p>
+        <div style={{ display: "flex", gap: 12, justifyContent: "center", marginTop: 32, flexWrap: "wrap" }}>
+          <a href="/baskets" className="btn btn-blue">
+            {t("home.cta1")}
+          </a>
+          <a href="/borrow" className="btn btn-ghost">
+            {t("home.cta2")}
+          </a>
+        </div>
+        <p style={{ marginTop: 16 }}>
+          <Link href="/learn" className="gate-help">
+            New to stocks? Start with Learn
+          </Link>
+        </p>
+        <ProofStrip />
+        <div className="wallets">
+          <span>{t("home.worksWith")}</span>
+          {WALLETS.map(([icon, name]) => (
+            <span key={name} className="wallet">
+              <Icon name={icon} size={18} />
+              {name}
             </span>
-          </div>
-        </header>
+          ))}
+        </div>
+      </header>
 
-        <section id="routes" className="wrap" style={{ position: "relative", paddingBottom: 56, scrollMarginTop: 80 }}>
-          <GatesBoard />
-        </section>
-      </div>
+      <section id="routes" className="wrap" style={{ paddingBottom: 56, scrollMarginTop: 80 }}>
+        <GatesBoard />
+      </section>
 
       <Marquee top={tickerItems} bottom={infoItems} label="Basket tokens and how Stock Port works" />
 
       <section className="wrap sec" style={{ paddingBottom: 8 }}>
-        <div className="gate-head">
+        <div className="gate-head" style={{ marginBottom: 0 }}>
           <h2 className="disp gate-title">
-            {t("home.guard1")} <em>{t("home.guard2")}</em>
+            {t("home.guard1")} {t("home.guard2")}
           </h2>
           <p className="gate-sub">{t("home.guardSub")}</p>
+          <p style={{ marginTop: 24 }}>
+            <Link href="/borrow#guard" className="btn btn-ghost">
+              Turn on Loan Guard
+            </Link>
+          </p>
         </div>
-        <GuardAgent compact />
       </section>
 
       <section className="wrap sec" style={{ paddingBottom: 48 }}>
         <div className="gate-head">
           <h2 className="disp gate-title">
-            {t("home.how1")} <em>{t("home.how2")}</em>
+            {t("home.how1")} {t("home.how2")}
           </h2>
         </div>
-        <div className="steps">
-          {(
-            [
-              ["ph-wallet", t("home.s1t"), t("home.s1d")],
-              ["ph-arrows-left-right", t("home.s2t"), t("home.s2d")],
-              ["ph-eye", t("home.s3t"), t("home.s3d")],
-            ] as [IconName, string, string][]
-          ).map(([icon, title, body]) => (
-            <div key={title} className="card pad step">
-              <div className="step-icon">
-                <Icon name={icon} size={22} />
-              </div>
+        <ol className="steps">
+          {[
+            [t("home.s1t"), t("home.s1d")],
+            [t("home.s2t"), t("home.s2d")],
+            [t("home.s3t"), t("home.s3d")],
+          ].map(([title, body], i) => (
+            <li key={title} className="step">
+              <span className="step-num">{i + 1}</span>
               <div className="step-title">{title}</div>
               <div className="step-body">{body}</div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ol>
       </section>
 
       <Faq />

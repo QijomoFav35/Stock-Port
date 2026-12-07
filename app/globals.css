@@ -113,19 +113,15 @@ a:hover {
   box-sizing: border-box;
   transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
 }
-.btn:hover {
-  transform: translateY(-1px);
-}
 .btn-blue,
 a.btn-blue {
   background: var(--blue);
   color: #fff;
-  box-shadow: 0 10px 30px -10px var(--glow);
 }
 .btn-blue:hover,
 a.btn-blue:hover {
   color: #fff;
-  box-shadow: 0 14px 40px -10px var(--glow);
+  background: #0000d6;
 }
 .btn-ink,
 a.btn-ink {
@@ -721,9 +717,9 @@ input[type="checkbox"] {
   color: var(--blue);
 }
 .step-title {
-  font-weight: 700;
-  font-size: 19px;
-  margin-top: 18px;
+  font-weight: 600;
+  font-size: 18px;
+  margin-top: 14px;
 }
 .step-body {
   color: var(--g60);
@@ -1625,64 +1621,12 @@ html {
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* Hover: a small spring lift. Press: a quick squash. */
+/* Hover and press: colour changes only, nothing moves. */
 .btn,
-a.card,
-.readgrid > *,
-.chiprow > button,
-.chiprow > a,
-.board-row,
-.faq details,
 .tag,
-.steps > * {
-  transition: transform 0.35s var(--spring), box-shadow 0.25s ease, background 0.2s ease, color 0.2s ease;
-  will-change: transform;
-}
-@media (hover: hover) {
-  .btn:hover:not(:disabled) {
-    transform: translateY(-3px);
-  }
-  a.card:hover,
-  .readgrid > *:hover,
-  .steps > *:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 18px 40px -18px rgba(10, 11, 13, 0.22);
-  }
-  .chiprow > button:hover,
-  .chiprow > a:hover,
-  .tag:hover {
-    transform: translateY(-2px);
-  }
-  .board-row:hover {
-    transform: translateX(4px);
-  }
-  .faq details:hover {
-    transform: translateY(-2px);
-  }
-  .topbar .navlinks a {
-    display: inline-block;
-    transition: transform 0.35s var(--spring), color 0.15s;
-  }
-  .topbar .navlinks a:hover {
-    transform: translateY(-2px);
-  }
-}
-.btn:active:not(:disabled),
-a.card:active,
-.readgrid > *:active,
-.chiprow > button:active,
-.chiprow > a:active,
-.tag:active,
-.board-row:active,
-.mnav a:active,
-.term-i:active,
-.topbar .navlinks a:active,
-.faq summary:active {
-  transform: scale(0.95);
-  transition-duration: 0.08s;
-}
-.mnav a {
-  transition: transform 0.3s var(--spring), color 0.15s;
+.mnav a,
+.topbar .navlinks a {
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
 }
 
 @keyframes tabpop {
@@ -2122,4 +2066,96 @@ a.card:active,
   font-size: 14px;
   line-height: 1.5;
   color: var(--g60);
+}
+
+/* Home: what you can do, as a plain grid of links */
+.features {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 960px) {
+  .features {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  .features {
+    grid-template-columns: 1fr;
+  }
+}
+.feature {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 20px 44px 20px 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+  color: var(--ink);
+  transition: border-color 0.15s ease;
+}
+.feature:hover {
+  color: var(--ink);
+  border-color: var(--line-hi);
+}
+.feature-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 16px;
+}
+.feature-soon {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--g60);
+}
+.feature-what {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--g60);
+}
+.feature-go {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  color: var(--blue);
+}
+
+/* Home: wallets that work, each with its name */
+.wallets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px 18px;
+  margin-top: 28px;
+  font-size: 13px;
+  color: var(--g60);
+}
+.wallet {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--g80);
+}
+
+/* Home: numbered steps, no boxes */
+ol.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.step-num {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  background: var(--raised);
+  color: var(--blue);
+  font-size: 14px;
+  font-weight: 600;
 }
