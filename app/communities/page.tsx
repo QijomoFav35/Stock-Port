@@ -37,7 +37,7 @@ export default async function CrewsPage() {
 
         <div style={{ display: "grid", gap: 20, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", alignItems: "stretch" }}>
           <div className="card" style={{ padding: 22 }}>
-            <h2 className="card-title" style={{ marginTop: 0 }}>Community leaderboard</h2>
+            <h2 className="card-title" style={{ marginTop: 0, marginBottom: 0 }}>Community leaderboard</h2>
             {error && <p className="err" role="alert">{error}</p>}
             {!error && board.crews.length === 0 && (
               <p className="muted" style={{ fontSize: 14 }}>
@@ -46,60 +46,50 @@ export default async function CrewsPage() {
             )}
             {board.crews.length > 0 && (
               <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
-                <thead>
-                  <tr className="muted" style={{ textAlign: "left", fontSize: 12 }}>
-                    <th style={{ padding: "6px 0" }}>#</th>
-                    <th>Community</th>
-                    <th>Basket</th>
-                    <th title="Members with Loan Guard on: they borrow against the basket instead of selling it" style={{ textAlign: "right" }}>
-                      Loan Guard on
-                    </th>
-                    <th title="Members holding at least $1 of the basket" style={{ textAlign: "right" }}>
-                      Holders
-                    </th>
-                    <th style={{ textAlign: "right" }}>Members</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {board.crews.slice(0, 50).map((c, i) => (
-                    <tr key={c.id} style={{ borderTop: "1px solid var(--line)" }}>
-                      <td className="num" style={{ padding: "10px 0" }}>
-                        {i + 1}
-                      </td>
-                      <td>
-                        <Link href={`/communities/${c.slug}`}>{c.slug}</Link>
-                      </td>
-                      <td>{c.basketName}</td>
-                      <td className="num" style={{ textAlign: "right" }}>
-                        {c.shielded}
-                      </td>
-                      <td className="num" style={{ textAlign: "right" }}>
-                        {c.holders}
-                      </td>
-                      <td className="num" style={{ textAlign: "right" }}>
-                        {c.members}
-                      </td>
+                <table className="lb">
+                  <thead>
+                    <tr>
+                      <th style={{ width: 40 }}>#</th>
+                      <th>Community</th>
+                      <th title="Members with Loan Guard on: they borrow against the basket instead of selling it">Loan Guard</th>
+                      <th title="Members holding at least $1 of the basket">Holders</th>
+                      <th>Members</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {board.crews.slice(0, 50).map((c, i) => (
+                      <tr key={c.id}>
+                        <td>
+                          <span className="lb-rank num">{i + 1}</span>
+                        </td>
+                        <td>
+                          <Link href={`/communities/${c.slug}`} className="lb-name">
+                            {c.slug}
+                          </Link>
+                          <span className="lb-basket">{c.basketName}</span>
+                        </td>
+                        <td className="num">{c.shielded}</td>
+                        <td className="num">{c.holders}</td>
+                        <td className="num">{c.members}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
-            <p className="muted" style={{ fontSize: 12, marginTop: 14 }}>
-              Ranked by members with Loan Guard on, read live from Base. A member counts as Loan Guard on with at least $1 in the Loan Guard
-              reserve, and as a holder with at least $1 of the community&apos;s basket in the wallet or with Loan Guard on.{" "}
+            <p className="muted" style={{ fontSize: 12, marginTop: 16, marginBottom: 0 }}>
+              Ranked by members with Loan Guard on, live from Base.{" "}
               {CREWS && (
                 <a href={`https://basescan.org/address/${CREWS}#events`} target="_blank" rel="noreferrer">
-                  Every join is public on Basescan.
+                  Every join on Basescan
                 </a>
               )}
             </p>
           </div>
 
-          <div className="card" style={{ padding: 22 }}>
-            <h2 className="card-title" style={{ marginTop: 0 }}>Start a community</h2>
-            <p className="muted" style={{ fontSize: 14, marginTop: 0 }}>
+          <div className="card" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 14 }}>
+            <h2 className="card-title" style={{ marginTop: 0, marginBottom: 0 }}>Start a community</h2>
+            <p className="muted" style={{ fontSize: 14, margin: 0 }}>
               Name your community, pick its basket, and share the link with your community. Joining is free and onchain.
             </p>
             <CrewActions mode={{ kind: "create" }} />
