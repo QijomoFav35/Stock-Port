@@ -7,6 +7,7 @@ import BatchHint from "@/components/BatchHint";
 import SafetyNote from "@/components/SafetyNote";
 import ShareButtons from "@/components/ShareButtons";
 import Icon from "@/components/Icon";
+import GeoBlocked from "@/components/GeoBlocked";
 import Link from "next/link";
 import { usePortBundle } from "@/hooks/usePortBundle";
 import { MAX_PORT_USDC, MIN_PORT_USDC } from "@/lib/constants";
@@ -39,13 +40,7 @@ export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; 
 
   if (geoBlocked) {
     return (
-      <section className="card pad" style={{ background: "var(--raised)" }}>
-        <div className="eyebrow">Buy the basket</div>
-        <p style={{ marginTop: 12, fontWeight: 600 }}>Trading isn&apos;t available in your region.</p>
-        <p className="muted" style={{ fontSize: 14 }}>
-          You can still view the basket and verify every tx onchain.
-        </p>
-      </section>
+      <GeoBlocked />
     );
   }
 

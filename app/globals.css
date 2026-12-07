@@ -2492,7 +2492,20 @@ ol.steps {
     background-position: 0 0;
   }
 }
+/* More menu icons: each with its own small motion */
+.anim-twinkle { animation: icon-twinkle 4s ease-in-out 0.3s infinite; }
+@keyframes icon-twinkle { 0%, 35%, 100% { transform: scale(1) rotate(0); } 15% { transform: scale(1.18) rotate(20deg); } }
+.anim-pulse { animation: icon-pulse 4s ease-in-out 0.9s infinite; }
+@keyframes icon-pulse { 0%, 35%, 100% { transform: scale(1); } 15% { transform: scale(0.86); } }
+.anim-tilt { transform-origin: 50% 90%; animation: icon-tilt 4s ease-in-out 1.2s infinite; }
+@keyframes icon-tilt { 0%, 40%, 100% { transform: rotate(0); } 12% { transform: rotate(-8deg); } 26% { transform: rotate(6deg); } }
+.anim-blink { animation: icon-blink 4s ease-in-out 1.8s infinite; }
+@keyframes icon-blink { 0%, 20%, 100% { transform: scaleY(1); } 8% { transform: scaleY(0.15); } }
 @media (prefers-reduced-motion: reduce) {
+  .anim-twinkle,
+  .anim-pulse,
+  .anim-tilt,
+  .anim-blink,
   .anim-chart,
   .anim-scales,
   .anim-lift,

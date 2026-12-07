@@ -43,6 +43,11 @@ const ANIM: Partial<Record<IconName, string>> = {
   "ph-lightning": "anim-bolt",
   "ph-receipt": "anim-lift",
   "ph-dots-three": "anim-lift",
+  "ph-sparkle": "anim-twinkle",
+  "sp-agent": "anim-lift",
+  "ph-squares-four": "anim-pulse",
+  "ph-book": "anim-tilt",
+  "ph-eye": "anim-blink",
 };
 
 /** A tab icon with its motion. The bolt also gets a blue and white shine inside it. */
@@ -125,7 +130,7 @@ export default function Navbar() {
             <nav className="more-list" aria-label={t("nav.more")}>
               {MORE.map((m) => (
                 <Link key={m.href} href={m.href} className={isOn(path, m.href) ? "on" : undefined} aria-current={isOn(path, m.href) ? "page" : undefined}>
-                  <Icon name={m.icon} size={22} />
+                  <TabIcon name={m.icon} />
                   <span>{t(m.label)}</span>
                 </Link>
               ))}

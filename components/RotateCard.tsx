@@ -4,6 +4,7 @@ import { useAccount, useWalletClient } from "wagmi";
 import { erc20Abi, formatUnits, type Address } from "viem";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import Icon from "@/components/Icon";
+import GeoBlocked from "@/components/GeoBlocked";
 import ShareButtons from "@/components/ShareButtons";
 import { publicClient } from "@/lib/publicClient";
 import { basescanAddress } from "@/lib/txGuard";
@@ -71,10 +72,7 @@ export default function RotateCard({
 
   if (geoBlocked) {
     return (
-      <section className="card pad">
-        <div className="eyebrow">Rotate</div>
-        <p className="muted" style={{ marginTop: 12 }}>Trading isn&apos;t available in your region.</p>
-      </section>
+      <GeoBlocked />
     );
   }
 
