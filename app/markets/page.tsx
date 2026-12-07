@@ -45,6 +45,15 @@ const when = (ms?: number) => {
 };
 const gap = (p?: PegHealth) => (p?.spreadPct === undefined ? "n/a" : signedPct(p.spreadPct, 2));
 
+/** Corporate actions for the table, kept 60s so every visit doesn't re-read 8 contracts. Trade checks read live elsewhere. */
+let corpCache: { at: number; value: CorpActionStatus[] } | undefined;
+async function corpForTable() {
+  if (corpCache && Date.now() - corpCache.at < 60_000) return corpCache.value;
+  const value = await corpActionStatuses(STOCK_RESERVES.map((r) => ({ symbol: r.symbol, token: r.token })));
+  if (value.some((v) => v.state !== "unknown")) corpCache = { at: Date.now(), value };
+  return value;
+}
+
 async function load() {
   const [tokens, aave] = await Promise.all([
     listTokenizedStocks().catch((): TokenizedStock[] => []),
@@ -53,7 +62,7 @@ async function load() {
   const listed = tokens.filter((t) => STOCK_RESERVES.some((r) => r.symbol === t.symbol));
   const [pegs, actions] = await Promise.all([
     getPegHealth(listed).catch((): PegHealth[] => []),
-    corpActionStatuses(STOCK_RESERVES.map((r) => ({ symbol: r.symbol, token: r.token }))).catch((): CorpActionStatus[] => []),
+    corpForTable().catch((): CorpActionStatus[] => []),
   ]);
   const usdc = aave.find((m) => m.symbol === "USDC");
   const rows = STOCK_RESERVES.map((r) => {

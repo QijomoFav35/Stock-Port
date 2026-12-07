@@ -15,7 +15,6 @@ const montserrat = localFont({
   variable: "--font-montserrat",
   src: [
     { path: "./fonts/montserrat-latin-wght-normal.woff2", weight: "400 700", style: "normal" },
-    { path: "./fonts/montserrat-latin-wght-italic.woff2", weight: "400 700", style: "italic" },
   ],
   display: "swap",
 });
@@ -43,6 +42,7 @@ const DESCRIPTION = "Your port of entry to Tokenized Stocks on Base. Buy your fi
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
+  alternates: { canonical: "./" },
   title: TITLE,
   description: DESCRIPTION,
   applicationName: "Stock Port",

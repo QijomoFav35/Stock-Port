@@ -74,6 +74,8 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Pages you just visited open instantly when you come back to them (live data pages for 30s, fixed pages for 3 min).
+  experimental: { staleTimes: { dynamic: 30, static: 180 } },
   async headers() {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },
