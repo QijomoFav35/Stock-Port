@@ -31,7 +31,7 @@ const LINKS: { href: string; label: Key; icon: IconName; desk?: boolean }[] = [
   { href: "/markets", label: "nav.markets", icon: "ph-chart-line-up" },
   { href: "/baskets", label: "nav.baskets", icon: "ph-scales" },
   { href: "/loop", label: "nav.loop", icon: "ph-lightning" },
-  { href: "/borrow", label: "nav.borrow", icon: "ph-receipt" },
+  { href: "/earn", label: "nav.borrow", icon: "ph-receipt" },
   { href: "/communities", label: "nav.crews", icon: "ph-sparkle" },
   { href: "/agent", label: "nav.agents", icon: "sp-agent" },
 ];
@@ -70,12 +70,12 @@ const MORE: { href: string; label: Key; icon: IconName }[] = [
   { href: "/learn", label: "nav.learn", icon: "ph-book" },
   { href: "/stats", label: "nav.stats", icon: "ph-eye" },
 ];
-const TABS = ["/markets", "/baskets", "/loop", "/borrow"];
+const TABS = ["/markets", "/baskets", "/loop", "/earn"];
 
 const DESK = [...LINKS.filter((l) => l.href !== "/markets" && l.href !== "/agent"), LINKS.find((l) => l.href === "/markets")!, LINKS.find((l) => l.href === "/agent")!];
 
 /** Dashboard covers its tabs (positions, activity). */
-const isOn = (path: string, href: string) => path === href || (href === "/agent" && path === "/agents") || (href === "/borrow" && path === "/earn") || ((href === "/dashboard" || href === "/learn") && path.startsWith(href + "/"));
+const isOn = (path: string, href: string) => path === href || (href === "/agent" && path === "/agents") || (href === "/earn" && path === "/borrow") || ((href === "/dashboard" || href === "/learn") && path.startsWith(href + "/"));
 
 export default function Navbar() {
   const path = usePathname();
