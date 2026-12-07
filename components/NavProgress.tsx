@@ -1,15 +1,14 @@
 "use client";
 /**
- * Instant feedback on every page change: a blue bar runs across the top the moment you tap a link, and if
- * the page takes more than a blink, the Stock Port fin pulses in the middle of the screen until it arrives.
+ * Instant feedback on every page change: a blue bar runs across the top the moment you tap a link, until the
+ * new page arrives. No full-screen overlay.
  */
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { LogoMark } from "@/components/Navbar";
 
 export default function NavProgress() {
   const path = usePathname();
-  const [state, setState] = useState<"idle" | "bar" | "logo">("idle");
+  const [state, setState] = useState<"idle" | "bar">("idle");
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const clear = () => {
@@ -41,7 +40,6 @@ export default function NavProgress() {
       if (url.pathname === window.location.pathname) return;
       clear();
       setState("bar");
-      timers.current.push(setTimeout(() => setState("logo"), 350));
       // Never spin forever if the navigation was cancelled.
       timers.current.push(setTimeout(() => setState("idle"), 12_000));
     };
@@ -53,16 +51,5 @@ export default function NavProgress() {
   }, []);
 
   if (state === "idle") return null;
-  return (
-    <>
-      <div className="navbar-progress" aria-hidden="true" />
-      {state === "logo" && (
-        <div className="page-loader" role="status" aria-label="Loading">
-          <span className="page-loader-mark">
-            <LogoMark size={56} />
-          </span>
-        </div>
-      )}
-    </>
-  );
+  return <div className="navbar-progress" aria-hidden="true" />;
 }

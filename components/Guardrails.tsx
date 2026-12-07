@@ -2,7 +2,7 @@ import Icon from "@/components/Icon";
 import type { IconName } from "@/lib/icons";
 import { DRIFT_GUARD_ON, NAV_DRIFT_MAX_PCT } from "@/lib/peg";
 
-/** Only rules the code enforces today are "Live". */
+/** Only rules the code enforces today are listed, so none needs a status badge. */
 const RULES: { icon: IconName; title: string; body: string; live: boolean }[] = [
   { icon: "ph-wallet", title: "Self-custody", body: "Buys land in your wallet. Loan Guard and AutoPilot hold only what you deposit, in no-owner contracts you can exit anytime.", live: true },
   { icon: "ph-shield-check", title: "Exact approvals", body: "You approve exactly what you spend. No infinite approval.", live: true },
@@ -20,27 +20,13 @@ export default function Guardrails() {
     <div className="card pad">
       <div className="eyebrow">Guardrails</div>
       <div style={{ display: "grid", gap: 14, columnGap: 32, marginTop: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))" }}>
-        {RULES.map((r) => (
-          <div key={r.title} style={{ display: "flex", gap: 12, alignItems: "flex-start", opacity: r.live ? 1 : 0.7 }}>
-            <span style={{ color: r.live ? "var(--blue)" : "var(--g60)", marginTop: 2 }}>
+        {RULES.filter((r) => r.live).map((r) => (
+          <div key={r.title} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+            <span style={{ color: "var(--blue)", marginTop: 2 }}>
               <Icon name={r.icon} size={20} />
             </span>
             <div style={{ flex: 1 }}>
-              <div style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 600 }}>
-                {r.title}
-                <span
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 600,
-                    padding: "2px 8px",
-                    borderRadius: 999,
-                    background: r.live ? "#B6F569" : "var(--raised)",
-                    color: r.live ? "var(--ink)" : "var(--g60)",
-                  }}
-                >
-                  {r.live ? "Live" : "Soon"}
-                </span>
-              </div>
+              <div style={{ fontWeight: 600 }}>{r.title}</div>
               <div style={{ fontSize: 14, color: "var(--g60)", marginTop: 2 }}>{r.body}</div>
             </div>
           </div>

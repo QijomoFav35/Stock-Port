@@ -62,7 +62,7 @@ export default function GuardAgent({ compact = false }: { compact?: boolean }) {
     <div className="card pad ag">
       <div className="ag-head">
         <span className="live-dot" aria-hidden="true" />
-        <span className="eyebrow">Guard Agent · live</span>
+        <span className="eyebrow">Guard Agent</span>
         {r && (
           <span className={`ag-clock ${r.marketClosed ? "ag-closed" : ""}`}>
             {r.marketClosed ? "Markets closed, NAV frozen" : "Markets open"}
