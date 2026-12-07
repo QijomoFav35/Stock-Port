@@ -42,9 +42,6 @@ export default function GateHead({
   return (
     <>
       <div className={`gate-head${page ? " gate-head-page" : ""}`}>
-        <div className="gate-tag">
-          <span>{label}</span>
-        </div>
         <Title className="disp gate-title">{title}</Title>
         {sub && <p className="gate-sub">{sub}</p>}
         {href && (

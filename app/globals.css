@@ -237,9 +237,18 @@ input[type="checkbox"] {
   accent-color: var(--blue);
 }
 
-/* Plain white behind page headings (the glow and grid backgrounds are gone) */
+/* Blue and white light behind page headings, as on the live site */
 .glowbg {
-  background: none;
+  background: radial-gradient(60% 50% at 50% 0%, rgba(0, 0, 255, 0.1), rgba(0, 0, 255, 0) 70%),
+    radial-gradient(40% 30% at 80% 20%, rgba(60, 138, 255, 0.1), rgba(255, 255, 255, 0) 70%);
+}
+/* Faint grid behind the home hero, fading out from the centre */
+.gridbg {
+  background-image: linear-gradient(rgba(10, 11, 13, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(10, 11, 13, 0.045) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(70% 60% at 50% 30%, #000, transparent);
+  mask-image: radial-gradient(70% 60% at 50% 30%, #000, transparent);
 }
 
 /* Marquee: two flat rows, one below the other, faded at both edges */
@@ -573,7 +582,7 @@ input[type="checkbox"] {
 .gate-title {
   font-size: clamp(32px, 4.4vw, 48px);
   line-height: 1.06;
-  margin: 16px 0 0;
+  margin: 0;
 }
 .gate-sub {
   color: var(--g60);
@@ -730,7 +739,7 @@ input[type="checkbox"] {
 
 /* Feature pages (/borrow, /baskets, /stats) */
 .sec-page {
-  padding-top: 64px;
+  padding-top: 40px;
 }
 .gate-head-page .gate-title {
   font-size: clamp(38px, 5.6vw, 64px);
@@ -738,7 +747,7 @@ input[type="checkbox"] {
 }
 @media (max-width: 720px) {
   .sec-page {
-    padding-top: 40px;
+    padding-top: 24px;
   }
 }
 

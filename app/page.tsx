@@ -77,7 +77,9 @@ export default async function Home() {
 
   return (
     <main>
-      <header className="wrap" style={{ textAlign: "center", paddingTop: "clamp(48px, 9vw, 104px)", paddingBottom: 48 }}>
+      <div className="glowbg" style={{ position: "relative" }}>
+      <div className="gridbg" style={{ position: "absolute", inset: 0, pointerEvents: "none" }} />
+      <header className="wrap" style={{ position: "relative", textAlign: "center", paddingTop: "clamp(40px, 7vw, 80px)", paddingBottom: 48 }}>
         <h1 className="disp" style={{ fontSize: "clamp(46px,7.4vw,84px)", lineHeight: 1.02, margin: 0 }}>
           {t("home.title1")} {t("home.title2")}
         </h1>
@@ -108,6 +110,7 @@ export default async function Home() {
           ))}
         </div>
       </header>
+      </div>
 
       <Marquee top={tickerItems} bottom={infoItems} label="Basket tokens and how Stock Port works" />
 
