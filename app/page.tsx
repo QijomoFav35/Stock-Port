@@ -45,7 +45,7 @@ export default async function Home() {
 
   const tickerItems = legs.map((l) => (
     <span key={l.symbol} className="mq-i">
-      <TokenLogo symbol={l.symbol} size={28} />
+      <TokenLogo symbol={l.symbol} size={32} />
       {l.symbol}
       {l.token?.nav_price ? <span className="num">${l.token.nav_price.toFixed(2)}</span> : null}
     </span>

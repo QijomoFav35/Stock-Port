@@ -286,6 +286,9 @@ input[type="checkbox"] {
   padding-right: 44px;
   white-space: nowrap;
   animation: mqL 48s linear infinite;
+  /* own layer: logos and their rings stay sharp while the row moves */
+  will-change: transform;
+  backface-visibility: hidden;
 }
 .mq-b .mq-track {
   animation-name: mqR;
@@ -298,8 +301,8 @@ input[type="checkbox"] {
   font-size: 18px;
 }
 .mq-i .logo {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   background: #fff;
 }
 @keyframes mqL {
@@ -1576,7 +1579,8 @@ body {
   border-radius: 50%;
 }
 .mq-i .tk-logo {
-  background: var(--blue);
+  background: #fff;
+  box-shadow: 0 0 0 1.5px var(--line-hi);
 }
 .tk-badge {
   position: absolute;
