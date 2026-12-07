@@ -12,9 +12,9 @@ import { logsClient } from "@/lib/usage";
 import { AAVE_SPOKE } from "@/lib/aave";
 import { UNIVERSE } from "@/lib/baskets";
 import { listTokenizedStocks } from "@/lib/tokenizedStocks";
+import { blocksFor } from "@/lib/blockTime";
 
-const WINDOW = 43_200n; // 24 hours of Base blocks (one every 2 seconds)
-const STEP = 2000n;
+const STEP = 10_000n; // Base makes 5 blocks a second now, so ranges are wider than before
 const MIN_STEP = 10n;
 const BUDGET_MS = 7000;
 const PARALLEL = 2; // block ranges read at the same time; halves the first 24 hour fill without tripping RPC rate limits
@@ -25,6 +25,7 @@ type Move = { block: number; token: Address; from: Address; to: Address; value: 
 type AaveTx = { block: number; tx: Hex; users: Address[] };
 type State = {
   start: bigint; // first block of the window we began with
+  window: bigint; // blocks in 24 hours at the measured block rate
   cursor: bigint;
   head: bigint;
   moves: Move[];
@@ -46,6 +47,7 @@ async function scan(st: State) {
         .map((t) => ({ address: getAddress(t.contract_address), symbol: t.symbol, decimals: t.decimals, nav: t.nav_price }));
     }
     st.head = await logsClient.getBlockNumber();
+    st.window = await blocksFor(logsClient, 86_400); // re-measured at most hourly
   } catch (e) {
     st.lastError = (e as Error).message?.slice(0, 160) ?? "rpc error";
     return;
@@ -97,7 +99,7 @@ async function scan(st: State) {
     }
   }
   // Drop anything older than 24 hours.
-  const floor = Number(st.head - WINDOW);
+  const floor = Number(st.head - st.window);
   st.moves = st.moves.filter((m) => m.block > floor);
   for (const [k, v] of st.aave) if (v.block <= floor) st.aave.delete(k);
 }
@@ -120,8 +122,9 @@ export async function getEcoPulse(): Promise<EcoPulse> {
   let st = g.__eco;
   if (!st) {
     const head = await logsClient.getBlockNumber();
-    const start = head - WINDOW;
-    st = g.__eco = { start, cursor: start, head, moves: [], aave: new Map(), step: STEP };
+    const window = await blocksFor(logsClient, 86_400);
+    const start = head - window;
+    st = g.__eco = { start, window, cursor: start, head, moves: [], aave: new Map(), step: STEP };
   }
   st.running ??= scan(st).finally(() => (st!.running = undefined));
   await st.running;
@@ -146,9 +149,10 @@ export async function getEcoPulse(): Promise<EcoPulse> {
   const aaveWallets = new Set<string>();
   for (const a of st.aave.values()) for (const u of a.users) aaveWallets.add(u.toLowerCase());
   const scanned = st.cursor - 1n;
-  const covered = Number(scanned - (st.head - WINDOW > st.start ? st.head - WINDOW : st.start)) * 2;
+  const windowStart = st.head - st.window > st.start ? st.head - st.window : st.start;
+  const covered = (Number(scanned - windowStart) / Number(st.window)) * 86_400;
   return {
-    ready: st.cursor > st.head - 150n, // within about 5 minutes of the chain head, whole window read
+    ready: st.cursor > st.head - st.window / 288n, // within about 5 minutes of the chain head, whole window read
     hoursCovered: Math.max(0, Math.min(24, covered / 3600)),
     transfers: st.moves.length,
     wallets: wallets.size,

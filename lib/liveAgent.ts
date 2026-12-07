@@ -9,6 +9,7 @@
  * Server env: LIVE_AGENT_KEY (the agent wallet, needs a little ETH for gas), LIVE_AGENT_OWNER (the wallet whose
  * stocks back it; it must have set this agent and the paywall payee in SpendAgent), NEXT_PUBLIC_SITE_URL.
  */
+import { blocksFor } from "@/lib/blockTime";
 import { createWalletClient, decodeEventLog, encodeFunctionData, fallback, getAddress, http, isAddress, parseAbiItem, type Address, type Hash, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { base } from "viem/chains";
@@ -82,14 +83,23 @@ const spentEvent = parseAbiItem(
   "event Spent(address indexed user, address indexed agent, address indexed payee, uint256 amount, uint256 healthBefore, uint256 healthAfter, bytes32 memo)",
 );
 
+const readSpent = (fromBlock: bigint, toBlock: bigint) =>
+  publicClient.getLogs({ address: SPEND_AGENT!, event: spentEvent, args: { agent: LIVE_AGENT! }, fromBlock, toBlock });
+
 /** Public receipts: this run log (since the last restart) plus the agent's Spent events onchain (last ~7 days). */
 export async function liveAgentLog() {
   if (!LIVE_AGENT_ON || !LIVE_AGENT || !SPEND_AGENT) return { on: false as const };
   const head = await publicClient.getBlockNumber();
-  const from = head > 302_400n ? head - 302_400n : 0n;
-  const logs = await publicClient
-    .getLogs({ address: SPEND_AGENT, event: spentEvent, args: { agent: LIVE_AGENT }, fromBlock: from > SPEND_AGENT_FROM_BLOCK ? from : SPEND_AGENT_FROM_BLOCK, toBlock: head })
-    .catch(() => []);
+  // 7 days of blocks at Base's measured block rate (it went from 2s to 0.2s blocks, so a fixed count drifted).
+  const week = await blocksFor(publicClient, 7 * 86_400);
+  const back = head > week ? head - week : 0n;
+  const start = back > SPEND_AGENT_FROM_BLOCK ? back : SPEND_AGENT_FROM_BLOCK;
+  // Read in 500k-block ranges so the RPC never refuses one call for being too wide.
+  const logs: Awaited<ReturnType<typeof readSpent>> = [];
+  for (let f = start; f <= head; f += 500_000n) {
+    const t = f + 499_999n > head ? head : f + 499_999n;
+    logs.push(...(await readSpent(f, t).catch(() => [])));
+  }
   const onchain = logs
     .map((l) => {
       const ev = decodeEventLog({ abi: [spentEvent], data: l.data, topics: l.topics });
