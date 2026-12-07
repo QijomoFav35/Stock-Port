@@ -204,7 +204,7 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
   // 0b · Is the money behind the biggest move? Today's top price mover against the 24 hour onchain flow.
   if (top && Math.abs(top.d1) >= 0.01 && eco?.ready && eco.top && eco.usd > 0) {
     const sym = tick(top.symbol);
-    const same = eco.top.symbol === top.symbol;
+    const same = tick(eco.top.symbol) === sym; // eco.top.symbol is already without the trailing "c"
     const share = eco.top.usd / eco.usd;
     cards.push({
       kind: "backed",
