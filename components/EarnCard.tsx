@@ -32,7 +32,7 @@ export default function EarnCard({ rates, geoBlocked }: { rates?: EarnRates; geo
 
   return (
     <section className="card pad">
-      <div className="eyebrow">Earn on USDC</div>
+      <div className="card-title">Earn on USDC</div>
       {total !== undefined ? (
         <div className="disp num" style={{ fontSize: "clamp(34px, 10vw, 48px)", marginTop: 8 }}>
           {pct(total)} APY

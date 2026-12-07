@@ -40,13 +40,13 @@ export default function AgentsPage() {
         />
         <AgentTabs on="/agents" />
         <div className="card pad">
-          <div className="eyebrow">Server</div>
+          <div className="card-title">Server</div>
           <pre className="mono" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all", margin: "12px 0 0", fontSize: 14 }}>{url}</pre>
           <p className="muted" style={{ fontSize: 14 }}>Streamable HTTP, no API key. Add it to any MCP client:</p>
           <pre className="mono soft" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all", padding: 14, borderRadius: 14, fontSize: 13, margin: 0 }}>{config}</pre>
         </div>
         <div className="card pad" style={{ marginTop: 16 }}>
-          <div className="eyebrow">Tools</div>
+          <div className="card-title">Tools</div>
           <div style={{ display: "grid", gap: 6, marginTop: 12 }}>
             {TOOLS.map(([n, d]) => (
               <div key={n} className="rule" style={{ minHeight: 44, fontSize: 14, gap: 12, flexWrap: "wrap" }}>
@@ -57,7 +57,7 @@ export default function AgentsPage() {
           </div>
         </div>
         <div className="card pad" style={{ marginTop: 16 }}>
-          <div className="eyebrow">How a trade runs</div>
+          <div className="card-title">How a trade runs</div>
           <ol style={{ margin: "12px 0 0", paddingLeft: 20, display: "grid", gap: 8, fontSize: 15 }}>
             <li>The agent reads with <span className="num">stockport_markets</span> or <span className="num">stockport_scan</span>.</li>
             <li>It asks an action tool for the txs. Each one carries the Stock Port Builder Code.</li>

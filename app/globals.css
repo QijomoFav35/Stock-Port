@@ -91,6 +91,13 @@ a:hover {
 .muted {
   color: var(--g60);
 }
+/* A card's own name: plain bold, not a small grey label */
+.card-title {
+  font-weight: 600;
+  font-size: 17px;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
 .ic {
   display: inline-block;
   flex: none;

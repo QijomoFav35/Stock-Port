@@ -18,7 +18,7 @@ const RULES: { icon: IconName; title: string; body: string; live: boolean }[] = 
 export default function Guardrails() {
   return (
     <div className="card pad">
-      <div className="eyebrow">Guardrails</div>
+      <div className="card-title">Guardrails</div>
       <div style={{ display: "grid", gap: 14, columnGap: 32, marginTop: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))" }}>
         {RULES.filter((r) => r.live).map((r) => (
           <div key={r.title} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
