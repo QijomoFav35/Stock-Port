@@ -222,7 +222,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
         )}
       </p>
 
-      {mode !== "lev" && <div role="tablist" aria-label="Where the collateral comes from" style={{ display: "flex", gap: 4, padding: 4, borderRadius: 999, background: "var(--raised)", marginTop: 16 }}>
+      {mode !== "lev" && <div role="tablist" aria-label="Where the collateral comes from" className="segtabs" style={{ marginTop: 16, marginBottom: 0 }}>
         {(
           [
             ["hold", t("borrow.hold")],
@@ -240,8 +240,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
               if (k !== "buy") setBasket(false);
               b.reset();
             }}
-            className="btn btn-sm"
-            style={{ flex: 1, minWidth: 0, padding: "0 8px", whiteSpace: "normal", lineHeight: 1.15, boxShadow: "none", background: src === k ? "#fff" : "transparent", color: "var(--ink)" }}
+            style={{ padding: "0 8px", whiteSpace: "normal", lineHeight: 1.15 }}
           >
             {label}
           </button>
