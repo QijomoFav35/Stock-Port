@@ -2035,62 +2035,6 @@ html {
   color: var(--g60);
 }
 
-/* Home: what you can do, as a plain grid of links */
-.features {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-@media (max-width: 960px) {
-  .features {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 520px) {
-  .features {
-    grid-template-columns: 1fr;
-  }
-}
-.feature {
-  position: relative;
-  display: grid;
-  gap: 6px;
-  align-content: start;
-  padding: 20px 44px 20px 20px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: #fff;
-  color: var(--ink);
-  transition: border-color 0.15s ease;
-}
-.feature:hover {
-  color: var(--ink);
-  border-color: var(--line-hi);
-}
-.feature-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
-  font-size: 16px;
-}
-.feature-soon {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--g60);
-}
-.feature-what {
-  font-size: 14px;
-  line-height: 1.45;
-  color: var(--g60);
-}
-.feature-go {
-  position: absolute;
-  top: 20px;
-  right: 20px;
-  color: var(--blue);
-}
-
 /* Home: wallets that work, each with its name */
 .wallets {
   display: flex;

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { UNIVERSE } from "@/lib/baskets";
 import { listTokenizedStocks, type TokenizedStock } from "@/lib/tokenizedStocks";
-import GatesBoard from "@/components/GatesBoard";
 import Icon from "@/components/Icon";
 import type { IconName } from "@/lib/icons";
 import { getT } from "@/lib/i18nServer";
@@ -109,10 +108,6 @@ export default async function Home() {
           ))}
         </div>
       </header>
-
-      <section id="routes" className="wrap" style={{ paddingBottom: 56, scrollMarginTop: 80 }}>
-        <GatesBoard />
-      </section>
 
       <Marquee top={tickerItems} bottom={infoItems} label="Basket tokens and how Stock Port works" />
 
