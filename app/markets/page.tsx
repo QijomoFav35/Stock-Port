@@ -13,6 +13,7 @@ import { getMetadata, listTokenizedStocks, type TokenizedStock } from "@/lib/tok
 import { getPegHealth } from "@/lib/pegHealth";
 import { PEG_LABEL, PEG_STYLE, type PegHealth } from "@/lib/peg";
 import { getT } from "@/lib/i18nServer";
+import { signedPct } from "@/lib/format";
 import { corpActionStatuses, type CorpActionStatus } from "@/lib/corporateActions";
 
 export const dynamic = "force-dynamic";
@@ -44,7 +45,7 @@ const when = (ms?: number) => {
 };
 /** 0xb200...108C, the way Basescan and base.org shorten addresses. */
 const short = (a: string) => `${a.slice(0, 6)}...${a.slice(-4)}`;
-const gap = (p?: PegHealth) => (p?.spreadPct === undefined ? "n/a" : `${p.spreadPct > 0 ? "+" : ""}${p.spreadPct.toFixed(2)}%`);
+const gap = (p?: PegHealth) => (p?.spreadPct === undefined ? "n/a" : signedPct(p.spreadPct, 2));
 
 async function load() {
   const [tokens, aave] = await Promise.all([

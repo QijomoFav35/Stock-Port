@@ -5,6 +5,7 @@
  * the market clock and when the user last rotated.
  */
 import type { BasketRow } from "@/lib/leaderboard";
+import { signedPct } from "@/lib/format";
 
 export type AutoRules = {
   autoRotate: boolean; // move into the 7-day leader
@@ -22,7 +23,7 @@ export type AutoDecision =
   | { action: "buy"; to: string; reason: string }
   | { action: "hold"; reason: string };
 
-const pts = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(2)}%`;
+const pts = (x: number) => signedPct(x * 100, 2);
 
 export function decide(p: {
   rules: AutoRules;
