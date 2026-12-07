@@ -11,6 +11,11 @@ import { KNOWN_CONTRACTS } from "@/lib/txGuard";
 import { AAVE_SPOKE } from "@/lib/aave";
 import { LOAN_GUARD } from "@/lib/loanGuard";
 import { AUTOPILOT } from "@/lib/autopilotContract";
+import { STOCK_LOOP } from "@/lib/stockLoop";
+import { WEEKEND_STOP } from "@/lib/weekendStop";
+import { SPEND_AGENT } from "@/lib/spendAgent";
+import { CREWS } from "@/lib/crews";
+import { VAULT_FACTORY } from "@/lib/crewVault";
 import { UNIVERSE } from "@/lib/baskets";
 import { listTokenizedStocks } from "@/lib/tokenizedStocks";
 import { AGGREGATORS_ON } from "@/lib/constants";
@@ -42,7 +47,9 @@ function spenders(): Set<string> {
       KNOWN_CONTRACTS.aerodromeRouter.address,
       // AllowanceHolder.exec can reach any contract, so it is only sponsored when those routes are on.
       ...(AGGREGATORS_ON ? [KNOWN_CONTRACTS.zeroExAllowanceHolder.address, KNOWN_CONTRACTS.permit2.address] : []),
-      AAVE_SPOKE, ...(LOAN_GUARD ? [LOAN_GUARD] : []), ...(AUTOPILOT ? [AUTOPILOT] : [])].map(
+      AAVE_SPOKE,
+      // Every Stock Port contract, so gasless works for Loop, Weekend Stop, Spend Agent and Communities too.
+      ...[LOAN_GUARD, AUTOPILOT, STOCK_LOOP, WEEKEND_STOP, SPEND_AGENT, CREWS, VAULT_FACTORY].filter((a): a is Address => !!a)].map(
       (a) => a.toLowerCase(),
     ),
   );
@@ -95,6 +102,8 @@ export async function sponsorRefusal(userOp: unknown): Promise<string | undefine
     if (TOKEN_MOVES.has(sel as Hex)) return "token transfer";
     // Approvals only on USDC or a basket stock, and only to our spenders.
     if (sel === APPROVE) {
+      // approve(address,uint256) is exactly 4 + 32 + 32 bytes: anything else is not a plain approval.
+      if (c.data.length !== 138) return "malformed approval";
       if (to !== usdc && !tokens.has(to)) return "approval on unknown token";
       const spender = `0x${c.data.slice(34, 74)}`.toLowerCase();
       if (!ok.has(spender)) return "approval to unknown spender";

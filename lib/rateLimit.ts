@@ -9,7 +9,7 @@ const buckets = (g.__spRate ??= new Map());
 
 /** Requests per minute per IP for each group of API routes. */
 export const LIMITS: { prefix: string; perMinute: number }[] = [
-  { prefix: "/api/rpc", perMinute: 600 },
+  { prefix: "/api/rpc", perMinute: 240 },
   { prefix: "/api/swap", perMinute: 40 },
   { prefix: "/api/paymaster", perMinute: 60 },
   { prefix: "/api/guard/keeper", perMinute: 10 },

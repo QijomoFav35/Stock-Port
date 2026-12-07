@@ -1,4 +1,5 @@
 "use client";
+import { marketClosed } from "@/lib/marketClock";
 import GeoBlocked from "@/components/GeoBlocked";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAccount, useWalletClient } from "wagmi";
@@ -409,6 +410,13 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
               <div style={{ fontSize: 14 }}>
                 <strong>Close position.</strong> Repays your {usdN(b.acct.debtUsd)} loan with {sym}. The rest comes back to you.
               </div>
+              {marketClosed(Date.now()) && (
+                <div className="muted" style={{ fontSize: 13 }}>
+                  US markets are closed. If {sym}&apos;s Base pool is more than 3% below the last close, closing here can fail until they
+                  open. You can still repay the loan any time with your own USDC under Repay on{" "}
+                  <a href="/borrow">Lending</a>.
+                </div>
+              )}
               <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={!attest || busy || !b.builderCodeConfigured} onClick={() => { setClosing(true); b.closePosition(row, BUY_SLIPPAGE_BPS, attest); }}>
                 {busy && closing ? b.step ?? "Working…" : `Close position with ${sym}`}
               </button>
