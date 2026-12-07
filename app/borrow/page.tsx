@@ -52,11 +52,6 @@ export default async function BorrowPage({ searchParams }: { searchParams: Promi
         <div className="sec-narrow">
           <BorrowCard geoBlocked={geoBlocked} initial={initial} />
         </div>
-        {!geoBlocked && (
-          <div id="x" className="sec-narrow" style={{ marginTop: 24 }}>
-            <BankrCard site={SITE} />
-          </div>
-        )}
       </section>
 
       <section id="flow" className="wrap sec">
@@ -75,7 +70,7 @@ export default async function BorrowPage({ searchParams }: { searchParams: Promi
         </div>
       </section>
 
-      <section id="guard" className="wrap sec" style={{ paddingBottom: 64 }}>
+      <section id="guard" className="wrap sec" style={{ paddingBottom: 24 }}>
         <GateHead
           gate="A2"
           label="Loan Guard"
@@ -92,10 +87,18 @@ export default async function BorrowPage({ searchParams }: { searchParams: Promi
         <div className="sec-narrow" style={{ marginTop: 16 }}>
           <WeekendStopCard />
         </div>
-        <div style={{ marginTop: 24 }}>
+        <div className="sec-narrow" style={{ marginTop: 16 }}>
           <GuardAgent />
         </div>
       </section>
+
+      {!geoBlocked && (
+        <section id="x" className="wrap" style={{ paddingBottom: 64, scrollMarginTop: 80 }}>
+          <div className="sec-narrow">
+            <BankrCard site={SITE} />
+          </div>
+        </section>
+      )}
     </main>
   );
 }

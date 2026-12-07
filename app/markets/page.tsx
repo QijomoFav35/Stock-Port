@@ -77,7 +77,7 @@ async function load() {
 function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
   return (
     <div style={{ minWidth: 0 }}>
-      <div style={{ fontSize: 11, letterSpacing: ".06em", textTransform: "uppercase", color: "var(--g60)" }}>{label}</div>
+      <div style={{ fontSize: 13, color: "var(--g60)" }}>{label}</div>
       <div className="num" style={{ fontSize: 16, fontWeight: 600, marginTop: 4 }}>
         {value}
       </div>
@@ -91,7 +91,7 @@ export default async function MarketsPage() {
   const dropToLiquidation = (1 - 1 / MIN_HEALTH) * 100;
   return (
     <main className="glowbg">
-      <section className="wrap sec-page" style={{ paddingBottom: 64, maxWidth: 960 }}>
+      <section className="wrap sec-page" style={{ paddingBottom: 64 }}>
         <GateHead
           page
           gate="MKT"
@@ -122,63 +122,100 @@ export default async function MarketsPage() {
           from Chainlink.
         </p>
 
-        <div style={{ display: "grid", gap: 12, marginTop: 16 }}>
-          {rows.map((r) => {
-            const style = PEG_STYLE[r.peg?.status ?? "unknown"];
-            return (
-              <div key={r.symbol} className="card pad">
-                <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-                  {r.icon ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={r.icon} alt="" width={36} height={36} style={{ borderRadius: 999 }} />
-                  ) : (
-                    <span style={{ width: 36, height: 36, borderRadius: 999, background: "var(--raised)" }} />
-                  )}
-                  <div style={{ flex: "1 1 160px", minWidth: 0 }}>
-                    <div className="disp" style={{ fontSize: 18 }}>
-                      {r.symbol}
-                    </div>
-                    <div style={{ fontSize: 13, color: "var(--g60)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.name}</div>
-                  </div>
-                  <span className="tag" style={{ ...style, fontSize: 11, padding: "4px 10px" }}>
-                    {PEG_LABEL[r.peg?.status ?? "unknown"]}
-                  </span>
-                  {r.collateral ? (
-                    <Link href={`/borrow?stock=${r.symbol}`} className="btn btn-blue btn-sm">
-                      {t("mkt.borrow")}
-                    </Link>
-                  ) : (
-                    <span className="tag" style={{ fontSize: 11 }}>
-                      {t("mkt.closedLoans")}
-                    </span>
-                  )}
-                </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 16, marginTop: 16 }}>
-                  <Stat label={t("mkt.price")} value={usd(r.peg?.poolPrice)} sub={t("mkt.inPool")} />
-                  <Stat label={t("mkt.gap")} value={gap(r.peg)} sub={r.peg?.refPrice ? `NAV ${usd(r.peg.refPrice)}${when(r.peg.refUpdatedAt) ? ` as of ${when(r.peg.refUpdatedAt)}` : ""}` : undefined} />
-                  <Stat label={t("mkt.depth")} value={big(r.peg?.poolUsdc)} sub={t("mkt.depthSub")} />
-                  <Stat label="Corporate actions" value={corp(r.action).value} sub={corp(r.action).sub} />
-                  <Stat label={t("mkt.per100")} value={usd((100 * r.cf) / MIN_HEALTH, 0)} sub={r.live ? t("mkt.ltv", { pct: (r.cf * 100).toFixed(0) }) : "launch value, live terms unavailable"} />
-                </div>
-                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 16px", marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--line)", fontSize: 13 }}>
-                  <span className="muted">Contract</span>
-                  <a href={`https://basescan.org/token/${r.token}`} target="_blank" rel="noreferrer" className="mono" title={r.token}>
-                    {short(r.token)}
-                  </a>
-                  {r.prospectus && (
-                    <a href={r.prospectus} target="_blank" rel="noreferrer">
-                      Prospectus
-                    </a>
-                  )}
-                  {r.mismatch && (
-                    <span className="tag" style={{ fontSize: 11, padding: "4px 10px", background: "var(--yellow)", color: "var(--ink)" }}>
-                      Not the address Coinbase lists
-                    </span>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+        <div className="mkt-wrap card">
+          <table className="mkt">
+            <thead>
+              <tr>
+                <th scope="col">Stock</th>
+                <th scope="col">{t("mkt.price")}</th>
+                <th scope="col">{t("mkt.gap")}</th>
+                <th scope="col">{t("mkt.depth")}</th>
+                <th scope="col">{t("mkt.per100")}</th>
+                <th scope="col">Corporate actions</th>
+                <th scope="col">
+                  <span className="sr-only">Borrow</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => {
+                const style = PEG_STYLE[r.peg?.status ?? "unknown"];
+                const action = corp(r.action);
+                return (
+                  <tr key={r.symbol}>
+                    <th scope="row" className="mkt-stock">
+                      <div className="mkt-stock-in">
+                        {r.icon ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={r.icon} alt="" width={32} height={32} />
+                        ) : (
+                          <span className="mkt-noicon" />
+                        )}
+                        <span className="mkt-id">
+                          <span className="mkt-sym">
+                            {r.symbol}
+                            <span className="tag" style={{ ...style, fontSize: 11, padding: "2px 8px" }}>
+                              {PEG_LABEL[r.peg?.status ?? "unknown"]}
+                            </span>
+                          </span>
+                          {r.name !== r.symbol && <span className="mkt-name">{r.name}</span>}
+                          <span className="mkt-links">
+                            <a href={`https://basescan.org/token/${r.token}`} target="_blank" rel="noreferrer" className="mono" title={r.token}>
+                              {short(r.token)}
+                            </a>
+                            {r.prospectus && (
+                              <a href={r.prospectus} target="_blank" rel="noreferrer">
+                                Prospectus
+                              </a>
+                            )}
+                          </span>
+                          {r.mismatch && (
+                            <span className="tag" style={{ fontSize: 11, padding: "2px 8px", background: "var(--yellow)", color: "var(--ink)" }}>
+                              Not the address Coinbase lists
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                    </th>
+                    <td data-label={t("mkt.price")}>
+                      <span className="num">{usd(r.peg?.poolPrice)}</span>
+                    </td>
+                    <td data-label={t("mkt.gap")}>
+                      <span className="num">{gap(r.peg)}</span>
+                      {r.peg?.refPrice !== undefined && (
+                        <span className="mkt-sub">
+                          NAV {usd(r.peg.refPrice)}
+                          {when(r.peg.refUpdatedAt) ? ` as of ${when(r.peg.refUpdatedAt)}` : ""}
+                        </span>
+                      )}
+                    </td>
+                    <td data-label={t("mkt.depth")}>
+                      <span className="num">{big(r.peg?.poolUsdc)}</span>
+                    </td>
+                    <td data-label={t("mkt.per100")}>
+                      <span className="num">{usd((100 * r.cf) / MIN_HEALTH, 0)}</span>
+                      <span className="mkt-sub">{r.live ? t("mkt.ltv", { pct: (r.cf * 100).toFixed(0) }) : "launch value, live terms unavailable"}</span>
+                    </td>
+                    <td data-label="Corporate actions">
+                      <span>{action.value}</span>
+                      {action.sub && <span className="mkt-sub">{action.sub}</span>}
+                    </td>
+                    <td className="mkt-act">
+                      {r.collateral ? (
+                        <Link href={`/borrow?stock=${r.symbol}`} className="btn btn-blue btn-sm">
+                          {t("mkt.borrow")}
+                        </Link>
+                      ) : (
+                        <span className="tag" style={{ fontSize: 11 }}>
+                          {t("mkt.closedLoans")}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
 
         <p style={{ fontSize: 12, color: "var(--g60)", marginTop: 16 }}>

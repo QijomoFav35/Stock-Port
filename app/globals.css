@@ -2159,3 +2159,130 @@ ol.steps {
   font-size: 14px;
   font-weight: 600;
 }
+
+/* /markets: one table, one row per stock; stacked rows on phones */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.mkt-wrap {
+  margin-top: 16px;
+  overflow-x: auto;
+}
+.mkt {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.mkt th,
+.mkt td {
+  padding: 14px 16px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+.mkt thead th {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--g60);
+  white-space: nowrap;
+}
+.mkt tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.mkt-stock {
+  font-weight: 400;
+  min-width: 220px;
+}
+.mkt-stock-in {
+  display: flex;
+  gap: 12px;
+}
+.mkt-stock img,
+.mkt-noicon {
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  flex: none;
+  background: var(--raised);
+}
+.mkt-id {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+}
+.mkt-sym {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 15px;
+}
+.mkt-name {
+  font-size: 13px;
+  color: var(--g60);
+}
+.mkt-links {
+  display: inline-flex;
+  gap: 12px;
+  font-size: 13px;
+}
+.mkt-sub {
+  display: block;
+  font-size: 12px;
+  color: var(--g60);
+  margin-top: 2px;
+}
+.mkt-act {
+  text-align: right !important;
+  white-space: nowrap;
+}
+@media (max-width: 860px) {
+  .mkt thead {
+    display: none;
+  }
+  .mkt,
+  .mkt tbody,
+  .mkt tr,
+  .mkt th,
+  .mkt td {
+    display: block;
+    width: auto;
+  }
+  .mkt tr {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .mkt tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .mkt th,
+  .mkt td {
+    border-bottom: 0;
+    padding: 6px 16px;
+  }
+  .mkt td[data-label] {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    column-gap: 16px;
+    text-align: right;
+  }
+  .mkt td[data-label]::before {
+    content: attr(data-label);
+    grid-row: span 2;
+    text-align: left;
+    color: var(--g60);
+    font-size: 13px;
+  }
+  .mkt td[data-label] > * {
+    grid-column: 2;
+  }
+  .mkt-act {
+    text-align: left !important;
+    padding-bottom: 12px !important;
+  }
+}
