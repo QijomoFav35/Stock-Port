@@ -286,9 +286,6 @@ input[type="checkbox"] {
   padding-right: 44px;
   white-space: nowrap;
   animation: mqL 48s linear infinite;
-  /* own layer: logos and their rings stay sharp while the row moves */
-  will-change: transform;
-  backface-visibility: hidden;
 }
 .mq-b .mq-track {
   animation-name: mqR;
@@ -1583,10 +1580,15 @@ body {
   background: #fff;
   border: 1px solid var(--line);
 }
+/* The logo sits in the chip's normal flow at a whole-pixel size, so the chip and its logo always move as one */
+.mq-i .tk-logo {
+  display: inline-grid;
+  place-items: center;
+}
 .mq-i .tk-logo img {
-  inset: 5px;
-  width: calc(100% - 10px);
-  height: calc(100% - 10px);
+  position: static;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
 }
 .tk-badge {

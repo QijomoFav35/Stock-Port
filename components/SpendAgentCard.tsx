@@ -8,7 +8,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { getAddress, isAddress, parseUnits, type Address } from "viem";
 import { useAccount, useWalletClient } from "wagmi";
-import ConnectButton from "@/components/ConnectButton";
+import ConnectPrompt from "@/components/ConnectPrompt";
 import { useSpendAgent, type SpendExpect } from "@/hooks/useSpendAgent";
 import { hf } from "@/lib/loanGuard";
 import { SPEND_AGENT, SPEND_PRESETS, type SpendPreset } from "@/lib/spendAgent";
@@ -133,9 +133,7 @@ export default function SpendAgentCard() {
           <Row k="Max per payment / daily" v={`$${maxPerPay} / $${dailyCap} USDC`} />
           <Row k="Loan Guard lock" v="Always ≥ trigger + 0.05" />
         </div>
-        <div style={{ maxWidth: 320, margin: "0 auto", width: "100%" }}>
-          <ConnectButton full />
-        </div>
+        <ConnectPrompt text="Connect your wallet to set these limits." />
       </div>
     );
   }

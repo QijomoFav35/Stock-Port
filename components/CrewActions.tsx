@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { base } from "viem/chains";
 import { encodeFunctionData, zeroHash, type Hash, type Hex } from "viem";
-import ConnectPrompt, { openConnect } from "@/components/ConnectPrompt";
+import ConnectPrompt from "@/components/ConnectPrompt";
 import { withBuilderCode } from "@/lib/attribution";
 import { publicClient } from "@/lib/publicClient";
 import { isUserRejection, shortError } from "@/lib/walletCaps";
@@ -64,13 +64,7 @@ export default function CrewActions({ mode }: { mode: Mode }) {
 
   if (!CREWS) return <p className="muted" style={{ fontSize: 14 }}>Communities open as soon as the contract is live.</p>;
   if (!tx.address)
-    return mode.kind === "create" ? (
-      <button type="button" className="btn btn-blue" onClick={openConnect} style={{ alignSelf: "start" }}>
-        Connect wallet to start
-      </button>
-    ) : (
-      <ConnectPrompt />
-    );
+    return <ConnectPrompt />;
 
   const busy = !!tx.step;
   const done = tx.hash && (
