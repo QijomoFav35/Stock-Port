@@ -21,13 +21,14 @@ const WALLETS: [IconName, string][] = [
   ["w-phantom", "Phantom"],
 ];
 
-function TokenLogo({ t, size = 40 }: { t?: TokenizedStock; size?: number }) {
+/** Our own logo file (public/stock-icons) by symbol, so it shows even when Coinbase's list can't be loaded. */
+function TokenLogo({ symbol, size = 40 }: { symbol: string; size?: number }) {
   return (
     <span className="logo tk-logo" style={{ width: size, height: size }}>
       <span className="num tk-badge" style={{ fontSize: size * 0.32 }}>
-        {t?.symbol.replace(/c$/, "").slice(0, 4) ?? "?"}
+        {symbol.replace(/c$/, "").slice(0, 4)}
       </span>
-      {t ? <StockIcon symbol={t.symbol} /> : null}
+      <StockIcon symbol={symbol} />
     </span>
   );
 }
@@ -46,7 +47,7 @@ export default async function Home() {
 
   const tickerItems = legs.map((l) => (
     <span key={l.symbol} className="mq-i">
-      <TokenLogo t={l.token} size={28} />
+      <TokenLogo symbol={l.symbol} size={28} />
       {l.symbol}
       {l.token?.nav_price ? <span className="num">${l.token.nav_price.toFixed(2)}</span> : null}
     </span>
