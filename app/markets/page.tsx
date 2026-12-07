@@ -9,7 +9,7 @@ import GateHead from "@/components/GateHead";
 import MarketClock from "@/components/MarketClock";
 import { MIN_HEALTH, STOCK_RESERVES } from "@/lib/aave";
 import { aaveMarketsReadAt, getAaveMarkets, type AaveMarket } from "@/lib/aaveMarkets";
-import { getMetadata, listTokenizedStocks, type TokenizedStock } from "@/lib/tokenizedStocks";
+import { listTokenizedStocks, type TokenizedStock } from "@/lib/tokenizedStocks";
 import { getPegHealth } from "@/lib/pegHealth";
 import { PEG_LABEL, PEG_STYLE, type PegHealth } from "@/lib/peg";
 import { getT } from "@/lib/i18nServer";
@@ -43,8 +43,6 @@ const when = (ms?: number) => {
     ? hm
     : `${d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}, ${hm}`;
 };
-/** 0xb200...108C, the way Basescan and base.org shorten addresses. */
-const short = (a: string) => `${a.slice(0, 6)}...${a.slice(-4)}`;
 const gap = (p?: PegHealth) => (p?.spreadPct === undefined ? "n/a" : signedPct(p.spreadPct, 2));
 
 async function load() {
@@ -53,11 +51,9 @@ async function load() {
     getAaveMarkets().catch((): AaveMarket[] => []),
   ]);
   const listed = tokens.filter((t) => STOCK_RESERVES.some((r) => r.symbol === t.symbol));
-  const [pegs, actions, meta] = await Promise.all([
+  const [pegs, actions] = await Promise.all([
     getPegHealth(listed).catch((): PegHealth[] => []),
     corpActionStatuses(STOCK_RESERVES.map((r) => ({ symbol: r.symbol, token: r.token }))).catch((): CorpActionStatus[] => []),
-    // Prospectus links from Coinbase's metadata API (cached 1h). A failed lookup only hides that link.
-    Promise.all(STOCK_RESERVES.map((r) => getMetadata(r.symbol).catch(() => undefined))),
   ]);
   const usdc = aave.find((m) => m.symbol === "USDC");
   const rows = STOCK_RESERVES.map((r) => {
@@ -67,10 +63,9 @@ async function load() {
     const cf = m?.collateralFactor ?? r.collateralFactor;
     // No live terms from Aave: show launch values, say so, and never call the stock open on a guess.
     const action = actions.find((a) => a.symbol === r.symbol);
-    const prospectus = meta.find((x) => x?.symbol === r.symbol)?.prospectus_url;
     // The address we trade and borrow with must be the one Coinbase lists. Unknown (API down) is not a mismatch.
     const mismatch = !!t && t.contract_address.toLowerCase() !== r.token.toLowerCase();
-    return { token: r.token, prospectus: prospectus?.startsWith("https://") ? prospectus : undefined, mismatch, symbol: r.symbol, name: t?.name ?? r.symbol, icon: stockIcon(r.symbol) ?? t?.icon_url, peg, cf, live: !!m, collateral: m ? m.canUseAsCollateral && cf > 0 : true, action };
+    return { token: r.token, mismatch, symbol: r.symbol, name: t?.name ?? r.symbol, icon: stockIcon(r.symbol) ?? t?.icon_url, peg, cf, live: !!m, collateral: m ? m.canUseAsCollateral && cf > 0 : true, action };
   }).sort((a, b) => (b.peg?.poolUsdc ?? 0) - (a.peg?.poolUsdc ?? 0));
   return { rows, borrowApy: usdc?.borrowApy, borrowable: usdc?.borrowable, aaveAt: usdc ? aaveMarketsReadAt() : undefined };
 }
@@ -160,16 +155,6 @@ export default async function MarketsPage() {
                             </span>
                           </span>
                           {r.name !== r.symbol && <span className="mkt-name">{r.name}</span>}
-                          <span className="mkt-links">
-                            <a href={`https://basescan.org/token/${r.token}`} target="_blank" rel="noreferrer" className="mono" title={r.token}>
-                              {short(r.token)}
-                            </a>
-                            {r.prospectus && (
-                              <a href={r.prospectus} target="_blank" rel="noreferrer">
-                                Prospectus
-                              </a>
-                            )}
-                          </span>
                           {r.mismatch && (
                             <span className="tag" style={{ fontSize: 11, padding: "2px 8px", background: "var(--yellow)", color: "var(--ink)" }}>
                               Not the address Coinbase lists
@@ -219,7 +204,8 @@ export default async function MarketsPage() {
           {t("mkt.note", { min: MIN_HEALTH })}
         </p>
         <p style={{ fontSize: 12, color: "var(--g60)", marginTop: 8 }}>
-          Match the contract address before you buy. Full list at{" "}
+          Match the contract address before you buy: every stock&apos;s address and prospectus is in the{" "}
+          <Link href="/docs#stocks">Docs</Link>. Full list at{" "}
           <a href="https://www.base.org/assets" target="_blank" rel="noreferrer">
             base.org/assets
           </a>

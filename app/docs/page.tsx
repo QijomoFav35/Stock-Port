@@ -15,6 +15,7 @@ import { SPEND_AGENT } from "@/lib/spendAgent";
 import { CREWS } from "@/lib/crews";
 import { VAULT_FACTORY } from "@/lib/crewVault";
 import { basescanAddress } from "@/lib/txGuard";
+import { getMetadata, listTokenizedStocks } from "@/lib/tokenizedStocks";
 
 export const metadata = {
   title: "Docs · Stock Port",
@@ -37,6 +38,7 @@ const SECTIONS = [
   ["fees", "Fees"],
   ["risks", "Risks"],
   ["contracts", "Contracts"],
+  ["stocks", "Stock contracts"],
   ["faq", "FAQ"],
 ] as const;
 
@@ -62,7 +64,22 @@ const Addr = ({ a, label }: { a: string; label: string }) => (
   </li>
 );
 
-export default function DocsPage() {
+/** Each stock's name and Coinbase prospectus. A failed lookup only hides that piece. */
+async function stockRows() {
+  const [tokens, meta] = await Promise.all([
+    listTokenizedStocks().catch(() => []),
+    Promise.all(STOCK_RESERVES.map((r) => getMetadata(r.symbol).catch(() => undefined))),
+  ]);
+  return STOCK_RESERVES.map((r) => {
+    const p = meta.find((x) => x?.symbol === r.symbol)?.prospectus_url;
+    return { symbol: r.symbol, token: r.token, name: tokens.find((t) => t.symbol === r.symbol)?.name, prospectus: p?.startsWith("https://") ? p : undefined };
+  });
+}
+
+export const revalidate = 3600;
+
+export default async function DocsPage() {
+  const stocks = await stockRows();
   const drop = ((1 - 1 / MIN_HEALTH) * 100).toFixed(0);
   return (
     <main className="glowbg">
@@ -378,13 +395,33 @@ export default function DocsPage() {
               {CREWS && <Addr label="Communities" a={CREWS} />}
               {VAULT_FACTORY && <Addr label="Community vault factory" a={VAULT_FACTORY} />}
               {AUTOPILOT && <Addr label="AutoPilot" a={AUTOPILOT} />}
-              {STOCK_RESERVES.map((r) => (
-                <Addr key={r.symbol} label={r.symbol} a={r.token} />
-              ))}
             </ul>
             <p>
               Every Stock Port transaction carries our Builder Code, so you can check our real usage on the <Link href="/stats">Stats page</Link>.
             </p>
+          </Sec>
+
+          <Sec id="stocks" title="Stock contracts">
+            <p>Every stock you can buy or borrow against on Stock Port, with its Base address and Coinbase prospectus. Match the address before you buy.</p>
+            <ul>
+              {stocks.map((s) => (
+                <li key={s.symbol}>
+                  <strong>{s.symbol}</strong>
+                  {s.name ? ` · ${s.name}` : ""}:{" "}
+                  <a href={basescanAddress(s.token as `0x${string}`)} target="_blank" rel="noreferrer" className="mono" style={{ wordBreak: "break-all" }}>
+                    {s.token}
+                  </a>
+                  {s.prospectus && (
+                    <>
+                      {" · "}
+                      <a href={s.prospectus} target="_blank" rel="noreferrer">
+                        Prospectus
+                      </a>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
           </Sec>
 
           <Sec id="faq" title="FAQ">
