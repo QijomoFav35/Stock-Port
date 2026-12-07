@@ -1,4 +1,5 @@
 "use client";
+import GeoBlocked from "@/components/GeoBlocked";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import BatchHint, { useAtomic } from "@/components/BatchHint";
@@ -194,10 +195,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
 
   if (geoBlocked) {
     return (
-      <section className="card pad">
-        <div className="eyebrow">Borrow</div>
-        <p className="muted" style={{ marginTop: 12 }}>{t("borrow.blocked")}</p>
-      </section>
+      <GeoBlocked what="Borrowing" note="You can still see the rates and verify every contract onchain." />
     );
   }
 
