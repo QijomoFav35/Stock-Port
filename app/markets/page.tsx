@@ -118,9 +118,8 @@ export default async function MarketsPage() {
           </div>
         </div>
         <p style={{ fontSize: 12, color: "var(--g60)", marginTop: 10 }}>
-          {when(aaveAt) ? `USDC and the borrow rate read from Aave at ${when(aaveAt)}, refreshed every 5 minutes.` : "Aave figures could not be read just now."} Pool
-          prices and depth come from Aerodrome pools on Base and are at most a minute old. NAV is Chainlink&apos;s reference price, with the time it
-          last updated on each stock.
+          {when(aaveAt) ? `Aave rates as of ${when(aaveAt)}, updated every 5 minutes.` : "Aave rates unavailable."} Pool prices updated every minute. NAV
+          from Chainlink.
         </p>
 
         <div style={{ display: "grid", gap: 12, marginTop: 16 }}>
@@ -156,7 +155,7 @@ export default async function MarketsPage() {
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 16, marginTop: 16 }}>
                   <Stat label={t("mkt.price")} value={usd(r.peg?.poolPrice)} sub={t("mkt.inPool")} />
-                  <Stat label={t("mkt.gap")} value={gap(r.peg)} sub={r.peg?.refPrice ? `NAV ${usd(r.peg.refPrice)}${when(r.peg.refUpdatedAt) ? `, ${when(r.peg.refUpdatedAt)}` : ""}` : undefined} />
+                  <Stat label={t("mkt.gap")} value={gap(r.peg)} sub={r.peg?.refPrice ? `NAV ${usd(r.peg.refPrice)}${when(r.peg.refUpdatedAt) ? ` as of ${when(r.peg.refUpdatedAt)}` : ""}` : undefined} />
                   <Stat label={t("mkt.depth")} value={big(r.peg?.poolUsdc)} sub={t("mkt.depthSub")} />
                   <Stat label="Corporate actions" value={corp(r.action).value} sub={corp(r.action).sub} />
                   <Stat label={t("mkt.per100")} value={usd((100 * r.cf) / MIN_HEALTH, 0)} sub={r.live ? t("mkt.ltv", { pct: (r.cf * 100).toFixed(0) }) : "launch value, live terms unavailable"} />
@@ -186,7 +185,7 @@ export default async function MarketsPage() {
           {t("mkt.note", { min: MIN_HEALTH })}
         </p>
         <p style={{ fontSize: 12, color: "var(--g60)", marginTop: 8 }}>
-          Match the contract address before you buy: Coinbase issues every token on this page, and its own list is at{" "}
+          Match the contract address before you buy. Full list at{" "}
           <a href="https://www.base.org/assets" target="_blank" rel="noreferrer">
             base.org/assets
           </a>

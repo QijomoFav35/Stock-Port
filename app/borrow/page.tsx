@@ -62,13 +62,13 @@ export default async function BorrowPage({ searchParams }: { searchParams: Promi
       <section id="flow" className="wrap sec">
         <GateHead
           gate="A1"
-          label="Custody"
+          label="The Stack"
           title={
             <>
-              Where your money goes <em>when you borrow.</em>
+              The stack behind <em>every loan.</em>
             </>
           }
-          sub="Each part of a Stock Port loan, what it can do with your funds, and the contract it runs on."
+          sub="Who holds your assets, and what each contract can do."
         />
         <div className="sec-narrow">
           <MoneyFlow />
@@ -81,10 +81,10 @@ export default async function BorrowPage({ searchParams }: { searchParams: Promi
           label="Loan Guard"
           title={
             <>
-              Loan Guard repays <em>before liquidation.</em>
+              Repays part of the loan <em>before liquidation.</em>
             </>
           }
-          sub="It repays from a USDC reserve you add, with a higher trigger over the weekend."
+          sub="From your own USDC reserve. A higher trigger applies on weekends."
         />
         <div className="sec-narrow">
           <GuardCard />

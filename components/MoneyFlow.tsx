@@ -11,32 +11,32 @@ type Layer = { name: string; tag?: string; body: string; contract?: string };
 const LAYERS: Layer[] = [
   {
     name: "Your wallet",
-    body: "Holds your stocks and USDC. Every step needs your signature, and the USDC you borrow lands here.",
+    body: "Holds your assets and signs transactions. You receive USDC here.",
   },
   {
     name: "Stock Port",
-    body: "Builds each transaction in your browser and shows it to you before you sign. Stock Port holds no funds and asks only for exact approvals.",
+    body: "Builds each transaction for you to review and sign. Exact approvals, never infinite.",
   },
   {
     name: "Aave V4",
-    body: "The stocks you deposit sit here as collateral, and your USDC loan comes from here. If your health falls below 1.00, anyone can liquidate part of the position.",
+    body: "While a loan is open, your collateral is locked in Aave's smart contracts. Below health 1.00, collateral can be sold to repay the loan.",
     contract: AAVE_SPOKE,
   },
   {
     name: "Loan Guard",
     tag: "Optional",
-    body: "Holds the USDC reserve you add. It can repay your Aave loan, pay up to $0.50 to whoever triggers it, or send the reserve back to you. The contract has no owner or admin key.",
+    body: "Holds your USDC reserve and repays part of the loan before liquidation. Withdraw anytime. No owner and no admin key.",
     contract: LOAN_GUARD,
   },
   {
     name: "Weekend Stop",
     tag: "Optional",
-    body: "Acts only while the market is closed, after your Loan Guard reserve. If the weekend pool price puts the loan in danger, it sells some of your stock to repay part of the debt. It holds nothing between calls.",
+    body: "Only while markets are closed, after Loan Guard. Sells part of your collateral to repay part of the loan.",
     contract: WEEKEND_STOP,
   },
   {
     name: "Base",
-    body: "Every deposit, loan, repayment and liquidation is a transaction on Base that you can look up on Basescan.",
+    body: "Deposits, loans, repayments and liquidations are recorded onchain.",
   },
 ];
 
