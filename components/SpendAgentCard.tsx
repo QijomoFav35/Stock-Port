@@ -125,7 +125,7 @@ export default function SpendAgentCard() {
             ["Allowed payees", "Only the addresses you approve"],
             ["Max per payment", "$5"],
             ["Daily cap", "$20"],
-            ["Health floor", "1.60 (stops borrowing below it)"],
+            ["Your health floor", "1.60 here (any value from 1.30). It stops borrowing below it"],
           ].map(([k, v]) => (
             <div key={k} className="rule" style={{ minHeight: 44, fontSize: 14 }}>
               <span className="muted">{k}</span>

@@ -91,7 +91,7 @@ export default function DocsPage() {
         <div style={{ display: "grid", gap: 16, marginTop: 16 }}>
           <Sec id="what" title="What Stock Port is">
             <p>
-              Stock Port is your terminal for tokenized stocks on Base: one simple place to do everything with them. Buy your first stock or a
+              Stock Port is your port of entry to tokenized stocks on Base: one place to do everything with them. Buy your first stock or a
               themed basket from $1. Earn on what you hold by lending it on Aave. Borrow USDC against it without selling, with Loan Guard watching the
               loan. Give an AI agent a budget backed by your stocks, or build a stock treasury with your community. More gates open as we build.
             </p>

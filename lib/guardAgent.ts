@@ -69,7 +69,7 @@ export type LoanView = {
   decision: "protect" | "warn" | "hold";
   why: string;
 };
-export type AgentLogLine = { at: number; text: string };
+export type AgentLogLine = { at: number; text: string; key?: string };
 export type AgentReport = {
   at: number;
   marketClosed: boolean;
@@ -187,13 +187,17 @@ async function run(): Promise<AgentReport> {
   const log = (g.__agentLog ??= []);
   const atRisk = loans.filter((l) => l.decision !== "hold").length;
   const worst = drift[0];
-  log.unshift({
+  const gap = worst ? `Biggest NAV gap: ${worst.symbol} pool ${Math.abs(worst.pct).toFixed(2)}% ${worst.pct >= 0 ? "above" : "below"} NAV.` : "";
+  const run: AgentLogLine = {
     at: now,
-    text:
-      `Checked ${loans.length} Aave stock loans` +
-      (worst ? `. Biggest NAV gap: ${worst.symbol} pool ${Math.abs(worst.pct).toFixed(2)}% ${worst.pct >= 0 ? "above" : "below"} NAV` : "") +
-      `. ${atRisk ? `${atRisk} flagged.` : "All clear."}`,
-  });
+    key: `${loans.length}|${atRisk}|${worst?.symbol ?? ""}|${worst && worst.pct >= 0 ? "+" : "-"}`,
+    text: loans.length
+      ? `Checked ${loans.length} Aave stock loan${loans.length > 1 ? "s" : ""}. ${gap} ${atRisk ? `${atRisk} flagged.` : "All clear."}`.replace(/\s+/g, " ").trim()
+      : `No open stock loans on Aave yet. ${gap}`.trim(),
+  };
+  // Same state as the last run: refresh that line instead of stacking copies of it.
+  if (log[0]?.key && log[0].key === run.key) log[0] = run;
+  else log.unshift(run);
   for (const l of watch.filter((x) => x.decision !== "hold").slice(0, 3)) log.unshift({ at: now, text: `${l.user}: ${l.why}` });
   const k = keeperLog()[0];
   if (k && k.protected > 0 && now - k.at < CACHE_MS) log.unshift({ at: k.at, text: `Topped up ${k.protected} loan${k.protected > 1 ? "s" : ""} onchain.` });

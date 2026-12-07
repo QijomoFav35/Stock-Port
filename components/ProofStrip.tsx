@@ -33,7 +33,8 @@ export default async function ProofStrip() {
         <span className="live" /> On Base mainnet
       </span>
       <span className="num">
-        {u.txs.toLocaleString("en-US")} txs · {u.wallets?.toLocaleString("en-US")} wallets
+        {u.txs.toLocaleString("en-US")} {u.txs === 1 ? "tx" : "txs"}
+        {u.wallets ? ` · ${u.wallets.toLocaleString("en-US")} ${u.wallets === 1 ? "wallet" : "wallets"}` : ""}
       </span>
       {last && (
         <a href={`https://basescan.org/tx/${last.hash}`} target="_blank" rel="noreferrer">
