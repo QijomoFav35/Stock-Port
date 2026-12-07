@@ -11,5 +11,5 @@ export default async function ProofStrip() {
     new Promise<undefined>((r) => setTimeout(() => r(undefined), 1500)),
   ]);
   if (!u?.configured || !u.recent?.length) return null;
-  return <TxFeed initial={u.recent.map((t) => ({ hash: t.hash, kind: t.kind, wallet: t.wallet, ago: t.ago }))} />;
+  return <TxFeed initial={u.recent.map((t) => ({ hash: t.hash, kind: t.kind, wallet: t.wallet, amount: t.amount }))} />;
 }

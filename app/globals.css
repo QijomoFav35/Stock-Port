@@ -2420,10 +2420,10 @@ ol.steps {
   font-size: 13px;
   color: var(--g60);
 }
-.txf-ago {
-  font-size: 13px;
-  color: var(--g60);
-  min-width: 56px;
+.txf-amt {
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 72px;
   text-align: right;
 }
 @media (prefers-reduced-motion: reduce) {

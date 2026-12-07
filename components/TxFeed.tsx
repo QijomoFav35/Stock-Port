@@ -1,14 +1,15 @@
 "use client";
 /**
  * Home: latest Stock Port transactions on Base, as a small feed that keeps moving (like base.org/payments).
- * The rows are real txs found onchain by our Builder Code (/api/stats), newest first, each linking to Basescan.
+ * The rows are real txs found onchain by our Builder Code (/api/stats), newest first, each with the amount it
+ * moved and a link to Basescan.
  * The list scrolls upward in a loop and pauses on hover; new txs appear at the top on the next refresh.
  */
 import { useEffect, useState } from "react";
 import { basescanTx } from "@/lib/txGuard";
-import type { UsageKind, UsageSummary } from "@/lib/usage";
+import type { TxAmount, UsageKind, UsageSummary } from "@/lib/usage";
 
-export type FeedTx = { hash: `0x${string}`; kind: UsageKind; wallet: string; ago: number };
+export type FeedTx = { hash: `0x${string}`; kind: UsageKind; wallet: string; amount?: TxAmount };
 
 const KIND: Record<UsageKind, string> = {
   trade: "Basket buy",
@@ -21,19 +22,15 @@ const KIND: Record<UsageKind, string> = {
 const VISIBLE = 4;
 const SECONDS_PER_ROW = 3;
 
-function ago(ms: number) {
-  const s = Math.max(0, Math.round(ms / 1000));
-  if (s < 60) return `${s}s ago`;
-  if (s < 3600) return `${Math.round(s / 60)}m ago`;
-  if (s < 172800) return `${Math.round(s / 3600)}h ago`;
-  return `${Math.round(s / 86400)}d ago`;
+/** "$25.00", "$12,480" or "0.05 NVDAc". */
+function amountText(a?: TxAmount) {
+  if (!a) return "";
+  if ("usd" in a) return "$" + a.usd.toLocaleString("en-US", { minimumFractionDigits: a.usd >= 10_000 ? 0 : 2, maximumFractionDigits: a.usd >= 10_000 ? 0 : 2 });
+  return `${a.qty.toLocaleString("en-US", { maximumFractionDigits: a.qty >= 1 ? 2 : 4 })} ${a.symbol}`;
 }
 
 export default function TxFeed({ initial }: { initial: FeedTx[] }) {
   const [rows, setRows] = useState(initial);
-  // Ages come from the server as "ms before the server's latest block"; we add the time since we fetched them.
-  const [fetchedAt, setFetchedAt] = useState(() => Date.now());
-  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     let live = true;
@@ -42,16 +39,13 @@ export default function TxFeed({ initial }: { initial: FeedTx[] }) {
         .then((r) => (r.ok ? (r.json() as Promise<UsageSummary>) : Promise.reject(new Error(String(r.status)))))
         .then((u) => {
           if (!live || !u.recent?.length) return;
-          setRows(u.recent.map((t) => ({ hash: t.hash, kind: t.kind, wallet: t.wallet, ago: t.ago })));
-          setFetchedAt(Date.now());
+          setRows(u.recent.map((t) => ({ hash: t.hash, kind: t.kind, wallet: t.wallet, amount: t.amount })));
         })
         .catch(() => undefined);
     const poll = setInterval(load, 30_000);
-    const tick = setInterval(() => setNow(Date.now()), 10_000);
     return () => {
       live = false;
       clearInterval(poll);
-      clearInterval(tick);
     };
   }, []);
 
@@ -69,7 +63,7 @@ export default function TxFeed({ initial }: { initial: FeedTx[] }) {
     >
       <span className="txf-kind">{KIND[t.kind]}</span>
       <span className="mono txf-wallet">{t.wallet}</span>
-      <span className="txf-ago">{ago(t.ago + (now - fetchedAt))}</span>
+      <span className="num txf-amt">{amountText(t.amount)}</span>
     </a>
   );
 
