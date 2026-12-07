@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import GateHead from "@/components/GateHead";
 import MarketClock from "@/components/MarketClock";
 import { MIN_HEALTH, STOCK_RESERVES } from "@/lib/aave";
-import { getAaveMarkets, type AaveMarket } from "@/lib/aaveMarkets";
+import { aaveMarketsReadAt, getAaveMarkets, type AaveMarket } from "@/lib/aaveMarkets";
 import { getMetadata, listTokenizedStocks, type TokenizedStock } from "@/lib/tokenizedStocks";
 import { getPegHealth } from "@/lib/pegHealth";
 import { PEG_LABEL, PEG_STYLE, type PegHealth } from "@/lib/peg";
@@ -33,6 +33,15 @@ const corp = (a?: CorpActionStatus): { value: string; sub?: string } =>
       : a.state === "pending"
         ? { value: "Split due", sub: a.effectiveAt ? new Date(a.effectiveAt * 1000).toUTCString().slice(5, 22) + " UTC" : undefined }
         : { value: "None due", sub: a.multiplier ? `Multiplier ${a.multiplier.toFixed(4)}` : undefined };
+/** "09:12 UTC" for today, "Dec 5, 21:00 UTC" for an older reading (a NAV held over the weekend). */
+const when = (ms?: number) => {
+  if (!ms || !Number.isFinite(ms)) return undefined;
+  const d = new Date(ms);
+  const hm = d.toISOString().slice(11, 16) + " UTC";
+  return d.toISOString().slice(0, 10) === new Date().toISOString().slice(0, 10)
+    ? hm
+    : `${d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}, ${hm}`;
+};
 /** 0xb200...108C, the way Basescan and base.org shorten addresses. */
 const short = (a: string) => `${a.slice(0, 6)}...${a.slice(-4)}`;
 const gap = (p?: PegHealth) => (p?.spreadPct === undefined ? "n/a" : `${p.spreadPct > 0 ? "+" : ""}${p.spreadPct.toFixed(2)}%`);
@@ -62,7 +71,7 @@ async function load() {
     const mismatch = !!t && t.contract_address.toLowerCase() !== r.token.toLowerCase();
     return { token: r.token, prospectus: prospectus?.startsWith("https://") ? prospectus : undefined, mismatch, symbol: r.symbol, name: t?.name ?? r.symbol, icon: stockIcon(r.symbol) ?? t?.icon_url, peg, cf, live: !!m, collateral: m ? m.canUseAsCollateral && cf > 0 : true, action };
   }).sort((a, b) => (b.peg?.poolUsdc ?? 0) - (a.peg?.poolUsdc ?? 0));
-  return { rows, borrowApy: usdc?.borrowApy, borrowable: usdc?.borrowable };
+  return { rows, borrowApy: usdc?.borrowApy, borrowable: usdc?.borrowable, aaveAt: usdc ? aaveMarketsReadAt() : undefined };
 }
 
 function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
@@ -78,7 +87,7 @@ function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: Re
 }
 
 export default async function MarketsPage() {
-  const [{ rows, borrowApy, borrowable }, t] = await Promise.all([load(), getT()]);
+  const [{ rows, borrowApy, borrowable, aaveAt }, t] = await Promise.all([load(), getT()]);
   const dropToLiquidation = (1 - 1 / MIN_HEALTH) * 100;
   return (
     <main className="glowbg">
@@ -108,6 +117,11 @@ export default async function MarketsPage() {
             <Stat label={t("mkt.floor")} value={`Health ${MIN_HEALTH}`} sub={t("mkt.floorSub", { pct: dropToLiquidation.toFixed(0) })} />
           </div>
         </div>
+        <p style={{ fontSize: 12, color: "var(--g60)", marginTop: 10 }}>
+          {when(aaveAt) ? `USDC and the borrow rate read from Aave at ${when(aaveAt)}, refreshed every 5 minutes.` : "Aave figures could not be read just now."} Pool
+          prices and depth come from Aerodrome pools on Base and are at most a minute old. NAV is Chainlink&apos;s reference price, with the time it
+          last updated on each stock.
+        </p>
 
         <div style={{ display: "grid", gap: 12, marginTop: 16 }}>
           {rows.map((r) => {
@@ -142,7 +156,7 @@ export default async function MarketsPage() {
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 16, marginTop: 16 }}>
                   <Stat label={t("mkt.price")} value={usd(r.peg?.poolPrice)} sub={t("mkt.inPool")} />
-                  <Stat label={t("mkt.gap")} value={gap(r.peg)} sub={r.peg?.refPrice ? `NAV ${usd(r.peg.refPrice)}` : undefined} />
+                  <Stat label={t("mkt.gap")} value={gap(r.peg)} sub={r.peg?.refPrice ? `NAV ${usd(r.peg.refPrice)}${when(r.peg.refUpdatedAt) ? `, ${when(r.peg.refUpdatedAt)}` : ""}` : undefined} />
                   <Stat label={t("mkt.depth")} value={big(r.peg?.poolUsdc)} sub={t("mkt.depthSub")} />
                   <Stat label="Corporate actions" value={corp(r.action).value} sub={corp(r.action).sub} />
                   <Stat label={t("mkt.per100")} value={usd((100 * r.cf) / MIN_HEALTH, 0)} sub={r.live ? t("mkt.ltv", { pct: (r.cf * 100).toFixed(0) }) : "launch value, live terms unavailable"} />

@@ -32,7 +32,7 @@ export default async function ProofStrip() {
       <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontWeight: 600 }}>
         <span className="live" /> On Base mainnet
       </span>
-      <span className="num">
+      <span className="num" title={u.scannedTo ? `Counted onchain up to Base block ${u.scannedTo.toLocaleString("en-US")}` : undefined}>
         {u.txs.toLocaleString("en-US")} {u.txs === 1 ? "tx" : "txs"}
         {u.wallets ? ` · ${u.wallets.toLocaleString("en-US")} ${u.wallets === 1 ? "wallet" : "wallets"}` : ""}
       </span>
