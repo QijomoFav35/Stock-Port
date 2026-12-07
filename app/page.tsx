@@ -79,7 +79,7 @@ export default async function Home() {
   return (
     <main>
       <header className="wrap" style={{ textAlign: "center", paddingTop: "clamp(48px, 9vw, 104px)", paddingBottom: 48 }}>
-        <h1 className="disp" style={{ fontSize: "clamp(40px,6vw,72px)", lineHeight: 1.05, margin: 0 }}>
+        <h1 className="disp" style={{ fontSize: "clamp(46px,7.4vw,84px)", lineHeight: 1.02, margin: 0 }}>
           {t("home.title1")} {t("home.title2")}
         </h1>
         <p className="muted" style={{ maxWidth: 620, margin: "20px auto 0", fontSize: 19 }}>
