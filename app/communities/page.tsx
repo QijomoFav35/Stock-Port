@@ -29,10 +29,10 @@ export default async function CrewsPage() {
           label="Communities"
           title={
             <>
-              Coin communities, <em>backed by stocks.</em>
+              Memecoin communities, <em>backed by stocks.</em>
             </>
           }
-          sub="Your coin's fees buy a stock basket that keeps earning. Borrow USDC against it without selling."
+          sub="Your memecoin's fees buy a stock basket that keeps earning. Borrow USDC against it without selling."
         />
 
         <div style={{ display: "grid", gap: 20, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", alignItems: "stretch" }}>
