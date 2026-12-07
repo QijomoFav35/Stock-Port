@@ -262,7 +262,8 @@ function StarterControls({
       publicClient.readContract({ address: getAddress(safe), abi: safeAbi, functionName: "getThreshold" }),
       publicClient.readContract({ address: getAddress(safe), abi: safeAbi, functionName: "getOwners" }),
     ])
-      .then(([t, o]) => live && setCheck(`${t} of ${o.length} Safe on Base`))
+      // A 1-signer Safe is still one wallet in control: only Safes that need 2 or more signers are offered.
+      .then(([t, o]) => live && setCheck(t >= 2n ? `${t} of ${o.length} Safe on Base` : `needs 2 or more signers (this one is ${t} of ${o.length})`))
       .catch(() => live && setCheck("not a Safe on Base"));
     return () => {
       live = false;
@@ -272,7 +273,8 @@ function StarterControls({
   if (!mine)
     return (
       <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-        Starter vault: the community creator can borrow up to $1,000 against it, keeping health at {floor.toFixed(2)} or more.
+        Starter vault: one wallet, the community creator&apos;s, controls it. It can borrow up to $1,000 against the basket and
+        can withdraw the basket&apos;s stocks. Control moves to a multi-signer Safe when the creator upgrades.
       </p>
     );
 
@@ -286,7 +288,8 @@ function StarterControls({
     <details className="soft" style={{ padding: "0 14px", borderRadius: 14 }}>
       <summary style={{ cursor: "pointer", padding: "12px 0", fontWeight: 600, fontSize: 14 }}>Borrow USDC for the community</summary>
       <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
-        Starter vault: up to $1,000 in total, and health stays at {floor.toFixed(2)} or more. Upgrade to a Safe to lift the cap.
+        Starter vault: your wallet alone controls it, so members have to trust you. Borrowing is capped at $1,000 and health stays
+        at {floor.toFixed(2)} or more. Upgrade to a Safe with 2 or more signers to lift the cap and share control.
       </p>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <input aria-label="USDC amount" className="input" style={{ flex: "1 1 140px" }} inputMode="decimal" placeholder="USDC amount" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} />
@@ -303,7 +306,7 @@ function StarterControls({
       <div style={{ display: "grid", gap: 8, margin: "16px 0 12px" }}>
         <div style={{ fontWeight: 600, fontSize: 14 }}>Upgrade to a Safe</div>
         <input aria-label="Community Safe address (0x…)" className="input" placeholder="Community Safe address (0x…)" value={safe} onChange={(e) => setSafe(e.target.value.trim())} />
-        {check && <p className={check.startsWith("not") ? "err" : "muted"} style={{ fontSize: 13, margin: 0 }}>{check}</p>}
+        {check && <p className={check.startsWith("not") || check.startsWith("needs") ? "err" : "muted"} style={{ fontSize: 13, margin: 0 }}>{check}</p>}
         <p className="muted" style={{ fontSize: 13, margin: 0 }}>
           One way: the Safe takes over for good. No Safe yet? Create one at{" "}
           <a href="https://app.safe.global/new-safe/create?chain=base" target="_blank" rel="noreferrer">app.safe.global</a>.
@@ -311,7 +314,7 @@ function StarterControls({
         <button
           aria-busy={busy || undefined}
           className="btn btn-ghost"
-          disabled={busy || !check || check.startsWith("not")}
+          disabled={busy || !check || check.startsWith("not") || check.startsWith("needs")}
           onClick={() => send(treasury, encodeFunctionData({ abi: vaultAbi, functionName: "upgradeToSafe", args: [getAddress(safe)] }))}
         >
           Hand control to the Safe

@@ -8,6 +8,7 @@
  * server, so its IP says nothing about the user: the agent must only act for eligible users (same as /api/bankr).
  */
 import { NextResponse, type NextRequest } from "next/server";
+import { GEO_HEADER, isTradingBlocked } from "@/lib/geo";
 import { z } from "zod";
 import { encodeFunctionData, erc20Abi, getAddress, parseUnits, type Address, type Hex } from "viem";
 import { BASKETS, UNIVERSE, findBasket } from "@/lib/baskets";
@@ -158,7 +159,7 @@ class McpError extends Error {
 
 type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
 
-async function handle(m: Rpc) {
+async function handle(m: Rpc, blockedBrowser = false) {
   const ok = (result: unknown) => ({ jsonrpc: "2.0", id: m.id ?? null, result });
   const fail = (code: number, message: string) => ({ jsonrpc: "2.0", id: m.id ?? null, error: { code, message } });
   if (m.id === undefined) return undefined; // notification (e.g. notifications/initialized): no reply
@@ -177,6 +178,11 @@ async function handle(m: Rpc) {
     case "tools/call": {
       const name = String(m.params?.name ?? "");
       const args = (m.params?.arguments ?? {}) as Record<string, unknown>;
+      // A browser in a blocked region gets no trade txs here either, same rule as /api/swap and /api/bankr.
+      // Agents calling from a server are not judged by the server's IP (see the Bankr route).
+      if (blockedBrowser && ACTION_TOOLS.has(name)) {
+        return ok({ content: [{ type: "text", text: "Not available in the US, UK or other restricted regions." }], isError: true });
+      }
       try {
         const out = await call(name, args);
         return ok({ content: [{ type: "text", text: JSON.stringify(out, (_k, v) => (typeof v === "bigint" ? v.toString() : v)) }], isError: false });
@@ -198,7 +204,10 @@ async function handle(m: Rpc) {
   }
 }
 
+const ACTION_TOOLS = new Set(["stockport_buy_basket", "stockport_loan", "stockport_loan_guard", "stockport_spend"]);
+
 export async function POST(req: NextRequest) {
+  const blockedBrowser = isTradingBlocked(req.headers.get(GEO_HEADER)) && !!req.headers.get("sec-fetch-mode");
   let body: unknown;
   try {
     body = await req.json();
@@ -206,10 +215,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, { status: 400, headers: CORS });
   }
   if (Array.isArray(body)) {
-    const out = (await Promise.all(body.slice(0, 20).map((m) => handle(m as Rpc)))).filter(Boolean);
+    const out = (await Promise.all(body.slice(0, 20).map((m) => handle(m as Rpc, blockedBrowser)))).filter(Boolean);
     return out.length ? NextResponse.json(out, { headers: CORS }) : new NextResponse(null, { status: 202, headers: CORS });
   }
-  const out = await handle(body as Rpc);
+  const out = await handle(body as Rpc, blockedBrowser);
   return out ? NextResponse.json(out, { headers: CORS }) : new NextResponse(null, { status: 202, headers: CORS });
 }
 

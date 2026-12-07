@@ -59,13 +59,25 @@ export function paymentRequired(tag: string, resource: string, description: stri
 }
 
 const used = ((globalThis as unknown as { __paywallUsed?: Set<string> }).__paywallUsed ??= new Set<string>());
+const pending = new Set<string>();
 
 /** Checks the tx: a SpendAgent Spent event to our payee, at least the price, with a fresh memo for this tag. */
 export async function verifyPayment(hash: string, tag: string): Promise<{ ok: true; user: Address } | { ok: false; why: string }> {
   if (!PAYWALL_ON || !SPEND_AGENT || !PAYWALL_PAYEE) return { ok: false, why: "paywall not configured" };
   if (!/^0x[0-9a-fA-F]{64}$/.test(hash)) return { ok: false, why: "X-PAYMENT must be a tx hash" };
   const key = hash.toLowerCase();
-  if (used.has(key)) return { ok: false, why: "this payment was already used" };
+  if (used.has(key) || pending.has(key)) return { ok: false, why: "this payment was already used" };
+  // Hold the hash while it's being checked, so two requests sent at the same moment can't both pass.
+  pending.add(key);
+  try {
+    return await check(hash, key, tag);
+  } finally {
+    pending.delete(key);
+  }
+}
+
+async function check(hash: string, key: string, tag: string): Promise<{ ok: true; user: Address } | { ok: false; why: string }> {
+  if (!SPEND_AGENT || !PAYWALL_PAYEE) return { ok: false, why: "paywall not configured" };
   const rc = await publicClient.getTransactionReceipt({ hash: hash as Hex }).catch(() => null);
   if (!rc) return { ok: false, why: "tx not found yet, try again in a few seconds" };
   if (rc.status !== "success") return { ok: false, why: "tx reverted" };
