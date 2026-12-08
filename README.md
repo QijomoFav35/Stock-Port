@@ -4,7 +4,7 @@
 
 > **[Open the live app](https://www.stockport.pro)** · **[Onchain stats](https://www.stockport.pro/stats)**: every Stock Port tx, found by its Builder Code, no wallet needed.
 > **[Markets](https://www.stockport.pro/markets)**: every stock you can borrow against, with live rates and limits, no wallet needed.
-<!-- DEMO VIDEO: add the X post link here once the 90-second demo is posted. -->
+> **[Watch the demo video](https://x.com/emelucrypto/status/2130257821992104123)**: the 90-second demo, posted on X.
 
 Tokenized stocks are becoming one of the biggest stories in crypto, but using them today means juggling Aave, DEX pools,
 price feeds and wallets. Stock Port puts it all behind one clean front door, like an airport terminal: every gate is a
