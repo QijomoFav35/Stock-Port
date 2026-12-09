@@ -17,6 +17,7 @@ import { useLoanGuard, guardStatus, GUARD_STATUS_LABEL } from "@/hooks/useLoanGu
 import { useAutoPilot } from "@/hooks/useAutoPilot";
 import { useWeekendStop } from "@/hooks/useWeekendStop";
 import type { StockInfo } from "@/components/BasketDesk";
+import SendUsdc from "@/components/SendUsdc";
 
 type Wallet = { rows: { s: StockInfo; amount: number; value: number }[]; usdc: number; eth: bigint };
 
@@ -32,6 +33,8 @@ export default function Portfolio({ stocks, pricesDown }: { stocks: Record<strin
   const stop = useWeekendStop(walletClient, address);
   const [wallet, setWallet] = useState<Wallet>();
   const [err, setErr] = useState<string>();
+  const [sendOpen, setSendOpen] = useState(false);
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
     if (!address) return setWallet(undefined);
@@ -60,7 +63,7 @@ export default function Portfolio({ stocks, pricesDown }: { stocks: Record<strin
     return () => {
       live = false;
     };
-  }, [address, stocks]);
+  }, [address, stocks, tick]);
 
   if (!address) return null;
   if (err) return <p className="err" role="alert">{err}</p>;
@@ -116,10 +119,18 @@ export default function Portfolio({ stocks, pricesDown }: { stocks: Record<strin
             <div style={{ fontWeight: 600 }}>USDC</div>
             <div className="muted num" style={{ fontSize: 13 }}>{usd(wallet.usdc)}</div>
           </div>
-          <Link href="/baskets" className="btn btn-sm btn-ghost">
-            Buy stocks
-          </Link>
+          <div style={{ display: "flex", gap: 6, flex: "none" }}>
+            {wallet.usdc > 0 && (
+              <button className="btn btn-sm btn-blue" onClick={() => setSendOpen((o) => !o)} aria-expanded={sendOpen}>
+                Send / cash out
+              </button>
+            )}
+            <Link href="/baskets" className="btn btn-sm btn-ghost">
+              Buy stocks
+            </Link>
+          </div>
         </div>
+        {sendOpen && <SendUsdc balance={wallet.usdc} onDone={() => setTick((t) => t + 1)} />}
         <div style={row}>
           <div>
             <div style={{ fontWeight: 600 }}>ETH for gas</div>

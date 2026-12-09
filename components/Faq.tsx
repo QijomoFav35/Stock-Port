@@ -17,7 +17,7 @@ const QA: [string, string][] = [
   ],
   [
     "How do I sell and cash out?",
-    "Open Baskets and pick the Sell tab. Sell a whole basket or one stock, 25% to Max, and the USDC lands in your own wallet in one batch. The sale has a minimum set from the Chainlink reference price, so if the pool pays less, it reverts and nothing moves.",
+    "Open Baskets and pick the Sell tab. Sell a whole basket or one stock, 25% to Max, and the USDC lands in your own wallet in one batch. The sale has a minimum set from the Chainlink reference price, so if the pool pays less, it reverts and nothing moves. To get it to your bank, use Send / cash out on the Dashboard to send the USDC to your exchange's deposit address on Base, then withdraw there.",
   ],
   [
     "How does borrowing work?",
