@@ -7,8 +7,8 @@ import { useEffect, useRef, useState } from "react";
 import { useAccount, useConnect, useDisconnect } from "wagmi";
 import Icon from "@/components/Icon";
 import type { IconName } from "@/lib/icons";
-import { shortAddr as short } from "@/lib/format";
 import { OPEN_CONNECT } from "@/components/ConnectPrompt";
+import WalletMenu from "@/components/WalletMenu";
 
 /** Wallets we list, in this order. Anything else an extension announces is hidden. */
 const WALLET_ORDER: { key: string; match: (id: string, name: string) => boolean }[] = [
@@ -110,10 +110,7 @@ export default function ConnectButton({ className = "", full = false }: { classN
 
   if (isConnected && address) {
     return (
-      <button onClick={() => disconnect()} title="Disconnect" className={`btn btn-ghost btn-sm num ${className}`}>
-        <span className="live" />
-        {short(address)}
-      </button>
+      <WalletMenu address={address} className={className} onDisconnect={() => disconnect()} />
     );
   }
 
