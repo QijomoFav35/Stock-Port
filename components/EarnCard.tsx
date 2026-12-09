@@ -33,6 +33,9 @@ export default function EarnCard({ rates, geoBlocked }: { rates?: EarnRates; geo
   return (
     <section className="card pad">
       <div className="card-title">Earn on USDC</div>
+      <p className="muted" style={{ marginTop: 4, fontSize: 13 }}>
+        This lends USDC. To earn rewards on stocks you hold, deposit them on <a href="/borrow">Borrow</a> and leave the loan at $0.
+      </p>
       {total !== undefined ? (
         <div className="disp num" style={{ fontSize: "clamp(34px, 10vw, 48px)", marginTop: 8 }}>
           {pct(total)} APY

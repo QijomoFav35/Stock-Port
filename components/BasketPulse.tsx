@@ -74,7 +74,7 @@ export default function BasketPulse({ id }: { id: string }) {
               <Tile
                 label="Earn now"
                 value={`${((p.earnApy / p.earnShare) * 100).toFixed(1)}%`}
-                note={`a year in USDC${p.earnShare < 0.99 ? ` on ${Math.round(p.earnShare * 100)}%` : ""}${p.earnEnds ? `, ends ${day(p.earnEnds)}` : ""}`}
+                note={`a year in USDC${p.earnShare < 0.99 ? ` on ${Math.round(p.earnShare * 100)}%` : ""}${p.earnEnds ? `, ends ${day(p.earnEnds)}` : ""}. Deposit on Borrow, no loan needed`}
               />
             ) : (
               <Tile label="Earn now" value="None" note="No rewards on these yet" />

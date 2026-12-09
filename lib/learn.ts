@@ -115,6 +115,7 @@ export const GUIDES: Guide[] = [
         h: "Lend, don't just hold",
         p: [
           "Aave is a lending market on Base. When you deposit your tokenized stocks there, they keep following the stock price, and Aave may pay a reward on top for supplying them.",
+          "On Stock Port you do this on the Borrow page: pick the stock, enter how much to deposit and leave Borrow USDC at 0. No loan means no liquidation risk.",
           "The reward changes over time. Stock Port shows the live rate before you deposit, so you never have to guess.",
         ],
       },
@@ -126,7 +127,7 @@ export const GUIDES: Guide[] = [
         ],
       },
     ],
-    cta: { href: "/baskets", label: "See live earn rates" },
+    cta: { href: "/borrow", label: "Deposit your stocks" },
   },
   {
     slug: "borrow-without-selling",

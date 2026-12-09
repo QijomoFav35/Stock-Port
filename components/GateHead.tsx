@@ -6,6 +6,7 @@ const HELP: Record<string, string> = {
   "Buy and rotate": "/docs#baskets",
   "Loan Guard": "/docs#guard",
   Dashboard: "/docs#borrow",
+  Lending: "/docs#earn",
   "Spend Agent": "/docs#agent",
   "AI Agents": "/docs#agent",
   Communities: "/docs#communities",

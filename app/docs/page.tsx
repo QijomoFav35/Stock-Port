@@ -218,6 +218,11 @@ export default async function DocsPage() {
               lenders join; the rate rises sharply at that point, which pulls USDC back in. Your USDC deposit isn&apos;t used as collateral, so
               it never affects any loan you have. Stock Port takes no fee on Earn.
             </p>
+            <p>
+              Earn on stocks you hold is a different deposit. On the Borrow page, deposit the stock and leave Borrow USDC at 0. The stock keeps
+              following its price, and any Aave reward on that stock (shown as Earn now on each basket) is paid on top. With no loan there is
+              no liquidation risk, and you can withdraw it any time.
+            </p>
           </Sec>
 
           <Sec id="buy" title="Buy and borrow">

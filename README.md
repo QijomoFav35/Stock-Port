@@ -14,7 +14,7 @@ different thing you can do with your stocks.
 |---|---|
 | **Baskets** | Buy Big 7, AI Bubble, IPO Szn, Port Elon or Crypto Port from $1 in one tx, or rotate between them |
 | **Dust Sweep** | Sweep small token balances into a basket: every dust token sold for USDC and the basket bought, in one confirm on batching wallets |
-| **Earn** | Lend your stocks on Aave and collect the live incentive, shown before you deposit |
+| **Earn** | Lend USDC to stock borrowers on Aave. To earn Aave's rewards on stocks themselves, deposit them on Borrow and leave the loan at $0 |
 | **Borrow + Loan Guard** | Borrow USDC against your stocks without selling. A guard repays before a weekend gap can liquidate you |
 | **Loop** (/loop) | Go 1.5x or 2x long one stock in one transaction in any wallet (StockLoop contract): buy, deposit on Aave, borrow USDC, buy more, deposit. Wallets that don't bundle sign 2 permits first. Close in one transaction by selling just enough stock to repay. 0.3% fee |
 | **Spend Agent** | Give an AI agent a USDC budget backed by your stocks, inside limits set onchain |
