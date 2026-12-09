@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import { basescanTx } from "@/lib/txGuard";
 import type { TxAmount, UsageKind, UsageSummary } from "@/lib/usage";
+import { notDust } from "@/lib/txDust";
 
 export type FeedTx = { hash: `0x${string}`; kind: UsageKind; wallet: string; amount?: TxAmount };
 
@@ -38,8 +39,9 @@ export default function TxFeed({ initial }: { initial: FeedTx[] }) {
       fetch("/api/stats")
         .then((r) => (r.ok ? (r.json() as Promise<UsageSummary>) : Promise.reject(new Error(String(r.status)))))
         .then((u) => {
-          if (!live || !u.recent?.length) return;
-          setRows(u.recent.map((t) => ({ hash: t.hash, kind: t.kind, wallet: t.wallet, amount: t.amount })));
+          const recent = u.recent?.filter(notDust) ?? [];
+          if (!live || !recent.length) return;
+          setRows(recent.map((t) => ({ hash: t.hash, kind: t.kind, wallet: t.wallet, amount: t.amount })));
         })
         .catch(() => undefined);
     const poll = setInterval(load, 30_000);

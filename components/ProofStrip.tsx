@@ -1,5 +1,6 @@
 import { getUsage, type UsageSummary } from "@/lib/usage";
 import TxFeed from "@/components/TxFeed";
+import { notDust } from "@/lib/txDust";
 
 /**
  * Home: the latest real Stock Port txs on Base (found by our Builder Code), as a small moving feed.
@@ -10,6 +11,7 @@ export default async function ProofStrip() {
     getUsage().catch(() => undefined),
     new Promise<undefined>((r) => setTimeout(() => r(undefined), 1500)),
   ]);
-  if (!u?.configured || !u.recent?.length) return null;
-  return <TxFeed initial={u.recent.map((t) => ({ hash: t.hash, kind: t.kind, wallet: t.wallet, amount: t.amount }))} />;
+  const recent = u?.recent?.filter(notDust) ?? [];
+  if (!u?.configured || !recent.length) return null;
+  return <TxFeed initial={recent.map((t) => ({ hash: t.hash, kind: t.kind, wallet: t.wallet, amount: t.amount }))} />;
 }

@@ -348,6 +348,11 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
               Your USDC (min $3, max ${MAX_PORT_USDC})
               <input className="input num" inputMode="decimal" placeholder="0" value={margin} onChange={(e) => setMargin(e.target.value)} disabled={busy} />
             </label>
+            {FEE_WALLET && !levPreview && (
+              <p style={{ fontSize: 13, color: "var(--g60)", margin: 0 }}>
+                Opening a loop costs {Number(LEVERAGE_FEE_BPS) / 100}% of the position size, shown before you confirm.
+              </p>
+            )}
             {levPreview && (
               <>
                 <div className="soft" style={{ padding: 18, borderRadius: 18, display: "grid", gap: 8, fontSize: 14 }}>

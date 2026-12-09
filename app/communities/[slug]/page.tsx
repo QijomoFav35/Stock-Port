@@ -79,7 +79,7 @@ export default async function CrewPage({ params }: Props) {
               ))}
             </div>
             <div className="muted" style={{ fontSize: 13, marginTop: 14 }}>
-              Basket: {basket.legs.map((l) => `${l.symbol} ${(l.weightBps / 100).toFixed(0)}%`).join(" · ")}
+              Basket: {basket.legs.map((l) => `${l.symbol} ${+(l.weightBps / 100).toFixed(1)}%`).join(" · ")}
             </div>
             <h2 className="card-title" style={{ marginTop: 20 }}>Members</h2>
             <div style={{ display: "grid", gap: 6, fontSize: 14 }}>

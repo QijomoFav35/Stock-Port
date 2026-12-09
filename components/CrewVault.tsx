@@ -40,10 +40,14 @@ export default function CrewVault({ crewId, basketId, creator }: { crewId: Hex; 
   const [step, setStep] = useState<string>();
   const [error, setError] = useState<string>();
   const [hash, setHash] = useState<Hash>();
+  const [loadErr, setLoadErr] = useState(false);
 
   useEffect(() => {
     if (!VAULT_FACTORY) return;
     let live = true;
+    setLoadErr(false);
+    // A slow or failing RPC used to leave "Reading the vault…" up forever: give up after 20 seconds.
+    const timer = setTimeout(() => live && setLoadErr(true), 20_000);
     (async () => {
       const t = await publicClient.readContract({ address: VAULT_FACTORY!, abi: vaultFactoryAbi, functionName: "vaultOf", args: [crewId] });
       if (t === zeroAddress) return live && setState(null);
@@ -72,9 +76,15 @@ export default function CrewVault({ crewId, basketId, creator }: { crewId: Hex; 
         idleUsdc: Number(formatUnits(pos[3], 6)),
         idleWeth: Number(formatUnits(pos[4], 18)),
       });
-    })().catch(() => live && setState(undefined));
+    })()
+      .then(() => clearTimeout(timer))
+      .catch(() => {
+        clearTimeout(timer);
+        if (live) setLoadErr(true);
+      });
     return () => {
       live = false;
+      clearTimeout(timer);
     };
   }, [crewId, tick]);
 
@@ -104,6 +114,16 @@ export default function CrewVault({ crewId, basketId, creator }: { crewId: Hex; 
   );
 
   if (!VAULT_FACTORY) return <p className="muted" style={{ fontSize: 14 }}>Community vaults open as soon as the vault contract is live.</p>;
+  if (state === undefined && loadErr) {
+    return (
+      <p className="err" role="alert" style={{ fontSize: 14 }}>
+        Couldn&apos;t read the vault from Base right now.{" "}
+        <button className="linkish" onClick={() => setTick((x) => x + 1)}>
+          Try again
+        </button>
+      </p>
+    );
+  }
   if (state === undefined) return <p className="muted" style={{ fontSize: 14 }}>Reading the vault…</p>;
 
   const status = (
@@ -389,7 +409,7 @@ function OpenTreasury({
   const plan = (
     <ul style={{ fontSize: 14, paddingLeft: 18, margin: "0 0 12px", display: "grid", gap: 6 }}>
       <li>Your coin&apos;s fees flow to one address.</li>
-      <li>Anyone presses Invest: fees pay down the community loan first, then buy {legs.map((l) => `${l.symbol} ${(l.weightBps / 100).toFixed(0)}%`).join(", ")}, which keeps earning.</li>
+      <li>Anyone presses Invest: fees pay down the community loan first, then buy {legs.map((l) => `${l.symbol} ${+(l.weightBps / 100).toFixed(1)}%`).join(", ")}, which keeps earning.</li>
       <li>The community can borrow USDC against it instead of selling, with a health floor the contract enforces. Starts with your wallet in control, upgrade to a Safe any time.</li>
     </ul>
   );
