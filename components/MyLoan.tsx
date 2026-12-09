@@ -76,7 +76,7 @@ export default function MyLoan() {
   if (!hasLoan && held.length === 0) {
     return (
       <div className="card pad">
-        <p style={{ marginTop: 0 }}>Nothing here yet.</p>
+        <p style={{ marginTop: 0 }}>No loans yet. Stocks in your wallet are listed above.</p>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           <Link href="/baskets" className="btn btn-blue">
             Your first stock from $1 →
