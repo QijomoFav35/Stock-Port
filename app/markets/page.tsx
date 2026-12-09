@@ -15,6 +15,7 @@ import { PEG_LABEL, PEG_STYLE, type PegHealth } from "@/lib/peg";
 import { getT } from "@/lib/i18nServer";
 import { signedPct } from "@/lib/format";
 import { corpActionStatuses, type CorpActionStatus } from "@/lib/corporateActions";
+import { basketFor } from "@/lib/baskets";
 
 export const dynamic = "force-dynamic";
 
@@ -138,7 +139,7 @@ export default async function MarketsPage() {
                 <th scope="col">{t("mkt.per100")}</th>
                 <th scope="col">Corporate actions</th>
                 <th scope="col">
-                  <span className="sr-only">Borrow</span>
+                  <span className="sr-only">Buy, sell or borrow</span>
                 </th>
               </tr>
             </thead>
@@ -192,6 +193,19 @@ export default async function MarketsPage() {
                       {action.sub && <span className="mkt-sub">{action.sub}</span>}
                     </td>
                     <td className="mkt-act">
+                      {(() => {
+                        const b = basketFor(r.symbol);
+                        return b ? (
+                          <span style={{ display: "inline-flex", gap: 6, marginRight: 6 }}>
+                            <a href={`/baskets?basket=${b.id}#desk`} className="btn btn-ghost btn-sm" title={`Buy through the ${b.name} basket`}>
+                              Buy
+                            </a>
+                            <a href={`/baskets?basket=${b.id}&mode=sell&symbol=${r.symbol}#desk`} className="btn btn-ghost btn-sm" title={`Sell your ${r.symbol} for USDC`}>
+                              Sell
+                            </a>
+                          </span>
+                        ) : null;
+                      })()}
                       {r.collateral ? (
                         <Link href={`/borrow?stock=${r.symbol}`} className="btn btn-blue btn-sm">
                           {t("mkt.borrow")}
