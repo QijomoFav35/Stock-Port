@@ -5,6 +5,7 @@ import PortCard from "@/components/PortCard";
 import RotateCard from "@/components/RotateCard";
 import AutoPilotCard from "@/components/AutoPilotCard";
 import SweepCard from "@/components/SweepCard";
+import SellCard from "@/components/SellCard";
 import PegChip from "@/components/PegChip";
 import BasketPulse from "@/components/BasketPulse";
 import type { Basket } from "@/lib/baskets";
@@ -81,8 +82,9 @@ export default function BasketDesk({
       timers.forEach((t) => window.clearTimeout(t));
     };
   }, [checkChips]);
-  const [mode, setMode] = useState<"buy" | "rotate" | "sweep" | "auto">("buy");
+  const [mode, setMode] = useState<"buy" | "sell" | "rotate" | "sweep" | "auto">("buy");
   const [rotateFrom, setRotateFrom] = useState<string>();
+  const [sellSymbol, setSellSymbol] = useState<string>();
   // Routes link to /baskets?mode=rotate and /baskets?mode=autopilot.
   useEffect(() => {
     const m = new URLSearchParams(window.location.search).get("mode");
@@ -91,6 +93,11 @@ export default function BasketDesk({
     if (m === "rotate" && f) setRotateFrom(f);
     if (m === "autopilot") setMode("auto");
     if (m === "sweep") setMode("sweep");
+    if (m === "sell") {
+      setMode("sell");
+      const sym = new URLSearchParams(window.location.search).get("symbol");
+      if (sym) setSellSymbol(sym);
+    }
     // No basket in the link: open the one you looked at last time.
     if (!new URLSearchParams(window.location.search).get("basket")) {
       try {
@@ -195,21 +202,23 @@ export default function BasketDesk({
         </div>
 
         <div className="card desk-trade">
-          <div role="tablist" aria-label="Buy or rotate" className="desk-tabs">
-            {(["buy", "rotate", "sweep", "auto"] as const).map((m) => (
+          <div role="tablist" aria-label="Buy, sell or rotate" className="desk-tabs">
+            {(["buy", "sell", "rotate", "sweep", "auto"] as const).map((m) => (
               <button
                 key={m}
                 role="tab"
                 aria-selected={mode === m}
                 onClick={() => setMode(m)}
               >
-                {m === "buy" ? "Buy" : m === "rotate" ? "Rotate" : m === "sweep" ? "Sweep" : "AutoPilot"}
+                {m === "buy" ? "Buy" : m === "sell" ? "Sell" : m === "rotate" ? "Rotate" : m === "sweep" ? "Sweep" : "AutoPilot"}
               </button>
             ))}
           </div>
           <div className="desk-body">
           {mode === "buy" ? (
             <PortCard key={basket.id} geoBlocked={geoBlocked} basket={{ id: basket.id, name: basket.name }} />
+          ) : mode === "sell" ? (
+            <SellCard key={basket.id} basket={basket} stocks={stocks} geoBlocked={geoBlocked} initialSymbol={sellSymbol} />
           ) : mode === "sweep" ? (
             <SweepCard key={basket.id} geoBlocked={geoBlocked} basket={{ id: basket.id, name: basket.name }} />
           ) : mode === "rotate" ? (

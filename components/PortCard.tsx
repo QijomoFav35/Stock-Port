@@ -74,6 +74,10 @@ export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; 
         <Link href="/borrow" className="btn btn-ghost" style={{ marginTop: 14, width: "100%" }}>
           Borrow USDC against it, keep the stock →
         </Link>
+        <p className="muted" style={{ marginTop: 10, fontSize: 14 }}>
+          It&apos;s in your wallet. <Link href="/dashboard">View your portfolio</Link> or{" "}
+          <a href={`/baskets?basket=${basket.id}&mode=sell`}>sell back to USDC</a> any time.
+        </p>
         <div style={{ marginTop: 16, display: "grid", gap: 4, fontSize: 14 }}>
           {result.txHashes.map((h, i) => (
             <a key={h} href={`https://basescan.org/tx/${h}`} target="_blank" rel="noreferrer" style={{ display: "inline-flex", gap: 4, justifyContent: "center", alignItems: "center" }}>

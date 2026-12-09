@@ -16,6 +16,10 @@ const QA: [string, string][] = [
     "No. Everything is self-custody. Stocks you buy land in your wallet. Stocks you borrow against stay under your own address. We never take custody and never ask for infinite approvals.",
   ],
   [
+    "How do I sell and cash out?",
+    "Open Baskets and pick the Sell tab. Sell a whole basket or one stock, 25% to Max, and the USDC lands in your own wallet in one batch. The sale has a minimum set from the Chainlink reference price, so if the pool pays less, it reverts and nothing moves.",
+  ],
+  [
     "How does borrowing work?",
     "You deposit tokenized stocks and borrow USDC against them. There is no due date, interest just adds up until you repay. If prices fall too far, part of your collateral can be liquidated, so keep an eye on your health factor.",
   ],

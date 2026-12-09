@@ -103,3 +103,8 @@ export function getBasket(id?: string | null): Basket {
 }
 
 export const BASKET_IDS = BASKETS.map((b) => b.id) as [string, ...string[]];
+
+/** The first basket that holds a stock, for links like /baskets?basket=…&mode=sell&symbol=…. */
+export function basketFor(symbol: string): Basket | undefined {
+  return BASKETS.find((b) => b.legs.some((l) => l.symbol === symbol));
+}
