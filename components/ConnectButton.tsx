@@ -3,6 +3,7 @@
  * Wallet connect button on plain wagmi (OnchainKit is deprecated: docs.base.org/onchainkit).
  * Lists every configured connector (Base Account first, then injected wallets).
  */
+import EmailSignIn from "@/components/EmailSignIn";
 import { isUserRejection } from "@/lib/walletCaps";
 import { useEffect, useRef, useState } from "react";
 import { useAccount, useConnect, useDisconnect } from "wagmi";
@@ -178,6 +179,7 @@ export default function ConnectButton({ className = "", full = false }: { classN
               )}
             </button>
           ))}
+          <EmailSignIn onDone={() => setOpen(false)} />
           {hasWallet === false && here && (
             <>
               <div className="eyebrow" style={{ padding: "12px 12px 4px" }}>

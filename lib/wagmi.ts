@@ -1,6 +1,7 @@
 import { createConfig, fallback, http } from "wagmi";
 import { base } from "wagmi/chains";
 import { baseAccount, injected, walletConnect } from "wagmi/connectors";
+import { createCDPEmbeddedWalletConnector } from "@coinbase/cdp-wagmi";
 import { rpcUrl } from "@/lib/rpc";
 
 /**
@@ -12,6 +13,21 @@ import { rpcUrl } from "@/lib/rpc";
  * WalletConnect gives desktop users without an extension a QR code to scan with any phone wallet.
  * The Reown project ID is public by design (it ships in every client); allowed domains are set on dashboard.reown.com.
  */
+/**
+ * Email sign-in: a Coinbase (CDP) embedded smart account, created on first login. No extension, no seed phrase.
+ * Allowed origins are set in CDP Portal → Embedded Wallets → Security. Browser-only, so it is skipped on the server.
+ */
+const CDP_PROJECT_ID = process.env.NEXT_PUBLIC_CDP_PROJECT_ID || "dda64d7f-06be-4748-97b9-335fff58a735";
+const emailWallet =
+  typeof window === "undefined"
+    ? []
+    : [
+        createCDPEmbeddedWalletConnector({
+          cdpConfig: { projectId: CDP_PROJECT_ID, ethereum: { createOnLogin: "smart" }, disableAnalytics: true },
+          providerConfig: { chains: [base], transports: { [base.id]: http(rpcUrl()) } },
+        }),
+      ];
+
 const WC_PROJECT_ID = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID || "a88bff1bd7038b3c95268a2df61d98b8";
 
 export const config = createConfig({
@@ -21,6 +37,7 @@ export const config = createConfig({
     // MetaMask by name, so it shows even when another extension takes over window.ethereum.
     injected({ target: "metaMask" }),
     injected(),
+    ...emailWallet,
     walletConnect({
       projectId: WC_PROJECT_ID,
       showQrModal: true,
