@@ -128,7 +128,7 @@ export default function Portfolio({ stocks, pricesDown, viewAs }: { stocks: Reco
           <div style={{ display: "flex", gap: 6, flex: "none" }}>
             {wallet.usdc > 0 && !readOnly && (
               <button className="btn btn-sm btn-blue" onClick={() => setSendOpen((o) => !o)} aria-expanded={sendOpen}>
-                Send / cash out
+                Offramp
               </button>
             )}
             <Link href="/baskets" className="btn btn-sm btn-ghost">

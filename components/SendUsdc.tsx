@@ -1,7 +1,7 @@
 "use client";
 /**
  * Send USDC from your wallet to any address on Base: another wallet, or your exchange's Base USDC
- * deposit address so you can cash out to your bank there. One plain USDC transfer, reviewed first.
+ * deposit address to cash out there. One plain USDC transfer, reviewed first.
  */
 import { useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
@@ -87,7 +87,7 @@ export default function SendUsdc({ balance, onDone }: { balance: number; onDone?
   return (
     <div className="soft" style={{ padding: 14, borderRadius: 14, display: "grid", gap: 10, fontSize: 14 }}>
       <p style={{ margin: 0, color: "var(--g60)", fontSize: 13 }}>
-        To cash out to your bank, send USDC to your exchange&apos;s USDC deposit address <b>on the Base network</b>, then withdraw there.
+        Send USDC to another wallet, or to your exchange&apos;s USDC deposit address <b>on the Base network</b> to cash out there.
         Sending on the wrong network can lose the funds.
       </p>
       {review ? (

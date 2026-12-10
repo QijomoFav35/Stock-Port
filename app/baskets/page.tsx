@@ -29,7 +29,9 @@ export default async function BasketsPage({ searchParams }: { searchParams: Prom
           label="Buy and rotate"
           title={
             <>
-              {BASKETS.length} baskets. <em>Rotate anytime.</em>
+              {BASKETS.length} baskets
+              <br />
+              <em>Rotate anytime.</em>
             </>
           }
           sub="Buy a themed tokenized stock basket from $1 in USDC or rotate themes in one transaction."
