@@ -71,6 +71,8 @@ export async function getBasketPulse(): Promise<{ baskets: BasketPulse[]; asOf: 
     for (const l of bk.legs) {
       const e = yld?.earn[l.symbol];
       if (!e) continue;
+      // A reward past its end date pays nothing: drop it rather than show an expired banner.
+      if (e.ends && rewardEnded(e.ends)) continue;
       earnApy += (l.weightBps / 10_000) * e.apy;
       earnShare += l.weightBps / 10_000;
       if (e.ends) ends.push(e.ends);
@@ -119,4 +121,11 @@ export async function getBasketPulse(): Promise<{ baskets: BasketPulse[]; asOf: 
     };
   });
   return { baskets, asOf: board.asOf, yield: yld };
+}
+
+/** True once the end date has passed. A date-only value ("2026-12-10") counts through the end of that day, UTC. */
+export function rewardEnded(ends: string, now = Date.now()): boolean {
+  const t = Date.parse(ends);
+  if (Number.isNaN(t)) return false;
+  return now > (/^\d{4}-\d{2}-\d{2}$/.test(ends) ? t + 86_400_000 : t);
 }

@@ -393,7 +393,7 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
       tone: "lime",
       tag: "Extra income",
       headline: `Earn ${(apy * 100).toFixed(1)}% a year on ${e.name}`,
-      line: `Lend your ${e.name} stocks on Aave and get paid in USDC, on top of any price gain${e.earnShare < 0.99 ? ` (${Math.round(e.earnShare * 100)}% of the basket earns this)` : ""}.${e.earnEnds ? ` This reward ends ${day(e.earnEnds)}.` : ""}`,
+      line: `Deposit your ${e.name} stocks on Aave from the Borrow page (no loan needed) and get paid in USDC, on top of any price gain${e.earnShare < 0.99 ? ` (${Math.round(e.earnShare * 100)}% of the basket earns this)` : ""}.${e.earnEnds ? ` This reward ends ${day(e.earnEnds)}.` : ""}`,
       source: "Live from Aave",
       share: `Lending ${e.name} tokenized stocks on Aave pays about ${(apy * 100).toFixed(1)}% a year in USDC right now, on top of any price gain. On @base via Stock Port. Not financial advice.`,
     });
