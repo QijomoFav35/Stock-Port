@@ -159,9 +159,7 @@ export default async function MarketsPage() {
                 <th scope="col">{t("mkt.depth")}</th>
                 <th scope="col">{t("mkt.per100")}</th>
                 <th scope="col">Corporate actions</th>
-                <th scope="col">
-                  <span className="sr-only">Buy, sell or borrow</span>
-                </th>
+                <th scope="col" className="mkt-act-head">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -238,9 +236,7 @@ export default async function MarketsPage() {
                           {t("mkt.borrow")}
                         </Link>
                       ) : (
-                        <span className="tag" style={{ fontSize: 11 }}>
-                          {r.onAave ? t("mkt.closedLoans") : "Not borrowable"}
-                        </span>
+                        <span className="mkt-nolend">{r.onAave ? t("mkt.closedLoans") : "No loans"}</span>
                       )}
                     </td>
                   </tr>

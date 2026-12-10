@@ -25,7 +25,7 @@ export default function DocsSearch() {
         className="input"
         type="search"
         aria-label="Search the docs"
-        placeholder="Search the docs, e.g. liquidation, fees, Safe"
+        placeholder="Search docs (e.g. liquidation, fees)"
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />

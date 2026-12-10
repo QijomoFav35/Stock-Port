@@ -7,6 +7,7 @@
  * Generated from data, labelled not financial advice, no price targets.
  */
 import { BASKETS } from "@/lib/baskets";
+import { STOCK_RESERVES } from "@/lib/aave";
 import { getLeaderboard } from "@/lib/leaderboard";
 import { getAaveYield, type AaveYield } from "@/lib/aaveYield";
 
@@ -113,7 +114,8 @@ export async function getBasketPulse(): Promise<{ baskets: BasketPulse[]; asOf: 
       earnApy,
       earnShare,
       earnEnds: ends.sort()[0],
-      borrowNet: yld?.borrowNet,
+      // Only baskets with at least one stock on Aave can be borrowed against.
+      borrowNet: bk.legs.some((l) => STOCK_RESERVES.some((r) => r.symbol === l.symbol)) ? yld?.borrowNet : undefined,
       borrowApy: yld?.borrowApy,
       read,
       bull: v.bull,

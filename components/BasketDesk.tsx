@@ -66,6 +66,9 @@ export default function BasketDesk({
     const el = chipsRef.current;
     if (!el) return;
     checkChips();
+    // Re-check once fonts and layout settle, so the right-edge fade shows when a basket is off screen.
+    document.fonts?.ready.then(checkChips).catch(() => undefined);
+    const late = window.setTimeout(checkChips, 600);
     window.addEventListener("resize", checkChips);
     let seen = false;
     try {
@@ -79,6 +82,7 @@ export default function BasketDesk({
     }
     return () => {
       window.removeEventListener("resize", checkChips);
+      window.clearTimeout(late);
       timers.forEach((t) => window.clearTimeout(t));
     };
   }, [checkChips]);
