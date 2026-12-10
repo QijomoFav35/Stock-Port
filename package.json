@@ -24,6 +24,9 @@
     "autopilot:sim": "node scripts/simulate-autopilot.mjs"
   },
   "dependencies": {
+    "@privy-io/react-auth": "^3.53.0",
+    "@privy-io/wagmi": "^4.0.20",
+    "@stripe/stripe-js": "^10.5.0",
     "@tanstack/react-query": "^5.90.0",
     "next": "15.5.29",
     "ox": "^1.8.19",

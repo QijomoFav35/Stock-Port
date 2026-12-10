@@ -53,8 +53,8 @@ const CSP = [
   "img-src 'self' data: blob: https:",
   "font-src 'self' data: https://fonts.reown.com",
   `connect-src 'self' https: wss:${isProd ? "" : " ws: http://localhost:*"}`,
-  // WalletConnect (Reown) checks the site in an iframe before a wallet approves the connection.
-  "frame-src 'self' https://keys.coinbase.com https://*.coinbase.com https://verify.walletconnect.com https://verify.walletconnect.org https://secure.walletconnect.org",
+  // WalletConnect (Reown) checks the site in an iframe; Privy runs its sign-in and embedded wallet in an iframe.
+  "frame-src 'self' https://keys.coinbase.com https://*.coinbase.com https://verify.walletconnect.com https://verify.walletconnect.org https://secure.walletconnect.org https://auth.privy.io https://*.privy.io",
   "worker-src 'self' blob:",
   "frame-ancestors 'self'",
   "base-uri 'self'",
