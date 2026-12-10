@@ -1,6 +1,6 @@
 import { createPublicClient, fallback, http } from "viem";
 import { base } from "viem/chains";
-import { rpcUrl } from "@/lib/rpc";
+import { PUBLIC_RPCS, rpcUrl } from "@/lib/rpc";
 
 /**
  * Server: BASE_RPC_URL first, then the public Base RPC if the key is refused, rate-limited or down.
@@ -14,7 +14,7 @@ export const publicClient = createPublicClient({
   transport:
     typeof window === "undefined"
       ? primary
-        ? fallback([http(primary), http("https://mainnet.base.org")])
-        : http()
-      : fallback([http(primary, { batch: { wait: 16 } }), http("https://mainnet.base.org")]),
+        ? fallback([http(primary), ...PUBLIC_RPCS.map((u) => http(u))])
+        : fallback(PUBLIC_RPCS.map((u) => http(u)))
+      : fallback([http(primary, { batch: { wait: 16 } }), http(PUBLIC_RPCS[0])]),
 });

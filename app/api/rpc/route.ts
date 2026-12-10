@@ -4,6 +4,7 @@
  * in middleware.ts.
  */
 import { NextResponse, type NextRequest } from "next/server";
+import { PUBLIC_RPCS } from "@/lib/rpc";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,6 @@ const READ_METHODS = new Set([
   "eth_getBlockByNumber",
   "eth_getBlockByHash",
 ]);
-const PUBLIC_RPC = "https://mainnet.base.org";
 const MAX_BODY = 256_000;
 const MAX_BATCH = 20;
 
@@ -65,7 +65,7 @@ function providerError(text: string): boolean {
 
 export async function POST(req: NextRequest) {
   if (!fromOurSite(req)) return NextResponse.json(rpcError(null, -32600, "Not allowed"), { status: 403 });
-  const upstream = process.env.BASE_RPC_URL || PUBLIC_RPC;
+  const upstreams = [process.env.BASE_RPC_URL, ...PUBLIC_RPCS].filter((u): u is string => !!u);
   const raw = await req.text();
   if (raw.length > MAX_BODY) return NextResponse.json(rpcError(null, -32600, "Request too large"), { status: 413 });
   let body: RpcReq | RpcReq[];
@@ -89,29 +89,27 @@ export async function POST(req: NextRequest) {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: payload,
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(8_000),
       cache: "no-store",
     });
+  // Try each endpoint in turn. The first clean answer wins; a contract revert counts as a clean answer.
+  let last: { status: number; text: string } | undefined;
+  for (const url of upstreams) {
+    const res = await send(url).catch(() => undefined);
+    if (!res) {
+      console.warn(`[rpc] ${new URL(url).host} unreachable, trying next`);
+      continue;
+    }
+    const text = await res.text().catch(() => "");
+    if (res.ok && !providerError(text)) {
+      return new NextResponse(text, { status: res.status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+    }
+    console.warn(`[rpc] ${new URL(url).host} failed (${res.status}): ${text.slice(0, 160)}`);
+    last = { status: res.status, text };
+  }
   try {
-    let res = await send(upstream).catch(() => undefined);
-    // Key refused, rate-limited or down: fall back to the public Base RPC so reads keep working.
-    if ((!res || !res.ok) && upstream !== PUBLIC_RPC) {
-      console.warn(`[rpc] primary RPC failed (${res?.status ?? "network"}), using public RPC`);
-      res = await send(PUBLIC_RPC);
-    }
-    if (!res) throw new Error("no response");
-    let text = await res.text();
-    // Some providers answer 200 with an error inside the JSON-RPC body (rate limits, plan limits, -32003 and the like).
-    // Retry those on the public RPC. A contract revert is a real answer, so it is passed through as is.
-    if (upstream !== PUBLIC_RPC && providerError(text)) {
-      console.warn(`[rpc] primary RPC error in body, using public RPC: ${text.slice(0, 200)}`);
-      const alt = await send(PUBLIC_RPC).catch(() => undefined);
-      if (alt?.ok) {
-        res = alt;
-        text = await alt.text();
-      }
-    }
-    return new NextResponse(text, { status: res.status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+    if (!last) throw new Error("no response");
+    return new NextResponse(last.text, { status: last.status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   } catch (e) {
     console.error("[rpc] upstream failed", e);
     return NextResponse.json(rpcError(Array.isArray(body) ? null : body.id, -32603, "Upstream RPC unavailable"), { status: 502 });
