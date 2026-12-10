@@ -62,6 +62,11 @@ export default function PrivacyPage() {
         Tokenized stocks track a reference price and grant no shareholder or voting rights. Borrowing can lead to liquidation. Loan Guard
         lowers that risk but can&apos;t remove it. Past results don&apos;t predict future ones.
       </p>
+
+      <h2>Contact</h2>
+      <p>
+        For privacy questions or requests, email <a href="mailto:support@stockport.pro">support@stockport.pro</a>.
+      </p>
     </main>
   );
 }

@@ -51,7 +51,7 @@ export default async function CrewsPage() {
                     <tr>
                       <th style={{ width: 40 }}>#</th>
                       <th>Community</th>
-                      <th title="Members with Loan Guard on: they borrow against the basket instead of selling it">Loan Guard</th>
+                      <th title="Members with Loan Guard on: they borrow against the basket instead of selling it"><span className="lb-short-hide">Loan </span>Guard</th>
                       <th title="Members holding at least $1 of the basket">Holders</th>
                       <th>Members</th>
                     </tr>

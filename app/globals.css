@@ -2552,3 +2552,52 @@ ol.steps {
 .mq-i .tk-logo:has(img) .tk-badge {
   display: none;
 }
+
+/* Markets: Buy, Sell and Borrow fit the desktop table without clipping */
+.mkt th,
+.mkt td {
+  padding: 14px 12px;
+}
+.mkt-act {
+  white-space: nowrap;
+}
+.mkt-act .btn-sm {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+/* Trade box: five tabs size to their label on phones, so AutoPilot doesn't spill */
+@media (max-width: 639px) {
+  .desk-tabs {
+    justify-content: space-between;
+  }
+  .desk-tabs > button {
+    flex: 1 1 auto;
+    padding: 0 8px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+}
+/* Basket pulse metrics: 3 across, 2 on small phones */
+.bp-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 479px) {
+  .bp-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* Communities leaderboard: tighter on phones so Members stays on screen */
+@media (max-width: 479px) {
+  .lb {
+    font-size: 13px;
+  }
+  .lb th + th,
+  .lb td + td {
+    padding-left: 8px;
+  }
+  .lb-short-hide {
+    display: none;
+  }
+}

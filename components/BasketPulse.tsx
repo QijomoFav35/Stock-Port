@@ -64,7 +64,7 @@ export default function BasketPulse({ id }: { id: string }) {
         </p>
       ) : (
         <>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12 }}>
+          <div className="bp-metrics">
             {p.covered > 0 ? (
               <Tile label="Past 7 days" value={pct(p.d7)} note={`30 days: ${pct(p.d30)}`} tone={p.d7 >= 0 ? "up" : "down"} />
             ) : (

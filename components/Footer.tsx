@@ -60,6 +60,7 @@ export default async function Footer() {
               </Link>
             ))}
             {title === "Trust" && <Link href="/privacy">{t("foot.privacy")}</Link>}
+            {title === "Trust" && <a href="mailto:support@stockport.pro">Contact us</a>}
           </nav>
         ))}
       </div>
