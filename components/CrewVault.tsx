@@ -5,6 +5,7 @@
  * the community Safe; after that we hand the Safe the call to paste into its Transaction Builder.
  */
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { gasFor } from "@/lib/gas";
 import { useAccount, useWalletClient } from "wagmi";
 import { base } from "viem/chains";
 import { encodeFunctionData, formatUnits, getAddress, isAddress, parseUnits, zeroAddress, type Address, type Hash, type Hex } from "viem";
@@ -97,7 +98,7 @@ export default function CrewVault({ crewId, basketId, creator }: { crewId: Hex; 
         const walletClient = await resolveSigner(signer);
         if ((await walletClient.getChainId()) !== base.id) await walletClient.switchChain({ id: base.id });
         setStep("Confirm in your wallet");
-        const h = await walletClient.sendTransaction({ account: address, chain: base, to, data: withBuilderCode(data) });
+        const h = await walletClient.sendTransaction({ account: address, chain: base, ...(await gasFor(address, { to, data })), to, data: withBuilderCode(data) });
         setStep("Waiting for Base confirmation");
         const r = await publicClient.waitForTransactionReceipt({ hash: h });
         if (r.status !== "success") throw new Error(`The transaction reverted (${h}).`);

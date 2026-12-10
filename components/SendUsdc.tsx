@@ -8,6 +8,7 @@ import { useAccount, useWalletClient } from "wagmi";
 import { encodeFunctionData, erc20Abi, getAddress, isAddress, isAddressEqual, parseUnits, zeroAddress, type Address, type Hash } from "viem";
 import { base } from "viem/chains";
 import { publicClient } from "@/lib/publicClient";
+import { gasFor } from "@/lib/gas";
 import { USDC_BASE } from "@/lib/constants";
 import { withBuilderCode } from "@/lib/attribution";
 import { resolveSigner } from "@/lib/signer";
@@ -58,7 +59,7 @@ export default function SendUsdc({ balance, onDone }: { balance: number; onDone?
       if ((await wc.getChainId()) !== base.id) await wc.switchChain({ id: base.id });
       setStep("Confirm in your wallet");
       const data = encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [review.to, review.raw] });
-      const h = await wc.sendTransaction({ account: address, chain: base, to: USDC_BASE, data: withBuilderCode(data) });
+      const h = await wc.sendTransaction({ account: address, chain: base, ...(await gasFor(address, { to: USDC_BASE, data })), to: USDC_BASE, data: withBuilderCode(data) });
       setStep("Waiting for Base confirmation");
       const r = await publicClient.waitForTransactionReceipt({ hash: h });
       if (r.status !== "success") throw new Error(`The transfer reverted (${h}). Your USDC didn't move.`);

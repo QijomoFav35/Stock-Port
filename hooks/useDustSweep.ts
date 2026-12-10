@@ -10,6 +10,7 @@ import { encodeFunctionData, erc20Abi, type Address, type Hash, type Hex, type W
 import { base } from "viem/chains";
 import { requireDataSuffix, withBuilderCode } from "@/lib/attribution";
 import { publicClient } from "@/lib/publicClient";
+import { gasFor } from "@/lib/gas";
 import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCaps";
 import { checkApproval, checkDustSell, checkSwapCall } from "@/lib/txGuard";
 import { sendCallsCapabilities } from "@/lib/paymaster";
@@ -173,14 +174,16 @@ export function useDustSweep(signer: WalletClient | undefined, account: Address 
       } else {
         mode = "sequential";
         const { plan, simulated } = await prepareSequential(walletClient, account, calls, (t) => setStep(t));
-        for (const [i, c] of plan.entries()) {
+        let prevBlock: bigint | undefined;
+          for (const [i, c] of plan.entries()) {
           setStatus("confirming");
           setStep(stepText(c, i, plan.length, simulated));
-          const hash = await walletClient.sendTransaction({ account, chain: base, to: c.to, value: BigInt(c.value ?? "0x0"), data: withBuilderCode(c.data) });
+          const hash = await walletClient.sendTransaction({ account, chain: base, ...(await gasFor(account, c, prevBlock)), to: c.to, value: BigInt(c.value ?? "0x0"), data: withBuilderCode(c.data) });
           txHashes.push(hash);
           setStatus("pending");
           setStep(`${c.label}: waiting for confirmation`);
           const r = await publicClient.waitForTransactionReceipt({ hash });
+            prevBlock = r.blockNumber;
           if (r.status !== "success") throw new Error(`${c.label} reverted (${hash})`);
         }
       }

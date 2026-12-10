@@ -10,6 +10,7 @@ import { decodeFunctionData, formatUnits, isAddressEqual, type Address, type Has
 import { base } from "viem/chains";
 import { requireDataSuffix, withBuilderCode } from "@/lib/attribution";
 import { publicClient } from "@/lib/publicClient";
+import { gasFor } from "@/lib/gas";
 import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCaps";
 import { sendCallsCapabilities } from "@/lib/paymaster";
 import { prepareSequential, stepText } from "@/lib/permit";
@@ -145,14 +146,16 @@ export function useSpendAgent(signer: WalletClient | undefined, account: Address
           if (st.status !== "success") throw new Error(`Transaction reverted (status ${st.statusCode}). Nothing moved.`);
         } else {
           const { plan, simulated } = await prepareSequential(walletClient, account, calls, (t) => setStep(t));
+          let prevBlock: bigint | undefined;
           for (const [i, c] of plan.entries()) {
             setBusy("confirming");
             setStep(stepText(c, i, plan.length, simulated));
-            const hash = await walletClient.sendTransaction({ account, chain: base, to: c.to, data: withBuilderCode(c.data) });
+            const hash = await walletClient.sendTransaction({ account, chain: base, ...(await gasFor(account, c, prevBlock)), to: c.to, data: withBuilderCode(c.data) });
             out.push(hash);
             setBusy("pending");
             setStep("Waiting for confirmation");
             const r = await publicClient.waitForTransactionReceipt({ hash });
+            prevBlock = r.blockNumber;
             if (r.status !== "success") throw new Error(`Step ${i + 1} reverted (${hash}).`);
           }
         }

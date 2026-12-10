@@ -10,6 +10,7 @@ import { encodeFunctionData, erc20Abi, formatUnits, type Address, type Hash, typ
 import { base } from "viem/chains";
 import { DATA_SUFFIX, requireDataSuffix, withBuilderCode } from "@/lib/attribution";
 import { publicClient } from "@/lib/publicClient";
+import { gasFor } from "@/lib/gas";
 import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCaps";
 import { checkApproval, checkSellApproval, checkSellCall, checkSwapCall, contractName } from "@/lib/txGuard";
 import { sendCallsCapabilities } from "@/lib/paymaster";
@@ -129,14 +130,16 @@ export function useRotate(signer: WalletClient | undefined, account: Address | u
         } else {
           mode = "sequential";
           const { plan, simulated } = await prepareSequential(walletClient, account, calls, (t) => setStep(t));
+          let prevBlock: bigint | undefined;
           for (const [i, c] of plan.entries()) {
             setStatus("confirming");
             setStep(stepText(c, i, plan.length, simulated));
-            const hash = await walletClient.sendTransaction({ account, chain: base, to: c.to, value: BigInt(c.value ?? "0x0"), data: withBuilderCode(c.data) });
+            const hash = await walletClient.sendTransaction({ account, chain: base, ...(await gasFor(account, c, prevBlock)), to: c.to, value: BigInt(c.value ?? "0x0"), data: withBuilderCode(c.data) });
             txHashes.push(hash);
             setStatus("pending");
             setStep(`${c.label}: waiting for confirmation`);
             const r = await publicClient.waitForTransactionReceipt({ hash });
+            prevBlock = r.blockNumber;
             if (r.status !== "success") {
               throw new Error(`${c.label} reverted (${hash}). Anything sold before this is now USDC in your wallet.`);
             }

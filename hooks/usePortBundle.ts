@@ -20,6 +20,7 @@ import { DATA_SUFFIX, requireDataSuffix, withBuilderCode } from "@/lib/attributi
 import { O1_SIGNATURE_PLACEHOLDER, type Eip712 } from "@/lib/o1";
 import type { PortCall, PortQuote } from "@/lib/basketQuote";
 import { publicClient } from "@/lib/publicClient";
+import { gasFor } from "@/lib/gas";
 import { getBaseCapabilities, shortError } from "@/lib/walletCaps";
 import { checkApproval, checkSwapCall, contractName } from "@/lib/txGuard";
 import { USDC_DECIMALS } from "@/lib/constants";
@@ -250,12 +251,14 @@ export function usePortBundle(signer: WalletClient | undefined, account: Address
             if (bad) throw new Error(`Simulation says "${bad}" would fail, so nothing was sent. Refresh and try again.`);
             simulated = bad === null;
           }
+          let prevBlock: bigint | undefined;
           for (const [i, c] of plan.entries()) {
             setStatus("confirming");
             setStep(`${simulated ? "Simulated \u2713 " : ""}Step ${i + 1} of ${plan.length}: ${c.label}. Confirm in wallet`);
             const hash = await walletClient.sendTransaction({
               account,
               chain: base,
+              ...(await gasFor(account, c, prevBlock)),
               to: c.to,
               value: BigInt(c.value),
               data: withBuilderCode(c.data),
@@ -264,6 +267,7 @@ export function usePortBundle(signer: WalletClient | undefined, account: Address
             setStatus("pending");
             setStep(`${c.label}: waiting for confirmation`);
             const r = await publicClient.waitForTransactionReceipt({ hash });
+            prevBlock = r.blockNumber;
             if (r.status !== "success") throw new Error(`${c.label} reverted (${hash})`);
           }
         }

@@ -1,6 +1,7 @@
 "use client";
 /** Open a community, join one, or leave: one small onchain tx each, with the Builder Code. */
 import { useEffect, useState } from "react";
+import { gasFor } from "@/lib/gas";
 import { useAccount, useWalletClient } from "wagmi";
 import { base } from "viem/chains";
 import { encodeFunctionData, zeroHash, type Hash, type Hex } from "viem";
@@ -30,7 +31,7 @@ function useCrewTx() {
       const walletClient = await resolveSigner(signer);
       if ((await walletClient.getChainId()) !== base.id) await walletClient.switchChain({ id: base.id });
       setStep("Confirm in your wallet");
-      const h = await walletClient.sendTransaction({ account: address, chain: base, to: CREWS, data: withBuilderCode(data) });
+      const h = await walletClient.sendTransaction({ account: address, chain: base, ...(await gasFor(address, { to: CREWS, data })), to: CREWS, data: withBuilderCode(data) });
       setStep("Waiting for Base confirmation");
       const r = await publicClient.waitForTransactionReceipt({ hash: h });
       if (r.status !== "success") throw new Error(`The transaction reverted (${h}).`);

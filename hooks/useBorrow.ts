@@ -19,6 +19,7 @@ import { decodeFunctionData, encodeFunctionData, erc20Abi, formatUnits, isAddres
 import { base } from "viem/chains";
 import { DATA_SUFFIX, requireDataSuffix, withBuilderCode } from "@/lib/attribution";
 import { publicClient } from "@/lib/publicClient";
+import { gasFor } from "@/lib/gas";
 import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCaps";
 import { sendCallsCapabilities } from "@/lib/paymaster";
 import { USDC_BASE } from "@/lib/constants";
@@ -288,15 +289,17 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
           setStep("Simulating on Base");
           const bad = await simulatePlan(account, plan);
           if (bad) throw new Error(`Simulation says "${bad}" would fail, so nothing was sent. Refresh and try again.`);
+          let prevBlock: bigint | undefined;
           for (const [i, c] of plan.entries()) {
             setStatus("confirming");
             setStep(`${bad === null ? "Simulated \u2713 " : ""}Step ${i + 1} of ${plan.length}: ${c.label}. Confirm in wallet`);
-            const hash = await walletClient.sendTransaction({ account, chain: base, to: c.to, data: withBuilderCode(c.data) });
+            const hash = await walletClient.sendTransaction({ account, chain: base, ...(await gasFor(account, c, prevBlock)), to: c.to, data: withBuilderCode(c.data) });
             out.push(hash);
             setHashes([...out]);
             setStatus("pending");
             setStep(`${c.label}: waiting for confirmation`);
             const r = await publicClient.waitForTransactionReceipt({ hash });
+            prevBlock = r.blockNumber;
             if (r.status !== "success") throw new Error(`${c.label} reverted (${hash}).`);
           }
         }
