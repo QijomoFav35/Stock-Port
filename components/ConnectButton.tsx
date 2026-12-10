@@ -6,7 +6,7 @@
  */
 import { useEffect } from "react";
 import { useAccount, useDisconnect } from "wagmi";
-import { useLogin, useLogout, usePrivy } from "@privy-io/react-auth";
+import { privyLogin, privyLogout, usePrivyState } from "@/lib/privyBus";
 import Icon from "@/components/Icon";
 import WalletMenu from "@/components/WalletMenu";
 import { OPEN_CONNECT } from "@/components/ConnectPrompt";
@@ -14,17 +14,15 @@ import { OPEN_CONNECT } from "@/components/ConnectPrompt";
 export default function ConnectButton({ className = "", full = false }: { className?: string; full?: boolean }) {
   const { address, isConnected } = useAccount();
   const { disconnect } = useDisconnect();
-  const { ready, authenticated } = usePrivy();
-  const { login } = useLogin();
-  const { logout } = useLogout();
+  const { authenticated } = usePrivyState();
 
   // "Connect your wallet" links in cards open the same sign-in (only the top bar one listens).
   useEffect(() => {
     if (full) return;
-    const onOpen = () => login();
+    const onOpen = () => privyLogin();
     window.addEventListener(OPEN_CONNECT, onOpen);
     return () => window.removeEventListener(OPEN_CONNECT, onOpen);
-  }, [full, login]);
+  }, [full]);
 
   if (isConnected && address) {
     return (
@@ -33,7 +31,7 @@ export default function ConnectButton({ className = "", full = false }: { classN
         className={className}
         onDisconnect={() => {
           disconnect();
-          if (authenticated) void logout();
+          if (authenticated) privyLogout();
         }}
       />
     );
@@ -42,9 +40,7 @@ export default function ConnectButton({ className = "", full = false }: { classN
   return (
     <div className={className} style={{ width: full ? "100%" : undefined }}>
       <button
-        onClick={() => login()}
-        disabled={!ready}
-        aria-busy={!ready || undefined}
+        onClick={() => privyLogin()}
         className={`btn btn-blue ${full ? "" : "btn-sm"}`}
         style={{ width: full ? "100%" : undefined }}
       >
