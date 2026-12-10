@@ -3,6 +3,7 @@
  * Wallet connect button on plain wagmi (OnchainKit is deprecated: docs.base.org/onchainkit).
  * Lists every configured connector (Base Account first, then injected wallets).
  */
+import { isUserRejection } from "@/lib/walletCaps";
 import { useEffect, useRef, useState } from "react";
 import { useAccount, useConnect, useDisconnect } from "wagmi";
 import Icon from "@/components/Icon";
@@ -220,7 +221,8 @@ export default function ConnectButton({ className = "", full = false }: { classN
           </p>
         </div>
       )}
-      {error && (
+      {/* Closing the wallet or rejecting the connection is a choice, not an error: show nothing. */}
+      {error && !isUserRejection(error) && !/rejected|denied|cancel|closed|reset/i.test(error.message) && (
         <p className="err" role="alert" style={{ marginTop: 6, fontSize: 12 }}>
           {/already connected/i.test(error.message) ? "Your wallet is already connected. Refresh the page." : error.message.split("\n")[0]}
         </p>
