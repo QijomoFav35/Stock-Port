@@ -4,16 +4,18 @@
  * (the same config object, so every wagmi hook in the app sees it) and answers login/logout events from lib/privyBus.
  */
 import { useEffect } from "react";
-import { PrivyProvider, useLogin, useLogout, usePrivy } from "@privy-io/react-auth";
+import { PrivyProvider, useFundWallet, useLogin, useLogout, usePrivy } from "@privy-io/react-auth";
 import { WagmiProvider } from "@privy-io/wagmi";
 import { base } from "viem/chains";
 import { config, PRIVY_APP_ID, WC_PROJECT_ID } from "@/lib/wagmi";
-import { PRIVY_LOGIN, PRIVY_LOGOUT, setPrivyState } from "@/lib/privyBus";
+import { PRIVY_FUND, PRIVY_LOGIN, PRIVY_LOGOUT, setPrivyState, type FundRequest } from "@/lib/privyBus";
 
 function Bridge() {
   const { ready, authenticated } = usePrivy();
   const { login } = useLogin();
   const { logout } = useLogout();
+  const { fundWallet } = useFundWallet();
+  const fund = (r: FundRequest) => void fundWallet({ address: r.address, options: { chain: base, asset: "USDC", amount: r.amount } }).catch(() => {});
   useEffect(() => {
     setPrivyState({ ready, authenticated });
     const w = window as { __spLoginQueued?: boolean };
@@ -21,17 +23,28 @@ function Bridge() {
       w.__spLoginQueued = false;
       login();
     }
+    const f = window as { __spFundQueued?: FundRequest };
+    if (ready && f.__spFundQueued) {
+      const r = f.__spFundQueued;
+      f.__spFundQueued = undefined;
+      fund(r);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, authenticated, login]);
   useEffect(() => {
     const onLogin = () => login();
     const onLogout = () => void logout();
+    const onFund = (e: Event) => fund((e as CustomEvent<FundRequest>).detail);
     window.addEventListener(PRIVY_LOGIN, onLogin);
     window.addEventListener(PRIVY_LOGOUT, onLogout);
+    window.addEventListener(PRIVY_FUND, onFund);
     return () => {
       window.removeEventListener(PRIVY_LOGIN, onLogin);
       window.removeEventListener(PRIVY_LOGOUT, onLogout);
+      window.removeEventListener(PRIVY_FUND, onFund);
     };
-  }, [login, logout]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [login, logout, fundWallet]);
   return null;
 }
 

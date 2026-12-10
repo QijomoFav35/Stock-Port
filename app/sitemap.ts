@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { GUIDES } from "@/lib/learn";
+import { UNIVERSE } from "@/lib/baskets";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 const PAGES = ["", "/markets", "/earn", "/borrow", "/loop", "/dashboard", "/agent", "/communities", "/docs", "/learn", "/baskets", "/stats", "/agents", "/risks", "/privacy", "/terms", "/next"];
@@ -14,5 +15,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
   }));
   // Each Learn guide is its own page and the most search-friendly content on the site.
   const guides = GUIDES.map((g) => ({ url: `${SITE}/learn/${g.slug}`, lastModified: now, changeFrequency: "monthly" as const, priority: 0.7 }));
-  return [...pages, ...guides];
+  const stocks = UNIVERSE.map((s) => ({ url: `${SITE}/stocks/${s.toLowerCase()}`, lastModified: now, changeFrequency: "daily" as const, priority: 0.8 }));
+  return [...pages, ...guides, ...stocks];
 }

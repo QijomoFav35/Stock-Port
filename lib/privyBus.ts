@@ -8,6 +8,7 @@ import { useSyncExternalStore } from "react";
 export const PRIVY_LOAD = "sp:privy-load";
 export const PRIVY_LOGIN = "sp:privy-login";
 export const PRIVY_LOGOUT = "sp:privy-logout";
+export const PRIVY_FUND = "sp:privy-fund";
 
 type State = { ready: boolean; authenticated: boolean };
 let state: State = { ready: false, authenticated: false };
@@ -35,3 +36,12 @@ export function privyLogin() {
 }
 
 export const privyLogout = () => window.dispatchEvent(new Event(PRIVY_LOGOUT));
+
+export type FundRequest = { address: string; amount: string };
+
+/** Open Privy's add-funds window (card, exchange or another wallet) for USDC on Base, loading Privy first if needed. */
+export function privyFund(req: FundRequest) {
+  if (state.ready) return window.dispatchEvent(new CustomEvent<FundRequest>(PRIVY_FUND, { detail: req }));
+  (window as { __spFundQueued?: FundRequest }).__spFundQueued = req;
+  window.dispatchEvent(new Event(PRIVY_LOAD));
+}

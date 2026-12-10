@@ -178,7 +178,13 @@ export default async function MarketsPage() {
                         )}
                         <span className="mkt-id">
                           <span className="mkt-sym">
-                            {r.symbol}
+                            {(UNIVERSE as readonly string[]).includes(r.symbol) ? (
+                              <Link href={`/stocks/${r.symbol.toLowerCase()}`} style={{ color: "inherit" }}>
+                                {r.symbol}
+                              </Link>
+                            ) : (
+                              r.symbol
+                            )}
                             <span className="tag" style={{ ...style, fontSize: 11, padding: "2px 8px" }}>
                               {PEG_LABEL[r.peg?.status ?? "unknown"]}
                             </span>
