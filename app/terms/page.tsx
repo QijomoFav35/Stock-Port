@@ -5,7 +5,7 @@ export const metadata = {
   description: "The terms for using Stock Port: who can use it, self-custody, risks and no warranty.",
 };
 
-const UPDATED = "December 6, 2026";
+const UPDATED = "December 10, 2026";
 
 export default function TermsPage() {
   return (
@@ -54,6 +54,11 @@ export default function TermsPage() {
 
       <h2>Changes</h2>
       <p>We may update these terms. The date at the top shows the latest version.</p>
+
+      <h2>Contact</h2>
+      <p>
+        For legal, privacy or abuse requests, email <a href="mailto:support@stockport.pro">support@stockport.pro</a>.
+      </p>
     </main>
   );
 }
