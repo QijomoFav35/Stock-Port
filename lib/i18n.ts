@@ -28,6 +28,9 @@ const en = {
   "nav.baskets": "Baskets",
   "nav.stats": "Onchain stats",
   "nav.more": "More",
+  "nav.borrowShort": "Borrow",
+  "nav.earn": "Earn",
+  "nav.docs": "Docs",
   "nav.next": "What's next",
 
   "foot.disclaimer":

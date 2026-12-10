@@ -2648,3 +2648,71 @@ ol.steps {
     padding-right: 12px;
   }
 }
+
+/* ---- Desktop More menu ---- */
+.desk-more {
+  position: relative;
+  display: flex;
+}
+.desk-more > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--g60);
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.desk-more > button:hover,
+.desk-more > button[aria-expanded="true"] {
+  color: var(--ink);
+}
+.desk-more > button.on {
+  color: var(--blue);
+}
+.desk-more-menu {
+  position: absolute;
+  top: calc(100% + 18px);
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(10, 11, 13, 0.1);
+  z-index: 30;
+}
+.topbar .navlinks .desk-more-menu a {
+  display: block;
+  padding: 10px 14px;
+  border-radius: 10px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.topbar .navlinks .desk-more-menu a:hover {
+  background: var(--raised);
+}
+.topbar .navlinks .desk-more-menu a.on {
+  color: var(--blue);
+}
+/* Phones use the bottom tab bar and its own More sheet. */
+@media (max-width: 720px) {
+  .desk-more {
+    display: none;
+  }
+}
+/* The Dashboard icon takes over from the text link on phones. */
+@media (max-width: 720px) {
+  .topbar .navlinks a.desk-dash {
+    display: none;
+  }
+}
+.topbar .navlinks .desk-more-menu a[href="/learn"] {
+  display: block;
+}
