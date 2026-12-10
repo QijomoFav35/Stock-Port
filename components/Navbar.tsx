@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import ConnectButton from "./ConnectButton";
 import Icon from "./Icon";
@@ -72,7 +72,62 @@ const MORE: { href: string; label: Key; icon: IconName }[] = [
 ];
 const TABS = ["/markets", "/baskets", "/loop", "/earn"];
 
-const DESK = [...LINKS.filter((l) => l.href !== "/markets" && l.href !== "/agent"), LINKS.find((l) => l.href === "/markets")!, LINKS.find((l) => l.href === "/agent")!];
+/** Desktop: the five things people come to do, then More, then Dashboard next to Connect. */
+const DESK: { href: string; label: Key }[] = [
+  { href: "/markets", label: "nav.markets" },
+  { href: "/baskets", label: "nav.baskets" },
+  { href: "/borrow", label: "nav.borrowShort" },
+  { href: "/earn", label: "nav.earn" },
+  { href: "/loop", label: "nav.loop" },
+];
+const DESK_MORE: { href: string; label: Key }[] = [
+  { href: "/communities", label: "nav.crews" },
+  { href: "/agent", label: "nav.agents" },
+  { href: "/learn", label: "nav.learn" },
+  { href: "/stats", label: "nav.stats" },
+  { href: "/docs", label: "nav.docs" },
+];
+const deskOn = (path: string, href: string) =>
+  path === href || path.startsWith(href + "/") || (href === "/agent" && path.startsWith("/agents"));
+
+/** Desktop More menu: opens on click, closes on Escape, outside click or page change. */
+function DeskMore({ path }: { path: string }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => setOpen(false), [path]);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => box.current && !box.current.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  const on = DESK_MORE.some((m) => deskOn(path, m.href));
+  return (
+    <div className="desk-more" ref={box}>
+      <button type="button" className={on ? "on" : undefined} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        {t("nav.more")}
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style={{ transform: open ? "rotate(180deg)" : undefined }}>
+          <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open && (
+        <div className="desk-more-menu" role="menu">
+          {DESK_MORE.map((m) => (
+            <Link key={m.href} role="menuitem" href={m.href} className={deskOn(path, m.href) ? "on" : undefined} aria-current={deskOn(path, m.href) ? "page" : undefined}>
+              {t(m.label)}
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** Dashboard covers its tabs (positions, activity). */
 const isOn = (path: string, href: string) => path === href || (href === "/agent" && path === "/agents") || (href === "/earn" && path === "/borrow") || ((href === "/dashboard" || href === "/learn") && path.startsWith(href + "/"));
@@ -95,10 +150,14 @@ export default function Navbar() {
         </Link>
         <div className="navlinks" style={{ display: "flex", alignItems: "center", gap: 30, fontSize: 15, fontWeight: 600 }}>
           {DESK.map((l) => (
-            <Link key={l.href} href={l.href} className={isOn(path, l.href) ? "on" : undefined} aria-current={isOn(path, l.href) ? "page" : undefined}>
+            <Link key={l.href} href={l.href} className={deskOn(path, l.href) ? "on" : undefined} aria-current={deskOn(path, l.href) ? "page" : undefined}>
               {t(l.label)}
             </Link>
           ))}
+          <DeskMore path={path} />
+          <Link href="/dashboard" className={`desk-dash${deskOn(path, "/dashboard") ? " on" : ""}`} aria-current={deskOn(path, "/dashboard") ? "page" : undefined}>
+            {t("nav.loan")}
+          </Link>
           {/* Tablets: Markets as an icon when its text link is hidden. Phones: Dashboard as an icon (Markets is a tab). */}
           <Link href="/markets" className={`mkt-icon${path === "/markets" ? " on" : ""}`} aria-label={t("nav.markets")} title={t("nav.markets")}>
             <Icon name="ph-chart-line-up" size={20} />
