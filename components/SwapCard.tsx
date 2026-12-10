@@ -101,9 +101,6 @@ export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
           <div className="disp card-title" style={{ marginTop: 0 }}>
             Swap on Base
           </div>
-          <p className="muted" style={{ fontSize: 14, marginTop: 8 }}>
-            Turn ETH into USDC to buy stocks, or USDC into ETH for gas.
-          </p>
 
           {!address ? (
             <div style={{ marginTop: 16 }}>
