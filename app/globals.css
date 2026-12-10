@@ -2631,3 +2631,20 @@ ol.steps {
     display: none;
   }
 }
+
+/* Under 360px: tighter header so Connect never runs off the right edge. */
+@media (max-width: 359px) {
+  .topbar .wrap {
+    gap: 8px !important;
+  }
+  .topbar .navlinks {
+    gap: 12px !important;
+  }
+  .topbar .wordmark {
+    font-size: 15px;
+  }
+  .topbar .btn-sm {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
