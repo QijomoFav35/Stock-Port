@@ -21,6 +21,7 @@ const WALLET_ORDER: { key: string; match: (id: string, name: string) => boolean 
   { key: "trust", match: (id, n) => id === "com.trustwallet.app" || /trust wallet/i.test(n) },
   { key: "okx", match: (id, n) => id === "com.okex.wallet" || /okx/i.test(n) },
   { key: "zerion", match: (id, n) => id === "io.zerion.wallet" || /zerion/i.test(n) },
+  { key: "walletconnect", match: (id) => id === "walletConnect" },
   { key: "browser", match: (id) => id === "injected" },
 ];
 
@@ -34,14 +35,14 @@ function pickConnectors<T extends { id: string; name: string }>(all: readonly T[
     if (best) out.push(best);
   }
   // A generic "Browser wallet" is only useful when no named wallet was found.
-  const named = out.filter((c) => c.id !== "injected" && c.id !== "baseAccount");
+  const named = out.filter((c) => c.id !== "injected" && c.id !== "baseAccount" && c.id !== "walletConnect");
   return named.length ? out.filter((c) => c.id !== "injected") : out;
 }
 
 /**
  * Phones have no wallet extension, so an injected wallet can't connect from Safari or Chrome.
  * There we offer each wallet app's own link, which opens this page inside that app's browser, where it can connect.
- * (No WalletConnect, by choice.)
+ * On desktop without an extension, WalletConnect shows a QR code instead.
  */
 const APP_LINKS: { name: string; icon: IconName; href: (url: string) => string }[] = [
   // Host and path only, never the query: MetaMask's link service reads its own parameters from it.
@@ -136,7 +137,7 @@ export default function ConnectButton({ className = "", full = false }: { classN
           </div>
           {pickConnectors(connectors)
             // With no wallet in this browser, only Base Account (passkey) can connect here.
-            .filter((c) => hasWallet !== false || c.id === "baseAccount" || /base account/i.test(c.name))
+            .filter((c) => hasWallet !== false || c.id === "baseAccount" || c.id === "walletConnect" || /base account/i.test(c.name))
             .map((c, i) => (
             <button
               key={c.uid}

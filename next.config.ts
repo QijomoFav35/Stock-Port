@@ -51,9 +51,10 @@ const CSP = [
   `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"} ${analyticsHosts.join(" ")}`.trim(),
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
-  "font-src 'self' data:",
+  "font-src 'self' data: https://fonts.reown.com",
   `connect-src 'self' https: wss:${isProd ? "" : " ws: http://localhost:*"}`,
-  "frame-src 'self' https://keys.coinbase.com https://*.coinbase.com",
+  // WalletConnect (Reown) checks the site in an iframe before a wallet approves the connection.
+  "frame-src 'self' https://keys.coinbase.com https://*.coinbase.com https://verify.walletconnect.com https://verify.walletconnect.org https://secure.walletconnect.org",
   "worker-src 'self' blob:",
   "frame-ancestors 'self'",
   "base-uri 'self'",
