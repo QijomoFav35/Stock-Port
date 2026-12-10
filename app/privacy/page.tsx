@@ -10,7 +10,9 @@ export default function PrivacyPage() {
     <main className="wrap prose" style={{ paddingTop: 56, paddingBottom: 64, maxWidth: 760 }}>
       <div className="eyebrow">Privacy</div>
       <h1 className="disp" style={{ fontSize: "clamp(34px,5vw,52px)", lineHeight: 1.05, margin: "12px 0 0" }}>
-        Your keys stay yours. <em>No tracking cookies.</em>
+        Your keys stay yours
+        <br />
+        <em>No tracking cookies.</em>
       </h1>
       <p className="muted">Last updated {UPDATED}.</p>
 
