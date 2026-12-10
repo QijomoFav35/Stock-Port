@@ -84,15 +84,15 @@ export async function GET(req: NextRequest) {
 
   const usd = data ? "$" + data.spentUsdc.toFixed(2) : "";
   const headline = rotated
-    ? `Rotated out of ${from!.name} into ${basket!.name}.`
-    : !data
-      ? "Your port of entry to Tokenized Stocks."
-      : dust
-        ? `Swept ${usd} of dust into ${basket ? basket.name : "tokenized stocks"}.`
-        : basket
-          ? `Copied ${basket.name}: ${usd} in tokenized stocks.`
-          : `Bought ${usd} of tokenized stocks.`;
+    ? `Rotated out of ${from!.name} into ${basket!.name}`
+    : dust
+      ? `Swept ${usd} of dust into ${basket ? basket.name : "tokenized stocks"}`
+      : basket
+        ? `Bought ${basket.name} for ${usd}`
+        : `Bought ${usd} of tokenized stocks`;
+  const legs = data?.legs ?? [];
 
+  // A trade someone shares from the site: same layout as the link card, their stocks under the headline.
   return new ImageResponse(
     (
       <div
@@ -102,64 +102,38 @@ export async function GET(req: NextRequest) {
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          padding: "60px 72px",
+          padding: "64px 80px",
           background: "#0000FF",
-          color: "white",
+          color: "#fff",
           fontFamily: "Inter",
-          position: "relative",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <Brand />
-          <div
-            style={{
-              display: "flex",
-              background: "#FFD12F",
-              color: "#0A0B0D",
-              padding: "8px 20px",
-              borderRadius: 999,
-              fontSize: 18,
-              fontWeight: 700,
-              letterSpacing: 2,
-            }}
-          >
-            {rotated ? "ROTATED" : dust ? "DUST SWEPT" : "BAG COPIED"}
-          </div>
+        <Brand />
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <div style={{ display: "flex", fontFamily: "Montserrat", fontWeight: 700, fontSize: 72, lineHeight: 1.06, letterSpacing: -2, maxWidth: 1040 }}>{headline}</div>
+          {legs.length > 0 && (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 30 }}>
+              {legs.map((l) => (
+                <div
+                  key={l.symbol}
+                  style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 18px 6px 6px", borderRadius: 999, background: "rgba(255,255,255,0.14)", fontSize: 24 }}
+                >
+                  {l.icon ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={l.icon} width={36} height={36} style={{ borderRadius: 999, background: "white" }} alt="" />
+                  ) : (
+                    <div style={{ width: 36, height: 36, borderRadius: 999, background: "white", display: "flex" }} />
+                  )}
+                  <span>{l.symbol}</span>
+                  <span style={{ color: "rgba(255,255,255,0.7)" }}>{fmtShares(l.shares)}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
-
-        <div style={{ display: "flex", fontFamily: "Montserrat", fontSize: 72, fontWeight: 700, lineHeight: 1.05, maxWidth: 1040, letterSpacing: -2 }}>{headline}</div>
-
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
-          <div style={{ display: "flex", gap: 14 }}>
-            {(data?.legs ?? []).map((l) => (
-              <div
-                key={l.symbol}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 12,
-                  padding: "8px 20px 8px 8px",
-                  borderRadius: 999,
-                  background: "rgba(255,255,255,0.14)",
-                  border: "1px solid rgba(255,255,255,0.22)",
-                  fontSize: 24,
-                }}
-              >
-                {l.icon ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={l.icon} width={40} height={40} style={{ borderRadius: 999, background: "white" }} alt="" />
-                ) : (
-                  <div style={{ width: 40, height: 40, borderRadius: 999, background: "white", display: "flex" }} />
-                )}
-                <span style={{ fontWeight: 700 }}>{l.symbol}</span>
-                <span style={{ opacity: 0.8 }}>{fmtShares(l.shares)}</span>
-              </div>
-            ))}
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", fontSize: 18, opacity: 0.85 }}>
-            <span>built on Base · read onchain</span>
-            <span>Not for US persons · no shareholder rights</span>
-          </div>
+        <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "flex-end", flexDirection: "column", fontSize: 20, color: "rgba(255,255,255,0.7)" }}>
+          <span style={{ fontSize: 26, color: "rgba(255,255,255,0.78)" }}>stockport.pro</span>
+          <span style={{ marginTop: 6 }}>Not for US persons · no shareholder rights</span>
         </div>
       </div>
     ),
