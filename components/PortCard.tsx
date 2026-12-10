@@ -127,6 +127,16 @@ export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; 
       <div style={{ fontSize: 13, color: "var(--g60)", marginTop: 8 }}>
         Min ${MIN_PORT_USDC}, max ${MAX_PORT_USDC}. Type an amount or tap one.
       </div>
+      <div style={{ fontSize: 13, color: "var(--g60)", marginTop: 4 }}>
+        No USDC on Base?{" "}
+        <a
+          href={`https://relay.link/bridge/base?toCurrency=0x833589fcd6edb6e08f4c7c32d4f71b54bda02913&lockToChain=true${address ? `&toAddress=${address}` : ""}`}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Bridge it with Relay
+        </a>
+      </div>
       <div style={{ display: "flex", gap: 8, marginTop: 18, flexWrap: "wrap" }}>
         {PRESETS.filter((p) => p <= MAX_PORT_USDC).map((p) => (
           <button key={p} className={`amt ${Number(amount) === p ? "on" : ""}`} onClick={() => setAmount(String(p))} disabled={busy || status === "review"}>
