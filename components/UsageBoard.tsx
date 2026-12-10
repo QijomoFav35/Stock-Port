@@ -38,7 +38,17 @@ export default function UsageBoard() {
   }, []);
 
   if (err && !u) return <p className="err" role="alert">Couldn&apos;t read the chain right now. Try again in a minute.</p>;
-  if (!u) return <p className="muted">Reading Base…</p>;
+  if (!u)
+    return (
+      <div className="grid-3" aria-busy="true" aria-label="Reading Base">
+        {["Txs via Stock Port", "Wallets", "Loans and Loan Guard"].map((k) => (
+          <div key={k} className="soft stat">
+            <div className="stat-k">{k}</div>
+            <div className="skel stat-v" style={{ borderRadius: 8, height: "1em", width: 64 }} aria-hidden="true" />
+          </div>
+        ))}
+      </div>
+    );
   if (!u.configured) return <p className="muted">Usage tracking starts at launch.</p>;
 
   const by = u.byKind ?? { trade: 0, borrow: 0, guard: 0, autopilot: 0, spend: 0, crew: 0 };

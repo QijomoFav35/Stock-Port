@@ -18,7 +18,7 @@ const SITE = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Lending · Stock Port",
+  title: "Borrow and earn USDC · Stock Port",
   description: "Earn on USDC by lending to stock borrowers, or borrow USDC against your tokenized stocks with Loan Guard on. Self-custody.",
 };
 

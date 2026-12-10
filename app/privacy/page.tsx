@@ -3,21 +3,29 @@ export const metadata = {
   description: "What Stock Port collects (almost nothing) and which services see your requests.",
 };
 
-const UPDATED = "November 26, 2026";
+const UPDATED = "December 10, 2026";
 
 export default function PrivacyPage() {
   return (
     <main className="wrap prose" style={{ paddingTop: 56, paddingBottom: 64, maxWidth: 760 }}>
       <div className="eyebrow">Privacy</div>
       <h1 className="disp" style={{ fontSize: "clamp(34px,5vw,52px)", lineHeight: 1.05, margin: "12px 0 0" }}>
-        No accounts. <em>No tracking cookies.</em>
+        Your keys stay yours
+        <br />
+        <em>No tracking cookies.</em>
       </h1>
       <p className="muted">Last updated {UPDATED}.</p>
 
       <h2>What we don&apos;t collect</h2>
       <p>
-        Stock Port has no sign-up, no passwords, no email list and no database of users. We never hold your funds or your keys. You connect
-        a self-custody wallet, and every tx is signed in that wallet.
+        Stock Port has no passwords, no email list and no database of users. We never hold your funds or your keys. You sign in with a
+        self-custody wallet or with your email, and every tx is signed in your wallet.
+      </p>
+
+      <h2>Signing in with email</h2>
+      <p>
+        Email sign-in runs on Privy. Privy stores your email address and creates a self-custody wallet on Base for you. Stock Port never
+        sees that wallet&apos;s keys. If you connect your own wallet, Privy does not need your email.
       </p>
 
       <h2>What is public anyway</h2>
@@ -45,8 +53,9 @@ export default function PrivacyPage() {
       <ul>
         <li>o1 Exchange, Aerodrome and 0x (swap quotes; they see the wallet address and amount)</li>
         <li>Aave (lending market data), Chainlink (NAV feeds), Coinbase (tokenized stock list)</li>
+        <li>Privy (email sign-in and embedded wallets)</li>
         <li>ipinfo.io (country check)</li>
-        <li>Your wallet provider, such as Base Account, MetaMask, Coinbase Wallet, Rabby or Phantom</li>
+        <li>Your wallet provider, such as Base Account, MetaMask, Coinbase Wallet, Rainbow, Rabby or Phantom</li>
       </ul>
 
       <h2>Cookies and analytics</h2>
