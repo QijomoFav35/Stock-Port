@@ -15,13 +15,13 @@ import { PEG_LABEL, PEG_STYLE, type PegHealth } from "@/lib/peg";
 import { getT } from "@/lib/i18nServer";
 import { signedPct } from "@/lib/format";
 import { corpActionStatuses, type CorpActionStatus } from "@/lib/corporateActions";
-import { basketFor } from "@/lib/baskets";
+import { basketFor, UNIVERSE } from "@/lib/baskets";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Markets · Stock Port",
-  description: "Every tokenized stock you can borrow USDC against on Base: live price, gap to the real share price, pool depth and how much you can borrow per $100.",
+  description: "Every tokenized stock Stock Port trades on Base: live price, gap to the real share price, pool depth, and how much you can borrow per $100 where Aave allows it.",
 };
 
 const usd = (n?: number, d = 2) => (n === undefined || !Number.isFinite(n) ? "n/a" : "$" + n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }));
@@ -60,7 +60,9 @@ async function load() {
     listTokenizedStocks().catch((): TokenizedStock[] => []),
     getAaveMarkets().catch((): AaveMarket[] => []),
   ]);
-  const listed = tokens.filter((t) => STOCK_RESERVES.some((r) => r.symbol === t.symbol));
+  const onAave = (sym: string) => STOCK_RESERVES.some((r) => r.symbol === sym);
+  // Every stock our baskets trade, borrowable on Aave or not.
+  const listed = tokens.filter((t) => onAave(t.symbol) || (UNIVERSE as readonly string[]).includes(t.symbol));
   const [pegs, actions] = await Promise.all([
     getPegHealth(listed).catch((): PegHealth[] => []),
     corpForTable().catch((): CorpActionStatus[] => []),
@@ -75,9 +77,28 @@ async function load() {
     const action = actions.find((a) => a.symbol === r.symbol);
     // The address we trade and borrow with must be the one Coinbase lists. Unknown (API down) is not a mismatch.
     const mismatch = !!t && t.contract_address.toLowerCase() !== r.token.toLowerCase();
-    return { token: r.token, mismatch, symbol: r.symbol, name: t?.name ?? r.symbol, icon: stockIcon(r.symbol) ?? t?.icon_url, peg, cf, live: !!m, collateral: m ? m.canUseAsCollateral && cf > 0 : true, action };
-  }).sort((a, b) => (b.peg?.poolUsdc ?? 0) - (a.peg?.poolUsdc ?? 0));
-  return { rows, borrowApy: usdc?.borrowApy, borrowable: usdc?.borrowable, aaveAt: usdc ? aaveMarketsReadAt() : undefined };
+    return { token: r.token, mismatch, symbol: r.symbol, name: t?.name ?? r.symbol, icon: stockIcon(r.symbol) ?? t?.icon_url, peg, cf, live: !!m, collateral: m ? m.canUseAsCollateral && cf > 0 : true, onAave: true, action };
+  });
+  // Basket stocks with no Aave reserve: price, gap and depth only, no borrowing.
+  const extra = UNIVERSE.filter((sym) => !onAave(sym)).flatMap((sym) => {
+    const t = tokens.find((x) => x.symbol === sym);
+    if (!t) return [];
+    return [{
+      token: t.contract_address as `0x${string}`,
+      mismatch: false,
+      symbol: sym,
+      name: t.name ?? sym,
+      icon: stockIcon(sym) ?? t.icon_url,
+      peg: pegs.find((p) => p.symbol === sym),
+      cf: 0,
+      live: false,
+      collateral: false,
+      onAave: false,
+      action: undefined as CorpActionStatus | undefined,
+    }];
+  });
+  const all = [...rows, ...extra].sort((a, b) => (b.peg?.poolUsdc ?? 0) - (a.peg?.poolUsdc ?? 0));
+  return { rows: all, borrowApy: usdc?.borrowApy, borrowable: usdc?.borrowable, aaveAt: usdc ? aaveMarketsReadAt() : undefined };
 }
 
 function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
@@ -185,8 +206,14 @@ export default async function MarketsPage() {
                       <span className="num">{big(r.peg?.poolUsdc)}</span>
                     </td>
                     <td data-label={t("mkt.per100")}>
-                      <span className="num">{usd((100 * r.cf) / MIN_HEALTH, 0)}</span>
-                      <span className="mkt-sub">{r.live ? t("mkt.ltv", { pct: (r.cf * 100).toFixed(0) }) : "launch value, live terms unavailable"}</span>
+                      {r.onAave ? (
+                        <>
+                          <span className="num">{usd((100 * r.cf) / MIN_HEALTH, 0)}</span>
+                          <span className="mkt-sub">{r.live ? t("mkt.ltv", { pct: (r.cf * 100).toFixed(0) }) : "launch value, live terms unavailable"}</span>
+                        </>
+                      ) : (
+                        <span className="mkt-sub">Not on Aave</span>
+                      )}
                     </td>
                     <td data-label="Corporate actions">
                       <span>{action.value}</span>
@@ -212,7 +239,7 @@ export default async function MarketsPage() {
                         </Link>
                       ) : (
                         <span className="tag" style={{ fontSize: 11 }}>
-                          {t("mkt.closedLoans")}
+                          {r.onAave ? t("mkt.closedLoans") : "Not borrowable"}
                         </span>
                       )}
                     </td>
