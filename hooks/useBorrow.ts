@@ -542,6 +542,10 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
         if (!STOCK_LOOP) throw new Error("Close is switching on soon.");
         if (acct.debtRaw <= 0n) throw new Error("There is no loan to close.");
         if (row.supplied <= 0n || !row.usingAsCollateral) throw new Error(`No ${row.reserve.symbol} deposited as collateral.`);
+        // StockLoop only sells stock while health stays at 1.05 or above (CLOSE_HEALTH), so below that close reverts.
+        if (acct.health < 1.06) {
+          throw new Error("Your health is too low to close with stock. Repay some USDC first (or add collateral) to bring it above 1.06, then close.");
+        }
         setStatus("confirming");
         setStep("Planning the close");
         const calls = await closePlan(account, { stock: row.reserve.token, reserveId: row.reserve.reserveId, supplied: row.supplied, slippageBps });

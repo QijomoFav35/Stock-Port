@@ -73,6 +73,6 @@ export async function quoteRotate(p: {
     sells: { legs, approvals, calls },
     usdcIn: usdcIn.toString(),
     buy,
-    expiresAt: Date.now() + 30_000,
+    expiresAt: Date.now() + 90_000,
   };
 }

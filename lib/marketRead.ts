@@ -364,7 +364,7 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
     share: closed
       ? `US stock markets open again in ${when}, and prices can jump at the open. My loan against tokenized stocks on @base is protected with Stock Port.`
       : `US stock markets close in ${when} and stay shut all weekend. Prices can jump on Monday. Protect your loan against tokenized stocks on @base with Stock Port.`,
-    cta: { href: "/dashboard", label: "Turn on Loan Guard" },
+    cta: { href: "/borrow#guard", label: "Turn on Loan Guard" },
   });
 
   // 5 · Crypto mood (Fear & Greed)

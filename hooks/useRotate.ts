@@ -86,7 +86,7 @@ export function useRotate(signer: WalletClient | undefined, account: Address | u
           setStep(undefined);
           return;
         }
-        if (Date.now() > q.expiresAt + 60_000) throw new Error("Prices moved while you were reviewing. Tap Rotate again.");
+        if (Date.now() > q.expiresAt) throw new Error("This quote expired while you were reviewing. Tap Rotate again for a fresh price.");
 
         const calls: SendCall[] = [];
         for (const a of q.sells.approvals) {

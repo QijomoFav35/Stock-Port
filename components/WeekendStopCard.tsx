@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
-import ConnectPrompt from "@/components/ConnectPrompt";
 import { useWeekendStop } from "@/hooks/useWeekendStop";
 import { STOP_DEFAULTS, STOP_FLOORS, WEEKEND_STOP } from "@/lib/weekendStop";
 import { basescanAddress } from "@/lib/txGuard";

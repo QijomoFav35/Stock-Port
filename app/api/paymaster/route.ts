@@ -49,11 +49,18 @@ export async function POST(req: NextRequest) {
   }
   const refusal = await sponsorRefusal(body.params[0]).catch(() => "policy check failed");
   if (refusal) return NextResponse.json({ error: "not_sponsored", message: refusal }, { status: 403, headers: CORS });
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: body.id ?? 1, method: body.method, params: body.params }),
-  });
-  const text = await res.text();
-  return new NextResponse(text, { status: res.status, headers: { ...CORS, "content-type": "application/json" } });
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: body.id ?? 1, method: body.method, params: body.params }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const text = await res.text();
+    return new NextResponse(text, { status: res.status, headers: { ...CORS, "content-type": "application/json" } });
+  } catch (e) {
+    // Keep the CORS headers so the wallet popup sees a clean error and can fall back to paying gas.
+    console.warn(`[paymaster] ${e instanceof Error ? e.name : "error"}`);
+    return NextResponse.json({ error: "paymaster_unavailable" }, { status: 502, headers: CORS });
+  }
 }

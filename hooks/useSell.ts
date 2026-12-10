@@ -75,7 +75,7 @@ export function useSell(signer: WalletClient | undefined, account: Address | und
           setStep(undefined);
           return;
         }
-        if (Date.now() > q.expiresAt + 60_000) throw new Error("Prices moved while you were reviewing. Tap Sell again.");
+        if (Date.now() > q.expiresAt) throw new Error("This quote expired while you were reviewing. Tap Sell again for a fresh price.");
 
         const calls: SendCall[] = [];
         for (const a of q.sells.approvals) {

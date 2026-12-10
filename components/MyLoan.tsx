@@ -41,7 +41,7 @@ export default function MyLoan() {
     return (
       <div className="card pad" style={{ textAlign: "center" }}>
         <p className="muted" style={{ marginTop: 0 }}>
-          Connect the wallet that holds your loan to see its health, liquidation price and Loan Guard reserve. Nothing is signed on this page.
+          Connect your wallet to see the stocks and USDC in it, money in Earn, Loan Guard and AutoPilot, any loan and its health, and to sell or cash out. Nothing is signed just by looking.
         </p>
         <div style={{ maxWidth: 320, margin: "16px auto 0" }}>
           <ConnectPrompt />

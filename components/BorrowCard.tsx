@@ -268,7 +268,9 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
               style={{ background: on ? "var(--ink)" : "#fff", color: on ? "#fff" : "var(--ink)", border: "1px solid var(--line-hi)", boxShadow: "none" }}
             >
               {r.reserve.symbol}
-              <span className="num" style={{ opacity: 0.7, marginLeft: 6 }}>{Math.round(f * 100)}%</span>
+              <span className="num" style={{ opacity: 0.7, marginLeft: 6 }} title="Max LTV: the most you can borrow against this stock, as a share of its value">
+                {Math.round(f * 100)}% max LTV
+              </span>
             </button>
           );
         })}

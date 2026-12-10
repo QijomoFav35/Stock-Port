@@ -182,6 +182,6 @@ export async function quoteSell(p: {
     minUsdc: minUsdc.toString(),
     navUsd,
     slippageBps,
-    expiresAt: Date.now() + 30_000,
+    expiresAt: Date.now() + 90_000,
   };
 }
