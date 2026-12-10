@@ -13,7 +13,7 @@
  * Anyone can repeat this with a block explorer, so the numbers can't be faked. State lives in server memory and is
  * rebuilt from the chain after a restart: nothing is lost on a deploy, it only takes a few minutes to catch up.
  */
-import { createPublicClient, fallback, getAddress, http, parseAbiItem, type Address, type Hex, type Log } from "viem";
+import { createPublicClient, fallback, getAddress, http, pad, parseAbiItem, toEventSelector, type Address, type Hex, type Log } from "viem";
 import { base } from "viem/chains";
 import { AAVE_SPOKE } from "@/lib/aave";
 import { LOAN_GUARD } from "@/lib/loanGuard";
@@ -127,6 +127,9 @@ type State = {
   okRuns?: number;
   lastError?: string;
   ranOnce?: boolean;
+  /** The one-time Blockscout restore has run (it may have fallen back to the RPC backfill). */
+  restored?: boolean;
+  restoring?: Promise<boolean>;
 };
 const g = globalThis as unknown as { __usage?: State };
 
@@ -201,6 +204,72 @@ async function inspect(hash: Hex, emitters: Set<string>, block: bigint, st: Stat
 }
 
 /**
+ * After a restart, rebuild everything between STATS_FROM_BLOCK and the live scan from Blockscout's indexed log API
+ * (free, no key, up to 1,000 logs a call), instead of crawling the chain 2,000 blocks at a time. Without this,
+ * every deploy wiped /stats until the slow backfill caught up. Same rules as the scan decide what counts.
+ * Returns true when the whole range was read; on any failure the RPC backfill takes over as before.
+ */
+const BLOCKSCOUT = "https://base.blockscout.com/api";
+async function restoreFromIndexer(st: State): Promise<boolean> {
+  const end = (st.tipFrom ?? st.head) - 1n;
+  if (st.cursor > end) return true;
+  const queries: { address: Address; topic0?: Hex; topic1?: Hex }[] = [
+    ...scanList().map((address) => ({ address })),
+    ...(st.pools ?? []).map((address) => ({ address, topic0: toEventSelector(SWAP_EVENT), topic1: pad(AERODROME_ROUTER).toLowerCase() as Hex })),
+  ];
+  const byTx = new Map<Hex, { emitters: Set<string>; block: bigint }>();
+  try {
+    for (const q of queries) {
+      let from = st.cursor;
+      for (let page = 0; page < 50 && from <= end; page++) {
+        const u = new URL(BLOCKSCOUT);
+        u.search = new URLSearchParams({
+          module: "logs",
+          action: "getLogs",
+          fromBlock: from.toString(),
+          toBlock: end.toString(),
+          address: q.address,
+          ...(q.topic0 && q.topic1 ? { topic0: q.topic0, topic1: q.topic1, topic0_1_opr: "and" } : {}),
+        }).toString();
+        await new Promise((r) => setTimeout(r, 250)); // Blockscout's keyless limit is 5 requests a second
+        const res = await fetch(u, { signal: AbortSignal.timeout(20_000) });
+        if (!res.ok) throw new Error(`blockscout ${res.status}`);
+        const j = (await res.json()) as { status?: string; message?: string; result?: { transactionHash: Hex; blockNumber: string; address: string }[] | string };
+        const rows = Array.isArray(j.result) ? j.result : [];
+        if (j.status !== "1" && rows.length === 0) {
+          if (/no (records|logs)/i.test(j.message ?? "") || j.message === "OK") break;
+          throw new Error(`blockscout: ${j.message ?? "error"}`);
+        }
+        let last = from;
+        for (const r of rows) {
+          const block = BigInt(r.blockNumber);
+          if (block > last) last = block;
+          if (st.seen.has(r.transactionHash)) continue;
+          const e = byTx.get(r.transactionHash) ?? { emitters: new Set<string>(), block };
+          e.emitters.add(r.address.toLowerCase());
+          byTx.set(r.transactionHash, e);
+        }
+        if (rows.length < 1000) break;
+        from = last === from ? from + 1n : last; // full page: continue from the last block (dupes are skipped)
+      }
+    }
+    const items = [...byTx.entries()];
+    for (let i = 0; i < items.length; i += 20) {
+      const batch = items.slice(i, i + 20);
+      const res = await Promise.allSettled(batch.map(([h, e]) => inspect(h, e.emitters, e.block, st)));
+      res.forEach((r, j) => r.status === "fulfilled" && st.seen.add(batch[j][0]));
+      if (res.some((r) => r.status === "rejected")) throw new Error("some txs could not be read");
+    }
+    st.cursor = end + 1n;
+    console.log(`[usage] restored ${st.txs.size} txs from Blockscout up to block ${end}`);
+    return true;
+  } catch (e) {
+    console.warn(`[usage] Blockscout restore failed, using the RPC backfill: ${(e as Error).message}`);
+    return false;
+  }
+}
+
+/**
  * One scan pass. Never throws: on any RPC trouble it keeps what it has, notes the error, and the next request
  * continues from the same block. A range is only marked done once every tx in it was checked.
  */
@@ -221,9 +290,17 @@ async function scan(st: State) {
     if (st.tipFrom < st.cursor) st.tipFrom = st.cursor;
     st.tip = st.tipFrom;
   }
+  // Once per process: rebuild the history from the indexer, so a deploy doesn't wipe /stats.
+  // It runs in the background: the live scan carries on, and the RPC backfill waits until it's done.
+  if (!st.restored) {
+    st.restored = true;
+    st.restoring = restoreFromIndexer(st).finally(() => {
+      st.restoring = undefined;
+    });
+  }
   if (!(await scanSpan(st, "tip", st.head, started))) return;
   const backfillEnd = (st.tipFrom ?? st.head + 1n) - 1n;
-  if (st.cursor <= backfillEnd) await scanSpan(st, "cursor", backfillEnd, started);
+  if (!st.restoring && st.cursor <= backfillEnd) await scanSpan(st, "cursor", backfillEnd, started);
 }
 
 /** Scan blocks [st[which], end] within the time budget. Returns false on an RPC failure (retry next pass). */
