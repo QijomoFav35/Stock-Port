@@ -1,7 +1,7 @@
 /** Landing page FAQ: the questions people ask before their first tx. Native <details>, so it works without JavaScript. */
 import Link from "next/link";
 
-const QA: [string, string][] = [
+export const QA: [string, string][] = [
   [
     "What is Stock Port?",
     "A port for tokenized stocks on Base. Buy stock baskets from $1, earn on them, loop them up to 2x, borrow USDC without selling, and run a shared stock treasury for your community.",

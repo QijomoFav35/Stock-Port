@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import JsonLd from "@/components/JsonLd";
 import localFont from "next/font/local";
 import "./globals.css";
 import Providers from "./providers";
@@ -71,6 +72,15 @@ export default async function RootLayout({
           <Providers>
             <Navbar />
             <NavProgress />
+            <JsonLd
+              data={{
+                "@context": "https://schema.org",
+                "@graph": [
+                  { "@type": "Organization", "@id": `${SITE}/#org`, name: "Stock Port", url: SITE, logo: `${SITE}/icon.svg`, email: "support@stockport.pro" },
+                  { "@type": "WebSite", "@id": `${SITE}/#site`, name: "Stock Port", url: SITE, description: DESCRIPTION, publisher: { "@id": `${SITE}/#org` } },
+                ],
+              }}
+            />
             {children}
             <Footer />
           </Providers>

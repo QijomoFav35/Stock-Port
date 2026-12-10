@@ -1,7 +1,10 @@
 import Link from "next/link";
+import JsonLd from "@/components/JsonLd";
 import { notFound } from "next/navigation";
 import GateHead from "@/components/GateHead";
 import { GUIDES, guideBySlug } from "@/lib/learn";
+
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
 export const dynamicParams = false;
 
@@ -23,6 +26,16 @@ export default async function GuidePage({ params }: Props) {
   const next = GUIDES[i + 1];
   return (
     <main className="glowbg">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "Article",
+          headline: g.title,
+          description: g.summary,
+          url: `${SITE_URL}/learn/${g.slug}`,
+          publisher: { "@type": "Organization", name: "Stock Port", url: SITE_URL },
+        }}
+      />
       <article className="wrap sec-page" style={{ paddingBottom: 64, maxWidth: 720 }}>
         <GateHead page gate="L1" label="Learn" help="" title={g.title} sub={`${g.minutes} min read · ${g.summary}`} />
         <div className="card pad learn-body">

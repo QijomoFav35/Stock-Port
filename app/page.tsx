@@ -1,10 +1,11 @@
 import Link from "next/link";
+import JsonLd from "@/components/JsonLd";
 import { UNIVERSE } from "@/lib/baskets";
 import { listTokenizedStocks, type TokenizedStock } from "@/lib/tokenizedStocks";
 import Icon from "@/components/Icon";
 import type { IconName } from "@/lib/icons";
 import { getT } from "@/lib/i18nServer";
-import Faq from "@/components/Faq";
+import Faq, { QA } from "@/components/Faq";
 import StockIcon from "@/components/StockIcon";
 import ProofStrip from "@/components/ProofStrip";
 import Marquee from "@/components/Marquee";
@@ -155,6 +156,13 @@ export default async function Home() {
       </section>
 
       <Faq />
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: QA.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
+        }}
+      />
 
     </main>
   );

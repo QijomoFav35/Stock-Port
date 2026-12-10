@@ -113,7 +113,7 @@ const en = {
   "worst.guard": "Loan Guard can repay for you before that.",
 
   "mkt.label": "Markets",
-  "mkt.title1": "Every stock you can borrow against.",
+  "mkt.title1": "Every stock we trade.",
   "mkt.title2": "",
   "mkt.sub": "Prices, depth and loan terms. No wallet needed.",
   "mkt.ready": "USDC ready to borrow",
