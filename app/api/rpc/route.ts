@@ -46,6 +46,23 @@ function fromOurSite(req: NextRequest): boolean {
   }
 }
 
+/** True when the body holds an error from the provider itself, not a contract revert. */
+function providerError(text: string): boolean {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return true;
+  }
+  const items = Array.isArray(parsed) ? parsed : [parsed];
+  return items.some((r) => {
+    const e = (r as { error?: { code?: unknown; message?: unknown } })?.error;
+    if (!e) return false;
+    const msg = typeof e.message === "string" ? e.message : "";
+    return e.code !== 3 && !/revert/i.test(msg);
+  });
+}
+
 export async function POST(req: NextRequest) {
   if (!fromOurSite(req)) return NextResponse.json(rpcError(null, -32600, "Not allowed"), { status: 403 });
   const upstream = process.env.BASE_RPC_URL || PUBLIC_RPC;
@@ -84,9 +101,10 @@ export async function POST(req: NextRequest) {
     }
     if (!res) throw new Error("no response");
     let text = await res.text();
-    // Some providers answer 200 with a rate-limit error inside the JSON-RPC body. Retry those on the public RPC.
-    if (upstream !== PUBLIC_RPC && /exceeded|rate limit|too many requests|"code":\s*429|-32005/i.test(text)) {
-      console.warn("[rpc] primary RPC rate-limited in body, using public RPC");
+    // Some providers answer 200 with an error inside the JSON-RPC body (rate limits, plan limits, -32003 and the like).
+    // Retry those on the public RPC. A contract revert is a real answer, so it is passed through as is.
+    if (upstream !== PUBLIC_RPC && providerError(text)) {
+      console.warn(`[rpc] primary RPC error in body, using public RPC: ${text.slice(0, 200)}`);
       const alt = await send(PUBLIC_RPC).catch(() => undefined);
       if (alt?.ok) {
         res = alt;
