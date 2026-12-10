@@ -12,6 +12,7 @@ import GeoBlocked from "@/components/GeoBlocked";
 import Link from "next/link";
 import { usePortBundle } from "@/hooks/usePortBundle";
 import { MAX_PORT_USDC, MIN_PORT_USDC } from "@/lib/constants";
+import { privyFund } from "@/lib/privyBus";
 
 const ATTEST_KEY = "sp_attest_non_us";
 const PRESETS = [1, 5, 25, 100];
@@ -127,16 +128,14 @@ export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; 
       <div style={{ fontSize: 13, color: "var(--g60)", marginTop: 8 }}>
         Min ${MIN_PORT_USDC}, max ${MAX_PORT_USDC}. Type an amount or tap one.
       </div>
-      <div style={{ fontSize: 13, color: "var(--g60)", marginTop: 4 }}>
-        No USDC on Base?{" "}
-        <a
-          href={`https://relay.link/bridge/base?toCurrency=0x833589fcd6edb6e08f4c7c32d4f71b54bda02913&lockToChain=true${address ? `&toAddress=${address}` : ""}`}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Bridge it with Relay
-        </a>
-      </div>
+      {address && (
+        <div style={{ fontSize: 13, color: "var(--g60)", marginTop: 4 }}>
+          No USDC on Base?{" "}
+          <button type="button" className="linkish" onClick={() => privyFund({ address, amount: validAmount ? amount : "25" })}>
+            Add USDC
+          </button>
+        </div>
+      )}
       <div style={{ display: "flex", gap: 8, marginTop: 18, flexWrap: "wrap" }}>
         {PRESETS.filter((p) => p <= MAX_PORT_USDC).map((p) => (
           <button key={p} className={`amt ${Number(amount) === p ? "on" : ""}`} onClick={() => setAmount(String(p))} disabled={busy || status === "review"}>
