@@ -19,7 +19,7 @@ import { rpcUrl } from "@/lib/rpc";
  */
 const CDP_PROJECT_ID = process.env.NEXT_PUBLIC_CDP_PROJECT_ID || "dda64d7f-06be-4748-97b9-335fff58a735";
 const emailWallet =
-  typeof window === "undefined"
+  typeof window === "undefined" || process.env.NEXT_PUBLIC_EMAIL_SIGNIN !== "1"
     ? []
     : [
         createCDPEmbeddedWalletConnector({

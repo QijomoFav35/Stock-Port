@@ -179,7 +179,8 @@ export default function ConnectButton({ className = "", full = false }: { classN
               )}
             </button>
           ))}
-          <EmailSignIn onDone={() => setOpen(false)} />
+          {/* Off until the site's domains are allowed in CDP Portal; set NEXT_PUBLIC_EMAIL_SIGNIN=1 on Render to turn it on. */}
+          {process.env.NEXT_PUBLIC_EMAIL_SIGNIN === "1" && <EmailSignIn onDone={() => setOpen(false)} />}
           {hasWallet === false && here && (
             <>
               <div className="eyebrow" style={{ padding: "12px 12px 4px" }}>
