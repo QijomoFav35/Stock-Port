@@ -84,6 +84,8 @@ const USER_OP_EVENT = "0x49628fd1471006c1482da88028e9ce4dbb080b815c9b0344d39e5a8
 const STEP = process.env.STATS_RPC_URL ? 10_000n : 2000n;
 const MIN_STEP = 10n; // some free RPC plans only allow 10 blocks per getLogs call
 const BUDGET_MS = 8000; // max scan time per request, the rest continues on the next one
+/** How far back from the head the live scan starts after a restart (~1 hour of Base blocks at 2s). */
+const LIVE_BACK = 1800n;
 
 /**
  * Log scans get their own pool of RPCs so /stats never stalls on one provider's rate limit (the main key has a
@@ -108,7 +110,11 @@ export const logsClient = createPublicClient({
 
 type State = {
   from: bigint;
-  cursor: bigint; // next block to scan
+  cursor: bigint; // next block to scan (backfill, from STATS_FROM_BLOCK up)
+  /** Live cursor: scans from near the chain head forward, so new txs show within seconds even while backfill is behind. */
+  tip?: bigint;
+  /** Where the live scan started; backfill stops here, the live scan covers everything after it. */
+  tipFrom?: bigint;
   head: bigint;
   txs: Map<Hex, UsageTx>;
   seen: Set<Hex>; // every tx hash already checked, attributed or not
@@ -208,15 +214,30 @@ async function scan(st: State) {
     st.lastError = (e as Error).message?.slice(0, 160) ?? "rpc error";
     return;
   }
+  // A restart (every deploy) resets the backfill to STATS_FROM_BLOCK. Start a live cursor about an hour back
+  // from the head, so the feed shows new txs at once; backfill then fills the gap up to where the live scan began.
+  if (st.tip === undefined) {
+    st.tipFrom = st.head > LIVE_BACK ? st.head - LIVE_BACK : 0n;
+    if (st.tipFrom < st.cursor) st.tipFrom = st.cursor;
+    st.tip = st.tipFrom;
+  }
+  if (!(await scanSpan(st, "tip", st.head, started))) return;
+  const backfillEnd = (st.tipFrom ?? st.head + 1n) - 1n;
+  if (st.cursor <= backfillEnd) await scanSpan(st, "cursor", backfillEnd, started);
+}
+
+/** Scan blocks [st[which], end] within the time budget. Returns false on an RPC failure (retry next pass). */
+async function scanSpan(st: State, which: "tip" | "cursor", end: bigint, started: number): Promise<boolean> {
+  const at = () => st[which] as bigint;
   let step = st.step ?? STEP;
-  while (st.cursor <= st.head && Date.now() - started < BUDGET_MS) {
-    const to = st.cursor + step - 1n > st.head ? st.head : st.cursor + step - 1n;
+  while (at() <= end && Date.now() - started < BUDGET_MS) {
+    const to = at() + step - 1n > end ? end : at() + step - 1n;
     let logs: Log[];
     try {
       const [ours, swaps] = await Promise.all([
-        logsClient.getLogs({ address: scanList(), fromBlock: st.cursor, toBlock: to }),
+        logsClient.getLogs({ address: scanList(), fromBlock: at(), toBlock: to }),
         st.pools?.length
-          ? logsClient.getLogs({ address: st.pools, event: SWAP_EVENT, args: { sender: AERODROME_ROUTER }, fromBlock: st.cursor, toBlock: to })
+          ? logsClient.getLogs({ address: st.pools, event: SWAP_EVENT, args: { sender: AERODROME_ROUTER }, fromBlock: at(), toBlock: to })
           : Promise.resolve([] as Log[]),
       ]);
       logs = [...ours, ...(swaps as Log[])];
@@ -228,7 +249,7 @@ async function scan(st: State) {
         st.okRuns = 0;
         continue;
       }
-      return; // rate limited even at the smallest range: try again on the next request
+      return false; // rate limited even at the smallest range: try again on the next request
     }
     // Widen again after a run of successes, in case the refusal was a short rate limit.
     st.okRuns = (st.okRuns ?? 0) + 1;
@@ -265,11 +286,12 @@ async function scan(st: State) {
     if (failed) {
       // Busy range or rate limit: try a smaller range next time so it can finish.
       if (step > MIN_STEP) st.step = step / 2n < MIN_STEP ? MIN_STEP : step / 2n;
-      return;
+      return false;
     }
-    st.cursor = to + 1n;
+    st[which] = to + 1n;
     st.lastError = undefined;
   }
+  return true;
 }
 
 /**
@@ -304,6 +326,8 @@ export type UsageSummary = {
   fromBlock?: number;
   scannedTo?: number;
   behind?: number;
+  /** Older blocks still to backfill after a restart; the live feed does not wait for them. */
+  backfillBehind?: number;
   txs?: number;
   wallets?: number;
   byKind?: Record<UsageKind, number>;
@@ -371,12 +395,14 @@ export async function getUsage(): Promise<UsageSummary> {
   const list = [...st.txs.values()].sort((a, b) => b.block - a.block);
   const byKind = emptyKinds();
   for (const t of list) byKind[t.kind]++;
-  const scannedTo = st.cursor - 1n;
+  // Live: the head-side scan. Backfill (older blocks after a restart) is reported separately.
+  const scannedTo = (st.tip ?? st.cursor) - 1n;
   return {
     configured: true,
     fromBlock: Number(st.from),
     scannedTo: Number(scannedTo),
     behind: Number(st.head - scannedTo),
+    backfillBehind: st.tipFrom !== undefined && st.cursor < st.tipFrom ? Number(st.tipFrom - st.cursor) : 0,
     txs: list.length,
     wallets: new Set(list.map((t) => t.wallet.toLowerCase())).size,
     byKind,
