@@ -4,6 +4,7 @@
  * Read-only. Every action links to the Borrow page, where it is reviewed and signed.
  */
 import Link from "next/link";
+import type { Address } from "viem";
 import { useAccount, useWalletClient } from "wagmi";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import MarketClock from "@/components/MarketClock";
@@ -31,9 +32,12 @@ function Box({ label, value, sub }: { label: string; value: string; sub?: string
   );
 }
 
-export default function MyLoan() {
-  const { address } = useAccount();
-  const { data: walletClient } = useWalletClient();
+export default function MyLoan({ viewAs }: { viewAs?: Address } = {}) {
+  const { address: connected } = useAccount();
+  const { data: connectedClient } = useWalletClient();
+  // Looking up another wallet: read its loan, never hand it a signer.
+  const address = viewAs ?? connected;
+  const walletClient = viewAs ? undefined : connectedClient;
   const b = useBorrow(walletClient, address);
   const g = useLoanGuard(walletClient, address);
 

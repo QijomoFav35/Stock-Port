@@ -24,9 +24,13 @@ type Wallet = { rows: { s: StockInfo; amount: number; value: number }[]; usdc: n
 const row = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "10px 0", borderTop: "1px solid var(--line)" } as const;
 const h = { fontWeight: 700, fontSize: 16, margin: "0 0 6px" } as const;
 
-export default function Portfolio({ stocks, pricesDown }: { stocks: Record<string, StockInfo>; pricesDown?: boolean }) {
-  const { address } = useAccount();
-  const { data: walletClient } = useWalletClient();
+export default function Portfolio({ stocks, pricesDown, viewAs }: { stocks: Record<string, StockInfo>; pricesDown?: boolean; viewAs?: Address }) {
+  const { address: connected } = useAccount();
+  const { data: connectedClient } = useWalletClient();
+  // Looking up another wallet: read-only, no actions that would sign from the connected wallet.
+  const address = viewAs ?? connected;
+  const walletClient = viewAs ? undefined : connectedClient;
+  const readOnly = Boolean(viewAs);
   const earn = useEarn(walletClient, address);
   const guard = useLoanGuard(walletClient, address);
   const pilot = useAutoPilot(walletClient, address);
@@ -86,7 +90,7 @@ export default function Portfolio({ stocks, pricesDown }: { stocks: Record<strin
   return (
     <div style={{ display: "grid", gap: 16, marginBottom: 16 }}>
       <div className="card pad">
-        <div className="eyebrow">In your wallet</div>
+        <div className="eyebrow">{readOnly ? "In this wallet" : "In your wallet"}</div>
         <div className="disp num" style={{ fontSize: "clamp(28px, 8vw, 36px)", margin: "8px 0 12px" }}>
           {usd(stockTotal + wallet.usdc)}
         </div>
@@ -101,6 +105,7 @@ export default function Portfolio({ stocks, pricesDown }: { stocks: Record<strin
                   {amount.toLocaleString("en-US", { maximumSignificantDigits: 4 })} · {s.nav ? usd(value) : "price unavailable"}
                 </div>
               </div>
+              {!readOnly && (
               <div style={{ display: "flex", gap: 6, flex: "none" }}>
                 {b && (
                   <a href={`/baskets?basket=${b.id}&mode=sell&symbol=${s.symbol}#desk`} className="btn btn-sm btn-blue">
@@ -111,6 +116,7 @@ export default function Portfolio({ stocks, pricesDown }: { stocks: Record<strin
                   Borrow
                 </Link>
               </div>
+              )}
             </div>
           );
         })}
@@ -120,7 +126,7 @@ export default function Portfolio({ stocks, pricesDown }: { stocks: Record<strin
             <div className="muted num" style={{ fontSize: 13 }}>{usd(wallet.usdc)}</div>
           </div>
           <div style={{ display: "flex", gap: 6, flex: "none" }}>
-            {wallet.usdc > 0 && (
+            {wallet.usdc > 0 && !readOnly && (
               <button className="btn btn-sm btn-blue" onClick={() => setSendOpen((o) => !o)} aria-expanded={sendOpen}>
                 Send / cash out
               </button>

@@ -1,7 +1,6 @@
 import GateHead from "@/components/GateHead";
-import MyLoan from "@/components/MyLoan";
 import DashTabs from "@/components/DashTabs";
-import Portfolio from "@/components/Portfolio";
+import DashboardView from "@/components/DashboardView";
 import { loadStockData } from "@/lib/stockData";
 
 export const dynamic = "force-dynamic";
@@ -28,8 +27,7 @@ export default async function DashboardPage() {
           sub="What you hold, where your money sits, and how to take it out."
         />
         <DashTabs on="/dashboard" />
-        <Portfolio stocks={stocks} pricesDown={Boolean(error)} />
-        <MyLoan />
+        <DashboardView stocks={stocks} pricesDown={Boolean(error)} />
       </section>
     </main>
   );
