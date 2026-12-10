@@ -1,5 +1,6 @@
 "use client";
 import { marketClosed } from "@/lib/marketClock";
+import Link from "next/link";
 import GeoBlocked from "@/components/GeoBlocked";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAccount, useWalletClient } from "wagmi";
@@ -48,7 +49,12 @@ function AttestBox({ attest, setAttest }: { attest: boolean; setAttest: (v: bool
         }}
         style={{ marginTop: 3 }}
       />
-      {t("borrow.attest")}
+      <span>
+        {t("borrow.attest")}{" "}
+        <Link href="/terms" target="_blank" onClick={(e) => e.stopPropagation()}>
+          Terms
+        </Link>
+      </span>
     </label>
   );
 }

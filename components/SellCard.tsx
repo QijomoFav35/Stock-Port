@@ -1,4 +1,5 @@
 "use client";
+import EligibilityText from "@/components/EligibilityText";
 import { useEffect, useMemo, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { erc20Abi, formatUnits, type Address } from "viem";
@@ -194,7 +195,7 @@ export default function SellCard({
               }}
               style={{ marginTop: 3 }}
             />
-            I&apos;m not a US person and I&apos;m not in a restricted region.
+            <EligibilityText />
           </label>
           <div style={{ marginTop: 14 }}>
             {!address ? (

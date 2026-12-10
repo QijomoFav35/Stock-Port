@@ -103,7 +103,7 @@ const en = {
   "borrow.atRisk": "At risk",
   "borrow.noRisk": "No loan, no liquidation risk.",
   "borrow.covered": "Your other collateral covers this loan on its own.",
-  "borrow.attest": "I'm not a US person and I'm not in a restricted region.",
+  "borrow.attest": "I'm 18 or older, not a US person, not in the US, the UK or a restricted or sanctioned region, and I accept the terms.",
 
   "worst.title": "Worst case",
   "worst.drop": "drop until liquidation",

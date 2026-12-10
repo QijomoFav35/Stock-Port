@@ -1,4 +1,5 @@
 "use client";
+import EligibilityText from "@/components/EligibilityText";
 import { useEffect, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import ConnectPrompt from "@/components/ConnectPrompt";
@@ -155,7 +156,7 @@ export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; 
 
       <label style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 22, minHeight: 44, fontSize: 14, color: "var(--g80)", cursor: "pointer" }}>
         <input type="checkbox" checked={attest} onChange={(e) => onAttest(e.target.checked)} style={{ width: 22, height: 22, flex: "none" }} />
-        I confirm I&apos;m not a US person, not in the US and not in a restricted or sanctioned region.
+        <EligibilityText />
       </label>
 
       {!builderCodeConfigured && (

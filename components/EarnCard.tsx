@@ -36,6 +36,9 @@ export default function EarnCard({ rates, geoBlocked }: { rates?: EarnRates; geo
       <p className="muted" style={{ marginTop: 4, fontSize: 13 }}>
         This lends USDC. To earn rewards on stocks you hold, deposit them on <a href="/borrow">Borrow</a> and leave the loan at $0.
       </p>
+      <p className="muted" style={{ marginTop: 4, fontSize: 13 }}>
+        By lending you confirm you&apos;re 18 or older and eligible under our <a href="/terms">terms</a>.
+      </p>
       {total !== undefined ? (
         <div className="disp num" style={{ fontSize: "clamp(34px, 10vw, 48px)", marginTop: 8 }}>
           {pct(total)} APY

@@ -1,5 +1,6 @@
 "use client";
 /** Dust Sweep: pick small balances, sell them for USDC and buy the basket in one bundle. */
+import EligibilityText from "@/components/EligibilityText";
 import { useEffect, useMemo, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import ConnectPrompt from "@/components/ConnectPrompt";
@@ -174,7 +175,7 @@ export default function SweepCard({ geoBlocked, basket }: { geoBlocked: boolean;
               }}
               style={{ width: 22, height: 22, flex: "none" }}
             />
-            I confirm I&apos;m not a US person, not in the US and not in a restricted or sanctioned region.
+            <EligibilityText />
           </label>
 
           <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
