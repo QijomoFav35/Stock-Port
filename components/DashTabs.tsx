@@ -4,11 +4,12 @@ import Link from "next/link";
 const TABS = [
   { href: "/dashboard", label: "Positions" },
   { href: "/dashboard/activity", label: "Activity" },
+  { href: "/dashboard/swap", label: "Swap" },
 ];
 
-export default function DashTabs({ on }: { on: "/dashboard" | "/dashboard/activity" }) {
+export default function DashTabs({ on }: { on: "/dashboard" | "/dashboard/activity" | "/dashboard/swap" }) {
   return (
-    <nav aria-label="Dashboard" style={{ display: "flex", gap: 4, padding: 4, borderRadius: 999, background: "var(--raised)", margin: "0 auto 20px", width: "100%", maxWidth: 360 }}>
+    <nav aria-label="Dashboard" style={{ display: "flex", gap: 4, padding: 4, borderRadius: 999, background: "var(--raised)", margin: "0 auto 20px", width: "100%", maxWidth: 420 }}>
       {TABS.map((t) => {
         const active = t.href === on;
         return (

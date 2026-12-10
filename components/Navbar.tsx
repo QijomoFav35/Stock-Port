@@ -64,6 +64,7 @@ function TabIcon({ name }: { name: IconName }) {
 
 /** Phones: what the More tab opens, as a bottom sheet. */
 const MORE: { href: string; label: Key; icon: IconName }[] = [
+  { href: "/dashboard/swap", label: "nav.swap", icon: "ph-arrows-left-right" },
   { href: "/communities", label: "nav.crews", icon: "ph-sparkle" },
   { href: "/agent", label: "nav.agents", icon: "sp-agent" },
   { href: "/dashboard", label: "nav.loan", icon: "ph-squares-four" },
@@ -81,6 +82,7 @@ const DESK: { href: string; label: Key }[] = [
   { href: "/loop", label: "nav.loop" },
 ];
 const DESK_MORE: { href: string; label: Key }[] = [
+  { href: "/dashboard/swap", label: "nav.swap" },
   { href: "/communities", label: "nav.crews" },
   { href: "/agent", label: "nav.agents" },
   { href: "/learn", label: "nav.learn" },
@@ -107,7 +109,7 @@ function DeskMore({ path }: { path: string }) {
       document.removeEventListener("keydown", esc);
     };
   }, [open]);
-  const on = DESK_MORE.some((m) => deskOn(path, m.href));
+  const on = !path.startsWith("/dashboard") && DESK_MORE.some((m) => deskOn(path, m.href));
   return (
     <div className="desk-more" ref={box}>
       <button type="button" className={on ? "on" : undefined} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
