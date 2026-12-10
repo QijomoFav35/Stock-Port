@@ -4,7 +4,7 @@ import { LOAN_GUARD } from "@/lib/loanGuard";
 import { AUTOPILOT } from "@/lib/autopilotContract";
 
 export const metadata: Metadata = {
-  title: "What's next · Stock Port",
+  title: "What's live and what's next · Stock Port",
   description: "What we're shipping next on Stock Port: Loan Guard, buy-and-borrow in one tx, basket collateral and more.",
 };
 
@@ -20,6 +20,10 @@ const ITEMS: Item[] = [
   { tag: "Live", title: "Borrow and guard from X", body: "Ask @bankrbot to open, top up, repay or guard your Stock Port loan from a post." },
   { tag: "Live", title: "Loan Safety Score", body: `How far your stocks can fall before liquidation, with and without your Loan Guard. Open to any app or agent at /api/safety.` },
   { tag: process.env.NEXT_PUBLIC_SPEND_AGENT_ADDRESS ? "Live" : "Next", title: "Spend Agent", body: "Pay with your stocks without selling them. Your agent borrows the exact USDC a payment needs, inside onchain rules, with Aave's own borrow limit as a second lock." },
+  { tag: "Live", title: "Sell back to USDC anytime", body: "Sell a whole basket or one stock, 25% to Max, straight back to USDC in your wallet. A minimum set from the Chainlink price protects every sale." },
+  { tag: "Live", title: "Offramp", body: "Send USDC from your dashboard to another wallet or to your exchange's deposit address on Base, with the address checked before you confirm." },
+  { tag: "Live", title: "Sign in with email or any wallet", body: "Connect with your email, Base Account, MetaMask, Coinbase Wallet, Rainbow, Rabby, Phantom or WalletConnect." },
+  { tag: "Next", title: "Safety Net", body: "A backstop for your loan when Loan Guard's reserve runs out. If health falls under a floor you set, it sells just enough of your stock to repay, before Aave can liquidate you. Your rules, no owner, switch it off any time." },
   { tag: "Soon", title: "Open rescue market", body: "Any agent can rescue a guarded loan and earn a small fee for it, so more than our own keeper watches loans around the clock." },
 ];
 
@@ -32,7 +36,7 @@ const TAG_STYLE: Record<Item["tag"], { background: string; color: string }> = {
 export default function NextPage() {
   return (
     <main className="wrap sec-page" style={{ paddingBottom: 96, maxWidth: 820 }}>
-      <GateHead page label="Roadmap" help="" title="What's next." sub="What's live on Stock Port and what ships next." />
+      <GateHead page label="Roadmap" help="" title={<>What&apos;s live<br /><em>and what&apos;s next.</em></>} sub="What you can use on Stock Port today, and what ships next." />
       <div style={{ display: "grid", gap: 12, marginTop: 36 }}>
         {ITEMS.map((i) => (
           <div key={i.title} className="card" style={{ padding: 22, display: "flex", gap: 16, alignItems: "flex-start" }}>
