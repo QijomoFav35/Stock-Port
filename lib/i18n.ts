@@ -31,6 +31,7 @@ const en = {
   "nav.borrowShort": "Borrow",
   "nav.earn": "Earn",
   "nav.docs": "Docs",
+  "nav.swap": "Swap and add funds",
   "nav.next": "What's next",
 
   "foot.disclaimer":
