@@ -221,7 +221,8 @@ async function inspect(hash: Hex, emitters: Set<string>, block: bigint, st: Stat
  * every deploy wiped /stats until the slow backfill caught up. Same rules as the scan decide what counts.
  * Returns true when the whole range was read; on any failure the RPC backfill takes over as before.
  */
-const BLOCKSCOUT = "https://base.blockscout.com/api";
+/** With a key: Blockscout's PRO API (chain_id=8453). Without one: the Base instance, which may refuse servers (403). */
+const BLOCKSCOUT = process.env.BLOCKSCOUT_API_KEY ? "https://api.blockscout.com/v2/api" : "https://base.blockscout.com/api";
 async function restoreFromIndexer(st: State): Promise<boolean> {
   const end = (st.tipFrom ?? st.head) - 1n;
   if (st.cursor > end) return true;
@@ -242,15 +243,19 @@ async function restoreFromIndexer(st: State): Promise<boolean> {
           toBlock: end.toString(),
           address: q.address,
           ...(q.topic0 && q.topic1 ? { topic0: q.topic0, topic1: q.topic1, topic0_1_opr: "and" } : {}),
+          ...(process.env.BLOCKSCOUT_API_KEY ? { chain_id: "8453", apikey: process.env.BLOCKSCOUT_API_KEY } : {}),
         }).toString();
         // Blockscout's keyless limit is 5 requests a second; a refused or failed call is retried up to 4 times.
         let res: Response | undefined;
         for (let attempt = 0; attempt < 5; attempt++) {
           await new Promise((r) => setTimeout(r, attempt ? 1_500 * attempt : 250));
-          res = await fetch(u, { signal: AbortSignal.timeout(20_000) }).catch(() => undefined);
+          res = await fetch(u, {
+            headers: { accept: "application/json", "user-agent": "StockPort/1.0 (+https://www.stockport.pro/stats)" },
+            signal: AbortSignal.timeout(20_000),
+          }).catch(() => undefined);
           if (res?.ok) break;
         }
-        if (!res?.ok) throw new Error(`blockscout ${res?.status ?? "unreachable"}`);
+        if (!res?.ok) throw new Error(`blockscout ${res?.status ?? "unreachable"}${process.env.BLOCKSCOUT_API_KEY ? "" : " (no BLOCKSCOUT_API_KEY set)"}`);
         const j = (await res.json()) as { status?: string; message?: string; result?: { transactionHash: Hex; blockNumber: string; address: string }[] | string };
         const rows = Array.isArray(j.result) ? j.result : [];
         if (j.status !== "1" && rows.length === 0) {
