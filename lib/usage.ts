@@ -28,6 +28,7 @@ import { DATA_SUFFIX, hasBuilderCode } from "@/lib/attribution";
 import { shortAddr as mask } from "@/lib/format";
 import { AERODROME_ROUTER, findDeepestPool } from "@/lib/aerodrome";
 import { KNOWN_TXS } from "@/lib/usageKnown";
+import { loadTxs, saveTx } from "@/lib/usageStore";
 import { blockTs } from "@/lib/blockTime";
 import { USDC_BASE } from "@/lib/constants";
 
@@ -130,6 +131,7 @@ type State = {
   /** The one-time Blockscout restore has run (it may have fallen back to the RPC backfill). */
   restored?: boolean;
   restoring?: Promise<boolean>;
+  loaded?: boolean;
 };
 const g = globalThis as unknown as { __usage?: State };
 
@@ -200,7 +202,9 @@ async function inspect(hash: Hex, emitters: Set<string>, block: bigint, st: Stat
     if (topic) wallet = getAddress(`0x${topic.slice(26)}`);
   }
   const [amount, ts] = await Promise.all([txAmount(rc.logs as Log[], wallet).catch(() => undefined), blockTs(logsClient, Number(block))]);
-  st.txs.set(hash, { hash, kind, wallet, block: Number(block), ts, amount });
+  const row: UsageTx = { hash, kind, wallet, block: Number(block), ts, amount };
+  st.txs.set(hash, row);
+  saveTx(row);
 }
 
 /**
@@ -275,6 +279,14 @@ async function restoreFromIndexer(st: State): Promise<boolean> {
  */
 async function scan(st: State) {
   const started = Date.now();
+  // Once per process: put back every tx saved before the restart (no-op when the store isn't set up).
+  if (!st.loaded) {
+    st.loaded = true;
+    for (const t of await loadTxs()) {
+      if (!st.txs.has(t.hash)) st.txs.set(t.hash, t);
+      st.seen.add(t.hash);
+    }
+  }
   try {
     st.watch ??= await watchList();
     st.pools ??= await stockPools(st.watch);
