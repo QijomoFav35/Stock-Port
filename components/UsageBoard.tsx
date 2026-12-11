@@ -15,7 +15,7 @@ function ago(ms: number) {
 
 /** Live usage, read onchain and verified by Builder Code. Refreshes every minute and keeps catching up after a restart. */
 export default function UsageBoard() {
-  const [u, setU] = useState<UsageSummary>();
+  const [u, setU] = useState<UsageSummary & { signedIn?: number }>();
   const [err, setErr] = useState(false);
 
   useEffect(() => {
@@ -55,8 +55,9 @@ export default function UsageBoard() {
   const recent = u.recent ?? [];
   return (
     <div>
-      <div className="grid-3">
+      <div className="grid-3" style={u.signedIn !== undefined ? { gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" } : undefined}>
         {[
+          ...(u.signedIn !== undefined ? [["Signed-in users", String(u.signedIn)]] : []),
           ["Txs via Stock Port", String(u.txs ?? 0)],
           ["Wallets", String(u.wallets ?? 0)],
           ["Loans and Loan Guard", String(by.borrow + by.guard)],
