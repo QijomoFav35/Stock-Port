@@ -298,6 +298,21 @@ export async function findDeepestPool(token: Address): Promise<PoolPick | undefi
   return pick;
 }
 
+/** Every USDC pool our router's factory has for a stock, whatever its depth (for /stats, which must see all of them). */
+export async function allPools(token: Address): Promise<Address[]> {
+  const factory = await routerFactory();
+  const spacings = await publicClient
+    .readContract({ address: factory, abi: factoryAbi, functionName: "tickSpacings" })
+    .then((t) => t.map(Number))
+    .catch(() => FALLBACK_TICK_SPACINGS);
+  const found = await Promise.all(
+    spacings.map((tickSpacing) =>
+      publicClient.readContract({ address: factory, abi: factoryAbi, functionName: "getPool", args: [USDC_BASE, token, tickSpacing] }).catch(() => undefined),
+    ),
+  );
+  return found.filter((p): p is Address => !!p && !/^0x0{40}$/i.test(p)).map((p) => getAddress(p));
+}
+
 async function scanPools(token: Address): Promise<PoolPick | undefined> {
   const factory = await routerFactory();
   const spacings = await publicClient

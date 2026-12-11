@@ -26,7 +26,7 @@ import { UNIVERSE } from "@/lib/baskets";
 import { listTokenizedStocks } from "@/lib/tokenizedStocks";
 import { DATA_SUFFIX, hasBuilderCode } from "@/lib/attribution";
 import { shortAddr as mask } from "@/lib/format";
-import { AERODROME_ROUTER, findDeepestPool } from "@/lib/aerodrome";
+import { AERODROME_ROUTER, allPools, findDeepestPool } from "@/lib/aerodrome";
 import { KNOWN_TXS } from "@/lib/usageKnown";
 import { loadTxs, saveTx } from "@/lib/usageStore";
 import { blockTs } from "@/lib/blockTime";
@@ -131,6 +131,8 @@ type State = {
   /** The one-time Blockscout restore has run (it may have fallen back to the RPC backfill). */
   restored?: boolean;
   restoring?: Promise<boolean>;
+  /** Txs the restore found but couldn't read yet; retried a few at a time on each pass. */
+  retry?: Map<Hex, { emitters: Set<string>; block: bigint }>;
   loaded?: boolean;
 };
 const g = globalThis as unknown as { __usage?: State };
@@ -159,11 +161,17 @@ function scanList(): Address[] {
   return [AAVE_SPOKE, ...extra];
 }
 
-/** Deepest router pool per stock (skips any stock whose lookup fails; the stock list is the watch list minus our contracts). */
+/** Every router USDC pool per stock, plus the deepest one (basket buys can use any of them). */
 async function stockPools(watch: Address[]): Promise<Address[]> {
   const skip = new Set(scanList().map((a) => a.toLowerCase()));
-  const picks = await Promise.all(watch.filter((a) => !skip.has(a.toLowerCase())).map((a) => findDeepestPool(a).catch(() => undefined)));
-  return picks.filter((p): p is NonNullable<typeof p> => !!p).map((p) => p.pool);
+  const stocks = watch.filter((a) => !skip.has(a.toLowerCase()));
+  const [all, deepest] = await Promise.all([
+    Promise.all(stocks.map((a) => allPools(a).catch(() => [] as Address[]))),
+    Promise.all(stocks.map((a) => findDeepestPool(a).catch(() => undefined))),
+  ]);
+  const out = new Map<string, Address>();
+  for (const p of [...all.flat(), ...deepest.filter((d): d is NonNullable<typeof d> => !!d).map((d) => d.pool)]) out.set(p.toLowerCase(), p);
+  return [...out.values()];
 }
 
 function carriesCode(input: Hex): boolean {
@@ -235,9 +243,14 @@ async function restoreFromIndexer(st: State): Promise<boolean> {
           address: q.address,
           ...(q.topic0 && q.topic1 ? { topic0: q.topic0, topic1: q.topic1, topic0_1_opr: "and" } : {}),
         }).toString();
-        await new Promise((r) => setTimeout(r, 250)); // Blockscout's keyless limit is 5 requests a second
-        const res = await fetch(u, { signal: AbortSignal.timeout(20_000) });
-        if (!res.ok) throw new Error(`blockscout ${res.status}`);
+        // Blockscout's keyless limit is 5 requests a second; a refused or failed call is retried up to 4 times.
+        let res: Response | undefined;
+        for (let attempt = 0; attempt < 5; attempt++) {
+          await new Promise((r) => setTimeout(r, attempt ? 1_500 * attempt : 250));
+          res = await fetch(u, { signal: AbortSignal.timeout(20_000) }).catch(() => undefined);
+          if (res?.ok) break;
+        }
+        if (!res?.ok) throw new Error(`blockscout ${res?.status ?? "unreachable"}`);
         const j = (await res.json()) as { status?: string; message?: string; result?: { transactionHash: Hex; blockNumber: string; address: string }[] | string };
         const rows = Array.isArray(j.result) ? j.result : [];
         if (j.status !== "1" && rows.length === 0) {
@@ -257,15 +270,22 @@ async function restoreFromIndexer(st: State): Promise<boolean> {
         from = last === from ? from + 1n : last; // full page: continue from the last block (dupes are skipped)
       }
     }
-    const items = [...byTx.entries()];
-    for (let i = 0; i < items.length; i += 20) {
-      const batch = items.slice(i, i + 20);
-      const res = await Promise.allSettled(batch.map(([h, e]) => inspect(h, e.emitters, e.block, st)));
-      res.forEach((r, j) => r.status === "fulfilled" && st.seen.add(batch[j][0]));
-      if (res.some((r) => r.status === "rejected")) throw new Error("some txs could not be read");
+    // Check each tx. Free RPCs refuse some reads under load, so failed ones are retried (with a pause) up to
+    // 4 rounds; any still unread go to st.retry and are tried again on later passes. Nothing stops the restore.
+    let todo = [...byTx.entries()];
+    for (let round = 0; round < 4 && todo.length; round++) {
+      if (round) await new Promise((r) => setTimeout(r, 2_000 * round));
+      const failed: typeof todo = [];
+      for (let k = 0; k < todo.length; k += 10) {
+        const batch = todo.slice(k, k + 10);
+        const res = await Promise.allSettled(batch.map(([h, e]) => inspect(h, e.emitters, e.block, st)));
+        res.forEach((r, n) => (r.status === "fulfilled" ? st.seen.add(batch[n][0]) : failed.push(batch[n])));
+      }
+      todo = failed;
     }
+    st.retry = new Map([...(st.retry ?? []), ...todo]);
     st.cursor = end + 1n;
-    console.log(`[usage] restored ${st.txs.size} txs from Blockscout up to block ${end}`);
+    console.log(`[usage] restored from Blockscout up to block ${end}: ${st.txs.size} txs counted, ${byTx.size} checked, ${todo.length} to retry`);
     return true;
   } catch (e) {
     console.warn(`[usage] Blockscout restore failed, using the RPC backfill: ${(e as Error).message}`);
@@ -303,6 +323,18 @@ async function scan(st: State) {
     st.tip = st.tipFrom;
   }
   // Once per process: rebuild the history from the indexer, so a deploy doesn't wipe /stats.
+  if (st.retry?.size && !st.restoring) {
+    for (const [h, e] of [...st.retry.entries()].slice(0, 20)) {
+      const ok = await inspect(h, e.emitters, e.block, st).then(
+        () => true,
+        () => false,
+      );
+      if (ok) {
+        st.seen.add(h);
+        st.retry.delete(h);
+      }
+    }
+  }
   // It runs in the background: the live scan carries on, and the RPC backfill waits until it's done.
   if (!st.restored) {
     st.restored = true;
