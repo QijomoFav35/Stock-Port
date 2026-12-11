@@ -360,13 +360,18 @@ async function scanSpan(st: State, which: "tip" | "cursor", end: bigint, started
     const to = at() + step - 1n > end ? end : at() + step - 1n;
     let logs: Log[];
     try {
-      const [ours, swaps] = await Promise.all([
-        logsClient.getLogs({ address: scanList(), fromBlock: at(), toBlock: to }),
-        st.pools?.length
-          ? logsClient.getLogs({ address: st.pools, event: SWAP_EVENT, args: { sender: AERODROME_ROUTER }, fromBlock: at(), toBlock: to })
-          : Promise.resolve([] as Log[]),
+      // Some free RPCs (PublicNode) refuse more than 10 addresses per getLogs, so the lists go in groups of 8.
+      const groups = <T,>(a: T[]) => Array.from({ length: Math.ceil(a.length / 8) }, (_, i) => a.slice(i * 8, i * 8 + 8));
+      const parts = await Promise.all([
+        ...groups(scanList()).map((g) => logsClient.getLogs({ address: g, fromBlock: at(), toBlock: to }) as Promise<Log[]>),
+        ...groups(st.pools ?? []).map(
+          (g) =>
+            logsClient.getLogs({ address: g, event: SWAP_EVENT, args: { sender: AERODROME_ROUTER }, fromBlock: at(), toBlock: to }).then(
+              (l) => l as unknown as Log[],
+            ),
+        ),
       ]);
-      logs = [...ours, ...(swaps as Log[])];
+      logs = parts.flat();
     } catch (e) {
       st.lastError = (e as Error).message?.slice(0, 160) ?? "rpc error";
       if (step > MIN_STEP) {
