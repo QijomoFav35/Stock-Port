@@ -204,7 +204,6 @@ export default function TerminalDrawer() {
         </div>
         {!ready ? (
           <div className="term-gate">
-            <p className="term-gate-h">Stock Port Terminal</p>
             {!address ? (
               <>
                 <p className="term-text">Ask about prices and your portfolio, or trade by typing. It&apos;s for Stock Port users: connect a wallet or sign in with email to start.</p>
