@@ -28,7 +28,16 @@ import { base } from "viem/chains";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
 const RPC = process.env.BASE_RPC_URL || "https://mainnet.base.org";
-const client = createPublicClient({ chain: base, transport: http(RPC) });
+// Public endpoints allow a few requests per second: space them out and retry on 429.
+const GAP_MS = Number(process.env.SIM_GAP_MS || 300);
+let nextAt = 0;
+const paced = async (...args) => {
+  const wait = Math.max(0, nextAt - Date.now());
+  nextAt = Math.max(Date.now(), nextAt) + GAP_MS;
+  if (wait) await new Promise((r) => setTimeout(r, wait));
+  return fetch(...args);
+};
+const client = createPublicClient({ chain: base, transport: http(RPC, { fetchFn: paced, retryCount: 8, retryDelay: 1500 }) });
 
 const PERMIT2 = "0x000000000022D473030F116dDEE9F6B43aC78BA3";
 const ROUTER = "0x9Ee35Bf1bd69a03c6F0393582030fCe8Bb93D418";
@@ -79,10 +88,14 @@ async function holderOf(token) {
       fromBlock: latest - back - 9_000n,
       toBlock: latest - back,
     });
+    const seen = new Set();
     for (const l of logs.reverse()) {
       const who = l.args.to;
-      if (!who || who === zeroAddress) continue;
-      const [code, bal] = await Promise.all([client.getCode({ address: who }), client.readContract({ address: token, abi: erc20Abi, functionName: "balanceOf", args: [who] })]);
+      if (!who || who === zeroAddress || seen.has(who)) continue;
+      seen.add(who);
+      const bal = await client.readContract({ address: token, abi: erc20Abi, functionName: "balanceOf", args: [who] });
+      if (bal < AMOUNT) continue;
+      const code = await client.getCode({ address: who });
       if ((!code || code === "0x") && bal >= AMOUNT) return who;
     }
   }
@@ -103,7 +116,8 @@ async function main() {
   const legs = [];
   for (const s of symbols) {
     const token = getAddress(STOCKS[s]);
-    const [pool, holder] = await Promise.all([deepestTickSpacing(token), holderOf(token)]);
+    const pool = await deepestTickSpacing(token);
+    const holder = await holderOf(token);
     legs.push({ s, token, holder, ts: pool.ts });
     console.log(`${s.padEnd(7)} pool ts=${pool.ts} usdc=${Number(pool.usdc) / 1e6}  holder ${holder}`);
   }
