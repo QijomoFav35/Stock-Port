@@ -86,3 +86,38 @@ export const suggestContext = async (path: string, wallet?: string): Promise<Sug
   closed: marketClosed(Date.now()),
   wallet: await walletSummary(wallet).catch(() => undefined),
 });
+
+/**
+ * Up to three next steps shown under an answer, picked from what was just asked and answered and what the wallet
+ * holds. Product actions only, never an AI call.
+ */
+export function followUps(
+  blocks: { text?: string; title?: string; rows?: unknown[]; action?: { kind: string; name?: string; label?: string; href?: string } }[],
+  question: string,
+  w?: WalletSummary,
+): string[] {
+  const out: string[] = [];
+  const held = w?.heldBaskets ?? [];
+  const sellHeld = held[0] ? `Sell 50% of my ${held[0]}` : undefined;
+  const a = blocks.find((b) => b.action)?.action;
+  const titles = blocks.map((b) => b.title ?? "").join(" ").toLowerCase();
+  const text = `${question} ${blocks.map((b) => b.text ?? "").join(" ")}`.toLowerCase();
+
+  if (a?.kind === "buy") out.push("Show my portfolio", `Sell 50% of my ${a.name}`, "Top movers today");
+  else if (a?.kind === "sell") out.push("Show my portfolio", "Buy $20 of Big 7", "Top movers today");
+  else if (a?.kind === "swap") out.push("Show my portfolio", "Buy $20 of Big 7");
+  else if (a?.kind === "link" && a.href?.includes("guard")) out.push("How safe is my loan?", "Show my portfolio");
+  else if (a?.kind === "link") out.push("Turn on Loan Guard", "How does borrowing work?", "Show my portfolio");
+  else if (titles.includes("portfolio")) {
+    if (sellHeld) out.push(sellHeld);
+    if (w?.hasLoan) out.push("Turn on Loan Guard");
+    else if (w?.held.length) out.push("Borrow against my stocks");
+    out.push("Top movers today", "Buy $20 of Big 7");
+  } else if (titles.includes("stocks · 24h")) out.push("Buy $20 of Big 7", "Buy $20 of AI Bubble", "Show my portfolio");
+  else if (/borrow|loan|liquidat|health|collateral/.test(text)) out.push(w?.hasLoan ? "How safe is my loan?" : "How do I borrow without selling?", "Turn on Loan Guard", "Show my portfolio");
+  else if (/basket|big 7|ai bubble|ipo|tokeni[sz]ed|stock/.test(text)) out.push("Buy $20 of Big 7", "Top movers today", sellHeld ?? "Show my portfolio");
+  else out.push("Show my portfolio", "Top movers today", "Buy $20 of Big 7");
+
+  const q = question.trim().toLowerCase();
+  return [...new Set(out.filter((s): s is string => !!s && s.toLowerCase() !== q))].slice(0, 3);
+}

@@ -4,9 +4,9 @@
  * suggestions drops down attached to it (from the page, the US market clock, what your wallet holds and what you
  * type). Up/Down to move, Enter to run, Esc to close. Running opens the terminal (components/TerminalDrawer.tsx).
  */
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTerminalSuggest } from "@/hooks/useTerminalSuggest";
-import { openTerminal } from "@/lib/terminalBus";
+import { TERMINAL_OPEN, openTerminal } from "@/lib/terminalBus";
 
 export default function TerminalHeroBar() {
   const [q, setQ] = useState("");
@@ -15,6 +15,17 @@ export default function TerminalHeroBar() {
   const list = useTerminalSuggest(q, open);
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
+
+  // Whenever the terminal opens (from here, the top bar or Cmd/Ctrl+K), this tray rolls up.
+  useEffect(() => {
+    const roll = () => {
+      setOpen(false);
+      setSel(-1);
+      input.current?.blur();
+    };
+    window.addEventListener(TERMINAL_OPEN, roll);
+    return () => window.removeEventListener(TERMINAL_OPEN, roll);
+  }, []);
 
   const run = (text: string) => {
     const t = text.trim();

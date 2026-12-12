@@ -3091,3 +3091,37 @@ ol.steps {
   text-underline-offset: 3px;
   cursor: pointer;
 }
+.term-done .term-card-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.term-ok {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #3d7a00;
+  color: #fff;
+  font-size: 13px;
+}
+.term-follow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.term-follow button {
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 16px;
+  padding: 6px 12px;
+  font: 500 13px var(--font-inter), system-ui, sans-serif;
+  color: var(--ink);
+  cursor: pointer;
+}
+.term-follow button:hover {
+  border-color: var(--line-hi);
+  background: #f7f8fa;
+}

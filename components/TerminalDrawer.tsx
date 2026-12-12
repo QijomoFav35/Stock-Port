@@ -18,7 +18,7 @@ import { TERMINAL_OPEN, signInMessage } from "@/lib/terminalBus";
 import TerminalAction from "@/components/TerminalActions";
 import type { TerminalBlock } from "@/lib/terminalTools";
 
-type Turn = { role: "user"; text: string } | { role: "assistant"; blocks: TerminalBlock[] };
+type Turn = { role: "user"; text: string } | { role: "assistant"; blocks: TerminalBlock[]; followUps?: string[] };
 
 const pct = (d: number) => `${d >= 0 ? "+" : "−"}${Math.abs(d * 100).toFixed(1)}%`;
 const asText = (t: Turn) => (t.role === "user" ? t.text : t.blocks.map((b) => [b.text, b.title, b.action && JSON.stringify(b.action)].filter(Boolean).join(" ")).join(" ").slice(0, 600));
@@ -66,9 +66,9 @@ export default function TerminalDrawer() {
           pending.current = t;
           return;
         }
-        const j = (await res.json().catch(() => ({}))) as { blocks?: TerminalBlock[]; message?: string };
+        const j = (await res.json().catch(() => ({}))) as { blocks?: TerminalBlock[]; message?: string; followUps?: string[] };
         const blocks = j.blocks?.length ? j.blocks : [{ text: res.status === 429 ? "Too many requests. Wait a moment and try again." : (j.message ?? "Something went wrong. Try again.") }];
-        setTurns((cur) => [...cur, { role: "assistant", blocks }]);
+        setTurns((cur) => [...cur, { role: "assistant", blocks, followUps: j.followUps }]);
       } catch {
         setTurns((cur) => [...cur, { role: "assistant", blocks: [{ text: "Couldn't reach Stock Port. Check your connection and try again." }] }]);
       } finally {
@@ -258,6 +258,16 @@ export default function TerminalDrawer() {
                     {b.action && <TerminalAction a={b.action} onNavigate={() => setMode("min")} />}
                   </div>
                 ))}
+                {/* Next steps, only under the latest answer. */}
+                {i === turns.length - 1 && !busy && t.followUps && t.followUps.length > 0 && (
+                  <div className="term-follow">
+                    {t.followUps.map((f) => (
+                      <button key={f} type="button" onClick={() => void ask(f)}>
+                        {f}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             ),
           )}

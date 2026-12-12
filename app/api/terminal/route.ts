@@ -16,6 +16,7 @@ import { z } from "zod";
 import { TOOL_SCHEMAS, parseIntent, runTool, type TerminalBlock } from "@/lib/terminalTools";
 import { chatProviders, complete, llmConfigured, type ChatMsg } from "@/lib/terminalLLM";
 import { marketClosed } from "@/lib/marketClock";
+import { followUps, walletSummary } from "@/lib/terminalSuggest";
 import { DAILY_AI, SESSION_COOKIE, cached, questionKey, remember, sessionWallet, takeAi } from "@/lib/terminalAuth";
 
 export const dynamic = "force-dynamic";
@@ -42,6 +43,12 @@ const SYSTEM = (closed: boolean, hasWallet: boolean) =>
     "- If a question isn't about Stock Port, stocks, or the user's money on Stock Port, say you can only help with Stock Port.",
   ].join("\n");
 
+/** Every answer carries up to three next steps (lib/terminalSuggest.ts followUps). */
+async function reply(blocks: TerminalBlock[], source: string, question: string, wallet?: string) {
+  const w = await walletSummary(wallet).catch(() => undefined);
+  return NextResponse.json({ blocks, source, followUps: followUps(blocks, question, w) });
+}
+
 export async function POST(req: NextRequest) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad_request" }, { status: 400 });
@@ -54,7 +61,7 @@ export async function POST(req: NextRequest) {
   // 1. Fast path: no AI, not counted.
   try {
     const fast = await parseIntent(last.content, wallet);
-    if (fast) return NextResponse.json({ blocks: fast, source: "fast" });
+    if (fast) return reply(fast, "fast", last.content, wallet);
   } catch {
     /* fall through to the AI */
   }
@@ -69,7 +76,7 @@ export async function POST(req: NextRequest) {
   // 2. General question asked before (and not about anyone's wallet)? Answer from the shared cache.
   const key = messages.length === 1 ? questionKey(last.content) : "";
   const hit = key ? cached<TerminalBlock[]>(key) : undefined;
-  if (hit) return NextResponse.json({ blocks: hit, source: "cache" });
+  if (hit) return reply(hit, "cache", last.content, wallet);
 
   if (!takeAi(wallet)) {
     return NextResponse.json({
@@ -94,7 +101,7 @@ export async function POST(req: NextRequest) {
     if (!first.toolCalls.length) {
       const blocks = [{ text: tidy(first.content) }];
       if (key) remember(key, blocks); // no tool was used, so nothing in it is about this wallet
-      return NextResponse.json({ blocks, source: first.provider });
+      return reply(blocks, first.provider, last.content, wallet);
     }
 
     const blocks: TerminalBlock[] = [];
@@ -117,7 +124,7 @@ export async function POST(req: NextRequest) {
       ).catch(() => undefined);
       if (second?.content) blocks.unshift({ text: tidy(second.content) });
     }
-    return NextResponse.json({ blocks, source: first.provider });
+    return reply(blocks, first.provider, last.content, wallet);
   } catch (e) {
     const why = (e as Error).message;
     console.warn(`[terminal] no AI answer: ${why}`);

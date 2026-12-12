@@ -11,7 +11,6 @@ import { formatUnits, parseUnits } from "viem";
 import { usePortBundle } from "@/hooks/usePortBundle";
 import { useSell } from "@/hooks/useSell";
 import { useTokenSwap } from "@/hooks/useTokenSwap";
-import { basescanTx } from "@/lib/txGuard";
 import ConnectButton from "@/components/ConnectButton";
 import EligibilityText from "@/components/EligibilityText";
 import type { TerminalAction } from "@/lib/terminalTools";
@@ -46,14 +45,16 @@ function Attest({ ok, set }: { ok: boolean; set: (v: boolean) => void }) {
   );
 }
 
-function Txs({ hashes }: { hashes: string[] }) {
+function Done({ title, sub }: { title: string; sub?: string }) {
   return (
-    <div className="term-txs">
-      {hashes.map((h, i) => (
-        <a key={h} href={basescanTx(h)} target="_blank" rel="noreferrer">
-          View tx{hashes.length > 1 ? ` ${i + 1}` : ""} on Basescan
-        </a>
-      ))}
+    <div className="term-card term-done" role="status">
+      <div className="term-card-h">
+        <span className="term-ok" aria-hidden="true">✓</span> Successful
+      </div>
+      <div className="term-card-sub">
+        {title}
+        {sub ? `. ${sub}` : "."}
+      </div>
     </div>
   );
 }
@@ -91,9 +92,7 @@ function BuyAction({ a }: { a: Extract<TerminalAction, { kind: "buy" }> }) {
   const busy = ["quoting", "signing", "confirming", "pending"].includes(p.status);
   if (p.status === "success" && p.result) {
     return (
-      <Shell title={`Bought ${a.name}`} sub={`${usd(a.usd)} in ${p.result.txHashes.length === 1 ? "one tx" : `${p.result.txHashes.length} txs`}.`}>
-        <Txs hashes={p.result.txHashes} />
-      </Shell>
+      <Done title={`Bought ${usd(a.usd)} of ${a.name}`} />
     );
   }
   return (
@@ -145,9 +144,7 @@ function SellAction({ a }: { a: Extract<TerminalAction, { kind: "sell" }> }) {
   const pct = a.pctBps === 10_000 ? "all" : `${a.pctBps / 100}%`;
   if (s.status === "success" && s.result) {
     return (
-      <Shell title={`Sold ${pct} of ${a.name}`} sub={`At least ${usd(Number(formatUnits(BigInt(s.result.quote.minUsdc), 6)))} is now in your wallet.`}>
-        <Txs hashes={s.result.txHashes} />
-      </Shell>
+      <Done title={`Sold ${pct} of ${a.name}`} sub={`At least ${usd(Number(formatUnits(BigInt(s.result.quote.minUsdc), 6)))} is in your wallet`} />
     );
   }
   return (
@@ -202,9 +199,7 @@ function SwapAction({ a }: { a: Extract<TerminalAction, { kind: "swap" }> }) {
   const busy = ["quoting", "confirming", "pending"].includes(w.status);
   if (w.status === "success") {
     return (
-      <Shell title={`Swapped ${a.amount} ${a.from} to ${to}`}>
-        <Txs hashes={w.hashes ?? []} />
-      </Shell>
+      <Done title={`Swapped ${a.amount} ${a.from} to ${to}`} />
     );
   }
   return (
