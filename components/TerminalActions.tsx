@@ -83,7 +83,7 @@ function BuyAction({ a }: { a: Extract<TerminalAction, { kind: "buy" }> }) {
   const busy = ["quoting", "signing", "confirming", "pending"].includes(p.status);
   if (p.status === "success" && p.result) {
     return (
-      <Done kind="buy" basket={a.basket} amount={a.usd} />
+      <Done kind="buy" basket={a.basketId} amount={a.usd} />
     );
   }
   return (
