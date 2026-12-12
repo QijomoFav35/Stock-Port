@@ -187,7 +187,7 @@ export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; 
               onClick={() => port(amount, { attestNonUS: attest, review: true, basketId: basket.id }).catch(() => {})}
               disabled={!attest || !validAmount || busy || !builderCodeConfigured}
               className="btn btn-blue"
-              style={{ width: "100%", height: 58, fontSize: 17 }}
+              style={{ width: "100%", minHeight: 58, fontSize: 17, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
             >
               {busy ? step ?? "Working…" : `Review tx · $${amount || 0}`}
             </button>

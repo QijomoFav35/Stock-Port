@@ -208,7 +208,7 @@ export default function RotateCard({
                 onClick={() => from && r.rotate(from.id, to.id, attest)}
                 disabled={!attest || busy || !from || !r.builderCodeConfigured || (value[from.id] ?? 0) <= 0}
                 className="btn btn-blue"
-                style={{ width: "100%", height: 54, fontSize: 16 }}
+                style={{ width: "100%", minHeight: 54, fontSize: 16, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
               >
                 {busy ? r.step ?? "Working…" : `Rotate ${from?.name ?? ""} → ${to.name}`}
               </button>

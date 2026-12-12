@@ -206,7 +206,7 @@ export default function SellCard({
                 onClick={() => s.sell(symbol ? { symbol } : { basket: basket.id }, pctBps, attest)}
                 disabled={!attest || busy || !s.builderCodeConfigured || available <= 0}
                 className="btn btn-blue"
-                style={{ width: "100%", height: 54, fontSize: 16 }}
+                style={{ width: "100%", minHeight: 54, fontSize: 16, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
               >
                 {busy ? (s.step ?? "Working…") : `Sell ${pctBps === 10_000 ? "all" : `${pctBps / 100}%`} of ${name} for USDC`}
               </button>

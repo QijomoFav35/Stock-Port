@@ -183,7 +183,7 @@ export default function SweepCard({ geoBlocked, basket }: { geoBlocked: boolean;
               <p className="muted" style={{ textAlign: "center", fontSize: 14 }}>Dust Sweep is switching on soon.</p>
             ) : status === "review" && quote ? (
               <>
-                <button className="btn btn-blue" style={{ width: "100%", height: 58, fontSize: 17 }} onClick={() => sweep()}>
+                <button className="btn btn-blue" style={{ width: "100%", minHeight: 58, fontSize: 17, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} onClick={() => sweep()}>
                   Sweep {quote.legs.filter((l) => l.status === "ok").length} tokens · one confirm
                 </button>
                 <button className="btn btn-ghost" style={{ width: "100%", height: 48 }} onClick={cancel}>
@@ -194,7 +194,7 @@ export default function SweepCard({ geoBlocked, basket }: { geoBlocked: boolean;
               <button
                 aria-busy={busy || undefined}
                 className="btn btn-blue"
-                style={{ width: "100%", height: 58, fontSize: 17 }}
+                style={{ width: "100%", minHeight: 58, fontSize: 17, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
                 disabled={!attest || picked.length === 0 || busy}
                 onClick={() => review(picked, basket.id)}
               >

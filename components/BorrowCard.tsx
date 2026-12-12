@@ -312,7 +312,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
             ) : (
               <button aria-busy={Boolean(busy) || undefined}
                 className="btn btn-blue"
-                style={{ width: "100%", height: 54, fontSize: 16 }}
+                style={{ width: "100%", minHeight: 54, fontSize: 16, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
                 disabled={
                   !attest ||
                   busy ||
@@ -390,7 +390,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
             ) : (
               <button aria-busy={Boolean(busy) || undefined}
                 className="btn btn-blue"
-                style={{ width: "100%", height: 54, fontSize: 16 }}
+                style={{ width: "100%", minHeight: 54, fontSize: 16, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
                 disabled={
                   !attest ||
                   busy ||
@@ -504,7 +504,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
               <>
                 <button aria-busy={Boolean(busy) || undefined}
                   className="btn btn-blue"
-                  style={{ width: "100%", height: 54, fontSize: 16 }}
+                  style={{ width: "100%", minHeight: 54, fontSize: 16, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
                   disabled={!attest || busy || depRaw < 0n || amtRaw < 0n || (depRaw === 0n && amtRaw === 0n) || (cf <= 0 && depRaw > 0n) || !b.builderCodeConfigured}
                   onClick={() => { setClosing(false); b.borrow(row, depRaw, amtRaw, attest, LOAN_GUARD && guardOn ? (amtRaw * GUARD_SHARE_BPS) / 10_000n : 0n); }}
                 >
@@ -546,7 +546,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
             {b.acct.debtRaw > 0n || row.supplied > 0n ? (
               <button aria-busy={Boolean(busy) || undefined}
                 className="btn btn-blue"
-                style={{ width: "100%", height: 54, fontSize: 16 }}
+                style={{ width: "100%", minHeight: 54, fontSize: 16, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
                 disabled={!attest || busy}
                 onClick={() => { setClosing(false); b.repayAndWithdraw(row, attest); }}
               >

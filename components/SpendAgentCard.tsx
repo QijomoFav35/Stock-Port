@@ -293,7 +293,7 @@ export default function SpendAgentCard() {
             <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
               <button aria-busy={Boolean(busy) || undefined}
                 className="btn btn-blue"
-                style={{ width: "100%", height: 54, fontSize: 16 }}
+                style={{ width: "100%", minHeight: 54, fontSize: 16, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
                 disabled={!formOk || busy || noCollateral}
                 onClick={() => setup(st.rules ? st.rules.on : true)}
               >

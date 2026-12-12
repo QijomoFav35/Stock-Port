@@ -118,7 +118,7 @@ export default function WeekendStopCard() {
             <button
               aria-busy={Boolean(busy) || undefined}
               className="btn btn-blue"
-              style={{ width: "100%", height: 54, fontSize: 16 }}
+              style={{ width: "100%", minHeight: 54, fontSize: 16, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
               disabled={!symbol || busy || !s.builderCodeConfigured}
               onClick={() => symbol && s.arm(symbol, floor, target, STOP_DEFAULTS.slippageBps)}
             >

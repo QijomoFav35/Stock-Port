@@ -17,7 +17,6 @@ import {
   decodeFunctionData,
   domainSeparator,
   encodeFunctionData,
-  formatUnits,
   erc20Abi,
   http,
   isAddressEqual,
@@ -179,9 +178,7 @@ export async function compressCalls(
         const a = (toSpoke ?? toRouter)!;
         const rid = reserveIdOf(c.to);
         signed += 1;
-        const sym = isAddressEqual(c.to, USDC_BASE) ? "USDC" : (STOCK_RESERVES.find((r) => isAddressEqual(r.token, c.to))?.symbol ?? "token");
-        const amt = Number(formatUnits(a.amount, sym === "USDC" ? 6 : 8)).toLocaleString("en-US", { maximumFractionDigits: sym === "USDC" ? 2 : 6 });
-        onSign?.(`Sign ${signed} of ${nSigs} in your wallet: allow ${toRouter ? "the swap" : "the deposit"} to use ${amt} ${sym}. No gas`);
+        onSign?.(nSigs > 1 ? `Sign in wallet · ${signed} of ${nSigs} · No gas` : "Sign in wallet · No gas");
         const sig = toSpoke && rid === undefined ? undefined : await signPermit(wc, account, c.to, a.spender, a.amount, deadline, used);
         if (!sig) {
           // No permit on this token: keep the approval as its own transaction.
@@ -263,15 +260,15 @@ export async function prepareSequential<T extends PlanCall>(
   onStep?: (text: string) => void,
 ): Promise<{ plan: PlanCall[]; simulated: boolean }> {
   const plan = await compressCalls(wc, account, calls, onStep);
-  onStep?.("Simulating on Base");
+  onStep?.("Checking…");
   const bad = await simulatePlan(account, plan);
   if (bad) throw new Error(`Simulation says "${bad}" would fail, so nothing was sent. Refresh and try again.`);
   return { plan, simulated: bad === null };
 }
 
 /** The wallet line for step i of a one-by-one plan. */
-export const stepText = (c: PlanCall, i: number, n: number, simulated: boolean) =>
-  `${simulated ? "Simulated \u2713 " : ""}Step ${i + 1} of ${n}: ${c.label}. Confirm in wallet`;
+export const stepText = (_c: PlanCall, i: number, n: number, _simulated: boolean) =>
+  n > 1 ? `Confirm in wallet · ${i + 1} of ${n}` : "Confirm in wallet";
 
 /** "Deposit NVDAc, collateral on, borrow USDC" from the pool calls' own labels. */
 function poolLabel(labels: string[]) {
