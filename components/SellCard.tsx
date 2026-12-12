@@ -80,7 +80,7 @@ export default function SellCard({
     const q = s.result.quote;
     return (
       <section className="card pad" style={{ textAlign: "center" }}>
-        <Success kind="sell" amount={Number(q.minUsdc) / 1e6} chips={[`${q.target.name} → USDC`]} line="At least this much is in your wallet" />
+        <Success kind="sell" amount={Number(q.minUsdc) / 1e6} chips={[`${q.target.name} → USDC`]} />
         <div style={{ marginTop: 14, display: "grid", gap: 4, fontSize: 14 }}>
           <a href="/dashboard">See your portfolio</a>
         </div>

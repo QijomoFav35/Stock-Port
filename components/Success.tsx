@@ -22,7 +22,7 @@ export type ReceiptKind =
 
 const COPY: Record<ReceiptKind, { eyebrow: string; title: string; sub: string; theme: string }> = {
   buy: { eyebrow: "Based Chad", title: "You're in", sub: "Your position is live", theme: "big7" },
-  sell: { eyebrow: "Top Chad move", title: "Cashed out", sub: "USDC is in your wallet", theme: "sell" },
+  sell: { eyebrow: "Top Chad move", title: "Cashed out", sub: "At least this much is in your wallet", theme: "sell" },
   rotate: { eyebrow: "Fresh lineup", title: "Rotation complete", sub: "Your bag has new names", theme: "rotate" },
   swap: { eyebrow: "Swap", title: "Swap complete", sub: "It's in your wallet", theme: "swap" },
   earn: { eyebrow: "Earn", title: "Your USDC is earning", sub: "Interest adds up from today", theme: "earn" },
