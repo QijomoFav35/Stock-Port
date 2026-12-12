@@ -7,7 +7,7 @@
  *
  * A fresh test wallet is given USDC inside the simulation (state override, nothing real moves) and buys a little of each
  * Big 7 stock on Aerodrome. Then it:
- *   A. approves Permit2 once per stock, signs ONE Permit2 batch, calls sell(): all 7 sold in one tx,
+ *   A. approves Permit2 for exactly the amount sold (as the app does: never unlimited), signs ONE Permit2 batch, calls sell(): all 7 sold in one tx,
  *      USDC lands in the wallet, BasketSell keeps no stock and leaves no router allowance.
  *   B. another address submits the same signature: refused.
  *   C. the wallet submits the same signature twice: the second is refused (nonce used).
@@ -25,7 +25,6 @@ import {
   erc20Abi,
   getAddress,
   http,
-  maxUint256,
   parseAbiItem,
   zeroAddress,
 } from "viem";
@@ -156,9 +155,9 @@ async function main() {
       args: [{ tokenIn: USDC, tokenOut: l.token, tickSpacing: l.ts, recipient: user.address, deadline, amountIn: BUY_USDC, amountOutMinimum: AMOUNT, sqrtPriceLimitX96: 0n }],
     });
   const setup = [
-    call(user.address, USDC, erc20("approve", [ROUTER, maxUint256])),
+    call(user.address, USDC, erc20("approve", [ROUTER, BUY_USDC * BigInt(legs.length)])),
     ...legs.map((l) => call(user.address, ROUTER, buy(l))),
-    ...legs.map((l) => call(user.address, l.token, erc20("approve", [PERMIT2, maxUint256]))),
+    ...legs.map((l) => call(user.address, l.token, erc20("approve", [PERMIT2, AMOUNT]))),
   ];
   const checks = [
     call(user.address, USDC, erc20("balanceOf", [user.address])),
