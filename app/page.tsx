@@ -7,7 +7,7 @@ import type { IconName } from "@/lib/icons";
 import { getT } from "@/lib/i18nServer";
 import Faq, { QA } from "@/components/Faq";
 import StockIcon from "@/components/StockIcon";
-import ProofStrip from "@/components/ProofStrip";
+import TerminalHeroBar from "@/components/TerminalHeroBar";
 import Marquee from "@/components/Marquee";
 
 export const dynamic = "force-dynamic";
@@ -95,12 +95,12 @@ export default async function Home() {
             {t("home.cta2")}
           </a>
         </div>
+        <TerminalHeroBar />
         <p style={{ marginTop: 16 }}>
           <Link href="/learn" className="gate-help">
             New to stocks? Start with Learn
           </Link>
         </p>
-        <ProofStrip />
         <div className="wallets">
           <span>{t("home.worksWith")}</span>
           <span style={{ display: "inline-flex", gap: 8 }}>

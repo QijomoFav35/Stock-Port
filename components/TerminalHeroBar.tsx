@@ -1,0 +1,91 @@
+"use client";
+/**
+ * Home: one quiet input pill under the main buttons. At rest it is just the pill. On focus or typing, a tray of
+ * suggestions drops down attached to it (from the page, the US market clock, what your wallet holds and what you
+ * type). Up/Down to move, Enter to run, Esc to close. Running opens the terminal (components/TerminalDrawer.tsx).
+ */
+import { useId, useRef, useState } from "react";
+import { useTerminalSuggest } from "@/hooks/useTerminalSuggest";
+import { openTerminal } from "@/lib/terminalBus";
+
+export default function TerminalHeroBar() {
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const [sel, setSel] = useState(-1);
+  const list = useTerminalSuggest(q, open);
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+
+  const run = (text: string) => {
+    const t = text.trim();
+    if (!t) return;
+    setOpen(false);
+    setQ("");
+    setSel(-1);
+    input.current?.blur();
+    openTerminal(t);
+  };
+
+  return (
+    <div className={`term-hero${open && list.length ? " open" : ""}`} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
+      <form
+        className="term-pill"
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          run(sel >= 0 && list[sel] ? list[sel] : q);
+        }}
+      >
+        <input
+          ref={input}
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setSel(-1);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              setOpen(true);
+              setSel((s) => Math.min(s + 1, list.length - 1));
+            } else if (e.key === "ArrowUp") {
+              e.preventDefault();
+              setSel((s) => Math.max(s - 1, -1));
+            } else if (e.key === "Escape") {
+              setOpen(false);
+              setSel(-1);
+            }
+          }}
+          placeholder="Ask Stock Port or type a trade…"
+          aria-label="Ask Stock Port or type a trade"
+          role="combobox"
+          aria-expanded={open && list.length > 0}
+          aria-controls={id}
+          aria-activedescendant={sel >= 0 ? `${id}-${sel}` : undefined}
+          aria-autocomplete="list"
+          autoComplete="off"
+          enterKeyHint="go"
+          maxLength={200}
+        />
+        <button type="submit" className={`term-go${q.trim() ? " on" : ""}`} aria-label="Ask">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+      </form>
+      {open && list.length > 0 && (
+        <ul className="term-tray" id={id} role="listbox">
+          {list.map((s, i) => (
+            <li key={s} id={`${id}-${i}`} role="option" aria-selected={i === sel}>
+              <button type="button" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => run(s)} className={i === sel ? "on" : undefined}>
+                {s}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

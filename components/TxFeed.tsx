@@ -1,6 +1,6 @@
 "use client";
 /**
- * Home: latest Stock Port transactions on Base, as a small feed that keeps moving (like base.org/payments).
+ * Stats: latest Stock Port transactions on Base, as a small feed that keeps moving (like base.org/payments).
  * The rows are real txs found onchain by our Builder Code (/api/stats), newest first, each with the amount it
  * moved and a link to Basescan.
  * The list scrolls upward in a loop and pauses on hover; new txs appear at the top on the next refresh.

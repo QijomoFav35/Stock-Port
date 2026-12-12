@@ -5,6 +5,7 @@ import "./globals.css";
 import Providers from "./providers";
 import NavProgress from "@/components/NavProgress";
 import Navbar from "@/components/Navbar";
+import TerminalDrawer from "@/components/TerminalDrawer";
 import Footer from "@/components/Footer";
 import Analytics from "@/components/Analytics";
 import { LangProvider } from "@/components/LangProvider";
@@ -83,6 +84,7 @@ export default async function RootLayout({
             />
             {children}
             <Footer />
+            <TerminalDrawer />
           </Providers>
         </LangProvider>
         <Analytics />
