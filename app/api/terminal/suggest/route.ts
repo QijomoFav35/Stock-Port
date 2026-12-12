@@ -1,0 +1,59 @@
+/**
+ * POST /api/terminal/suggest { q, path, wallet? } -> { suggestions: string[] }
+ * Autocomplete for the Stock Port terminal tray. Local suggestions (page, US market clock, what the wallet holds)
+ * answer at once; Groq's small model adds completions of what is typed when it answers within 1.2 s.
+ * Rate limit: 60 per minute per IP (lib/rateLimit.ts).
+ */
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import { localSuggestions, suggestContext } from "@/lib/terminalSuggest";
+import { complete, suggestProviders } from "@/lib/terminalLLM";
+
+export const dynamic = "force-dynamic";
+
+const Body = z.object({
+  q: z.string().max(120).default(""),
+  path: z.string().max(80).default("/"),
+  wallet: z.string().regex(/^0x[a-fA-F0-9]{40}$/).optional(),
+});
+
+const clean = (s: unknown) =>
+  typeof s === "string" ? s.replace(/[\r\n\t]+/g, " ").replace(/["<>]/g, "").trim().slice(0, 64) : "";
+
+export async function POST(req: NextRequest) {
+  const parsed = Body.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ suggestions: [] }, { status: 400 });
+  const { q, path, wallet } = parsed.data;
+  const ctx = await suggestContext(path, wallet);
+  const local = localSuggestions(q, ctx, 6);
+  const typed = q.trim();
+  if (typed.length < 3 || !suggestProviders().length) return NextResponse.json({ suggestions: local, source: "local" });
+
+  try {
+    const r = await complete(
+      suggestProviders(),
+      {
+        messages: [
+          {
+            role: "system",
+            content:
+              "You autocomplete requests for Stock Port, an app to buy, sell and borrow against tokenized US stocks on Base. " +
+              "Baskets: Big 7, AI Bubble, IPO Szn, Port Elon, Crypto Port. Stocks: NVDA AAPL MSFT GOOGL AMZN META TSLA SPCX ANT MSTR CRCL SNDK. " +
+              'Return JSON {"s":[...]} with up to 4 short requests (max 8 words each) that complete or rephrase what the user is typing. ' +
+              "Requests only (buy, sell, swap, borrow, Loan Guard, portfolio, prices, explain). No advice, no predictions, no answers.",
+          },
+          { role: "user", content: `Page: ${ctx.path}. US market ${ctx.closed ? "closed" : "open"}. Typing: ${typed}` },
+        ],
+        temperature: 0.2,
+        max_tokens: 120,
+        response_format: { type: "json_object" },
+      },
+      1200,
+    );
+    const ai = (JSON.parse(r.content ?? "{}") as { s?: unknown[] }).s ?? [];
+    const merged = [...new Set([...local.slice(0, 3), ...ai.map(clean).filter(Boolean), ...local.slice(3)])].slice(0, 6);
+    return NextResponse.json({ suggestions: merged, source: r.provider });
+  } catch {
+    return NextResponse.json({ suggestions: local, source: "local" });
+  }
+}

@@ -1,0 +1,112 @@
+/**
+ * POST /api/terminal { messages: [{ role, content }], wallet?, path? } -> { blocks, source }
+ * The Stock Port terminal's brain.
+ *  1. Fast path ($0): common requests ("buy $20 of Big 7", "sell half my NVDA", "my portfolio", "markets") are parsed
+ *     here and answered from live data, with no AI call.
+ *  2. Otherwise a two-step AI loop (lib/terminalLLM.ts: Gemini, Groq as failover): the model may call the tools in
+ *     lib/terminalTools.ts, then writes a short answer from what they returned.
+ * The model never writes calldata, addresses or slippage. A trade comes back as an intent that the browser carries
+ * out with the app's own hooks, checked by lib/txGuard.ts, and the user reviews and signs it in their wallet.
+ * Rate limit: 25 per minute per IP (lib/rateLimit.ts).
+ */
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import { TOOL_SCHEMAS, parseIntent, runTool, type TerminalBlock } from "@/lib/terminalTools";
+import { chatProviders, complete, llmConfigured, type ChatMsg } from "@/lib/terminalLLM";
+import { marketClosed } from "@/lib/marketClock";
+
+export const dynamic = "force-dynamic";
+
+const Body = z.object({
+  messages: z
+    .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(600) }))
+    .min(1)
+    .max(12),
+  wallet: z.string().regex(/^0x[a-fA-F0-9]{40}$/).optional(),
+  path: z.string().max(80).optional(),
+});
+
+const SYSTEM = (closed: boolean, hasWallet: boolean) =>
+  [
+    "You are the assistant inside Stock Port, a self-custody app on Base to buy baskets of tokenized US stocks, sell them for USDC, swap ETH and USDC, borrow USDC against stocks on Aave without selling, and protect loans with Loan Guard.",
+    "Baskets: Big 7, AI Bubble, IPO Szn, Port Elon, Crypto Port. Stocks: NVDA AAPL MSFT GOOGL AMZN META TSLA SPCX ANT MSTR CRCL SNDK.",
+    `US markets are ${closed ? "closed now, so reference prices are frozen, but the tokens still trade on Base" : "open now"}. ${hasWallet ? "The user's wallet is connected." : "No wallet is connected."}`,
+    "Rules:",
+    "- Answer in 1 to 3 short plain sentences. No markdown, no lists, no emojis.",
+    "- Never give financial advice: don't say what to buy or sell, don't predict prices. Explain and do what the user asks.",
+    "- Never state a price, balance or rate you did not get from a tool in this conversation. Use get_markets or get_portfolio.",
+    "- Use buy_basket, sell or swap_eth_usdc only when the user clearly asks to trade, with the amount they gave. If something is missing, ask.",
+    "- A trade you prepare is NOT done: the user reviews it and signs in their wallet. Never say it was bought or sold.",
+    "- If a question isn't about Stock Port, stocks, or the user's money on Stock Port, say you can only help with Stock Port.",
+  ].join("\n");
+
+export async function POST(req: NextRequest) {
+  const parsed = Body.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "bad_request" }, { status: 400 });
+  const { messages, wallet } = parsed.data;
+  const last = messages[messages.length - 1];
+  if (last.role !== "user") return NextResponse.json({ error: "bad_request" }, { status: 400 });
+
+  // 1. Fast path: no AI.
+  try {
+    const fast = await parseIntent(last.content, wallet);
+    if (fast) return NextResponse.json({ blocks: fast, source: "fast" });
+  } catch {
+    /* fall through to the AI */
+  }
+
+  if (!llmConfigured()) {
+    return NextResponse.json({
+      blocks: [{ text: "The chat assistant isn't switched on yet. Try: \"Buy $20 of Big 7\", \"Sell 50% of my Big 7\", \"Show my portfolio\" or \"Markets\"." }],
+      source: "off",
+    });
+  }
+
+  // 2. AI with tools, two steps at most.
+  const convo: ChatMsg[] = [
+    { role: "system", content: SYSTEM(marketClosed(Date.now()), !!wallet) },
+    ...messages.slice(-8).map((m) => ({ role: m.role, content: m.content }) as ChatMsg),
+  ];
+  try {
+    const first = await complete(chatProviders(), { messages: convo, tools: [...TOOL_SCHEMAS], tool_choice: "auto", temperature: 0.2, max_tokens: 300 }, 9000);
+    if (!first.toolCalls.length) {
+      return NextResponse.json({ blocks: [{ text: tidy(first.content) }], source: first.provider });
+    }
+
+    const blocks: TerminalBlock[] = [];
+    const results: ChatMsg[] = [];
+    let actions = 0;
+    for (const call of first.toolCalls.slice(0, 3)) {
+      const out = await runTool(call.function.name, call.function.arguments, wallet);
+      for (const b of out) {
+        if (b.action && ++actions > 1) continue; // one action card per answer
+        blocks.push(b);
+      }
+      results.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(out).slice(0, 4000) });
+    }
+    // A prepared trade speaks for itself; only reads get a written answer.
+    if (actions === 0) {
+      const second = await complete(
+        chatProviders(),
+        { messages: [...convo, { role: "assistant", content: first.content ?? null, tool_calls: first.toolCalls.slice(0, 3) }, ...results], temperature: 0.2, max_tokens: 220 },
+        9000,
+      ).catch(() => undefined);
+      if (second?.content) blocks.unshift({ text: tidy(second.content) });
+    }
+    return NextResponse.json({ blocks, source: first.provider });
+  } catch {
+    return NextResponse.json({
+      blocks: [{ text: "The assistant is busy right now. Try again in a moment, or use a quick request like \"Show my portfolio\"." }],
+      source: "error",
+    });
+  }
+}
+
+/** Plain text, short, no markdown leftovers. */
+function tidy(s: string | null): string {
+  return (s ?? "")
+    .replace(/[*_`#>]+/g, "")
+    .replace(/\n{2,}/g, "\n")
+    .trim()
+    .slice(0, 900) || "I couldn't answer that. Try rephrasing.";
+}
