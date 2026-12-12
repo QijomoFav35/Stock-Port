@@ -9,6 +9,7 @@
 import {
   decodeFunctionData,
   encodeFunctionData,
+  erc20Abi,
   getAddress,
   isAddress,
   isAddressEqual,
@@ -242,4 +243,13 @@ function basketBuySwapsLoose(calls: { to: Address; data: Hex; value?: Hex | stri
 
 export function vaultWithdrawCall(tokens: Address[], amounts: bigint[]): { to: Address; data: Hex } {
   return { to: BASKET_VAULT!, data: encodeFunctionData({ abi: basketVaultAbi, functionName: "withdraw", args: [tokens, amounts] }) };
+}
+
+/** What `holder` owns of `token`: wallet balance plus what the vault holds for them. */
+export async function totalHeld(holder: Address, token: Address): Promise<bigint> {
+  const [w, v] = await Promise.all([
+    publicClient.readContract({ address: token, abi: erc20Abi, functionName: "balanceOf", args: [holder] }),
+    BASKET_VAULT ? publicClient.readContract({ address: BASKET_VAULT, abi: basketVaultAbi, functionName: "balanceOf", args: [holder, token] }) : Promise.resolve(0n),
+  ]);
+  return w + v;
 }

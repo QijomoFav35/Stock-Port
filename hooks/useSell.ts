@@ -48,32 +48,47 @@ export function useSell(signer: WalletClient | undefined, account: Address | und
 
         setStatus("quoting");
         setStep("Reading your balance and pricing the sale");
-        // Stocks bought into BasketVault are sold from there first (one tx, no approvals); else from the wallet.
-        const ask = (holder: "wallet" | "vault") =>
-          fetch("/api/swap/sell", {
+        // Sell what BasketVault holds for you (one tx, no approvals) and what the wallet holds, in one go.
+        type Ans = { res: Response; body: SellQuote & { error?: string; message?: string } };
+        const ask = async (holder: "wallet" | "vault"): Promise<Ans> => {
+          const res = await fetch("/api/swap/sell", {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ taker: account, ...target, pctBps, attestNonUS: true, holder }),
           });
-        let fromVault = !!BASKET_VAULT;
-        let res = await ask(fromVault ? "vault" : "wallet");
-        if (fromVault && res.status === 400) {
-          const body = (await res.clone().json().catch(() => ({}))) as { error?: string };
-          if (body.error === "nothing_to_sell" || body.error === "vault_off") {
-            fromVault = false;
-            res = await ask("wallet");
-          }
-        }
-        const q = (await res.json()) as SellQuote & { error?: string; message?: string };
-        if (res.status === 451) throw new Error("Trading is not available in your region.");
-        if (!res.ok) throw new Error(q.message ?? q.error ?? "Sell quote failed");
+          return { res, body: await res.json().catch(() => ({})) };
+        };
+        const empty = (a: Ans) => a.res.status === 400 && (a.body.error === "nothing_to_sell" || a.body.error === "vault_off");
+        const [vr, wr] = await Promise.all([BASKET_VAULT ? ask("vault") : Promise.resolve(undefined), ask("wallet")]);
+        if (vr?.res.status === 451 || wr.res.status === 451) throw new Error("Trading is not available in your region.");
+        // Refuse a half sale: if either side failed for a reason other than "nothing there", stop and say why.
+        for (const a of [vr, wr]) if (a && !a.res.ok && !empty(a)) throw new Error(a.body.message ?? a.body.error ?? "Sell quote failed");
+        const vq = vr?.res.ok ? vr.body : undefined;
+        const wq = wr.res.ok ? wr.body : undefined;
+        if (!vq && !wq) throw new Error(wr.body.message ?? "Nothing to sell.");
 
         // Safety checks before anything reaches the wallet.
-        for (const a of q.sells.approvals) {
-          const leg = q.sells.legs.find((l) => l.token.toLowerCase() === a.token.toLowerCase());
-          checkSellApproval(leg?.provider ?? "aerodrome", a, q.sells.legs);
+        for (const part of [vq, wq]) {
+          if (!part) continue;
+          for (const a of part.sells.approvals) {
+            const leg = part.sells.legs.find((l) => l.token.toLowerCase() === a.token.toLowerCase());
+            checkSellApproval(leg?.provider ?? "aerodrome", a, part.sells.legs);
+          }
+          for (const c of part.sells.calls) checkSellCall(c.provider, c, account, part.sells.legs);
         }
-        for (const c of q.sells.calls) checkSellCall(c.provider, c, account, q.sells.legs);
+        const vaultCall = vq ? vaultSellCall(vq.sells.calls, account) : undefined;
+        if (vq && !vaultCall) throw new Error("This sale can't go through the vault right now. Withdraw to your wallet and sell from there.");
+        // One quote for the review screen: both parts added up.
+        const q: SellQuote =
+          vq && wq
+            ? {
+                ...wq,
+                sells: { legs: [...vq.sells.legs, ...wq.sells.legs], approvals: wq.sells.approvals, calls: [...vq.sells.calls, ...wq.sells.calls] },
+                minUsdc: (BigInt(vq.minUsdc) + BigInt(wq.minUsdc)).toString(),
+                navUsd: vq.navUsd + wq.navUsd,
+                expiresAt: Math.min(vq.expiresAt, wq.expiresAt),
+              }
+            : (vq ?? wq)!;
 
         setQuote(q);
         setStatus("review");
@@ -91,12 +106,8 @@ export function useSell(signer: WalletClient | undefined, account: Address | und
         if (Date.now() > q.expiresAt) throw new Error("This quote expired while you were reviewing. Tap Sell again for a fresh price.");
 
         const calls: SendCall[] = [];
-        if (fromVault) {
-          const v = vaultSellCall(q.sells.calls, account);
-          if (!v) throw new Error("This sale can't go through the vault right now. Withdraw to your wallet and sell from there.");
-          calls.push({ ...v, value: "0x0", label: q.sells.calls[0]?.label ?? "Sell" });
-        }
-        for (const a of fromVault ? [] : q.sells.approvals) {
+        if (vaultCall) calls.push({ ...vaultCall, value: "0x0", label: vq!.sells.calls[0]?.label ?? "Sell" });
+        for (const a of wq?.sells.approvals ?? []) {
           const allowance = await publicClient.readContract({ address: a.token, abi: erc20Abi, functionName: "allowance", args: [account, a.spender] });
           if (allowance < BigInt(a.amount)) {
             calls.push({
@@ -107,7 +118,7 @@ export function useSell(signer: WalletClient | undefined, account: Address | und
             });
           }
         }
-        if (!fromVault) calls.push(...q.sells.calls.map(({ to, data, value, label }) => ({ to, data, value, label })));
+        if (wq) calls.push(...wq.sells.calls.map(({ to, data, value, label }) => ({ to, data, value, label })));
 
         const caps = await getBaseCapabilities(walletClient, account);
         const txHashes: Hash[] = [];

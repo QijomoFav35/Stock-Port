@@ -2,10 +2,10 @@
 import EligibilityText from "@/components/EligibilityText";
 import { useEffect, useMemo, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
-import { erc20Abi, formatUnits, type Address } from "viem";
+import { formatUnits, type Address } from "viem";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import GeoBlocked from "@/components/GeoBlocked";
-import { publicClient } from "@/lib/publicClient";
+import { totalHeld } from "@/lib/basketVault";
 import { marketClosed } from "@/lib/marketClock";
 import { basescanAddress } from "@/lib/txGuard";
 import { useSell } from "@/hooks/useSell";
@@ -60,8 +60,7 @@ export default function SellCard({
       basket.legs.map((l) => {
         const st = stocks[l.symbol];
         if (!st?.address) return Promise.resolve([l.symbol, 0] as const);
-        return publicClient
-          .readContract({ address: st.address as Address, abi: erc20Abi, functionName: "balanceOf", args: [address] })
+        return totalHeld(address, st.address as Address)
           .then((b) => [l.symbol, Number(formatUnits(b, st.decimals ?? 8)) * (st.nav ?? 0)] as const)
           .catch(() => [l.symbol, 0] as const);
       }),

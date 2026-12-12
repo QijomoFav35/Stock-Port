@@ -2,12 +2,12 @@
 import EligibilityText from "@/components/EligibilityText";
 import { useEffect, useMemo, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
-import { erc20Abi, formatUnits, type Address } from "viem";
+import { formatUnits, type Address } from "viem";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import Icon from "@/components/Icon";
 import GeoBlocked from "@/components/GeoBlocked";
 import ShareButtons from "@/components/ShareButtons";
-import { publicClient } from "@/lib/publicClient";
+import { totalHeld } from "@/lib/basketVault";
 import { basescanAddress } from "@/lib/txGuard";
 import { useRotate, usdText, spenderName } from "@/hooks/useRotate";
 import type { Basket } from "@/lib/baskets";
@@ -50,8 +50,7 @@ export default function RotateCard({
     const list = Object.values(stocks).filter((s) => s.address);
     Promise.all(
       list.map((s) =>
-        publicClient
-          .readContract({ address: s.address as Address, abi: erc20Abi, functionName: "balanceOf", args: [address] })
+        totalHeld(address, s.address as Address)
           .then((b) => [s.symbol, Number(formatUnits(b, s.decimals ?? 8)) * (s.nav ?? 0)] as const)
           .catch(() => [s.symbol, 0] as const),
       ),
