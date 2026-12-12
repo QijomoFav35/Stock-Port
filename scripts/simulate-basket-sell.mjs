@@ -5,7 +5,8 @@
  *   npm run basket:build   # compiles contracts/BasketSell.sol into build/
  *   npm run basket:sim     # simulates with eth_simulateV1
  *
- * A fresh test wallet gets a small amount of each Big 7 stock (moved from real holders inside the simulation), then:
+ * A fresh test wallet is given USDC inside the simulation (state override, nothing real moves) and buys a little of each
+ * Big 7 stock on Aerodrome. Then it:
  *   A. approves Permit2 once per stock, signs ONE Permit2 batch, calls sell(): all 7 sold in one tx,
  *      USDC lands in the wallet, BasketSell keeps no stock and leaves no router allowance.
  *   B. another address submits the same signature: refused.
@@ -15,6 +16,10 @@
 import { readFileSync } from "node:fs";
 import {
   createPublicClient,
+  encodeAbiParameters,
+  keccak256,
+  pad,
+  toHex,
   decodeFunctionResult,
   encodeFunctionData,
   erc20Abi,
@@ -53,7 +58,9 @@ const STOCKS = {
   NVDAc: "0xb20000000000000000000078ee7ce2fE4908108C",
   TSLAc: "0xb2000000000000000000001e800a7f5189430cD0",
 };
-const AMOUNT = 1_000_000n; // 0.01 share each (8 decimals)
+const AMOUNT = 1_000_000n; // 0.01 share of each stock is sold (8 decimals)
+const BUY_USDC = 25_000_000n; // $25 of each stock is bought first, so 0.01 share is always covered
+const USDC_BALANCE_SLOT = 9n; // FiatTokenV2_2 balanceAndBlacklistStates mapping
 
 const creation = "0x" + readFileSync("build/contracts_BasketSell_sol_BasketSell.bin", "utf8").trim();
 const abi = JSON.parse(readFileSync("build/contracts_BasketSell_sol_BasketSell.abi", "utf8"));
@@ -78,30 +85,6 @@ async function deepestTickSpacing(token) {
   return best;
 }
 
-/** An address with no code holding at least AMOUNT, found in recent Transfer logs. */
-async function holderOf(token) {
-  const latest = await client.getBlockNumber();
-  for (let back = 0n; back < 400_000n; back += 9_000n) {
-    const logs = await client.getLogs({
-      address: token,
-      event: parseAbiItem("event Transfer(address indexed from, address indexed to, uint256 value)"),
-      fromBlock: latest - back - 9_000n,
-      toBlock: latest - back,
-    });
-    const seen = new Set();
-    for (const l of logs.reverse()) {
-      const who = l.args.to;
-      if (!who || who === zeroAddress || seen.has(who)) continue;
-      seen.add(who);
-      const bal = await client.readContract({ address: token, abi: erc20Abi, functionName: "balanceOf", args: [who] });
-      if (bal < AMOUNT) continue;
-      const code = await client.getCode({ address: who });
-      if ((!code || code === "0x") && bal >= AMOUNT) return who;
-    }
-  }
-  throw new Error(`no holder found for ${token}`);
-}
-
 const call = (from, to, data) => ({ from, to, data });
 const erc20 = (fn, args) => encodeFunctionData({ abi: erc20Abi, functionName: fn, args });
 
@@ -117,9 +100,8 @@ async function main() {
   for (const s of symbols) {
     const token = getAddress(STOCKS[s]);
     const pool = await deepestTickSpacing(token);
-    const holder = await holderOf(token);
-    legs.push({ s, token, holder, ts: pool.ts });
-    console.log(`${s.padEnd(7)} pool ts=${pool.ts} usdc=${Number(pool.usdc) / 1e6}  holder ${holder}`);
+    legs.push({ s, token, ts: pool.ts });
+    console.log(`${s.padEnd(7)} pool ts=${pool.ts} usdc=${Number(pool.usdc) / 1e6}`);
   }
 
   const deadline = BigInt(Math.floor(Date.now() / 1000) + 1800);
@@ -143,8 +125,39 @@ async function main() {
   });
   const sellData = encodeFunctionData({ abi, functionName: "sell", args: [permit, sig, legs.map((l) => ({ tickSpacing: l.ts, minUsdc: 1n })), deadline] });
 
+  const buyAbi = [
+    {
+      type: "function",
+      name: "exactInputSingle",
+      stateMutability: "payable",
+      inputs: [
+        {
+          type: "tuple",
+          name: "p",
+          components: [
+            { type: "address", name: "tokenIn" },
+            { type: "address", name: "tokenOut" },
+            { type: "int24", name: "tickSpacing" },
+            { type: "address", name: "recipient" },
+            { type: "uint256", name: "deadline" },
+            { type: "uint256", name: "amountIn" },
+            { type: "uint256", name: "amountOutMinimum" },
+            { type: "uint160", name: "sqrtPriceLimitX96" },
+          ],
+        },
+      ],
+      outputs: [{ type: "uint256" }],
+    },
+  ];
+  const buy = (l) =>
+    encodeFunctionData({
+      abi: buyAbi,
+      functionName: "exactInputSingle",
+      args: [{ tokenIn: USDC, tokenOut: l.token, tickSpacing: l.ts, recipient: user.address, deadline, amountIn: BUY_USDC, amountOutMinimum: AMOUNT, sqrtPriceLimitX96: 0n }],
+    });
   const setup = [
-    ...legs.map((l) => call(l.holder, l.token, erc20("transfer", [user.address, AMOUNT]))),
+    call(user.address, USDC, erc20("approve", [ROUTER, maxUint256])),
+    ...legs.map((l) => call(user.address, ROUTER, buy(l))),
     ...legs.map((l) => call(user.address, l.token, erc20("approve", [PERMIT2, maxUint256]))),
   ];
   const checks = [
@@ -152,12 +165,13 @@ async function main() {
     ...legs.map((l) => call(user.address, l.token, erc20("balanceOf", [HELPER]))),
     ...legs.map((l) => call(user.address, l.token, erc20("allowance", [HELPER, ROUTER]))),
   ];
+  const usdcSlot = keccak256(encodeAbiParameters([{ type: "address" }, { type: "uint256" }], [user.address, USDC_BALANCE_SLOT]));
   const run = (calls) =>
     client.request({
       method: "eth_simulateV1",
       params: [
         {
-          blockStateCalls: [{ stateOverrides: { [HELPER]: { code: runtime, stateDiff: { ["0x" + "0".repeat(64)]: "0x" + "1".padStart(64, "0") } } }, calls }],
+          blockStateCalls: [{ stateOverrides: { [HELPER]: { code: runtime, stateDiff: { ["0x" + "0".repeat(64)]: "0x" + "1".padStart(64, "0") } }, [USDC]: { stateDiff: { [usdcSlot]: pad(toHex(1_000_000_000n)) } } }, calls }],
           validation: false,
         },
         "latest",
@@ -171,13 +185,19 @@ async function main() {
   };
 
   // A
-  const [a] = await run([...setup, call(user.address, HELPER, sellData), ...checks]);
-  const sellRes = a.calls[setup.length];
+  const [a] = await run([...setup, call(user.address, USDC, erc20("balanceOf", [user.address])), call(user.address, HELPER, sellData), ...checks]);
+  const bad = a.calls.slice(0, setup.length).findIndex((c) => c.status !== "0x1");
+  if (bad !== -1) {
+    console.log(`setup step ${bad} failed (${bad === 0 ? "USDC approve" : `buy ${legs[bad - 1].s}`}):`, a.calls[bad].error?.message ?? a.calls[bad].returnData);
+    process.exit(1);
+  }
+  const usdcBefore = BigInt(a.calls[setup.length].returnData);
+  const sellRes = a.calls[setup.length + 1];
   expect(sellRes.status === "0x1", `A. one signature + one tx sells all ${legs.length} stocks (gas ${BigInt(sellRes.gasUsed)})`);
   if (sellRes.status === "0x1") {
     const out = decodeFunctionResult({ abi, functionName: "sell", data: sellRes.returnData });
-    const after = a.calls.slice(setup.length + 1).map((c) => BigInt(c.returnData));
-    expect(after[0] === out && out > 0n, `A. ${Number(out) / 1e6} USDC landed in the test wallet`);
+    const after = a.calls.slice(setup.length + 2).map((c) => BigInt(c.returnData));
+    expect(after[0] - usdcBefore === out && out > 0n, `A. ${Number(out) / 1e6} USDC landed in the test wallet`);
     expect(after.slice(1, 1 + legs.length).every((x) => x === 0n), "A. BasketSell holds no stock afterwards");
     expect(after.slice(1 + legs.length).every((x) => x === 0n), "A. BasketSell leaves no router allowance");
   } else console.log("   revert data:", sellRes.returnData, sellRes.error?.message ?? "");
