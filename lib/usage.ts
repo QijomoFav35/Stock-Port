@@ -302,6 +302,7 @@ async function restoreFromIndexer(st: State): Promise<boolean> {
  * One scan pass. Never throws: on any RPC trouble it keeps what it has, notes the error, and the next request
  * continues from the same block. A range is only marked done once every tx in it was checked.
  */
+let lastWarn: number | undefined;
 async function scan(st: State) {
   const started = Date.now();
   // Once per process: put back every tx saved before the restart (no-op when the store isn't set up).
@@ -312,12 +313,20 @@ async function scan(st: State) {
       st.seen.add(t.hash);
     }
   }
+  let step = "stock list";
   try {
     st.watch ??= await watchList();
+    step = "stock pools";
     st.pools ??= await stockPools(st.watch);
+    step = "block number";
     st.head = await logsClient.getBlockNumber();
   } catch (e) {
     st.lastError = (e as Error).message?.slice(0, 160) ?? "rpc error";
+    // Log at most once a minute. Strip URLs so an RPC key never reaches the logs.
+    if (Date.now() - (lastWarn ?? 0) > 60_000) {
+      lastWarn = Date.now();
+      console.warn(`[usage] scan stuck at ${step}: ${st.lastError.replace(/https?:\/\/\S+/g, "<url>")}`);
+    }
     return;
   }
   // A restart (every deploy) resets the backfill to STATS_FROM_BLOCK. Start a live cursor about an hour back
