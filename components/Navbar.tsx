@@ -170,7 +170,7 @@ export default function Navbar() {
           </Link>
           {/* The home page has the big Ask box; every other page gets this quiet pill (also Cmd/Ctrl+K). */}
           {path !== "/" && (
-            <button type="button" className="ask-pill" onClick={() => openTerminal()} aria-label="Ask Stock Port (Cmd or Ctrl + K)">
+            <button type="button" className="ask-pill" data-term-keep onClick={() => openTerminal()} aria-label="Ask Stock Port (Cmd or Ctrl + K)">
               Ask <kbd>⌘K</kbd>
             </button>
           )}

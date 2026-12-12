@@ -58,6 +58,9 @@ export async function complete(
         signal: AbortSignal.timeout(timeoutMs),
       });
       if (!res.ok) {
+        // The reason goes to the server log (never the key), so a failing provider is easy to diagnose.
+        const why = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 300);
+        console.warn(`[terminal] ${p.name} ${p.model} answered ${res.status}: ${why}`);
         last = `${p.name} ${res.status}`;
         continue;
       }
@@ -70,6 +73,7 @@ export async function complete(
       return { content: m.content ?? null, toolCalls: m.tool_calls ?? [], provider: p.name };
     } catch (e) {
       last = `${p.name} ${(e as Error).name === "TimeoutError" ? "timeout" : "error"}`;
+      console.warn(`[terminal] ${p.name} ${p.model} failed: ${(e as Error).name} ${(e as Error).message}`.slice(0, 300));
     }
   }
   throw new Error(last);

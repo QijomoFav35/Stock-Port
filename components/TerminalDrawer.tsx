@@ -1,8 +1,12 @@
 "use client";
 /**
- * The Stock Port terminal: a centered panel over a blurred page. Opens from the home pill, the Ask pill in the
- * top bar, or Cmd/Ctrl+K. Answers come as plain text, hairline rows of numbers (green up, red down) and at most one
- * action card, which the user reviews and signs. Mounted once, in the layout.
+ * The Stock Port terminal: a floating chat on the right that never blocks the page (no overlay, the page keeps
+ * scrolling). Opens from the home pill, the Ask pill in the top bar, or Cmd/Ctrl+K.
+ *  - "−", Esc or a tap anywhere on the page minimizes it to a small bubble; the conversation and any trade in
+ *    progress stay (the panel stays mounted, just hidden).
+ *  - "×" closes it and clears the conversation, so it opens fresh next time.
+ * Answers come as plain text, hairline rows of numbers (green up, red down) and at most one action card, which the
+ * user reviews and signs. Mounted once, in the layout.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAccount } from "wagmi";
@@ -17,7 +21,8 @@ const pct = (d: number) => `${d >= 0 ? "+" : "−"}${Math.abs(d * 100).toFixed(1
 const asText = (t: Turn) => (t.role === "user" ? t.text : t.blocks.map((b) => [b.text, b.title, b.action && JSON.stringify(b.action)].filter(Boolean).join(" ")).join(" ").slice(0, 600));
 
 export default function TerminalDrawer() {
-  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<"closed" | "open" | "min">("closed");
+  const panel = useRef<HTMLDivElement>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
@@ -60,7 +65,7 @@ export default function TerminalDrawer() {
 
   useEffect(() => {
     const onOpen = (e: Event) => {
-      setOpen(true);
+      setMode("open");
       const query = (e as CustomEvent<string | undefined>).detail;
       if (query) void ask(query);
       setTimeout(() => input.current?.focus(), 30);
@@ -68,9 +73,9 @@ export default function TerminalDrawer() {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setOpen((o) => !o);
+        setMode((m) => (m === "open" ? (turnsRef.current.length ? "min" : "closed") : "open"));
         setTimeout(() => input.current?.focus(), 30);
-      } else if (e.key === "Escape") setOpen(false);
+      } else if (e.key === "Escape") setMode((m) => (m === "open" ? (turnsRef.current.length ? "min" : "closed") : m));
     };
     window.addEventListener(TERMINAL_OPEN, onOpen);
     window.addEventListener("keydown", onKey);
@@ -84,18 +89,52 @@ export default function TerminalDrawer() {
     end.current?.scrollIntoView({ block: "end" });
   }, [turns, busy]);
 
+  // A tap on the page (not on the panel, the home pill or the Ask pill) minimizes; it never clears anything.
   useEffect(() => {
-    document.body.style.overflow = open ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
+    if (mode !== "open") return;
+    const onDown = (e: PointerEvent) => {
+      const el = e.target as Element | null;
+      if (!el || panel.current?.contains(el) || el.closest("[data-term-keep]")) return;
+      // Wallet popups (Connect, signing) render outside the panel: leave the panel as it is while they're used.
+      if (el.closest('[role="dialog"]') || el.closest("#privy-modal-content, w3m-modal, [data-rk]")) return;
+      setMode(turnsRef.current.length ? "min" : "closed");
     };
-  }, [open]);
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [mode]);
 
-  if (!open) return null;
+  const close = () => {
+    setMode("closed");
+    setTurns([]);
+    setQ("");
+  };
+
+  if (mode === "closed") return null;
 
   return (
-    <div className="term-back" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}>
-      <div className="term-panel" role="dialog" aria-modal="true" aria-label="Ask Stock Port">
+    <>
+      {mode === "min" && (
+        <button type="button" className="term-bubble" data-term-keep onClick={() => setMode("open")} aria-label="Open Ask Stock Port">
+          <span className="term-bubble-dot" aria-hidden="true" />
+          Ask Stock Port
+        </button>
+      )}
+      <div ref={panel} className="term-panel" role="dialog" aria-modal="false" aria-label="Ask Stock Port" hidden={mode !== "open"}>
+        <div className="term-head">
+          <span>Ask Stock Port</span>
+          <span className="term-head-btns">
+            <button type="button" onClick={() => setMode("min")} aria-label="Minimize" title="Minimize">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+            </button>
+            <button type="button" onClick={close} aria-label="Close and clear" title="Close and clear">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+            </button>
+          </span>
+        </div>
         <div className="term-log" aria-live="polite">
           {turns.length === 0 && <p className="term-empty">Ask about prices or your portfolio, or type a trade like “Buy $20 of Big 7”.</p>}
           {turns.map((t, i) =>
@@ -125,7 +164,7 @@ export default function TerminalDrawer() {
                         ))}
                       </div>
                     )}
-                    {b.action && <TerminalAction a={b.action} onNavigate={() => setOpen(false)} />}
+                    {b.action && <TerminalAction a={b.action} onNavigate={() => setMode("min")} />}
                   </div>
                 ))}
               </div>
@@ -159,6 +198,6 @@ export default function TerminalDrawer() {
         </form>
         <div className="term-foot">Self-custody · Preview before signing</div>
       </div>
-    </div>
+    </>
   );
 }

@@ -27,7 +27,7 @@ export default function TerminalHeroBar() {
   };
 
   return (
-    <div className={`term-hero${open && list.length ? " open" : ""}`} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
+    <div data-term-keep className={`term-hero${open && list.length ? " open" : ""}`} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
       <form
         className="term-pill"
         role="search"

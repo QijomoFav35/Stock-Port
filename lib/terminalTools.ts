@@ -179,8 +179,8 @@ export function buildGuardAction(): TerminalBlock {
 // ------------------------------------------------------------------ AI tool schema
 
 export const TOOL_SCHEMAS = [
-  { type: "function", function: { name: "get_markets", description: "Live stock prices (Chainlink reference) and 24h moves for stocks and baskets.", parameters: { type: "object", properties: {} } } },
-  { type: "function", function: { name: "get_portfolio", description: "What the connected wallet holds: stocks (wallet and basket vault), USDC and any loan.", parameters: { type: "object", properties: {} } } },
+  { type: "function", function: { name: "get_markets", description: "Live stock prices (Chainlink reference) and 24h moves for stocks and baskets." } },
+  { type: "function", function: { name: "get_portfolio", description: "What the connected wallet holds: stocks (wallet and basket vault), USDC and any loan." } },
   {
     type: "function",
     function: {
@@ -209,7 +209,7 @@ export const TOOL_SCHEMAS = [
     },
   },
   { type: "function", function: { name: "open_borrow", description: "Open the Borrow page, optionally for one stock.", parameters: { type: "object", properties: { symbol: { type: "string" } } } } },
-  { type: "function", function: { name: "open_loan_guard", description: "Open Loan Guard setup.", parameters: { type: "object", properties: {} } } },
+  { type: "function", function: { name: "open_loan_guard", description: "Open Loan Guard setup." } },
 ] as const;
 
 /** Runs one AI tool call. Unknown tools and bad arguments come back as plain text, never as an action. */

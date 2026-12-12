@@ -68,7 +68,13 @@ export async function POST(req: NextRequest) {
     ...messages.slice(-8).map((m) => ({ role: m.role, content: m.content }) as ChatMsg),
   ];
   try {
-    const first = await complete(chatProviders(), { messages: convo, tools: [...TOOL_SCHEMAS], tool_choice: "auto", temperature: 0.2, max_tokens: 300 }, 9000);
+    // If a provider rejects the tool list, still answer: ask again as plain chat (no tools, so no actions).
+    const first = await complete(chatProviders(), { messages: convo, tools: [...TOOL_SCHEMAS], tool_choice: "auto", temperature: 0.2, max_tokens: 300 }, 9000).catch(
+      (e: Error) => {
+        console.warn(`[terminal] tool call failed everywhere (${e.message}); retrying as plain chat`);
+        return complete(chatProviders(), { messages: convo, temperature: 0.2, max_tokens: 300 }, 9000);
+      },
+    );
     if (!first.toolCalls.length) {
       return NextResponse.json({ blocks: [{ text: tidy(first.content) }], source: first.provider });
     }
@@ -94,9 +100,17 @@ export async function POST(req: NextRequest) {
       if (second?.content) blocks.unshift({ text: tidy(second.content) });
     }
     return NextResponse.json({ blocks, source: first.provider });
-  } catch {
+  } catch (e) {
+    const why = (e as Error).message;
+    console.warn(`[terminal] no AI answer: ${why}`);
     return NextResponse.json({
-      blocks: [{ text: "The assistant is busy right now. Try again in a moment, or use a quick request like \"Show my portfolio\"." }],
+      blocks: [
+        {
+          text:
+            "I couldn't reach the assistant just now. Quick requests still work: \"Buy $20 of Big 7\", \"Sell 50% of my Big 7\", \"Show my portfolio\"." +
+            (process.env.NODE_ENV === "development" ? ` (dev: ${why})` : ""),
+        },
+      ],
       source: "error",
     });
   }
