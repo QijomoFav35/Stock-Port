@@ -13,7 +13,7 @@ import { basescanAddress } from "@/lib/txGuard";
 import { stockIcon } from "@/lib/stockIcons";
 
 export const revalidate = 300;
-export const dynamicParams = false;
+export const dynamicParams = true; // any casing (/stocks/NVDAc) resolves; unknown symbols still 404
 
 /** "nvdac" → "NVDAc"; undefined if it isn't a stock Stock Port lists. */
 const resolve = (raw: string) => UNIVERSE.find((s) => s.toLowerCase() === raw.toLowerCase());

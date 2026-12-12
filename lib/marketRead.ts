@@ -157,12 +157,12 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
   const today = usage?.configured ? usage.last24h : undefined;
   if (today && today.txs > 0) {
     const parts = [
-      today.byKind.trade ? `${today.byKind.trade} buys and switches` : "",
-      today.byKind.borrow ? `${today.byKind.borrow} loans` : "",
-      today.byKind.guard ? `${today.byKind.guard} Loan Guard actions` : "",
-      today.byKind.autopilot ? `${today.byKind.autopilot} AutoPilot moves` : "",
-      today.byKind.spend ? `${today.byKind.spend} Spend Agent pays` : "",
-      today.byKind.crew ? `${today.byKind.crew} community actions` : "",
+      today.byKind.trade ? `${today.byKind.trade} ${today.byKind.trade === 1 ? "buy or switch" : "buys and switches"}` : "",
+      today.byKind.borrow ? `${today.byKind.borrow} ${today.byKind.borrow === 1 ? "loan" : "loans"}` : "",
+      today.byKind.guard ? `${today.byKind.guard} ${today.byKind.guard === 1 ? "Loan Guard action" : "Loan Guard actions"}` : "",
+      today.byKind.autopilot ? `${today.byKind.autopilot} ${today.byKind.autopilot === 1 ? "AutoPilot move" : "AutoPilot moves"}` : "",
+      today.byKind.spend ? `${today.byKind.spend} ${today.byKind.spend === 1 ? "Spend Agent pay" : "Spend Agent pays"}` : "",
+      today.byKind.crew ? `${today.byKind.crew} ${today.byKind.crew === 1 ? "community action" : "community actions"}` : "",
     ].filter(Boolean);
     cards.push({
       kind: "port",

@@ -212,7 +212,7 @@ export default async function MarketsPage() {
                     <td data-label={t("mkt.per100")}>
                       {r.onAave ? (
                         <>
-                          <span className="num">{usd((100 * r.cf) / MIN_HEALTH, 0)}</span>
+                          <span className="num">{usd(Math.floor((100 * r.cf) / MIN_HEALTH), 0)}</span>
                           <span className="mkt-sub">{r.live ? t("mkt.ltv", { pct: (r.cf * 100).toFixed(0) }) : "launch value, live terms unavailable"}</span>
                         </>
                       ) : (

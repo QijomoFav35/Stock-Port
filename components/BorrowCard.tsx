@@ -115,7 +115,7 @@ function WorstCase({ dropPct, line }: { dropPct: number; line: ReactNode }) {
         <span style={{ fontSize: 14, color: "var(--g60)" }}>{t("worst.drop")}</span>
       </div>
       <p style={{ fontSize: 13, color: "var(--g60)", margin: "8px 0 0" }}>
-        {line} {t("worst.tail")} <a href="#guard">{t("worst.guard")}</a>
+        {line} {t("worst.tail")} <a href="/borrow#guard">{t("worst.guard")}</a>
       </p>
     </div>
   );

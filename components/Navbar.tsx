@@ -64,6 +64,7 @@ function TabIcon({ name }: { name: IconName }) {
 
 /** Phones: what the More tab opens, as a bottom sheet. */
 const MORE: { href: string; label: Key; icon: IconName }[] = [
+  { href: "/borrow", label: "nav.borrowShort", icon: "ph-receipt" },
   { href: "/dashboard/swap", label: "nav.swap", icon: "ph-arrows-left-right" },
   { href: "/communities", label: "nav.crews", icon: "ph-sparkle" },
   { href: "/agent", label: "nav.agents", icon: "sp-agent" },
@@ -132,7 +133,7 @@ function DeskMore({ path }: { path: string }) {
 }
 
 /** Dashboard covers its tabs (positions, activity). */
-const isOn = (path: string, href: string) => path === href || (href === "/agent" && path === "/agents") || (href === "/earn" && path === "/borrow") || ((href === "/dashboard" || href === "/learn") && path.startsWith(href + "/"));
+const isOn = (path: string, href: string) => path === href || (href === "/agent" && path === "/agents") || ((href === "/dashboard" || href === "/learn") && path.startsWith(href + "/"));
 
 export default function Navbar() {
   const path = usePathname();

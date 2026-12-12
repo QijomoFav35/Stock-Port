@@ -87,7 +87,7 @@ export default function GuardLog({ titled = false }: { titled?: boolean }) {
         <div className="muted">
           {GUARD_PREVIEW ? "Agent log · sample data. " : "Agent log. "}
           {stats.lastCheck
-            ? `Last check ${ago(stats.lastCheck.at)}: ${stats.lastCheck.checked} loans, ${stats.lastCheck.atRisk} under trigger.`
+            ? `Last check ${ago(stats.lastCheck.at)}: ${stats.lastCheck.checked} ${stats.lastCheck.checked === 1 ? "loan" : "loans"}, ${stats.lastCheck.atRisk} under trigger.`
             : "The Guard Agent checks every guarded loan every few minutes."}
         </div>
         {recent.map((r) => (
