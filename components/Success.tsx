@@ -3,7 +3,7 @@
  * - With `kind`: a premium receipt card made for that action (colour, eyebrow, title, amount, stocks, one stock fact).
  * - Without `kind`: the small animated check, "Successful" and one line.
  * Headers carry no full stop. Copy stays neutral: no promises, no claims about who backs what.
- * Facts are about the stock's company only (founding years), never about a person.
+ * Facts are moments from the stock's own market history, never about a person.
  */
 import { findBasket } from "@/lib/baskets";
 
@@ -25,7 +25,7 @@ const COPY: Record<ReceiptKind, { eyebrow: string; title: string; sub: string; t
   sell: { eyebrow: "Top Chad move", title: "Cashed out", sub: "At least this much is in your wallet", theme: "sell" },
   rotate: { eyebrow: "Fresh lineup", title: "Rotation complete", sub: "Your bag has new names", theme: "rotate" },
   swap: { eyebrow: "Swap", title: "Swap complete", sub: "It's in your wallet", theme: "swap" },
-  earn: { eyebrow: "Earn", title: "Your USDC is earning", sub: "Interest adds up from today", theme: "earn" },
+  earn: { eyebrow: "Earn", title: "USDC put to work", sub: "Interest adds up from today", theme: "earn" },
   borrow: { eyebrow: "Borrow", title: "USDC unlocked", sub: "Your stocks stay in place", theme: "borrow" },
   send: { eyebrow: "Send", title: "Sent", sub: "On its way", theme: "swap" },
   sweep: { eyebrow: "Clean wallet", title: "Dust swept", sub: "Leftovers turned into stocks", theme: "earn" },
@@ -45,18 +45,16 @@ const BASKET_THEME: Record<string, { theme: string; sub: string }> = {
   "crypto-bros": { theme: "crypto", sub: "Onchain and in it" },
 };
 
-// Founding years only. Plain, checkable facts about the company behind each stock.
+// Moments from each stock's market history. Checked against at least two sources (Dec 2026). Stock-only, no people.
 const FACTS: Record<string, string> = {
-  AAPL: "Apple was founded in 1976.",
-  MSFT: "Microsoft was founded in 1975.",
-  GOOGL: "Google was founded in 1998.",
-  AMZN: "Amazon was founded in 1994.",
-  META: "Facebook launched in 2004.",
-  NVDA: "NVIDIA was founded in 1993.",
-  TSLA: "Tesla was founded in 2003.",
-  MSTR: "MicroStrategy was founded in 1989.",
-  CRCL: "Circle was founded in 2013.",
-  SPCX: "SpaceX was founded in 2002.",
+  AAPL: "Apple went public on December 12, 1980 at $22 a share.",
+  MSFT: "Microsoft went public in 1986 at $21 a share.",
+  GOOGL: "Google went public in August 2004 at $85 a share, through a rare Dutch auction.",
+  AMZN: "Amazon went public in 1997 at $18 a share, as an online bookstore.",
+  META: "Facebook went public in May 2012 at $38 a share.",
+  NVDA: "NVIDIA went public in January 1999 at $12 a share.",
+  TSLA: "Tesla went public in June 2010 at $17 a share, the first US automaker to list in over 50 years.",
+  CRCL: "Circle priced its IPO at $31 in June 2025 and closed its first day up 168%.",
 };
 
 const tick = (s: string) => s.replace(/c$/, "");
