@@ -49,7 +49,11 @@ function Done({ title, sub }: { title: string; sub?: string }) {
   return (
     <div className="term-card term-done" role="status">
       <div className="term-card-h">
-        <span className="term-ok" aria-hidden="true">✓</span> Successful
+        <svg className="term-ok" viewBox="0 0 52 52" aria-hidden="true">
+          <circle className="term-ok-c" cx="26" cy="26" r="24" />
+          <path className="term-ok-t" d="M15 27l7 7 15-16" />
+        </svg>{" "}
+        Successful
       </div>
       <div className="term-card-sub">
         {title}
