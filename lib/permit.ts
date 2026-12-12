@@ -34,6 +34,7 @@ import { AERODROME_ROUTER, routerMulticallAbi } from "@/lib/aerodrome";
 import { USDC_BASE } from "@/lib/constants";
 import { isUserRejection } from "@/lib/walletCaps";
 import { LOAN_GUARD, loanGuardAbi } from "@/lib/loanGuard";
+import { isTokenizedStock } from "@/lib/txGuard";
 import { toBasketSell } from "@/lib/basketSell";
 
 export type PlanCall = { to: Address; data: Hex; label: string; checked?: true; value?: Hex };
@@ -289,7 +290,8 @@ function poolLabel(labels: string[]) {
 }
 
 function approvalTo(c: PlanCall, spender: Address) {
-  const isToken = isAddressEqual(c.to, USDC_BASE) || STOCK_RESERVES.some((r) => isAddressEqual(r.token, c.to));
+  // Every tokenized stock (not only the 8 Aave reserves): ANTc, MSTRc, CRCLc, SNDKc get permits too.
+  const isToken = isAddressEqual(c.to, USDC_BASE) || isTokenizedStock(c.to);
   if (!isToken) return undefined;
   try {
     const d = decodeFunctionData({ abi: erc20Abi, data: c.data });
