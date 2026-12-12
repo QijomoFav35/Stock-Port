@@ -22,6 +22,8 @@ import { AUTOPILOT } from "@/lib/autopilotContract";
 import { SPEND_AGENT } from "@/lib/spendAgent";
 import { CREWS } from "@/lib/crews";
 import { VAULT_FACTORY } from "@/lib/crewVault";
+import { BASKET_VAULT } from "@/lib/basketVault";
+import { BASKET_SELL } from "@/lib/basketSell";
 import { UNIVERSE } from "@/lib/baskets";
 import { listTokenizedStocks } from "@/lib/tokenizedStocks";
 import { DATA_SUFFIX, hasBuilderCode } from "@/lib/attribution";
@@ -148,7 +150,7 @@ async function watchList(): Promise<Address[]> {
   const stocks = all.filter((t) => (UNIVERSE as readonly string[]).includes(t.symbol)).map((t) => getAddress(t.contract_address));
   // Without the stock list we'd skip every basket buy for good, so fail and let the next request retry.
   if (stocks.length === 0) throw new Error("tokenized stock list unavailable");
-  const extra = [LOAN_GUARD, WEEKEND_STOP, AUTOPILOT, SPEND_AGENT, CREWS, VAULT_FACTORY].filter((a): a is Address => !!a);
+  const extra = [LOAN_GUARD, WEEKEND_STOP, AUTOPILOT, SPEND_AGENT, CREWS, VAULT_FACTORY, BASKET_VAULT, BASKET_SELL].filter((a): a is Address => !!a);
   return [...stocks, AAVE_SPOKE, ...extra];
 }
 
@@ -158,7 +160,7 @@ async function watchList(): Promise<Address[]> {
  * stock-only txs reach /stats through verifyReported() right after they confirm in the app.
  */
 function scanList(): Address[] {
-  const extra = [LOAN_GUARD, WEEKEND_STOP, AUTOPILOT, SPEND_AGENT, CREWS, VAULT_FACTORY].filter((a): a is Address => !!a);
+  const extra = [LOAN_GUARD, WEEKEND_STOP, AUTOPILOT, SPEND_AGENT, CREWS, VAULT_FACTORY, BASKET_VAULT, BASKET_SELL].filter((a): a is Address => !!a);
   return [AAVE_SPOKE, ...extra];
 }
 
