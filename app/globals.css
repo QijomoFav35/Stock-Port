@@ -3180,7 +3180,7 @@ ol.steps {
   padding: 22px 22px 18px;
   color: #fff;
   max-width: 380px;
-  margin: 0 auto;
+  margin: 24px auto 0; /* own space under the button above it */
   box-shadow: 0 24px 48px -22px rgba(10, 10, 40, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   animation: rc-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
@@ -3202,6 +3202,8 @@ ol.steps {
   animation: rc-sheen 1.4s ease 0.5s 1 both;
   pointer-events: none;
 }
+.rc:first-child { margin-top: 0; }
+.rc + * { margin-top: 16px; }
 .rc-top { display: flex; justify-content: space-between; font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.7; }
 .rc-ok { display: flex; align-items: center; gap: 7px; margin-top: 18px; font-size: 12.5px; font-weight: 600; opacity: 0.92; }
 .rc .ok-check-c { fill: #22c55e; }
