@@ -47,7 +47,7 @@ export default function TerminalHeroBar() {
   useEffect(() => {
     if (!shown) return;
     const lift = () => {
-      const el = box.current;
+      const el = box.current?.querySelector(".term-tray") ?? box.current; // the tray floats below the pill
       if (!el) return;
       const r = el.getBoundingClientRect();
       const view = window.visualViewport?.height ?? window.innerHeight;
