@@ -12,7 +12,8 @@ different thing you can do with your stocks.
 
 | Gate | What you do there |
 |---|---|
-| **Baskets** | Buy Big 7, AI Bubble, IPO Szn, Port Elon or Crypto Port from $1 in one tx, or rotate between them |
+| **Stock Port Terminal** | Type what you want ("buy $10 of Big 7", "sell 50% of my AI Bubble") and get a ready trade card to confirm. Common requests are parsed with no AI at all; the rest go to Gemini with Groq as fallback. The AI only builds unsigned trades inside fixed limits ($1 to $500), and your wallet still signs every one |
+| **Baskets** | Buy Big 7, AI Bubble, IPO Szn, Port Elon or Crypto Port from $1, or rotate between them. Wallets that can't batch use the Basket Vault: buy, sell or rotate a whole basket in 1 signature + 1 tx instead of one per stock |
 | **Dust Sweep** | Sweep small token balances into a basket: every dust token sold for USDC and the basket bought, in one confirm on batching wallets |
 | **Earn** | Lend USDC to stock borrowers on Aave. To earn Aave's rewards on stocks themselves, deposit them on Borrow and leave the loan at $0 |
 | **Borrow + Loan Guard** | Borrow USDC against your stocks without selling. A guard repays before a weekend gap can liquidate you |
@@ -74,6 +75,8 @@ All deployed on Base. No owner, no admin key, no upgrade path.
 | [Crews](https://basescan.org/address/0xD321f682c743dEC488361866273f3e42f37Cd80c#code) | A community registers onchain and picks a basket. Records membership only, never holds tokens |
 | [WeekendStop](https://basescan.org/address/0xcD8fE628434Fda6752765Fb38a10B43d2Da38CeC#code) | Anyone may call `stop(user)`, but only from Friday 20:00 UTC to Monday 01:00 UTC and on NYSE holidays, only when the user's health at the stock's 30-minute pool price is under their floor, and only if Loan Guard has nothing left to repay. It withdraws just enough of that one stock (half the need on the first step, 30 min between steps, at most 2% of the pool), sells it within the user's slippage of the TWAP, repays their Aave debt and sends any rest back. The call must leave debt lower and health no worse. Caller bounty 0.5%, capped at $0.50 |
 | [StockLoop](https://basescan.org/address/0x90ce2414d4e333160AF5Df84e7Af56fe0066e750#code) | `loop()` and `close()` act only for `msg.sender`, inside exact Aave borrow/withdraw allowances. Forwards only the user's own permit signatures (Aave position managers, Taker allowances, USDC permit). 1.5x or 2x, final health 1.3+ (1.5+ market closed), swaps at NAV minus max 3% slippage, corporate-action and stale-feed checks, sweeps everything back. No owner |
+| [BasketVault](https://basescan.org/address/0x90908150d7d5DcE9E313670216e4d1E0d85296Fd#code) | Holds basket stocks credited to each user. `buy`, `sell`, `rotate` and `withdraw` touch only `msg.sender`'s own balance, credit what actually arrived, pay USDC only to the caller and keep no allowances between calls. Withdraw to your wallet any time |
+| [BasketSell](https://basescan.org/address/0x35DD1F02e6E1fe942e39ACe57e216F617CB7A5ea#code) | Sells several stocks for USDC in one tx from one Permit2 signature. The signer is always `msg.sender`, USDC goes only to them, each signature works once |
 | [CrewVaultFactory](https://basescan.org/address/0x1c1A8e83fE3162D6344E62c0D102e6Da835FC990#code) | One vault per crew, opened in one tx by the crew's creator, no Safe needed. Starter vaults borrow up to 1,000 USDC at health 2.0 or more (2.5 while the market is closed). `upgradeToSafe` hands control to the crew's Safe for good and lifts the cap. Anyone can call `claimFees` to pull the crew coin's Clanker fees into the vault, where they buy the basket |
 
 Simulations against live Base state (no deploy, no funds):
@@ -83,6 +86,8 @@ npm run guard2:build && npm run guard2:sim
 npm run vault:build && npm run vault:sim
 npm run autopilot:build && npm run autopilot:sim
 npm run stop:build && npm run stop:sim
+npm run basket:build && npm run basket:sim
+npm run basketvault:build && npm run basketvault:sim
 ```
 
 ### Real runs on Base mainnet
@@ -106,12 +111,13 @@ Every one of these is a real transaction from the app, signed in a normal wallet
 
 ## Safety in the app
 
-- `lib/txGuard.ts`: every call is checked before the wallet opens. Exact approvals only (never infinite), known contracts only.
+- `lib/txGuard.ts`: every call is checked before the wallet opens. Exact approvals only (never infinite), known contracts only. The one exception: on wallets without batching, Basket Sell approves Permit2 for your balance of a stock (still never unlimited), and every sell needs a fresh one-time Permit2 signature for exact amounts.
   A basket buy is one Aerodrome Slipstream V3 `multicall`, and every swap inside it is decoded and checked (USDC in, stock out, to the user, min-out from the Chainlink feed).
   Dust Sweep sells go through the 0x AllowanceHolder, approved for exactly the dust being sold and never USDC or stocks.
 - `lib/aave.ts` `minHealthNow()`: new loans need health 1.3, or 1.5 while the US market is closed.
 - `middleware.ts`, `lib/geo.ts`, `lib/rateLimit.ts`: country check and per-IP rate limits on every request.
 - `/api/rpc`: read-only RPC proxy, so the RPC key never reaches the browser. The browser falls back to the public Base RPC.
+- Stock Port Terminal: a wallet signature plus at least $1 on Stock Port starts a 24-hour session (signed cookie), with per-wallet daily AI limits, cached answers and per-IP rate limits. Questions stay on Stock Port topics.
 - `next.config.ts`: Content-Security-Policy and security headers on every response.
 
 ## For AI agents: Stock Port MCP server
@@ -168,6 +174,7 @@ what the gap means for the loan, and publishes every receipt at `GET /api/agent/
 - Stock pools on Aerodrome Slipstream V3 hold $5k to $600k of USDC each (scan Dec 5). Large buys move the price, so the app caps slippage and sizes small.
 - Only stocks with a Coinbase Chainlink NAV feed are traded (that feed sets the minimum out). PLTRc, AMDc and HOODc have none yet, so they're left out.
 - Dust Sweep needs `ZEROX_API_KEY`. Wallets without EIP-5792 batching confirm each approval and sell one by one, so a sweep is capped at 10 tokens.
+- Stocks bought through the Basket Vault sit in the vault contract under your address, not in your wallet. They show in your portfolio and you can withdraw them any time, but you can't borrow against them on Aave until you withdraw.
 - The NYSE holiday list in the contracts runs to the end of 2027.
 - The contracts have had internal reviews, not a third-party audit. Every risk we know of, and what stops it: [docs/security-model.md](docs/security-model.md).
 
