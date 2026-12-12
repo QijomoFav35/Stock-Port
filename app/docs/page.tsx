@@ -5,6 +5,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import GateHead from "@/components/GateHead";
 import DocsSearch from "@/components/DocsSearch";
+import { BASKET_VAULT } from "@/lib/basketVault";
+import { BASKET_SELL } from "@/lib/basketSell";
 import { AAVE_SPOKE, MIN_HEALTH, STOCK_RESERVES, WEEKEND_MIN_HEALTH } from "@/lib/aave";
 import { NAV_DRIFT_MAX_PCT } from "@/lib/peg";
 import { LOAN_GUARD } from "@/lib/loanGuard";
@@ -285,6 +287,16 @@ export default async function DocsPage() {
               Rotate sells one basket and buys another in one go. AutoPilot can rotate for you under rules you set onchain: how often, how much
               slippage, and when to cut a loser. The stocks stay yours, in your wallet or in Aave under your address.
             </p>
+            {BASKET_VAULT && (
+              <p>
+                <b>Basket vault.</b> Wallets that can&apos;t bundle transactions (Rabby, MetaMask without smart accounts) would need one approval per
+                stock to sell a basket. So for those wallets, a basket you buy goes into the basket vault under your address instead. Selling or
+                rotating it is then one transaction, with no approvals. The vault has no owner: only you can sell or withdraw what it holds for you,
+                and <b>Withdraw all to my wallet</b> on the Dashboard sends it back in one transaction. Aave can only lend against stocks in your wallet,
+                so withdraw first if you want to borrow against them. Coinbase Wallet and Base Account already bundle, so their baskets go straight
+                to the wallet.
+              </p>
+            )}
           </Sec>
 
           <Sec id="communities" title="Communities">
@@ -400,6 +412,8 @@ export default async function DocsPage() {
               {CREWS && <Addr label="Communities" a={CREWS} />}
               {VAULT_FACTORY && <Addr label="Community vault factory" a={VAULT_FACTORY} />}
               {AUTOPILOT && <Addr label="AutoPilot" a={AUTOPILOT} />}
+              {BASKET_VAULT && <Addr label="Basket vault" a={BASKET_VAULT} />}
+              {BASKET_SELL && <Addr label="Basket sell (Permit2 one-signature sells)" a={BASKET_SELL} />}
             </ul>
             <p>
               Every Stock Port transaction carries our Builder Code, so you can check our real usage on the <Link href="/stats">Stats page</Link>.
@@ -433,7 +447,8 @@ export default async function DocsPage() {
             <p>
               <b>Can Stock Port take my stocks?</b> No. For loans they sit in Aave&apos;s contract under your address. If you use AutoPilot, the
               stocks you put in it sit in the AutoPilot contract, where only your chosen agent can trade them inside your rules, and exit() returns
-              everything to you. No Stock Port wallet ever holds them.
+              everything to you. If you bought a basket into the basket vault, it sits there under your address, and only you can sell it or
+              withdraw it. No Stock Port wallet ever holds them.
             </p>
             <p>
               <b>Do I need to repay by a date?</b> No. There is no due date. Interest keeps adding up until you repay.

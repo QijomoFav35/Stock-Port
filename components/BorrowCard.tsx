@@ -3,6 +3,7 @@ import { marketClosed } from "@/lib/marketClock";
 import Link from "next/link";
 import GeoBlocked from "@/components/GeoBlocked";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import VaultBorrowNote from "@/components/VaultBorrowNote";
 import { useAccount, useWalletClient } from "wagmi";
 import BatchHint, { useAtomic } from "@/components/BatchHint";
 import { formatUnits, parseUnits } from "viem";
@@ -221,6 +222,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
           t("borrow.reading")
         )}
       </p>
+      {mode !== "lev" && <VaultBorrowNote address={address} />}
 
       {mode !== "lev" && <div role="tablist" aria-label="Where the collateral comes from" style={{ display: "flex", gap: 4, padding: 4, borderRadius: 999, background: "var(--raised)", marginTop: 16 }}>
         {(

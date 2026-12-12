@@ -55,36 +55,50 @@ export function useRotate(signer: WalletClient | undefined, account: Address | u
 
         setStatus("quoting");
         setStep("Reading your bag and pricing the rotation");
-        // A basket held in BasketVault rotates inside the vault: one tx, no approvals. Else from the wallet.
-        const ask = (holder: "wallet" | "vault") =>
-          fetch("/api/swap/rotate", {
+        // What BasketVault holds rotates inside the vault (one tx, no approvals); what the wallet holds rotates as
+        // before. Both happen in the same press.
+        type Ans = { res: Response; body: RotateQuote & { error?: string; message?: string } };
+        const ask = async (holder: "wallet" | "vault"): Promise<Ans> => {
+          const res = await fetch("/api/swap/rotate", {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ taker: account, from, to, attestNonUS: true, holder }),
           });
-        let fromVault = !!BASKET_VAULT;
-        let res = await ask(fromVault ? "vault" : "wallet");
-        if (fromVault && res.status === 400) {
-          const body = (await res.clone().json().catch(() => ({}))) as { error?: string };
-          if (body.error === "nothing_to_rotate" || body.error === "vault_off") {
-            fromVault = false;
-            res = await ask("wallet");
-          }
-        }
-        const q = (await res.json()) as RotateQuote & { error?: string; message?: string };
-        if (res.status === 451) throw new Error("Trading is not available in your region.");
-        if (!res.ok) throw new Error(q.message ?? q.error ?? "Rotation quote failed");
+          return { res, body: await res.json().catch(() => ({})) };
+        };
+        const empty = (a: Ans) => a.res.status === 400 && (a.body.error === "nothing_to_rotate" || a.body.error === "vault_off");
+        const [vr, wr] = await Promise.all([BASKET_VAULT ? ask("vault") : Promise.resolve(undefined), ask("wallet")]);
+        if (vr?.res.status === 451 || wr.res.status === 451) throw new Error("Trading is not available in your region.");
+        for (const a of [vr, wr]) if (a && !a.res.ok && !empty(a)) throw new Error(a.body.message ?? a.body.error ?? "Rotation quote failed");
+        const vq = vr?.res.ok ? vr.body : undefined;
+        const wq = wr.res.ok ? wr.body : undefined;
+        if (!vq && !wq) throw new Error(wr.body.message ?? "Nothing to rotate.");
 
         // Safety checks before anything reaches the wallet.
-        for (const a of q.sells.approvals) {
-          const leg = q.sells.legs.find((l) => l.token.toLowerCase() === a.token.toLowerCase());
-          checkSellApproval(leg?.provider ?? "aerodrome", a, q.sells.legs);
+        for (const part of [vq, wq]) {
+          if (!part) continue;
+          for (const a of part.sells.approvals) {
+            const leg = part.sells.legs.find((l) => l.token.toLowerCase() === a.token.toLowerCase());
+            checkSellApproval(leg?.provider ?? "aerodrome", a, part.sells.legs);
+          }
+          for (const c of part.sells.calls) checkSellCall(c.provider, c, account, part.sells.legs);
+          checkApproval(part.buy.provider, part.buy.approval, BigInt(part.usdcIn));
+          for (const c of part.buy.calls) checkSwapCall(part.buy.provider, c, account);
+          if (part.buy.calls.some((c) => c.permit2)) throw new Error("This route needs a signature step Rotate doesn't support yet.");
         }
-        for (const c of q.sells.calls) checkSellCall(c.provider, c, account, q.sells.legs);
-        const usdcIn = BigInt(q.usdcIn);
-        checkApproval(q.buy.provider, q.buy.approval, usdcIn);
-        for (const c of q.buy.calls) checkSwapCall(q.buy.provider, c, account);
-        if (q.buy.calls.some((c) => c.permit2)) throw new Error("This route needs a signature step Rotate doesn't support yet.");
+        const vaultCall = vq ? vaultRotateCall(vq.sells.calls, vq.buy.calls, account) : undefined;
+        if (vq && !vaultCall) throw new Error("This rotation can't go through the vault right now. Withdraw to your wallet and rotate from there.");
+        // One quote for the review screen: both parts added up.
+        const q: RotateQuote =
+          vq && wq
+            ? {
+                ...wq,
+                sells: { legs: [...vq.sells.legs, ...wq.sells.legs], approvals: wq.sells.approvals, calls: [...vq.sells.calls, ...wq.sells.calls] },
+                usdcIn: (BigInt(vq.usdcIn) + BigInt(wq.usdcIn)).toString(),
+                buy: { ...wq.buy, legs: [...vq.buy.legs, ...wq.buy.legs] },
+                expiresAt: Math.min(vq.expiresAt, wq.expiresAt),
+              }
+            : (vq ?? wq)!;
 
         setQuote(q);
         setStatus("review");
@@ -102,28 +116,26 @@ export function useRotate(signer: WalletClient | undefined, account: Address | u
         if (Date.now() > q.expiresAt) throw new Error("This quote expired while you were reviewing. Tap Rotate again for a fresh price.");
 
         const calls: SendCall[] = [];
-        if (fromVault) {
-          const v = vaultRotateCall(q.sells.calls, q.buy.calls, account);
-          if (!v) throw new Error("This rotation can't go through the vault right now. Withdraw to your wallet and rotate from there.");
-          calls.push({ ...v, value: "0x0", label: `Rotate ${q.from.name} to ${q.to.name}` });
-        }
-        for (const a of fromVault ? [] : q.sells.approvals) {
-          const allowance = await publicClient.readContract({ address: a.token, abi: erc20Abi, functionName: "allowance", args: [account, a.spender] });
-          if (allowance < BigInt(a.amount)) calls.push(approveCall(a.token, a.spender, BigInt(a.amount), `Approve ${a.symbol}`));
-        }
-        if (!fromVault) calls.push(...q.sells.calls.map(({ to: t, data, value, label }) => ({ to: t, data, value, label })));
-        if (!fromVault && q.buy.approval) {
-          const allowance = await publicClient.readContract({
-            address: q.buy.approval.token,
-            abi: erc20Abi,
-            functionName: "allowance",
-            args: [account, q.buy.approval.spender],
-          });
-          if (allowance < BigInt(q.buy.approval.amount)) {
-            calls.push(approveCall(q.buy.approval.token, q.buy.approval.spender, BigInt(q.buy.approval.amount), "Approve USDC"));
+        if (vaultCall) calls.push({ ...vaultCall, value: "0x0", label: `Rotate ${q.from.name} to ${q.to.name}` });
+        if (wq) {
+          for (const a of wq.sells.approvals) {
+            const allowance = await publicClient.readContract({ address: a.token, abi: erc20Abi, functionName: "allowance", args: [account, a.spender] });
+            if (allowance < BigInt(a.amount)) calls.push(approveCall(a.token, a.spender, BigInt(a.amount), `Approve ${a.symbol}`));
           }
+          calls.push(...wq.sells.calls.map(({ to: t, data, value, label }) => ({ to: t, data, value, label })));
+          if (wq.buy.approval) {
+            const allowance = await publicClient.readContract({
+              address: wq.buy.approval.token,
+              abi: erc20Abi,
+              functionName: "allowance",
+              args: [account, wq.buy.approval.spender],
+            });
+            if (allowance < BigInt(wq.buy.approval.amount)) {
+              calls.push(approveCall(wq.buy.approval.token, wq.buy.approval.spender, BigInt(wq.buy.approval.amount), "Approve USDC"));
+            }
+          }
+          calls.push(...wq.buy.calls.map(({ to: t, data, value, label }) => ({ to: t, data, value, label })));
         }
-        if (!fromVault) calls.push(...q.buy.calls.map(({ to: t, data, value, label }) => ({ to: t, data, value, label })));
 
         const caps = await getBaseCapabilities(walletClient, account);
         const txHashes: Hash[] = [];

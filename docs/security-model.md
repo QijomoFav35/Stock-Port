@@ -17,6 +17,8 @@ Contracts have no owner, no admin key and no upgrade path. They have had interna
 | Stock Port server | Build unsigned txs, quote prices, run the keeper and agents with their own keys | Sign for a user; every user tx is checked in the browser before the wallet sees it |
 | Issuer (Coinbase) | Pause transfers, change the B20 multiplier (split, dividend) | Nothing in our contracts; the app stops new trades instead (see below) |
 | MEV searcher | Sandwich a swap | Fill below the min-out every swap carries |
+| BasketVault (`contracts/BasketVault.sol`) | Hold stocks credited to a user; buy, sell, rotate and withdraw them when that user calls | Touch any balance but `msg.sender`'s; keep USDC or router allowances between calls; be paused, upgraded or drained by anyone (no owner) |
+| BasketSell (`contracts/BasketSell.sol`) | Pull the exact amounts a user signed through Permit2 and sell them for USDC to that user | Use a signature from anyone but the caller; reuse a signature; pay USDC to anyone but the caller; keep stock between calls |
 
 ## Risks and protections
 
@@ -28,6 +30,9 @@ Contracts have no owner, no admin key and no upgrade path. They have had interna
 | Swap pays out to someone else | Recipient must be the user; calldata is decoded and checked before signing | `lib/txGuard.ts` `checkSwapCall`, `decodeRouterSwaps` | Every buy, Loop and rotate |
 | A swap buys a token the user didn't pick, or swaps don't add up | Decoded swaps must sum to the spend and buy only the chosen stocks | `hooks/useBorrow.ts` buy and borrow | Every Buy and borrow |
 | Router approval reused by a different router | Router address pinned in code, not taken from the quote | `lib/aerodrome.ts` `AERODROME_ROUTER` | Live since Dec 5 |
+| Permit2 allowance (BasketSell) | Wallets without batching approve Permit2 for **their balance** of a stock, never unlimited, and only when the current allowance is too low. Every sell still needs a fresh Permit2 signature for exact amounts, naming BasketSell, used once | `lib/basketSell.ts` | `npm run basket:sim` (A: sells, B: someone else's signature refused, C: replay refused) |
+| Stocks in BasketVault taken by someone else | Every vault call only touches `msg.sender`'s own balance; the vault credits what actually arrived, not what the router reported | `contracts/BasketVault.sol` | `npm run basketvault:sim` (C: a stranger can't sell or withdraw) |
+| Vault leg the vault can't trade (o1 route) | Vault sells and rotates are Aerodrome only; a leg that isn't a decoded Aerodrome swap to the user is refused before the wallet opens | `lib/basketVault.ts`, `lib/sellQuote.ts` `aerodromeOnly` | Unit-checked on every send |
 
 ### Prices
 
