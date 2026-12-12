@@ -8,7 +8,7 @@ import ShareButtons from "@/components/ShareButtons";
 import GeoBlocked from "@/components/GeoBlocked";
 import { useDustSweep } from "@/hooks/useDustSweep";
 import type { DustToken } from "@/lib/dust";
-import { SuccessCheck } from "@/components/Success";
+import Success from "@/components/Success";
 
 const ATTEST_KEY = "sp_attest_non_us";
 const LIMITS = [1, 10, 100, 1000];
@@ -62,8 +62,8 @@ export default function SweepCard({ geoBlocked, basket }: { geoBlocked: boolean;
     const spent = Number(result.quote.totalUsdc) / 1e6;
     return (
       <section className="card pad" style={{ textAlign: "center" }}>
-        <SuccessCheck size={88} />
-        <h3 className="disp" style={{ fontSize: "clamp(30px, 9vw, 40px)", margin: "24px 0 0" }}>Dust swept.</h3>
+        <Success center />
+        <h3 className="disp" style={{ fontSize: "clamp(26px, 7vw, 32px)", margin: "12px 0 0" }}>Dust swept.</h3>
         <p className="muted" style={{ marginTop: 8 }}>
           {result.quote.legs.filter((l) => l.status === "ok").length} tokens swept into {basket.name}, ${spent.toFixed(2)} of stocks
           {result.mode === "batch" ? " in one batched tx." : ` in ${result.txHashes.length} txs.`}

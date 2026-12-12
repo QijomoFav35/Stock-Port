@@ -13,7 +13,7 @@ import Link from "next/link";
 import { usePortBundle } from "@/hooks/usePortBundle";
 import { MAX_PORT_USDC, MIN_PORT_USDC } from "@/lib/constants";
 import { privyFund } from "@/lib/privyBus";
-import { SuccessCheck } from "@/components/Success";
+import Success from "@/components/Success";
 
 const ATTEST_KEY = "sp_attest_non_us";
 const PRESETS = [1, 5, 25, 100];
@@ -51,8 +51,8 @@ export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; 
     const spent = Number(result.quote.totalUsdc) / 1e6;
     return (
       <section className="card pad" style={{ textAlign: "center" }}>
-        <SuccessCheck size={88} />
-        <h3 className="disp" style={{ fontSize: "clamp(30px, 9vw, 40px)", margin: "24px 0 0" }}>
+        <Success center />
+        <h3 className="disp" style={{ fontSize: "clamp(26px, 7vw, 32px)", margin: "12px 0 0" }}>
           You&apos;re in.
         </h3>
         <p className="muted" style={{ marginTop: 8 }}>
