@@ -3,7 +3,7 @@
  *
  * Takes an already-checked plan (lib/txGuard.ts) that holds an Aerodrome router multicall of 2+ stock -> USDC
  * sells plus exact approvals of those stocks to the router, and turns it into:
- *   - approve(PERMIT2, max) for each stock that doesn't have it yet (one time per stock, ever)
+ *   - approve(PERMIT2, your balance) for each stock whose Permit2 allowance is too low (never unlimited)
  *   - ONE Permit2 batch signature naming BasketSell as spender, exact amounts, the swap's own deadline
  *   - ONE call to BasketSell.sell, which pays the USDC to the signer and nothing else
  * Every leg (token, amount, pool, minimum out) is copied from the checked router call, never invented here.
@@ -16,7 +16,6 @@ import {
   getAddress,
   isAddress,
   isAddressEqual,
-  maxUint256,
   toFunctionSelector,
   type Address,
   type Hex,
@@ -119,12 +118,19 @@ export async function toBasketSell(wc: WalletClient, account: Address, calls: Pl
   const routerApprovals = calls.filter((c, i) => i < k && tokens.has(routerApprovalOf(c)?.toLowerCase() ?? "-"));
   if (routerApprovals.length < 2) return calls; // 0 or 1 signature already: nothing to win
 
-  const allowances = await Promise.all(
-    legs.map((l) => publicClient.readContract({ address: l.token, abi: erc20Abi, functionName: "allowance", args: [account, PERMIT2] })),
-  );
+  // Permit2 allowance = what you hold of that stock, never unlimited. Permit2 still needs your exact-amount
+  // signature for every sell; this only caps what any Permit2 signature could ever reach.
+  const [allowances, balances] = await Promise.all([
+    Promise.all(legs.map((l) => publicClient.readContract({ address: l.token, abi: erc20Abi, functionName: "allowance", args: [account, PERMIT2] }))),
+    Promise.all(legs.map((l) => publicClient.readContract({ address: l.token, abi: erc20Abi, functionName: "balanceOf", args: [account] }))),
+  ]);
   const setup: PlanCall[] = legs
     .filter((l, i) => allowances[i] < l.amount)
-    .map((l) => ({ to: l.token, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [PERMIT2, maxUint256] }), label: "One-time setup", checked: true }));
+    .map((l) => {
+      const i = legs.indexOf(l);
+      const cap = balances[i] > l.amount ? balances[i] : l.amount;
+      return { to: l.token, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [PERMIT2, cap] }), label: "Allow Permit2", checked: true };
+    });
 
   const deadline = legs.reduce((m, l) => (l.deadline < m ? l.deadline : m), legs[0].deadline);
   const permit = { permitted: legs.map((l) => ({ token: l.token, amount: l.amount })), nonce: randomNonce(), deadline };

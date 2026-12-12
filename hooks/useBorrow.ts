@@ -292,7 +292,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
           let prevBlock: bigint | undefined;
           for (const [i, c] of plan.entries()) {
             setStatus("confirming");
-            setStep(`${bad === null ? "Simulated \u2713 " : ""}Step ${i + 1} of ${plan.length}: ${c.label}. Confirm in wallet`);
+            setStep(plan.length > 1 ? `Confirm in wallet · ${i + 1} of ${plan.length}` : "Confirm in wallet");
             const hash = await walletClient.sendTransaction({ account, chain: base, ...(await gasFor(account, c, prevBlock)), to: c.to, data: withBuilderCode(c.data) });
             out.push(hash);
             setHashes([...out]);

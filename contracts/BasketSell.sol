@@ -17,7 +17,7 @@ pragma solidity ^0.8.24;
  *
  * No owner, no admin keys, no upgrade path, no fee. It holds nothing between calls.
  *
- * One-time setup per stock (the app batches it where it can): approve(PERMIT2, max) on the stock token.
+ * Setup per stock: approve(PERMIT2, amount) on the stock token. The app approves your balance, never unlimited.
  */
 
 interface IERC20 {

@@ -254,7 +254,7 @@ export function usePortBundle(signer: WalletClient | undefined, account: Address
           let prevBlock: bigint | undefined;
           for (const [i, c] of plan.entries()) {
             setStatus("confirming");
-            setStep(`${simulated ? "Simulated \u2713 " : ""}Step ${i + 1} of ${plan.length}: ${c.label}. Confirm in wallet`);
+            setStep(plan.length > 1 ? `Confirm in wallet · ${i + 1} of ${plan.length}` : "Confirm in wallet");
             const hash = await walletClient.sendTransaction({
               account,
               chain: base,
