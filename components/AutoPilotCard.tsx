@@ -15,6 +15,7 @@ import type { BasketRow, Leaderboard } from "@/lib/leaderboard";
 import type { StockInfo } from "@/components/BasketDesk";
 import Term from "@/components/Term";
 import { usd } from "@/lib/format";
+import Success from "@/components/Success";
 
 const RULES_KEY = (a: string) => `sp_autopilot_rules_${a.toLowerCase()}`;
 const LAST_KEY = (a: string) => `sp_autopilot_last_${a.toLowerCase()}`;
@@ -326,12 +327,7 @@ export default function AutoPilotCard({
                   )}
                   {ap.error && <p className="err" role="alert">{ap.error}</p>}
                   {ap.status === "success" && ap.hashes[0] && (
-                    <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>
-                      Done.{" "}
-                      <a href={basescanTx(ap.hashes[0])} target="_blank" rel="noreferrer">
-                        View tx
-                      </a>
-                    </p>
+                    <Success />
                   )}
                   <p className="muted" style={{ fontSize: 12, marginTop: 10 }}>
                     Contract:{" "}

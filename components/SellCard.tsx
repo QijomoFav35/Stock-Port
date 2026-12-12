@@ -12,6 +12,7 @@ import { useSell } from "@/hooks/useSell";
 import { usdText, spenderName } from "@/hooks/useRotate";
 import type { Basket } from "@/lib/baskets";
 import type { StockInfo } from "@/components/BasketDesk";
+import Success from "@/components/Success";
 
 const ATTEST_KEY = "sp_attest_non_us";
 const PRESETS = [2500, 5000, 7500, 10_000];
@@ -79,7 +80,7 @@ export default function SellCard({
     const q = s.result.quote;
     return (
       <section className="card pad" style={{ textAlign: "center" }}>
-        <div className="eyebrow">Sold</div>
+        <Success center />
         <div className="disp" style={{ fontSize: "clamp(24px, 7vw, 32px)", marginTop: 10 }}>
           {q.target.name} → <em>USDC</em>
         </div>
@@ -87,11 +88,6 @@ export default function SellCard({
           At least {usdText(q.minUsdc)} is now in your wallet, in {s.result.mode === "batch" ? "one tx" : `${s.result.txHashes.length} txs`}.
         </p>
         <div style={{ marginTop: 14, display: "grid", gap: 4, fontSize: 14 }}>
-          {s.result.txHashes.map((h, i) => (
-            <a key={h} href={`https://basescan.org/tx/${h}`} target="_blank" rel="noreferrer">
-              View tx {s.result!.txHashes.length > 1 ? i + 1 : ""} on Basescan
-            </a>
-          ))}
           <a href="/dashboard">See your portfolio</a>
         </div>
         <button onClick={s.reset} className="btn btn-ghost" style={{ marginTop: 16 }}>

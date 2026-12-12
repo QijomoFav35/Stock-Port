@@ -3091,22 +3091,16 @@ ol.steps {
   text-underline-offset: 3px;
   cursor: pointer;
 }
-.term-done .term-card-h {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.term-ok {
-  width: 26px;
-  height: 26px;
+/* ==== Success (components/Success.tsx): the one success state for every transaction ==== */
+.ok-check {
   flex: none;
 }
-.term-ok-c {
+.ok-check-c {
   fill: #3d7a00;
   transform-origin: 50% 50%;
-  animation: term-ok-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: ok-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
-.term-ok-t {
+.ok-check-t {
   fill: none;
   stroke: #fff;
   stroke-width: 5;
@@ -3114,9 +3108,9 @@ ol.steps {
   stroke-linejoin: round;
   stroke-dasharray: 40;
   stroke-dashoffset: 40;
-  animation: term-ok-draw 0.35s ease-out 0.25s forwards;
+  animation: ok-draw 0.35s ease-out 0.25s forwards;
 }
-@keyframes term-ok-pop {
+@keyframes ok-pop {
   from {
     transform: scale(0);
   }
@@ -3124,17 +3118,39 @@ ol.steps {
     transform: scale(1);
   }
 }
-@keyframes term-ok-draw {
+@keyframes ok-draw {
   to {
     stroke-dashoffset: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .term-ok-c,
-  .term-ok-t {
+  .ok-check-c,
+  .ok-check-t {
     animation: none;
     stroke-dashoffset: 0;
   }
+}
+.ok-box {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+}
+.ok-center {
+  justify-items: center;
+  text-align: center;
+}
+.ok-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--ink);
+}
+.ok-line {
+  font-size: 14px;
+  color: var(--g60);
+  line-height: 1.45;
 }
 .term-follow {
   display: flex;

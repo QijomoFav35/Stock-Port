@@ -13,6 +13,7 @@ import { CREWS, crewId, crewPortsAbi, isSlug, toSlug } from "@/lib/crews";
 import { BASKETS } from "@/lib/baskets";
 import { resolveSigner } from "@/lib/signer";
 import { reportTxs } from "@/lib/reportTx";
+import Success from "@/components/Success";
 
 type Mode = { kind: "create" } | { kind: "crew"; slug: string; basket: string };
 
@@ -69,12 +70,7 @@ export default function CrewActions({ mode }: { mode: Mode }) {
 
   const busy = !!tx.step;
   const done = tx.hash && (
-    <p style={{ fontSize: 14 }}>
-      Done.{" "}
-      <a href={`https://basescan.org/tx/${tx.hash}`} target="_blank" rel="noreferrer">
-        See it on Basescan
-      </a>
-    </p>
+    <Success />
   );
   const err = tx.error && <p className="err" role="alert">{tx.error}</p>;
 

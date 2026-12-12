@@ -15,6 +15,7 @@ import { resolveSigner } from "@/lib/signer";
 import { isUserRejection, shortError } from "@/lib/walletCaps";
 import { reportTxs } from "@/lib/reportTx";
 import { usd } from "@/lib/format";
+import Success from "@/components/Success";
 
 export default function SendUsdc({ balance, onDone }: { balance: number; onDone?: () => void }) {
   const { address } = useAccount();
@@ -75,12 +76,7 @@ export default function SendUsdc({ balance, onDone }: { balance: number; onDone?
 
   if (hash && review) {
     return (
-      <div className="soft" style={{ padding: 14, borderRadius: 14, fontSize: 14 }}>
-        Sent {usd(Number(review.raw) / 1e6)} USDC to <span className="num">{review.to}</span>.{" "}
-        <a href={`https://basescan.org/tx/${hash}`} target="_blank" rel="noreferrer">
-          View on Basescan
-        </a>
-      </div>
+      <Success line={`Sent ${usd(Number(review.raw) / 1e6)} USDC to ${review.to}.`} />
     );
   }
 

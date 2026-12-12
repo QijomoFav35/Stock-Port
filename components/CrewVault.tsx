@@ -18,6 +18,7 @@ import { CLANKER_FEE_LOCKER, VAULT_FACTORY, WETH_BASE, vaultFactoryAbi, vaultAbi
 import Term from "@/components/Term";
 import { resolveSigner } from "@/lib/signer";
 import { reportTxs } from "@/lib/reportTx";
+import Success from "@/components/Success";
 
 type State = {
   treasury: Address;
@@ -132,12 +133,7 @@ export default function CrewVault({ crewId, basketId, creator }: { crewId: Hex; 
       {step && <p className="muted" role="status" style={{ fontSize: 14 }}>{step}…</p>}
       {error && <p className="err" role="alert">{error}</p>}
       {hash && (
-        <p style={{ fontSize: 14 }}>
-          Done.{" "}
-          <a href={`https://basescan.org/tx/${hash}`} target="_blank" rel="noreferrer">
-            See it on Basescan
-          </a>
-        </p>
+        <Success />
       )}
     </>
   );

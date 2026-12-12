@@ -13,6 +13,7 @@ import Link from "next/link";
 import { usePortBundle } from "@/hooks/usePortBundle";
 import { MAX_PORT_USDC, MIN_PORT_USDC } from "@/lib/constants";
 import { privyFund } from "@/lib/privyBus";
+import { SuccessCheck } from "@/components/Success";
 
 const ATTEST_KEY = "sp_attest_non_us";
 const PRESETS = [1, 5, 25, 100];
@@ -50,21 +51,7 @@ export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; 
     const spent = Number(result.quote.totalUsdc) / 1e6;
     return (
       <section className="card pad" style={{ textAlign: "center" }}>
-        <div
-          style={{
-            width: 88,
-            height: 88,
-            borderRadius: 44,
-            background: "var(--blue)",
-            color: "#fff",
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            boxShadow: "0 0 0 10px rgba(0,0,255,.12)",
-          }}
-        >
-          <Icon name="ph-check" size={40} />
-        </div>
+        <SuccessCheck size={88} />
         <h3 className="disp" style={{ fontSize: "clamp(30px, 9vw, 40px)", margin: "24px 0 0" }}>
           You&apos;re in.
         </h3>
@@ -80,13 +67,6 @@ export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; 
           It&apos;s in your wallet. <Link href="/dashboard">View your portfolio</Link> or{" "}
           <a href={`/baskets?basket=${basket.id}&mode=sell`}>sell back to USDC</a> any time.
         </p>
-        <div style={{ marginTop: 16, display: "grid", gap: 4, fontSize: 14 }}>
-          {result.txHashes.map((h, i) => (
-            <a key={h} href={`https://basescan.org/tx/${h}`} target="_blank" rel="noreferrer" style={{ display: "inline-flex", gap: 4, justifyContent: "center", alignItems: "center" }}>
-              View tx {result.txHashes.length > 1 ? i + 1 : ""} on Basescan <Icon name="ph-arrow-up-right" size={14} />
-            </a>
-          ))}
-        </div>
       </section>
     );
   }

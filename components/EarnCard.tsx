@@ -4,6 +4,7 @@ import { useAccount, useWalletClient } from "wagmi";
 import { formatUnits, parseUnits } from "viem";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import { useEarn } from "@/hooks/useEarn";
+import Success from "@/components/Success";
 
 const usd = (raw: bigint) => "$" + Number(formatUnits(raw, 6)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pct = (x: number) => (x * 100).toFixed(2) + "%";
@@ -120,14 +121,7 @@ export default function EarnCard({ rates, geoBlocked }: { rates?: EarnRates; geo
           </button>
 
           {e.status === "success" && (
-            <div style={{ marginTop: 12, fontSize: 14 }}>
-              Done.{" "}
-              {e.hashes.map((h) => (
-                <a key={h} href={`https://basescan.org/tx/${h}`} target="_blank" rel="noreferrer" style={{ marginRight: 8 }}>
-                  View tx
-                </a>
-              ))}
-            </div>
+            <Success />
           )}
         </>
       )}

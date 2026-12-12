@@ -4,6 +4,7 @@ import { useAccount, useWalletClient } from "wagmi";
 import { useWeekendStop } from "@/hooks/useWeekendStop";
 import { STOP_DEFAULTS, STOP_FLOORS, WEEKEND_STOP } from "@/lib/weekendStop";
 import { basescanAddress } from "@/lib/txGuard";
+import Success from "@/components/Success";
 
 /** How far collateral can fall before liquidation at a given health factor. */
 const cushion = (hf: number) => Math.round((1 - 1 / hf) * 100);
@@ -131,14 +132,7 @@ export default function WeekendStopCard() {
             )}
           </div>
           {s.status === "success" && (
-            <div style={{ marginTop: 12, fontSize: 14 }}>
-              Done.{" "}
-              {s.hashes.map((h) => (
-                <a key={h} href={`https://basescan.org/tx/${h}`} target="_blank" rel="noreferrer" style={{ marginRight: 8 }}>
-                  View tx
-                </a>
-              ))}
-            </div>
+            <Success />
           )}
         </>
       )}

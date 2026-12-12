@@ -14,6 +14,7 @@ import { useTokenSwap } from "@/hooks/useTokenSwap";
 import ConnectButton from "@/components/ConnectButton";
 import EligibilityText from "@/components/EligibilityText";
 import type { TerminalAction } from "@/lib/terminalTools";
+import Success from "@/components/Success";
 
 const ATTEST_KEY = "sp_attest_non_us";
 const usd = (x: number) => "$" + x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -47,18 +48,8 @@ function Attest({ ok, set }: { ok: boolean; set: (v: boolean) => void }) {
 
 function Done({ title, sub }: { title: string; sub?: string }) {
   return (
-    <div className="term-card term-done" role="status">
-      <div className="term-card-h">
-        <svg className="term-ok" viewBox="0 0 52 52" aria-hidden="true">
-          <circle className="term-ok-c" cx="26" cy="26" r="24" />
-          <path className="term-ok-t" d="M15 27l7 7 15-16" />
-        </svg>{" "}
-        Successful
-      </div>
-      <div className="term-card-sub">
-        {title}
-        {sub ? `. ${sub}` : "."}
-      </div>
+    <div className="term-card">
+      <Success line={`${title}${sub ? `. ${sub}` : ""}.`} />
     </div>
   );
 }

@@ -5,10 +5,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import ShareButtons from "@/components/ShareButtons";
-import Icon from "@/components/Icon";
 import GeoBlocked from "@/components/GeoBlocked";
 import { useDustSweep } from "@/hooks/useDustSweep";
 import type { DustToken } from "@/lib/dust";
+import { SuccessCheck } from "@/components/Success";
 
 const ATTEST_KEY = "sp_attest_non_us";
 const LIMITS = [1, 10, 100, 1000];
@@ -62,22 +62,13 @@ export default function SweepCard({ geoBlocked, basket }: { geoBlocked: boolean;
     const spent = Number(result.quote.totalUsdc) / 1e6;
     return (
       <section className="card pad" style={{ textAlign: "center" }}>
-        <div style={{ width: 88, height: 88, borderRadius: 44, background: "var(--blue)", color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", boxShadow: "0 0 0 10px rgba(0,0,255,.12)" }}>
-          <Icon name="ph-check" size={40} />
-        </div>
+        <SuccessCheck size={88} />
         <h3 className="disp" style={{ fontSize: "clamp(30px, 9vw, 40px)", margin: "24px 0 0" }}>Dust swept.</h3>
         <p className="muted" style={{ marginTop: 8 }}>
           {result.quote.legs.filter((l) => l.status === "ok").length} tokens swept into {basket.name}, ${spent.toFixed(2)} of stocks
           {result.mode === "batch" ? " in one batched tx." : ` in ${result.txHashes.length} txs.`}
         </p>
         <ShareButtons hashes={result.txHashes} spent={spent} dust basket={basket} />
-        <div style={{ marginTop: 16, display: "grid", gap: 4, fontSize: 14 }}>
-          {result.txHashes.map((h, i) => (
-            <a key={h} href={`https://basescan.org/tx/${h}`} target="_blank" rel="noreferrer" style={{ display: "inline-flex", gap: 4, justifyContent: "center", alignItems: "center" }}>
-              View tx {result.txHashes.length > 1 ? i + 1 : ""} on Basescan <Icon name="ph-arrow-up-right" size={14} />
-            </a>
-          ))}
-        </div>
       </section>
     );
   }

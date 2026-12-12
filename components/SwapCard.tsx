@@ -17,8 +17,8 @@ import GeoBlocked from "@/components/GeoBlocked";
 import { useTokenSwap, type SwapFrom } from "@/hooks/useTokenSwap";
 import { publicClient } from "@/lib/publicClient";
 import { USDC_BASE } from "@/lib/constants";
-import { basescanTx } from "@/lib/txGuard";
 import { privyFund } from "@/lib/privyBus";
+import Success from "@/components/Success";
 
 /** Left in the wallet when swapping all ETH, so the next tx can still pay gas. */
 const GAS_RESERVE = parseEther("0.0003");
@@ -29,7 +29,7 @@ const fmt = (n: number, d: number) =>
 export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
-  const { status, step, error, quote, hashes, getQuote, swap, cancel } =
+  const { status, step, error, quote, getQuote, swap, cancel } =
     useTokenSwap(walletClient, address);
   const [from, setFrom] = useState<SwapFrom>("ETH");
   const [amount, setAmount] = useState("");
@@ -232,20 +232,7 @@ export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
                 </p>
               )}
               {status === "success" && (
-                <p style={{ fontSize: 14, marginTop: 10 }}>
-                  Done.{" "}
-                  {hashes.map((h) => (
-                    <a
-                      key={h}
-                      href={basescanTx(h)}
-                      target="_blank"
-                      rel="noreferrer"
-                      style={{ marginRight: 8 }}
-                    >
-                      View on Basescan
-                    </a>
-                  ))}
-                </p>
+                <Success line="The swap is in your wallet." />
               )}
               {error && (
                 <p className="err" role="alert">

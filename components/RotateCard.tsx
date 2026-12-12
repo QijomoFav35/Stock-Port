@@ -12,6 +12,7 @@ import { basescanAddress } from "@/lib/txGuard";
 import { useRotate, usdText, spenderName } from "@/hooks/useRotate";
 import type { Basket } from "@/lib/baskets";
 import type { StockInfo } from "@/components/BasketDesk";
+import Success from "@/components/Success";
 
 const ATTEST_KEY = "sp_attest_non_us";
 const qty = (raw: string, dec: number) => Number(formatUnits(BigInt(raw), dec)).toLocaleString("en-US", { maximumSignificantDigits: 4 });
@@ -80,18 +81,13 @@ export default function RotateCard({
     const q = r.result.quote;
     return (
       <section className="card pad" style={{ textAlign: "center" }}>
-        <div className="eyebrow">Rotated</div>
+        <Success center />
         <div className="disp" style={{ fontSize: "clamp(24px, 7vw, 32px)", marginTop: 10 }}>
           {q.from.name} → <em>{q.to.name}</em>
         </div>
         <p className="muted" style={{ marginTop: 8 }}>{usdText(q.usdcIn)} moved in {r.result.mode === "batch" ? "one tx" : `${r.result.txHashes.length} txs`}.</p>
         <ShareButtons hashes={r.result.txHashes} spent={Number(formatUnits(BigInt(q.usdcIn), 6))} basket={{ id: q.to.id, name: q.to.name }} from={{ id: q.from.id, name: q.from.name }} />
         <div style={{ marginTop: 14, display: "grid", gap: 4, fontSize: 14 }}>
-          {r.result.txHashes.map((h, i) => (
-            <a key={h} href={`https://basescan.org/tx/${h}`} target="_blank" rel="noreferrer">
-              View tx {r.result!.txHashes.length > 1 ? i + 1 : ""} on Basescan
-            </a>
-          ))}
         </div>
         <button onClick={r.reset} className="btn btn-ghost" style={{ marginTop: 16 }}>
           Rotate again

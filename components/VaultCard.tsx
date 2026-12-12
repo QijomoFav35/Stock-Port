@@ -15,6 +15,7 @@ import { isUserRejection, shortError } from "@/lib/walletCaps";
 import { reportTxs } from "@/lib/reportTx";
 import { usd } from "@/lib/format";
 import type { StockInfo } from "@/components/BasketDesk";
+import Success from "@/components/Success";
 
 type Row = { s: StockInfo; raw: bigint; amount: number; value: number };
 
@@ -37,6 +38,7 @@ export default function VaultCard({
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string>();
   const [tick, setTick] = useState(0);
+  const [done, setDone] = useState(false);
 
   useEffect(() => {
     if (!BASKET_VAULT) return;
@@ -61,7 +63,7 @@ export default function VaultCard({
     };
   }, [address, stocks, tick]);
 
-  if (!BASKET_VAULT || !rows || rows.length === 0) return null;
+  if (!BASKET_VAULT || !rows || (rows.length === 0 && !done)) return null;
   const total = rows.reduce((s, r) => s + r.value, 0);
 
   async function withdrawAll() {
@@ -78,7 +80,8 @@ export default function VaultCard({
       const r = await publicClient.waitForTransactionReceipt({ hash });
       if (r.status !== "success") throw new Error(`Withdraw reverted (${hash}). Nothing moved.`);
       reportTxs([hash]);
-      setMsg("Moved to your wallet.");
+      setMsg(undefined);
+      setDone(true);
       setTick((t) => t + 1);
       onChange?.();
     } catch (e) {
@@ -116,6 +119,7 @@ export default function VaultCard({
           >
             {busy ? (msg ?? "Working…") : "Withdraw all to my wallet"}
           </button>
+          {done && <Success line="Moved to your wallet." />}
           {!busy && msg && (
             <p className="muted" role="status" style={{ margin: "8px 0 0", fontSize: 13 }}>
               {msg}

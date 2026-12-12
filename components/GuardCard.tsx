@@ -7,6 +7,7 @@ import { useAtomic } from "@/components/BatchHint";
 import { useLoanGuard, type GuardState, guardStatus, GUARD_STATUS_LABEL } from "@/hooks/useLoanGuard";
 import { GUARD_PRESETS, GUARD_PREVIEW, LOAN_GUARD, type GuardPreset } from "@/lib/loanGuard";
 import { basescanAddress } from "@/lib/txGuard";
+import Success from "@/components/Success";
 
 const usd = (raw: bigint) => "$" + Number(formatUnits(raw, 6)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const num = (v: string) => (v.trim() && Number.isFinite(Number(v)) ? Number(v) : NaN);
@@ -251,14 +252,7 @@ export default function GuardCard() {
             </p>
           )}
           {g.status === "success" && (
-            <div style={{ marginTop: 12, fontSize: 14 }}>
-              Done.{" "}
-              {g.hashes.map((h) => (
-                <a key={h} href={`https://basescan.org/tx/${h}`} target="_blank" rel="noreferrer" style={{ marginRight: 8 }}>
-                  View tx
-                </a>
-              ))}
-            </div>
+            <Success />
           )}
           {g.error && <p className="err" role="alert">{g.error}</p>}
         </>

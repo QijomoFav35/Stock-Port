@@ -15,6 +15,7 @@ import { SPEND_AGENT, SPEND_PRESETS, type SpendPreset } from "@/lib/spendAgent";
 import { basescanAddress, basescanTx } from "@/lib/txGuard";
 import Term from "@/components/Term";
 import { usd, shortAddr as short } from "@/lib/format";
+import Success from "@/components/Success";
 
 function Row({ k, v }: { k: string; v: ReactNode }) {
   return (
@@ -381,14 +382,7 @@ export default function SpendAgentCard() {
       )}
 
       {s.busy === "success" && (
-        <div style={{ fontSize: 14 }}>
-          Done.{" "}
-          {s.hashes.map((h) => (
-            <a key={h} href={basescanTx(h)} target="_blank" rel="noreferrer" style={{ marginRight: 8 }}>
-              View tx
-            </a>
-          ))}
-        </div>
+        <Success />
       )}
       {s.error && <p className="err" role="alert">{s.error}</p>}
 

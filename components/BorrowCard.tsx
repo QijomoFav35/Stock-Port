@@ -19,6 +19,7 @@ import { FEE_WALLET, LEVERAGE_FEE_BPS, MAX_PORT_USDC, MIN_PORT_USDC } from "@/li
 import { useT } from "@/components/LangProvider";
 import Term from "@/components/Term";
 import { usd as usdN } from "@/lib/format";
+import Success from "@/components/Success";
 
 const ATTEST_KEY = "sp_attest_non_us";
 const big = (n: number) => "$" + (n >= 1e6 ? (n / 1e6).toFixed(2) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : n.toFixed(0));
@@ -63,9 +64,11 @@ function AttestBox({ attest, setAttest }: { attest: boolean; setAttest: (v: bool
 function Result({ b }: { b: { status: string; hashes: string[]; error?: string } }) {
   return (
     <>
-      {(b.status === "success" || b.hashes.length > 0) && (
+      {b.status === "success" && <Success />}
+      {/* A multi-step action that stopped halfway keeps its links, so you can see what went through. */}
+      {b.status !== "success" && b.hashes.length > 0 && (
         <div style={{ marginTop: 12, fontSize: 14 }}>
-          {b.status === "success" ? "Done." : "Sent so far:"}{" "}
+          Sent so far:{" "}
           {b.hashes.map((h) => (
             <a key={h} href={`https://basescan.org/tx/${h}`} target="_blank" rel="noreferrer" style={{ marginRight: 8 }}>
               View tx
