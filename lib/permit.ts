@@ -34,6 +34,7 @@ import { AERODROME_ROUTER, routerMulticallAbi } from "@/lib/aerodrome";
 import { USDC_BASE } from "@/lib/constants";
 import { isUserRejection } from "@/lib/walletCaps";
 import { LOAN_GUARD, loanGuardAbi } from "@/lib/loanGuard";
+import { toBasketSell } from "@/lib/basketSell";
 
 export type PlanCall = { to: Address; data: Hex; label: string; checked?: true; value?: Hex };
 
@@ -148,6 +149,12 @@ export async function compressCalls(
   calls: PlanCall[],
   onSign?: (text: string) => void,
 ): Promise<PlanCall[]> {
+  // Multi-stock sells on Aerodrome: one Permit2 signature for every stock instead of one permit each.
+  try {
+    calls = await toBasketSell(wc, account, calls, onSign);
+  } catch (e) {
+    if (isUserRejection(e)) throw e;
+  }
   const deadline = BigInt(Math.floor(Date.now() / 1000) + 1800);
   const used = new Map<string, bigint>();
   const out: PlanCall[] = [];

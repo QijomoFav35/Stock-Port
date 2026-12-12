@@ -122,7 +122,7 @@ export function useTokenSwap(signer: WalletClient | undefined, account: Address 
           });
           sent.push(hash);
           setStatus("pending");
-          setStep(`${c.label}: waiting for confirmation`);
+          setStep("Waiting for confirmation");
           const r = await publicClient.waitForTransactionReceipt({ hash });
           prevBlock = r.blockNumber;
           if (r.status !== "success") throw new Error(`${c.label} didn't go through.`);

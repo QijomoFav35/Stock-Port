@@ -21,7 +21,9 @@
     "stop:sim": "node scripts/simulate-weekend-stop.mjs",
     "loop:build": "npx -y solc@0.8.24 --optimize --bin --abi -o build contracts/StockLoop.sol",
     "loop:sim": "node scripts/simulate-stock-loop.mjs",
-    "autopilot:sim": "node scripts/simulate-autopilot.mjs"
+    "autopilot:sim": "node scripts/simulate-autopilot.mjs",
+    "basket:build": "npx -y solc@0.8.24 --optimize --bin --abi -o build contracts/BasketSell.sol",
+    "basket:sim": "node --env-file-if-exists=.env.local scripts/simulate-basket-sell.mjs"
   },
   "dependencies": {
     "@privy-io/react-auth": "^3.53.0",

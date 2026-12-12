@@ -170,7 +170,7 @@ export function useWeekendStop(signer: WalletClient | undefined, account: Addres
             const hash = await walletClient.sendTransaction({ account, chain: base, ...(await gasFor(account, c, prevBlock)), to: c.to, data: withBuilderCode(c.data) });
             out.push(hash);
             setStatus("pending");
-            setStep(`${c.label}: waiting for confirmation`);
+            setStep("Waiting for confirmation");
             const r = await publicClient.waitForTransactionReceipt({ hash });
             prevBlock = r.blockNumber;
             if (r.status !== "success") throw new Error(`${c.label} reverted (${hash}).`);

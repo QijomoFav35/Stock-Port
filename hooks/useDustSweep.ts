@@ -181,7 +181,7 @@ export function useDustSweep(signer: WalletClient | undefined, account: Address 
           const hash = await walletClient.sendTransaction({ account, chain: base, ...(await gasFor(account, c, prevBlock)), to: c.to, value: BigInt(c.value ?? "0x0"), data: withBuilderCode(c.data) });
           txHashes.push(hash);
           setStatus("pending");
-          setStep(`${c.label}: waiting for confirmation`);
+          setStep("Waiting for confirmation");
           const r = await publicClient.waitForTransactionReceipt({ hash });
             prevBlock = r.blockNumber;
           if (r.status !== "success") throw new Error(`${c.label} reverted (${hash})`);

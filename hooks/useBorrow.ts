@@ -297,7 +297,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
             out.push(hash);
             setHashes([...out]);
             setStatus("pending");
-            setStep(`${c.label}: waiting for confirmation`);
+            setStep("Waiting for confirmation");
             const r = await publicClient.waitForTransactionReceipt({ hash });
             prevBlock = r.blockNumber;
             if (r.status !== "success") throw new Error(`${c.label} reverted (${hash}).`);
