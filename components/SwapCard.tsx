@@ -232,7 +232,7 @@ export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
                 </p>
               )}
               {status === "success" && (
-                <Success line="The swap is in your wallet." />
+                <Success kind="swap" />
               )}
               {error && (
                 <p className="err" role="alert">

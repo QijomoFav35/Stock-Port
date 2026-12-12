@@ -76,7 +76,7 @@ export default function SendUsdc({ balance, onDone }: { balance: number; onDone?
 
   if (hash && review) {
     return (
-      <Success line={`Sent ${usd(Number(review.raw) / 1e6)} USDC to ${review.to}.`} />
+      <Success kind="send" amount={Number(review.raw) / 1e6} line={`To ${review.to}`} />
     );
   }
 

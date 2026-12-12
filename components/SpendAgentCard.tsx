@@ -382,7 +382,7 @@ export default function SpendAgentCard() {
       )}
 
       {s.busy === "success" && (
-        <Success />
+        <Success kind="agent" />
       )}
       {s.error && <p className="err" role="alert">{s.error}</p>}
 

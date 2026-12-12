@@ -46,12 +46,8 @@ function Attest({ ok, set }: { ok: boolean; set: (v: boolean) => void }) {
   );
 }
 
-function Done({ title, sub }: { title: string; sub?: string }) {
-  return (
-    <div className="term-card">
-      <Success line={`${title}${sub ? `. ${sub}` : ""}.`} />
-    </div>
-  );
+function Done(p: React.ComponentProps<typeof Success>) {
+  return <Success {...p} />;
 }
 
 function Shell({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
@@ -87,7 +83,7 @@ function BuyAction({ a }: { a: Extract<TerminalAction, { kind: "buy" }> }) {
   const busy = ["quoting", "signing", "confirming", "pending"].includes(p.status);
   if (p.status === "success" && p.result) {
     return (
-      <Done title={`Bought ${usd(a.usd)} of ${a.name}`} />
+      <Done kind="buy" basket={a.basket} amount={a.usd} />
     );
   }
   return (
@@ -139,7 +135,7 @@ function SellAction({ a }: { a: Extract<TerminalAction, { kind: "sell" }> }) {
   const pct = a.pctBps === 10_000 ? "all" : `${a.pctBps / 100}%`;
   if (s.status === "success" && s.result) {
     return (
-      <Done title={`Sold ${pct} of ${a.name}`} sub={`At least ${usd(Number(formatUnits(BigInt(s.result.quote.minUsdc), 6)))} is in your wallet`} />
+      <Done kind="sell" amount={Number(formatUnits(BigInt(s.result.quote.minUsdc), 6))} chips={[`${pct} of ${a.name} → USDC`]} line="At least this much is in your wallet" />
     );
   }
   return (
@@ -194,7 +190,7 @@ function SwapAction({ a }: { a: Extract<TerminalAction, { kind: "swap" }> }) {
   const busy = ["quoting", "confirming", "pending"].includes(w.status);
   if (w.status === "success") {
     return (
-      <Done title={`Swapped ${a.amount} ${a.from} to ${to}`} />
+      <Done kind="swap" chips={[`${a.amount} ${a.from} → ${to}`]} />
     );
   }
   return (

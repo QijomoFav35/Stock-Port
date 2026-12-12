@@ -51,14 +51,7 @@ export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; 
     const spent = Number(result.quote.totalUsdc) / 1e6;
     return (
       <section className="card pad" style={{ textAlign: "center" }}>
-        <Success center />
-        <h3 className="disp" style={{ fontSize: "clamp(26px, 7vw, 32px)", margin: "12px 0 0" }}>
-          You&apos;re in.
-        </h3>
-        <p className="muted" style={{ marginTop: 8 }}>
-          Your bag now matches the basket. ${spent.toFixed(2)}
-          {result.mode === "batch" ? " in one batched tx." : ` in ${result.txHashes.length} txs.`}
-        </p>
+        <Success kind="buy" basket={basket.id} amount={spent} />
         <ShareButtons hashes={result.txHashes} spent={spent} basket={basket} />
         <Link href="/borrow" className="btn btn-ghost" style={{ marginTop: 14, width: "100%" }}>
           Borrow USDC against it, keep the stock →

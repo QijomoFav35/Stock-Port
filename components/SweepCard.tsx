@@ -62,12 +62,7 @@ export default function SweepCard({ geoBlocked, basket }: { geoBlocked: boolean;
     const spent = Number(result.quote.totalUsdc) / 1e6;
     return (
       <section className="card pad" style={{ textAlign: "center" }}>
-        <Success center />
-        <h3 className="disp" style={{ fontSize: "clamp(26px, 7vw, 32px)", margin: "12px 0 0" }}>Dust swept.</h3>
-        <p className="muted" style={{ marginTop: 8 }}>
-          {result.quote.legs.filter((l) => l.status === "ok").length} tokens swept into {basket.name}, ${spent.toFixed(2)} of stocks
-          {result.mode === "batch" ? " in one batched tx." : ` in ${result.txHashes.length} txs.`}
-        </p>
+        <Success kind="sweep" amount={spent} sub={`Leftovers turned into ${basket.name}`} />
         <ShareButtons hashes={result.txHashes} spent={spent} dust basket={basket} />
       </section>
     );

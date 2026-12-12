@@ -64,7 +64,7 @@ function AttestBox({ attest, setAttest }: { attest: boolean; setAttest: (v: bool
 function Result({ b }: { b: { status: string; hashes: string[]; error?: string } }) {
   return (
     <>
-      {b.status === "success" && <Success />}
+      {b.status === "success" && <Success kind="borrow" />}
       {/* A multi-step action that stopped halfway keeps its links, so you can see what went through. */}
       {b.status !== "success" && b.hashes.length > 0 && (
         <div style={{ marginTop: 12, fontSize: 14 }}>

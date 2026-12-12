@@ -41,8 +41,28 @@ export default function TerminalHeroBar() {
     openTerminal(t);
   };
 
+  // When the tray opens, lift the page so the whole tray is in view (mobile keyboards cover the bottom half).
+  const box = useRef<HTMLDivElement>(null);
+  const shown = open && list.length > 0;
+  useEffect(() => {
+    if (!shown) return;
+    const lift = () => {
+      const el = box.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const view = window.visualViewport?.height ?? window.innerHeight;
+      if (r.bottom > view - 12) window.scrollBy({ top: r.bottom - view + 24, behavior: "smooth" });
+    };
+    const t = setTimeout(lift, 280); // after the tray and the phone keyboard have opened
+    window.visualViewport?.addEventListener("resize", lift);
+    return () => {
+      clearTimeout(t);
+      window.visualViewport?.removeEventListener("resize", lift);
+    };
+  }, [shown, list.length]);
+
   return (
-    <div data-term-keep className={`term-hero${open && list.length ? " open" : ""}`} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
+    <div ref={box} data-term-keep className={`term-hero${open && list.length ? " open" : ""}`} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
       <form
         className="term-pill"
         role="search"

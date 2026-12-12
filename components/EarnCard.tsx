@@ -121,7 +121,7 @@ export default function EarnCard({ rates, geoBlocked }: { rates?: EarnRates; geo
           </button>
 
           {e.status === "success" && (
-            <Success />
+            <Success kind="earn" />
           )}
         </>
       )}

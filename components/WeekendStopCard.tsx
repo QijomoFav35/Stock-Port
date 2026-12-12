@@ -132,7 +132,7 @@ export default function WeekendStopCard() {
             )}
           </div>
           {s.status === "success" && (
-            <Success />
+            <Success kind="weekend" />
           )}
         </>
       )}

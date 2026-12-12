@@ -48,6 +48,13 @@ export async function walletSummary(wallet?: string): Promise<WalletSummary | un
 
 /** Suggestions for this context, filtered by what is typed. At most `max`. */
 export function localSuggestions(q: string, ctx: SuggestContext, max = 6): string[] {
+  const t0 = q.trim();
+  // Empty box: assume a newcomer who owns nothing yet. Lead with buys that get them started.
+  if (!t0) {
+    const first = ["Get started with $5 of Big 7", "Buy $10 of Big 7", "Buy $5 of NVDA", "Buy $10 of AI Bubble", "Buy $10 of Port Elon", "What is a tokenized stock?"];
+    if (ctx.path.startsWith("/borrow")) first.splice(4, 1, "How do I borrow without selling?");
+    return first.slice(0, max);
+  }
   const out: string[] = [];
   const w = ctx.wallet;
   const tick = (s: string) => s.replace(/c$/, "");

@@ -252,7 +252,7 @@ export default function GuardCard() {
             </p>
           )}
           {g.status === "success" && (
-            <Success />
+            <Success kind="guard" />
           )}
           {g.error && <p className="err" role="alert">{g.error}</p>}
         </>

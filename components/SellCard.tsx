@@ -80,13 +80,7 @@ export default function SellCard({
     const q = s.result.quote;
     return (
       <section className="card pad" style={{ textAlign: "center" }}>
-        <Success center />
-        <div className="disp" style={{ fontSize: "clamp(24px, 7vw, 32px)", marginTop: 10 }}>
-          {q.target.name} → <em>USDC</em>
-        </div>
-        <p className="muted" style={{ marginTop: 8 }}>
-          At least {usdText(q.minUsdc)} is now in your wallet, in {s.result.mode === "batch" ? "one tx" : `${s.result.txHashes.length} txs`}.
-        </p>
+        <Success kind="sell" amount={Number(q.minUsdc) / 1e6} chips={[`${q.target.name} → USDC`]} line="At least this much is in your wallet" />
         <div style={{ marginTop: 14, display: "grid", gap: 4, fontSize: 14 }}>
           <a href="/dashboard">See your portfolio</a>
         </div>

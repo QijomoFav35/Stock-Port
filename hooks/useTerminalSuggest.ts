@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 
-const FALLBACK = ["Buy $20 of Big 7", "Show my portfolio", "Top movers today", "Sell 50% of my Big 7", "How do I borrow without selling?", "Swap 5 USDC to ETH for gas"];
+const FALLBACK = ["Get started with $5 of Big 7", "Buy $10 of Big 7", "Buy $5 of NVDA", "Buy $10 of AI Bubble", "Buy $10 of Port Elon", "What is a tokenized stock?"];
 
 const filter = (q: string) => {
   const t = q.trim().toLowerCase();

@@ -133,7 +133,7 @@ export default function CrewVault({ crewId, basketId, creator }: { crewId: Hex; 
       {step && <p className="muted" role="status" style={{ fontSize: 14 }}>{step}…</p>}
       {error && <p className="err" role="alert">{error}</p>}
       {hash && (
-        <Success />
+        <Success kind="crew" />
       )}
     </>
   );

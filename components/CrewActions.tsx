@@ -70,7 +70,7 @@ export default function CrewActions({ mode }: { mode: Mode }) {
 
   const busy = !!tx.step;
   const done = tx.hash && (
-    <Success />
+    <Success kind="crew" />
   );
   const err = tx.error && <p className="err" role="alert">{tx.error}</p>;
 

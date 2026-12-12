@@ -81,11 +81,7 @@ export default function RotateCard({
     const q = r.result.quote;
     return (
       <section className="card pad" style={{ textAlign: "center" }}>
-        <Success center />
-        <div className="disp" style={{ fontSize: "clamp(24px, 7vw, 32px)", marginTop: 10 }}>
-          {q.from.name} → <em>{q.to.name}</em>
-        </div>
-        <p className="muted" style={{ marginTop: 8 }}>{usdText(q.usdcIn)} moved in {r.result.mode === "batch" ? "one tx" : `${r.result.txHashes.length} txs`}.</p>
+        <Success kind="rotate" basket={q.to.id} amount={Number(formatUnits(BigInt(q.usdcIn), 6))} title={`Now in ${q.to.name}`} sub={`Rotated out of ${q.from.name}`} />
         <ShareButtons hashes={r.result.txHashes} spent={Number(formatUnits(BigInt(q.usdcIn), 6))} basket={{ id: q.to.id, name: q.to.name }} from={{ id: q.from.id, name: q.from.name }} />
         <div style={{ marginTop: 14, display: "grid", gap: 4, fontSize: 14 }}>
         </div>

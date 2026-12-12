@@ -119,7 +119,7 @@ export default function VaultCard({
           >
             {busy ? (msg ?? "Working…") : "Withdraw all to my wallet"}
           </button>
-          {done && <Success line="Moved to your wallet." />}
+          {done && <Success kind="withdraw" />}
           {!busy && msg && (
             <p className="muted" role="status" style={{ margin: "8px 0 0", fontSize: 13 }}>
               {msg}

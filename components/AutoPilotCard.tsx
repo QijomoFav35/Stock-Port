@@ -327,7 +327,7 @@ export default function AutoPilotCard({
                   )}
                   {ap.error && <p className="err" role="alert">{ap.error}</p>}
                   {ap.status === "success" && ap.hashes[0] && (
-                    <Success />
+                    <Success kind="autopilot" />
                   )}
                   <p className="muted" style={{ fontSize: 12, marginTop: 10 }}>
                     Contract:{" "}
