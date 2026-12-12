@@ -12,7 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { resolveSigner } from "@/lib/signer";
 import { isUserRejection } from "@/lib/walletCaps";
-import ConnectButton from "@/components/ConnectButton";
+import { privyLogin } from "@/lib/privyBus";
 import { usePathname } from "next/navigation";
 import { TERMINAL_OPEN, signInMessage } from "@/lib/terminalBus";
 import TerminalAction from "@/components/TerminalActions";
@@ -205,22 +205,24 @@ export default function TerminalDrawer() {
         {!ready ? (
           <div className="term-gate">
             {!address ? (
-              <>
-                <p className="term-text">Ask about prices and your portfolio, or trade by typing. It&apos;s for Stock Port users: connect a wallet or sign in with email to start.</p>
-                <ConnectButton full />
-              </>
+              <p className="term-text">
+                <button type="button" className="term-link" onClick={() => privyLogin()}>
+                  Connect a wallet
+                </button>{" "}
+                or sign in with email to continue.
+              </p>
             ) : session === undefined ? (
               <p className="term-text">Checking…</p>
             ) : (
               <>
-                <p className="term-text">Sign once to prove this wallet is yours. It&apos;s free and sends no transaction. You need at least $1 on Base (USDC or stocks) to use the terminal.</p>
+                <p className="term-text">Sign once to verify this wallet. Free, no transaction. Needs $1 on Base.</p>
                 <button className="btn btn-blue term-btn" onClick={signIn} disabled={signing} aria-busy={signing || undefined}>
                   {signing ? "Confirm in wallet…" : "Sign in"}
                 </button>
               </>
             )}
             {gateErr && <p className="err term-err">{gateErr}</p>}
-            {pending.current && <p className="term-sub">Your request “{pending.current}” runs right after you sign in.</p>}
+            {pending.current && <p className="term-sub">Your request runs after you sign in.</p>}
           </div>
         ) : (
         <>

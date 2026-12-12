@@ -3080,3 +3080,14 @@ ol.steps {
   font-weight: 700;
   font-size: 18px;
 }
+.term-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
