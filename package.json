@@ -23,7 +23,9 @@
     "loop:sim": "node scripts/simulate-stock-loop.mjs",
     "autopilot:sim": "node scripts/simulate-autopilot.mjs",
     "basket:build": "npx -y solc@0.8.24 --optimize --bin --abi -o build contracts/BasketSell.sol",
-    "basket:sim": "node --env-file-if-exists=.env.local scripts/simulate-basket-sell.mjs"
+    "basket:sim": "node --env-file-if-exists=.env.local scripts/simulate-basket-sell.mjs",
+    "basketvault:build": "npx -y solc@0.8.24 --optimize --bin --abi -o build contracts/BasketVault.sol",
+    "basketvault:sim": "node --env-file-if-exists=.env.local scripts/simulate-basket-vault.mjs"
   },
   "dependencies": {
     "@privy-io/react-auth": "^3.53.0",
