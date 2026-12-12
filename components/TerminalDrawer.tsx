@@ -14,7 +14,7 @@ import { resolveSigner } from "@/lib/signer";
 import { isUserRejection } from "@/lib/walletCaps";
 import { privyLogin } from "@/lib/privyBus";
 import { usePathname } from "next/navigation";
-import { TERMINAL_OPEN, signInMessage } from "@/lib/terminalBus";
+import { TERMINAL_OPEN, TERMINAL_SHOWN, signInMessage } from "@/lib/terminalBus";
 import TerminalAction from "@/components/TerminalActions";
 import type { TerminalBlock } from "@/lib/terminalTools";
 
@@ -106,6 +106,11 @@ export default function TerminalDrawer() {
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
   }, [turns, busy]);
+
+  // Tell the rest of the page (the home tray rolls up) whenever the panel shows.
+  useEffect(() => {
+    if (mode === "open") window.dispatchEvent(new Event(TERMINAL_SHOWN));
+  }, [mode]);
 
   // A tap on the page (not on the panel, the home pill or the Ask pill) minimizes; it never clears anything.
   useEffect(() => {

@@ -1,5 +1,7 @@
 /** Opens the Stock Port terminal (components/TerminalDrawer.tsx) from anywhere, optionally with a request to run. */
 export const TERMINAL_OPEN = "sp:terminal-open";
+/** Fired whenever the terminal panel becomes visible, however it was opened. */
+export const TERMINAL_SHOWN = "sp:terminal-shown";
 export function openTerminal(query?: string) {
   window.dispatchEvent(new CustomEvent<string | undefined>(TERMINAL_OPEN, { detail: query }));
 }

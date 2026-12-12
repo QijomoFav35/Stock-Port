@@ -6,7 +6,7 @@
  */
 import { useEffect, useId, useRef, useState } from "react";
 import { useTerminalSuggest } from "@/hooks/useTerminalSuggest";
-import { TERMINAL_OPEN, openTerminal } from "@/lib/terminalBus";
+import { TERMINAL_OPEN, TERMINAL_SHOWN, openTerminal } from "@/lib/terminalBus";
 
 export default function TerminalHeroBar() {
   const [q, setQ] = useState("");
@@ -24,7 +24,11 @@ export default function TerminalHeroBar() {
       input.current?.blur();
     };
     window.addEventListener(TERMINAL_OPEN, roll);
-    return () => window.removeEventListener(TERMINAL_OPEN, roll);
+    window.addEventListener(TERMINAL_SHOWN, roll);
+    return () => {
+      window.removeEventListener(TERMINAL_OPEN, roll);
+      window.removeEventListener(TERMINAL_SHOWN, roll);
+    };
   }, []);
 
   const run = (text: string) => {
