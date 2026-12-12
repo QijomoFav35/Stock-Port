@@ -3,7 +3,6 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import ConnectButton from "./ConnectButton";
-import { openTerminal } from "@/lib/terminalBus";
 import Icon from "./Icon";
 import type { IconName } from "@/lib/icons";
 import { useT } from "./LangProvider";
@@ -168,12 +167,6 @@ export default function Navbar() {
           <Link href="/dashboard" className={`dash-icon${isOn(path, "/dashboard") ? " on" : ""}`} aria-label={t("nav.loan")} title={t("nav.loan")}>
             <Icon name="ph-squares-four" size={20} />
           </Link>
-          {/* The home page has the big Ask box; every other page gets this quiet pill (also Cmd/Ctrl+K). */}
-          {path !== "/" && (
-            <button type="button" className="ask-pill" data-term-keep onClick={() => openTerminal()} aria-label="Ask Stock Port (Cmd or Ctrl + K)">
-              Ask <kbd>⌘K</kbd>
-            </button>
-          )}
           <ConnectButton />
         </div>
       </div>
