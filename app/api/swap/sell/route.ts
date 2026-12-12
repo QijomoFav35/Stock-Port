@@ -23,6 +23,7 @@ const Body = z
     pctBps: z.number().int().min(1).max(10_000),
     attestNonUS: z.literal(true),
     slippageBps: z.number().int().min(10).max(500).optional(),
+    holder: z.enum(["wallet", "vault"]).optional(),
   })
   .refine((b) => Boolean(b.basket) !== Boolean(b.symbol), { message: "Send a basket or a symbol, not both." });
 
@@ -41,6 +42,7 @@ export async function POST(req: NextRequest) {
       pctBps: parsed.data.pctBps,
       taker: getAddress(parsed.data.taker),
       slippageBps: parsed.data.slippageBps,
+      holder: parsed.data.holder,
     });
     return NextResponse.json(q);
   } catch (e) {

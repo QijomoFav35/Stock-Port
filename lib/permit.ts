@@ -119,7 +119,7 @@ async function permitDomain(token: Address): Promise<TypedDataDomain | undefined
 }
 
 /** Two permits for the same token in one plan need consecutive nonces: `used` counts the ones already signed. */
-async function signPermit(wc: WalletClient, account: Address, token: Address, spender: Address, value: bigint, deadline: bigint, used: Map<string, bigint>) {
+export async function signPermit(wc: WalletClient, account: Address, token: Address, spender: Address, value: bigint, deadline: bigint, used: Map<string, bigint>) {
   const domain = await permitDomain(token);
   if (!domain) return undefined;
   const key = token.toLowerCase();

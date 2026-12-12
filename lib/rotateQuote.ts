@@ -14,6 +14,7 @@ import { USDC_BASE } from "@/lib/constants";
 import { getBasket, type Basket } from "@/lib/baskets";
 import { resolveSymbols } from "@/lib/tokenizedStocks";
 import { RouteError, quoteBasketBuy, type PortQuote } from "@/lib/basketQuote";
+import { BASKET_VAULT, vaultBalances } from "@/lib/basketVault";
 import { buildSells, type SellLeg, type SellPlan } from "@/lib/sellQuote";
 
 export type { SellLeg };
@@ -35,6 +36,8 @@ export async function quoteRotate(p: {
   slippageBps?: number;
   maxUsdc: number;
   minUsdc: number;
+  /** "vault": rotate what the taker holds in BasketVault (Aerodrome only, bought back into the vault). */
+  holder?: "wallet" | "vault";
 }): Promise<RotateQuote> {
   const from: Basket = getBasket(p.fromId);
   const to: Basket = getBasket(p.toId);
@@ -42,17 +45,21 @@ export async function quoteRotate(p: {
   const slippageBps = p.slippageBps ?? 300;
 
   const tokens = await resolveSymbols(from.legs.map((l) => l.symbol));
-  const balances = await Promise.all(
-    tokens.map((t) =>
-      publicClient.readContract({ address: getAddress(t.contract_address), abi: erc20Abi, functionName: "balanceOf", args: [p.taker] }),
-    ),
-  );
+  const fromVault = p.holder === "vault";
+  if (fromVault && !BASKET_VAULT) throw new RouteError(400, { error: "vault_off", message: "The basket vault isn't switched on." });
+  const balances = fromVault
+    ? await vaultBalances(p.taker, tokens.map((t) => getAddress(t.contract_address)))
+    : await Promise.all(
+        tokens.map((t) =>
+          publicClient.readContract({ address: getAddress(t.contract_address), abi: erc20Abi, functionName: "balanceOf", args: [p.taker] }),
+        ),
+      );
   const held = tokens.map((t, i) => ({ t, amount: balances[i] })).filter((x) => x.amount > 0n);
   if (!held.length) {
     throw new RouteError(400, { error: "nothing_to_rotate", message: `You don't hold any ${from.name} stocks yet.` });
   }
 
-  const { legs, approvals, calls } = await buildSells({ held, taker: p.taker, slippageBps });
+  const { legs, approvals, calls } = await buildSells({ held, taker: p.taker, slippageBps, aerodromeOnly: fromVault });
 
   const usdcIn = legs.reduce((s, l) => s + BigInt(l.minUsdc), 0n);
   const usd = Number(formatUnits(usdcIn, 6));
@@ -63,7 +70,8 @@ export async function quoteRotate(p: {
     throw new RouteError(400, { error: "too_large", message: `Rotations are capped at $${p.maxUsdc} during launch.` });
   }
 
-  const buy = await quoteBasketBuy({ legs: to.legs, total: usdcIn, taker: p.taker, slippageBps });
+  const buy = await quoteBasketBuy({ legs: to.legs, total: usdcIn, taker: p.taker, slippageBps, ...(fromVault ? { forced: "aerodrome" as const } : {}) });
+  if (fromVault && buy.provider !== "aerodrome") throw new RouteError(422, { error: "no_vault_route", message: `${to.name} can't be bought into the vault right now.` });
   if (buy.approval && getAddress(buy.approval.token) !== getAddress(USDC_BASE)) {
     throw new RouteError(502, { error: "unexpected_buy_approval" });
   }

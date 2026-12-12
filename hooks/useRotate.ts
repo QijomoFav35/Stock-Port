@@ -17,6 +17,7 @@ import { sendCallsCapabilities } from "@/lib/paymaster";
 import { prepareSequential, stepText } from "@/lib/permit";
 import type { RotateQuote } from "@/lib/rotateQuote";
 import { resolveSigner } from "@/lib/signer";
+import { BASKET_VAULT, vaultRotateCall } from "@/lib/basketVault";
 import { reportTxs } from "@/lib/reportTx";
 
 export type RotateStatus = "idle" | "quoting" | "review" | "confirming" | "pending" | "success" | "error";
@@ -54,11 +55,22 @@ export function useRotate(signer: WalletClient | undefined, account: Address | u
 
         setStatus("quoting");
         setStep("Reading your bag and pricing the rotation");
-        const res = await fetch("/api/swap/rotate", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ taker: account, from, to, attestNonUS: true }),
-        });
+        // A basket held in BasketVault rotates inside the vault: one tx, no approvals. Else from the wallet.
+        const ask = (holder: "wallet" | "vault") =>
+          fetch("/api/swap/rotate", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ taker: account, from, to, attestNonUS: true, holder }),
+          });
+        let fromVault = !!BASKET_VAULT;
+        let res = await ask(fromVault ? "vault" : "wallet");
+        if (fromVault && res.status === 400) {
+          const body = (await res.clone().json().catch(() => ({}))) as { error?: string };
+          if (body.error === "nothing_to_rotate" || body.error === "vault_off") {
+            fromVault = false;
+            res = await ask("wallet");
+          }
+        }
         const q = (await res.json()) as RotateQuote & { error?: string; message?: string };
         if (res.status === 451) throw new Error("Trading is not available in your region.");
         if (!res.ok) throw new Error(q.message ?? q.error ?? "Rotation quote failed");
@@ -90,12 +102,17 @@ export function useRotate(signer: WalletClient | undefined, account: Address | u
         if (Date.now() > q.expiresAt) throw new Error("This quote expired while you were reviewing. Tap Rotate again for a fresh price.");
 
         const calls: SendCall[] = [];
-        for (const a of q.sells.approvals) {
+        if (fromVault) {
+          const v = vaultRotateCall(q.sells.calls, q.buy.calls, account);
+          if (!v) throw new Error("This rotation can't go through the vault right now. Withdraw to your wallet and rotate from there.");
+          calls.push({ ...v, value: "0x0", label: `Rotate ${q.from.name} to ${q.to.name}` });
+        }
+        for (const a of fromVault ? [] : q.sells.approvals) {
           const allowance = await publicClient.readContract({ address: a.token, abi: erc20Abi, functionName: "allowance", args: [account, a.spender] });
           if (allowance < BigInt(a.amount)) calls.push(approveCall(a.token, a.spender, BigInt(a.amount), `Approve ${a.symbol}`));
         }
-        calls.push(...q.sells.calls.map(({ to: t, data, value, label }) => ({ to: t, data, value, label })));
-        if (q.buy.approval) {
+        if (!fromVault) calls.push(...q.sells.calls.map(({ to: t, data, value, label }) => ({ to: t, data, value, label })));
+        if (!fromVault && q.buy.approval) {
           const allowance = await publicClient.readContract({
             address: q.buy.approval.token,
             abi: erc20Abi,
@@ -106,7 +123,7 @@ export function useRotate(signer: WalletClient | undefined, account: Address | u
             calls.push(approveCall(q.buy.approval.token, q.buy.approval.spender, BigInt(q.buy.approval.amount), "Approve USDC"));
           }
         }
-        calls.push(...q.buy.calls.map(({ to: t, data, value, label }) => ({ to: t, data, value, label })));
+        if (!fromVault) calls.push(...q.buy.calls.map(({ to: t, data, value, label }) => ({ to: t, data, value, label })));
 
         const caps = await getBaseCapabilities(walletClient, account);
         const txHashes: Hash[] = [];

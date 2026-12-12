@@ -18,6 +18,7 @@ import { useAutoPilot } from "@/hooks/useAutoPilot";
 import { useWeekendStop } from "@/hooks/useWeekendStop";
 import type { StockInfo } from "@/components/BasketDesk";
 import SendUsdc from "@/components/SendUsdc";
+import VaultCard from "@/components/VaultCard";
 
 type Wallet = { rows: { s: StockInfo; amount: number; value: number }[]; usdc: number; eth: bigint };
 
@@ -149,6 +150,7 @@ export default function Portfolio({ stocks, pricesDown, viewAs }: { stocks: Reco
           </p>
         )}
       </div>
+      <VaultCard stocks={stocks} address={address} walletClient={walletClient} readOnly={readOnly} onChange={() => setTick((t) => t + 1)} />
 
       <div className="card pad">
         <p style={h}>Parked funds</p>

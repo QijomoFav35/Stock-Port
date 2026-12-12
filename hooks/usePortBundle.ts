@@ -28,7 +28,9 @@ import { sendCallsCapabilities } from "@/lib/paymaster";
 import type { PegHealth } from "@/lib/peg";
 import { resolveSigner } from "@/lib/signer";
 import { reportTxs } from "@/lib/reportTx";
-import { compressCalls, simulatePlan } from "@/lib/permit";
+import { compressCalls, signPermit, simulatePlan } from "@/lib/permit";
+import { BASKET_VAULT, NO_PERMIT, basketBuySwaps, vaultBuyCall, type Permit } from "@/lib/basketVault";
+import { USDC_BASE } from "@/lib/constants";
 
 export type PortStatus = "idle" | "quoting" | "review" | "signing" | "confirming" | "pending" | "success" | "error";
 export type PortResult = { mode: "batch" | "sequential"; txHashes: Hash[]; quote: PortQuote };
@@ -101,7 +103,17 @@ export function usePortBundle(signer: WalletClient | undefined, account: Address
           if (!res.ok) throw new Error(q.message ?? q.symbols?.join(", ") ?? q.error ?? "Quote failed");
           return q;
         };
-        let quote = await getQuote(opts.provider);
+        // Wallets that can't batch calls buy baskets into BasketVault, so selling or rotating later is one tx.
+        const caps0 = await getBaseCapabilities(walletClient, account);
+        let useVault = !!BASKET_VAULT && !!opts.basketId && opts.purpose !== "dust" && !caps0.atomic;
+        let quote: PortQuote;
+        try {
+          quote = await getQuote(useVault ? "aerodrome" : opts.provider);
+        } catch (e) {
+          if (!useVault) throw e;
+          useVault = false; // no Aerodrome route for this basket right now: buy into the wallet as before
+          quote = await getQuote(opts.provider);
+        }
         // Smart wallets (Base Account, Coinbase Smart Wallet) can't produce the 65-byte signature o1's
         // Permit2 legs need. A deployed smart wallet has code, so route it through Aerodrome instead.
         if (!opts.provider && quote.provider === "o1" && quote.calls.some((c) => c.permit2)) {
@@ -129,6 +141,7 @@ export function usePortBundle(signer: WalletClient | undefined, account: Address
         // Refuse anything unexpected before the wallet ever opens (lib/txGuard.ts).
         checkApproval(quote.provider, quote.approval, total);
         for (const c of quote.calls) checkSwapCall(quote.provider, c, account);
+        if (useVault && !basketBuySwaps(quote.calls, account)) useVault = false;
         const needsApproval = !!quote.approval && allowance < BigInt(quote.approval.amount);
 
         if (opts.review) {
@@ -137,7 +150,7 @@ export function usePortBundle(signer: WalletClient | undefined, account: Address
           setPlan({
             provider: quote.provider,
             totalUsdc: usd(total),
-            approval: needsApproval
+            approval: needsApproval && !useVault
               ? {
                   spender: quote.approval!.spender,
                   spenderName: contractName(quote.approval!.spender) ?? "Swap contract",
@@ -151,8 +164,10 @@ export function usePortBundle(signer: WalletClient | undefined, account: Address
               minOut: l.minBuyAmount ? formatUnits(BigInt(l.minBuyAmount), l.decimals) : undefined,
               peg: quote.peg?.find((p) => p.symbol === l.symbol),
             })),
-            contracts: targets.map((a) => ({ address: a, name: contractName(a) ?? "o1 Exchange order contract" })),
-            steps: quote.calls.length + (needsApproval ? 1 : 0),
+            contracts: useVault
+              ? [{ address: BASKET_VAULT!, name: "Stock Port basket vault (no owner, withdraw anytime)" }]
+              : targets.map((a) => ({ address: a, name: contractName(a) ?? "o1 Exchange order contract" })),
+            steps: useVault ? 1 : quote.calls.length + (needsApproval ? 1 : 0),
           });
           setStatus("review");
           setStep("Review and confirm");
@@ -176,6 +191,7 @@ export function usePortBundle(signer: WalletClient | undefined, account: Address
             }
             checkApproval(fresh.provider, fresh.approval, total);
             for (const c of fresh.calls) checkSwapCall(fresh.provider, c, account);
+            if (useVault && !basketBuySwaps(fresh.calls, account)) throw new Error("The route changed while you were reviewing. Press Port again.");
             quote = fresh;
           }
         }
@@ -239,17 +255,40 @@ export function usePortBundle(signer: WalletClient | undefined, account: Address
           mode = "sequential";
           // Router approval becomes a gasless permit signature inside the swap tx; then the plan is simulated on Base.
           let plan = calls;
-          let simulated = false;
-          if (calls.every((c) => BigInt(c.value) === 0n)) {
+          if (useVault) {
+            // One USDC permit signature (or one exact approve if USDC refuses it) + one vault.buy tx.
+            const swaps = basketBuySwaps(quote.calls, account)!;
+            const need = swaps.reduce((s, x) => s + x.amountIn, 0n);
+            const vaultAllowance = await publicClient.readContract({ address: USDC_BASE, abi: erc20Abi, functionName: "allowance", args: [account, BASKET_VAULT!] });
+            let permit: Permit = NO_PERMIT;
+            const pre: SendCall[] = [];
+            if (vaultAllowance < need) {
+              setStatus("signing");
+              setStep("Sign in wallet · No gas");
+              const deadline = BigInt(Math.floor(Date.now() / 1000) + 1800);
+              const sig = await signPermit(walletClient, account, USDC_BASE, BASKET_VAULT!, need, deadline, new Map());
+              if (sig) permit = { value: need, deadline, v: sig.v, r: sig.r, s: sig.s };
+              else
+                pre.push({
+                  to: USDC_BASE,
+                  data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [BASKET_VAULT!, need] }),
+                  value: "0x0",
+                  label: "Approve USDC",
+                });
+            }
+            plan = [...pre, { ...vaultBuyCall(swaps, permit), value: "0x0", label: "Buy basket" }];
+            setStep("Checking…");
+            const bad = await simulatePlan(account, plan);
+            if (bad) throw new Error(`Simulation says "${bad}" would fail, so nothing was sent. Refresh and try again.`);
+          } else if (calls.every((c) => BigInt(c.value) === 0n)) {
             const short = await compressCalls(walletClient, account, calls.map((c) => ({ to: c.to, data: c.data, label: c.label })), (t) => {
               setStatus("signing");
               setStep(t);
             });
             plan = short.map((c) => ({ ...c, value: "0x0" as Hex }));
-            setStep("Simulating on Base");
+            setStep("Checking…");
             const bad = await simulatePlan(account, plan);
             if (bad) throw new Error(`Simulation says "${bad}" would fail, so nothing was sent. Refresh and try again.`);
-            simulated = bad === null;
           }
           let prevBlock: bigint | undefined;
           for (const [i, c] of plan.entries()) {

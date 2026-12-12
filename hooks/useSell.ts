@@ -16,6 +16,7 @@ import { sendCallsCapabilities } from "@/lib/paymaster";
 import { prepareSequential, stepText } from "@/lib/permit";
 import type { SellQuote } from "@/lib/sellQuote";
 import { resolveSigner } from "@/lib/signer";
+import { BASKET_VAULT, vaultSellCall } from "@/lib/basketVault";
 import { reportTxs } from "@/lib/reportTx";
 
 export type SellStatus = "idle" | "quoting" | "review" | "confirming" | "pending" | "success" | "error";
@@ -47,11 +48,22 @@ export function useSell(signer: WalletClient | undefined, account: Address | und
 
         setStatus("quoting");
         setStep("Reading your balance and pricing the sale");
-        const res = await fetch("/api/swap/sell", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ taker: account, ...target, pctBps, attestNonUS: true }),
-        });
+        // Stocks bought into BasketVault are sold from there first (one tx, no approvals); else from the wallet.
+        const ask = (holder: "wallet" | "vault") =>
+          fetch("/api/swap/sell", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ taker: account, ...target, pctBps, attestNonUS: true, holder }),
+          });
+        let fromVault = !!BASKET_VAULT;
+        let res = await ask(fromVault ? "vault" : "wallet");
+        if (fromVault && res.status === 400) {
+          const body = (await res.clone().json().catch(() => ({}))) as { error?: string };
+          if (body.error === "nothing_to_sell" || body.error === "vault_off") {
+            fromVault = false;
+            res = await ask("wallet");
+          }
+        }
         const q = (await res.json()) as SellQuote & { error?: string; message?: string };
         if (res.status === 451) throw new Error("Trading is not available in your region.");
         if (!res.ok) throw new Error(q.message ?? q.error ?? "Sell quote failed");
@@ -79,7 +91,12 @@ export function useSell(signer: WalletClient | undefined, account: Address | und
         if (Date.now() > q.expiresAt) throw new Error("This quote expired while you were reviewing. Tap Sell again for a fresh price.");
 
         const calls: SendCall[] = [];
-        for (const a of q.sells.approvals) {
+        if (fromVault) {
+          const v = vaultSellCall(q.sells.calls, account);
+          if (!v) throw new Error("This sale can't go through the vault right now. Withdraw to your wallet and sell from there.");
+          calls.push({ ...v, value: "0x0", label: q.sells.calls[0]?.label ?? "Sell" });
+        }
+        for (const a of fromVault ? [] : q.sells.approvals) {
           const allowance = await publicClient.readContract({ address: a.token, abi: erc20Abi, functionName: "allowance", args: [account, a.spender] });
           if (allowance < BigInt(a.amount)) {
             calls.push({
@@ -90,7 +107,7 @@ export function useSell(signer: WalletClient | undefined, account: Address | und
             });
           }
         }
-        calls.push(...q.sells.calls.map(({ to, data, value, label }) => ({ to, data, value, label })));
+        if (!fromVault) calls.push(...q.sells.calls.map(({ to, data, value, label }) => ({ to, data, value, label })));
 
         const caps = await getBaseCapabilities(walletClient, account);
         const txHashes: Hash[] = [];

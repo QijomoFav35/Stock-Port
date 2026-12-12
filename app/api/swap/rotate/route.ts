@@ -22,6 +22,7 @@ const Body = z.object({
   to: z.preprocess((v) => (v === "mag7" ? "big7" : v), z.enum(BASKET_IDS)),
   attestNonUS: z.literal(true),
   slippageBps: z.number().int().min(10).max(500).optional(),
+  holder: z.enum(["wallet", "vault"]).optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -38,6 +39,7 @@ export async function POST(req: NextRequest) {
       toId: parsed.data.to,
       taker: getAddress(parsed.data.taker),
       slippageBps: parsed.data.slippageBps,
+      holder: parsed.data.holder,
       maxUsdc: MAX_PORT_USDC,
       minUsdc: MIN_DUST_PORT_USDC,
     });

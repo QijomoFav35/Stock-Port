@@ -11,6 +11,7 @@ import { publicClient } from "@/lib/publicClient";
 import { AGGREGATORS_ON } from "@/lib/constants";
 import { getBasket, UNIVERSE } from "@/lib/baskets";
 import { resolveSymbols, type TokenizedStock } from "@/lib/tokenizedStocks";
+import { BASKET_VAULT, vaultBalances } from "@/lib/basketVault";
 import { buildAerodromeSells, feedPrice, findDeepestPool, routerMulticall, AERODROME_ROUTER } from "@/lib/aerodrome";
 import { createO1SellOrder } from "@/lib/o1";
 import { RouteError, type PortCall, type Provider } from "@/lib/basketQuote";
@@ -40,6 +41,8 @@ export async function buildSells(p: {
   held: { t: TokenizedStock; amount: bigint }[];
   taker: Address;
   slippageBps: number;
+  /** Stocks held in BasketVault can only be sold on Aerodrome (the vault's router). */
+  aerodromeOnly?: boolean;
 }): Promise<SellPlan> {
   const { slippageBps } = p;
   // Route each leg: Aerodrome on our router if its pool is deep enough, else o1.
@@ -50,7 +53,7 @@ export async function buildSells(p: {
       return { t, token, amount, via: pool && pool.usdc >= MIN_POOL_FOR_SELL ? ("aerodrome" as const) : ("o1" as const) };
     }),
   );
-  const noRoute = routed.filter((r) => r.via === "o1" && !(AGGREGATORS_ON && process.env.O1_API_KEY)).map((r) => r.t.symbol);
+  const noRoute = routed.filter((r) => r.via === "o1" && (p.aerodromeOnly || !(AGGREGATORS_ON && process.env.O1_API_KEY))).map((r) => r.t.symbol);
   if (noRoute.length) {
     throw new RouteError(422, { error: "no_sell_route", symbols: noRoute, message: `No route to sell ${noRoute.join(", ")} right now.` });
   }
@@ -137,6 +140,8 @@ export async function quoteSell(p: {
   pctBps: number;
   taker: Address;
   slippageBps?: number;
+  /** "vault": sell what the taker holds in BasketVault instead of the wallet. */
+  holder?: "wallet" | "vault";
 }): Promise<SellQuote> {
   const slippageBps = p.slippageBps ?? 300;
   if (!Number.isInteger(p.pctBps) || p.pctBps < 1 || p.pctBps > 10_000) {
@@ -156,11 +161,15 @@ export async function quoteSell(p: {
   }
 
   const tokens = await resolveSymbols(symbols);
-  const balances = await Promise.all(
-    tokens.map((t) =>
-      publicClient.readContract({ address: getAddress(t.contract_address), abi: erc20Abi, functionName: "balanceOf", args: [p.taker] }),
-    ),
-  );
+  const fromVault = p.holder === "vault";
+  if (fromVault && !BASKET_VAULT) throw new RouteError(400, { error: "vault_off", message: "The basket vault isn't switched on." });
+  const balances = fromVault
+    ? await vaultBalances(p.taker, tokens.map((t) => getAddress(t.contract_address)))
+    : await Promise.all(
+        tokens.map((t) =>
+          publicClient.readContract({ address: getAddress(t.contract_address), abi: erc20Abi, functionName: "balanceOf", args: [p.taker] }),
+        ),
+      );
   // Max sells the whole balance, so no dust is left behind.
   const held = tokens
     .map((t, i) => ({ t, amount: p.pctBps === 10_000 ? balances[i] : (balances[i] * BigInt(p.pctBps)) / 10_000n }))
@@ -169,7 +178,7 @@ export async function quoteSell(p: {
     throw new RouteError(400, { error: "nothing_to_sell", message: `You don't hold any ${target.name} yet.` });
   }
 
-  const sells = await buildSells({ held, taker: p.taker, slippageBps });
+  const sells = await buildSells({ held, taker: p.taker, slippageBps, aerodromeOnly: fromVault });
   const minUsdc = sells.legs.reduce((s, l) => s + BigInt(l.minUsdc), 0n);
   if (minUsdc === 0n) throw new RouteError(400, { error: "too_small", message: "That amount is too small to sell." });
   // The minimum is NAV minus slippage on every leg, so NAV is the minimum grossed back up.
