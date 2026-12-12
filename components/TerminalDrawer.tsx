@@ -9,9 +9,12 @@
  * user reviews and signs. Mounted once, in the layout.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useAccount } from "wagmi";
+import { useAccount, useWalletClient } from "wagmi";
+import { resolveSigner } from "@/lib/signer";
+import { isUserRejection } from "@/lib/walletCaps";
+import ConnectButton from "@/components/ConnectButton";
 import { usePathname } from "next/navigation";
-import { TERMINAL_OPEN } from "@/lib/terminalBus";
+import { TERMINAL_OPEN, signInMessage } from "@/lib/terminalBus";
 import TerminalAction from "@/components/TerminalActions";
 import type { TerminalBlock } from "@/lib/terminalTools";
 
@@ -27,6 +30,13 @@ export default function TerminalDrawer() {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const { address } = useAccount();
+  const { data: walletClient } = useWalletClient();
+  // undefined = not checked yet, null = not signed in, else the signed-in wallet (lib/terminalAuth.ts).
+  const [session, setSession] = useState<string | null>();
+  const [signing, setSigning] = useState(false);
+  const [gateErr, setGateErr] = useState<string>();
+  const pending = useRef<string>(undefined);
+  const ready = !!address && !!session && session.toLowerCase() === address.toLowerCase();
   const path = usePathname();
   const input = useRef<HTMLInputElement>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -47,10 +57,15 @@ export default function TerminalDrawer() {
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
             messages: next.slice(-8).map((x) => ({ role: x.role, content: asText(x) || "…" })),
-            wallet: address,
             path,
           }),
         });
+        if (res.status === 401) {
+          setSession(null);
+          setTurns((cur) => cur.slice(0, -1));
+          pending.current = t;
+          return;
+        }
         const j = (await res.json().catch(() => ({}))) as { blocks?: TerminalBlock[]; message?: string };
         const blocks = j.blocks?.length ? j.blocks : [{ text: res.status === 429 ? "Too many requests. Wait a moment and try again." : (j.message ?? "Something went wrong. Try again.") }];
         setTurns((cur) => [...cur, { role: "assistant", blocks }]);
@@ -60,14 +75,17 @@ export default function TerminalDrawer() {
         setBusy(false);
       }
     },
-    [address, path, busy],
+    [path, busy],
   );
 
   useEffect(() => {
     const onOpen = (e: Event) => {
       setMode("open");
       const query = (e as CustomEvent<string | undefined>).detail;
-      if (query) void ask(query);
+      if (query) {
+        if (readyRef.current) void ask(query);
+        else pending.current = query; // runs right after sign-in
+      }
       setTimeout(() => input.current?.focus(), 30);
     };
     const onKey = (e: KeyboardEvent) => {
@@ -103,6 +121,55 @@ export default function TerminalDrawer() {
     return () => document.removeEventListener("pointerdown", onDown);
   }, [mode]);
 
+  // Is there a terminal session for this browser? Checked when the panel opens or the wallet changes.
+  useEffect(() => {
+    if (mode === "closed") return;
+    let live = true;
+    fetch("/api/terminal/session")
+      .then((r) => r.json())
+      .then((j: { wallet: string | null }) => live && setSession(j.wallet))
+      .catch(() => live && setSession(null));
+    return () => {
+      live = false;
+    };
+  }, [mode === "closed", address]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const readyRef = useRef(false);
+  readyRef.current = ready;
+  // A request typed before sign-in runs as soon as the session is ready.
+  useEffect(() => {
+    if (ready && pending.current) {
+      const q0 = pending.current;
+      pending.current = undefined;
+      void ask(q0);
+    }
+  }, [ready, ask]);
+
+  const signIn = async () => {
+    if (!address) return;
+    setSigning(true);
+    setGateErr(undefined);
+    try {
+      const wc = await resolveSigner(walletClient);
+      const issuedAt = new Date().toISOString();
+      const nonce = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
+      const message = signInMessage(address, issuedAt, nonce);
+      const signature = await wc.signMessage({ account: address, message });
+      const res = await fetch("/api/terminal/session", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ wallet: address, issuedAt, nonce, signature }),
+      });
+      const j = (await res.json().catch(() => ({}))) as { wallet?: string; error?: string };
+      if (!res.ok || !j.wallet) throw new Error(j.error ?? "Sign-in failed. Try again.");
+      setSession(j.wallet);
+    } catch (e) {
+      if (!isUserRejection(e)) setGateErr((e as Error).message);
+    } finally {
+      setSigning(false);
+    }
+  };
+
   const close = () => {
     setMode("closed");
     setTurns([]);
@@ -114,14 +181,14 @@ export default function TerminalDrawer() {
   return (
     <>
       {mode === "min" && (
-        <button type="button" className="term-bubble" data-term-keep onClick={() => setMode("open")} aria-label="Open Ask Stock Port">
+        <button type="button" className="term-bubble" data-term-keep onClick={() => setMode("open")} aria-label="Open Stock Port Terminal">
           <span className="term-bubble-dot" aria-hidden="true" />
-          Ask Stock Port
+          Terminal
         </button>
       )}
-      <div ref={panel} className="term-panel" role="dialog" aria-modal="false" aria-label="Ask Stock Port" hidden={mode !== "open"}>
+      <div ref={panel} className="term-panel" role="dialog" aria-modal="false" aria-label="Stock Port Terminal" hidden={mode !== "open"}>
         <div className="term-head">
-          <span>Ask Stock Port</span>
+          <span>Stock Port Terminal</span>
           <span className="term-head-btns">
             <button type="button" onClick={() => setMode("min")} aria-label="Minimize" title="Minimize">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -135,6 +202,29 @@ export default function TerminalDrawer() {
             </button>
           </span>
         </div>
+        {!ready ? (
+          <div className="term-gate">
+            <p className="term-gate-h">Stock Port Terminal</p>
+            {!address ? (
+              <>
+                <p className="term-text">Ask about prices and your portfolio, or trade by typing. It&apos;s for Stock Port users: connect a wallet or sign in with email to start.</p>
+                <ConnectButton full />
+              </>
+            ) : session === undefined ? (
+              <p className="term-text">Checking…</p>
+            ) : (
+              <>
+                <p className="term-text">Sign once to prove this wallet is yours. It&apos;s free and sends no transaction. You need at least $1 on Base (USDC or stocks) to use the terminal.</p>
+                <button className="btn btn-blue term-btn" onClick={signIn} disabled={signing} aria-busy={signing || undefined}>
+                  {signing ? "Confirm in wallet…" : "Sign in"}
+                </button>
+              </>
+            )}
+            {gateErr && <p className="err term-err">{gateErr}</p>}
+            {pending.current && <p className="term-sub">Your request “{pending.current}” runs right after you sign in.</p>}
+          </div>
+        ) : (
+        <>
         <div className="term-log" aria-live="polite">
           {turns.length === 0 && <p className="term-empty">Ask about prices or your portfolio, or type a trade like “Buy $20 of Big 7”.</p>}
           {turns.map((t, i) =>
@@ -196,6 +286,8 @@ export default function TerminalDrawer() {
             </svg>
           </button>
         </form>
+        </>
+        )}
         <div className="term-foot">Self-custody · Preview before signing</div>
       </div>
     </>

@@ -3066,3 +3066,17 @@ ol.steps {
   color: var(--g60);
   padding: 0 0 12px;
 }
+
+.term-gate {
+  flex: 1;
+  overflow-y: auto;
+  padding: 22px;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.term-gate-h {
+  margin: 0;
+  font-weight: 700;
+  font-size: 18px;
+}

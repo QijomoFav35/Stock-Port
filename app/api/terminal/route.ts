@@ -7,13 +7,16 @@
  *     lib/terminalTools.ts, then writes a short answer from what they returned.
  * The model never writes calldata, addresses or slippage. A trade comes back as an intent that the browser carries
  * out with the app's own hooks, checked by lib/txGuard.ts, and the user reviews and signs it in their wallet.
- * Rate limit: 25 per minute per IP (lib/rateLimit.ts).
+ * Only for signed-in wallets with at least $1 on Base (lib/terminalAuth.ts); the wallet comes from the session
+ * cookie, never from the request body. Rate limit: 25 per minute per IP (lib/rateLimit.ts), plus a daily number of
+ * AI answers per wallet. General questions are answered once and shared from a 30-minute cache.
  */
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { TOOL_SCHEMAS, parseIntent, runTool, type TerminalBlock } from "@/lib/terminalTools";
 import { chatProviders, complete, llmConfigured, type ChatMsg } from "@/lib/terminalLLM";
 import { marketClosed } from "@/lib/marketClock";
+import { DAILY_AI, SESSION_COOKIE, cached, questionKey, remember, sessionWallet, takeAi } from "@/lib/terminalAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +25,6 @@ const Body = z.object({
     .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(600) }))
     .min(1)
     .max(12),
-  wallet: z.string().regex(/^0x[a-fA-F0-9]{40}$/).optional(),
   path: z.string().max(80).optional(),
 });
 
@@ -43,11 +45,13 @@ const SYSTEM = (closed: boolean, hasWallet: boolean) =>
 export async function POST(req: NextRequest) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad_request" }, { status: 400 });
-  const { messages, wallet } = parsed.data;
+  const wallet = sessionWallet(req.cookies.get(SESSION_COOKIE)?.value);
+  if (!wallet) return NextResponse.json({ error: "sign_in", message: "Connect your wallet and sign in to use the terminal." }, { status: 401 });
+  const { messages } = parsed.data;
   const last = messages[messages.length - 1];
   if (last.role !== "user") return NextResponse.json({ error: "bad_request" }, { status: 400 });
 
-  // 1. Fast path: no AI.
+  // 1. Fast path: no AI, not counted.
   try {
     const fast = await parseIntent(last.content, wallet);
     if (fast) return NextResponse.json({ blocks: fast, source: "fast" });
@@ -62,7 +66,19 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // 2. AI with tools, two steps at most.
+  // 2. General question asked before (and not about anyone's wallet)? Answer from the shared cache.
+  const key = messages.length === 1 ? questionKey(last.content) : "";
+  const hit = key ? cached<TerminalBlock[]>(key) : undefined;
+  if (hit) return NextResponse.json({ blocks: hit, source: "cache" });
+
+  if (!takeAi(wallet)) {
+    return NextResponse.json({
+      blocks: [{ text: `You've used today's ${DAILY_AI} assistant answers. Quick requests still work: "Buy $20 of Big 7", "Sell 50% of my Big 7", "Show my portfolio".` }],
+      source: "quota",
+    });
+  }
+
+  // 3. AI with tools, two steps at most.
   const convo: ChatMsg[] = [
     { role: "system", content: SYSTEM(marketClosed(Date.now()), !!wallet) },
     ...messages.slice(-8).map((m) => ({ role: m.role, content: m.content }) as ChatMsg),
@@ -76,7 +92,9 @@ export async function POST(req: NextRequest) {
       },
     );
     if (!first.toolCalls.length) {
-      return NextResponse.json({ blocks: [{ text: tidy(first.content) }], source: first.provider });
+      const blocks = [{ text: tidy(first.content) }];
+      if (key) remember(key, blocks); // no tool was used, so nothing in it is about this wallet
+      return NextResponse.json({ blocks, source: first.provider });
     }
 
     const blocks: TerminalBlock[] = [];
