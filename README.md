@@ -175,6 +175,7 @@ what the gap means for the loan, and publishes every receipt at `GET /api/agent/
 - Only stocks with a Coinbase Chainlink NAV feed are traded (that feed sets the minimum out). PLTRc, AMDc and HOODc have none yet, so they're left out.
 - Dust Sweep needs `ZEROX_API_KEY`. Wallets without EIP-5792 batching confirm each approval and sell one by one, so a sweep is capped at 10 tokens.
 - Stocks bought through the Basket Vault sit in the vault contract under your address, not in your wallet. They show in your portfolio and you can withdraw them any time, but you can't borrow against them on Aave until you withdraw.
+- The Basket Vault records each user's stocks in token units. If a stock's own balance changes while it sits in the vault (a split or a B20 multiplier change), that change isn't shared out to vault holders. Withdraw to your wallet before a corporate action if you want it to land on you directly.
 - The NYSE holiday list in the contracts runs to the end of 2027.
 - The contracts have had internal reviews, not a third-party audit. Every risk we know of, and what stops it: [docs/security-model.md](docs/security-model.md).
 
