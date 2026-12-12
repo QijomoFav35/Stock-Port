@@ -51,7 +51,8 @@ export default function TerminalHeroBar() {
       if (!el) return;
       const r = el.getBoundingClientRect();
       const view = window.visualViewport?.height ?? window.innerHeight;
-      if (r.bottom > view - 12) window.scrollBy({ top: r.bottom - view + 24, behavior: "smooth" });
+      const gap = window.innerWidth < 768 ? 96 : 24; // phones have the bottom menu bar
+      if (r.bottom > view - gap) window.scrollBy({ top: r.bottom - view + gap, behavior: "smooth" });
     };
     const t = setTimeout(lift, 280); // after the tray and the phone keyboard have opened
     window.visualViewport?.addEventListener("resize", lift);
