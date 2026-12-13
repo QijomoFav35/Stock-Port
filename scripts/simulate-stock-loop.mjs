@@ -15,7 +15,9 @@ import { createRequire } from "node:module";
 import crypto from "node:crypto";
 
 const require = createRequire(import.meta.url);
-const { keccak_256 } = require(process.env.JS_SHA3 ?? "js-sha3");
+const { keccak256: vk, stringToBytes } = await import("viem");
+// Same output as js-sha3's keccak_256: hex without 0x. Strings are hashed as UTF-8, like js-sha3.
+const keccak_256 = (x) => vk(typeof x === "string" ? stringToBytes(x) : new Uint8Array(x)).slice(2);
 
 const RPC = process.env.BASE_RPC_URL || "https://mainnet.base.org";
 const USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";

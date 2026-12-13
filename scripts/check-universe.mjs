@@ -9,7 +9,7 @@ import { createPublicClient, http, parseAbi } from "viem";
 import { base } from "viem/chains";
 
 const USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
-const ROUTER = process.env.AERODROME_ROUTER ?? "0x698Cb2b6dd822994581fEa6eA4Fc755d1363A92F";
+const ROUTER = process.env.AERODROME_ROUTER ?? "0x9Ee35Bf1bd69a03c6F0393582030fCe8Bb93D418"; // the router the app uses (lib/aerodrome.ts)
 const OTHER_FACTORY = "0x9CB220581b91b0C83223012FE69688b92aD07a76";
 const SPACINGS = [1, 10, 50, 100, 200, 2000];
 const MIN_USDC = 1000;

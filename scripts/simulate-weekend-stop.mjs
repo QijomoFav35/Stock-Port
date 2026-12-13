@@ -20,12 +20,10 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 let keccakHex;
-try {
-  const { keccak_256 } = require("@noble/hashes/sha3");
-  keccakHex = (bytes) => Buffer.from(keccak_256(bytes)).toString("hex");
-} catch {
-  const { keccak256 } = require(process.env.JS_SHA3 || "js-sha3");
-  keccakHex = (bytes) => keccak256(bytes);
+{
+  // viem is already a dependency; the old @noble/js-sha3 require paths broke on newer installs.
+  const { keccak256: vk, stringToBytes } = await import("viem");
+  keccakHex = (bytes) => vk(typeof bytes === "string" ? stringToBytes(bytes) : new Uint8Array(bytes)).slice(2);
 }
 
 const RPC = process.env.BASE_RPC_URL || "https://mainnet.base.org";
