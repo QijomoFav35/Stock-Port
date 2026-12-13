@@ -4,7 +4,7 @@
  * and WalletConnect). Email users get a Privy embedded wallet on Base. Privy hands the chosen wallet to wagmi,
  * so every hook keeps working. Connected: the wallet menu (WalletMenu), whose Disconnect also signs out of Privy.
  */
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useAccount, useDisconnect } from "wagmi";
 import { privyLogin, privyLogout, usePrivyState } from "@/lib/privyBus";
 import Icon from "@/components/Icon";
@@ -12,7 +12,24 @@ import WalletMenu from "@/components/WalletMenu";
 import { OPEN_CONNECT } from "@/components/ConnectPrompt";
 
 export default function ConnectButton({ className = "", full = false }: { className?: string; full?: boolean }) {
-  const { address, isConnected } = useAccount();
+  const { address, isConnected, status } = useAccount();
+  // After a refresh, wagmi takes a moment to reconnect. If this browser had a wallet connected last time, show the
+  // Connected pill straight away instead of flashing "Connect" (the flag is just "1", no address is stored).
+  const [hadWallet, setHadWallet] = useState(false);
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    try {
+      setHadWallet(localStorage.getItem("sp_had_wallet") === "1");
+    } catch {}
+    const t = setTimeout(() => setSettled(true), 4000); // never wait longer than this
+    return () => clearTimeout(t);
+  }, []);
+  useEffect(() => {
+    try {
+      if (isConnected) localStorage.setItem("sp_had_wallet", "1");
+    } catch {}
+    if (isConnected) setSettled(true);
+  }, [isConnected]);
   const { disconnect } = useDisconnect();
   const { authenticated } = usePrivyState();
 
@@ -30,10 +47,24 @@ export default function ConnectButton({ className = "", full = false }: { classN
         address={address}
         className={className}
         onDisconnect={() => {
+          try {
+            localStorage.removeItem("sp_had_wallet");
+          } catch {}
           disconnect();
           if (authenticated) privyLogout();
         }}
       />
+    );
+  }
+
+  if (!full && !settled && (status === "reconnecting" || status === "connecting" || hadWallet)) {
+    return (
+      <div className={className}>
+        <button className="btn btn-ghost btn-sm" style={{ whiteSpace: "nowrap" }} disabled aria-busy="true">
+          <span className="live" />
+          Connected
+        </button>
+      </div>
     );
   }
 

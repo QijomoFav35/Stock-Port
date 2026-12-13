@@ -57,9 +57,9 @@ export default function WalletMenu({ address, className = "", onDisconnect }: { 
 
   return (
     <div ref={box} className={className} style={{ position: "relative" }}>
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" className="btn btn-ghost btn-sm num">
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" className="btn btn-ghost btn-sm" style={{ whiteSpace: "nowrap" }} title={address}>
         <span className="live" />
-        {short(address)}
+        Connected
       </button>
       {open && (
         <div
