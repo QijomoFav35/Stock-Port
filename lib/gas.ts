@@ -5,7 +5,8 @@
  * Their own estimate leaves almost no margin, and swap gas can move ~25% in seconds, so a swap that
  * estimated fine can revert out of gas. Before each step we:
  *  1. wait until the node has the block of the previous step (an approval), so the estimate sees it,
- *  2. estimate this exact call and give it gas = estimate × 1.5 + 30,000, capped at 3,000,000,
+ *  2. estimate this exact call and give it gas = estimate × 1.5 + 30,000, capped at 8,000,000 but never below
+ *     estimate × 1.2 (a 9-stock rotate needs ~3.2M; the old 3M cap made it run out of gas),
  *  3. check the wallet holds enough ETH to pay for that limit, and say so plainly if not.
  * Smart accounts (contract wallets) and failed estimates keep the wallet's own gas: we add nothing.
  */
@@ -13,12 +14,14 @@ import type { Address, Hex } from "viem";
 import { publicClient } from "@/lib/publicClient";
 import { withBuilderCode } from "@/lib/attribution";
 
-export const GAS_CAP = 3_000_000n;
+export const GAS_CAP = 8_000_000n;
 
-/** estimate × 1.5 + 30k, capped. */
+/** estimate × 1.5 + 30k, capped, and never less than estimate × 1.2 so a big basket can't run out of gas. */
 export function bufferedGas(estimate: bigint): bigint {
   const g = (estimate * 3n) / 2n + 30_000n;
-  return g > GAS_CAP ? GAS_CAP : g;
+  const floor = (estimate * 6n) / 5n;
+  const capped = g > GAS_CAP ? GAS_CAP : g;
+  return capped < floor ? floor : capped;
 }
 
 export class NotEnoughGasError extends Error {}
