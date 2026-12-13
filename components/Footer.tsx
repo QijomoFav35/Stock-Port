@@ -50,6 +50,9 @@ export default async function Footer() {
             <Icon name="net-base" size={16} />
             {t("foot.builtOn")}
           </span>
+          <a href="https://x.com/0xStockport" target="_blank" rel="noopener noreferrer" className="foot-social" aria-label="Stock Port on X">
+            <Icon name="ph-x-logo" size={18} />
+          </a>
         </div>
         {COLUMNS.map(([title, links]) => (
           <nav key={title} className="foot-col" aria-label={title}>

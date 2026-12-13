@@ -38,7 +38,7 @@ const plexMono = localFont({
   display: "swap",
 });
 
-const SITE = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://www.stockport.pro";
 const TITLE = "Stock Port · Your port of entry to Tokenized Stocks";
 const DESCRIPTION = "Your port of entry to Tokenized Stocks on Base. Buy your first stock from $1, earn on what you hold, borrow USDC without selling, and put your agents and your community to work.";
 
@@ -56,7 +56,7 @@ export const metadata: Metadata = {
     description: DESCRIPTION,
     images: [{ url: "/share/image?v=2", width: 1200, height: 630, alt: "Stock Port" }],
   },
-  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: ["/share/image?v=2"] },
+  twitter: { card: "summary_large_image", site: "@0xStockport", title: TITLE, description: DESCRIPTION, images: ["/share/image?v=2"] },
   robots: { index: true, follow: true },
 };
 

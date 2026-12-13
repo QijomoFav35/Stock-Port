@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { GUIDES } from "@/lib/learn";
 import { UNIVERSE } from "@/lib/baskets";
 
-const SITE = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://www.stockport.pro";
 const PAGES = ["", "/markets", "/earn", "/borrow", "/loop", "/dashboard", "/agent", "/communities", "/docs", "/learn", "/baskets", "/stats", "/agents", "/risks", "/privacy", "/terms", "/next"];
 
 export default function sitemap(): MetadataRoute.Sitemap {

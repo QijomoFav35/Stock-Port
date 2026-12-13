@@ -2308,6 +2308,19 @@ ol.steps {
   color: var(--g60);
   font-size: 13px;
 }
+.foot-social {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: var(--g60);
+}
+.foot-social:hover {
+  color: var(--ink, #0a0b0d);
+  background: var(--g05, #f3f4f6);
+}
 .foot-col {
   display: grid;
   gap: 8px;
