@@ -57,7 +57,7 @@ function spenders(): Set<string> {
 
 /** Gas caps per userOp, so one request can't burn a large share of the gas credits. */
 const GAS_CAPS: Record<string, bigint> = {
-  callGasLimit: 3_000_000n,
+  callGasLimit: 6_000_000n, // a 7-stock basket batch (approvals + swaps) can pass 3M
   verificationGasLimit: 1_000_000n,
   preVerificationGas: 500_000n,
   paymasterVerificationGasLimit: 500_000n,
