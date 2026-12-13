@@ -3242,3 +3242,11 @@ ol.steps {
 @keyframes rc-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
 @keyframes rc-sheen { to { left: 130%; } }
 @media (prefers-reduced-motion: reduce) { .rc, .rc::after { animation: none; } }
+
+/* While the Privy sign-in dialog is open, its blurred backdrop repaints on every frame of anything moving behind it.
+   Pause our own animations (ticker tracks, nav icons) until it closes, so the dialog stays smooth on phones. */
+html:has(#privy-dialog-backdrop) :is(main, header, nav, footer) *,
+html:has(#privy-dialog-backdrop) :is(main, header, nav, footer) *::before,
+html:has(#privy-dialog-backdrop) :is(main, header, nav, footer) *::after {
+  animation-play-state: paused !important;
+}
