@@ -77,7 +77,12 @@ const nextDow = (dow, hour) => {
   const t = d * 86400 + hour * 3600;
   return t > now ? t : t + 7 * 86400;
 };
-const SAT = nextDow(6, 12);
+// If it's already the weekend (markets shut until Monday 01:00 UTC), test an hour from now: jumping to NEXT Saturday
+// would age the real NAV feeds past MAX_FEED_AGE (4 days) and every test would fail with StaleFeed.
+const dowNow = (dayNum + 4) % 7; // 0 = Sunday
+const hourNow = Math.floor((now % 86400) / 3600);
+const weekendNow = dowNow === 6 || (dowNow === 0) || (dowNow === 5 && hourNow >= 21) || (dowNow === 1 && hourNow < 1);
+const SAT = weekendNow && !(dowNow === 1) ? now + 3600 : nextDow(6, 12);
 const WED = nextDow(3, 15);
 const hf18 = (x) => BigInt(Math.round(x * 1e4)) * 10n ** 14n;
 
