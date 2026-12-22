@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import GateHead from "@/components/GateHead";
 import DocsSearch from "@/components/DocsSearch";
+import InsightSources from "@/components/InsightSources";
 import { BASKET_VAULT } from "@/lib/basketVault";
 import { BASKET_SELL } from "@/lib/basketSell";
 import { AAVE_SPOKE, MIN_HEALTH, STOCK_RESERVES, WEEKEND_MIN_HEALTH } from "@/lib/aave";
@@ -35,6 +36,7 @@ const SECTIONS = [
   ["loop", "Loop (1.5x or 2x long)"],
   ["baskets", "Baskets"],
   ["communities", "Communities"],
+  ["insights", "Market insights"],
   ["agent", "Spend Agent"],
   ["x", "Borrow from X"],
   ["fees", "Fees"],
@@ -318,6 +320,20 @@ export default async function DocsPage() {
               floor is 1.60 (2.00 while closed). To borrow, open the community page, fill in the amount and the address, copy the call, paste it into
               the Safe Transaction Builder, and collect the signatures.
             </p>
+          </Sec>
+
+          <Sec id="insights" title="Market insights">
+            <p>
+              Insights explain what is moving tokenized stocks. An AI model writes them from the evidence below, and a check drops any number or
+              name that isn&apos;t in it. They can still be wrong, and they are not financial advice.
+            </p>
+            <ul>
+              <li>News: articles found through web search, linked below.</li>
+              <li>Company filings from the SEC and rate statements from the Federal Reserve.</li>
+              <li>Prices: Coinbase&apos;s tokenized stock data and Chainlink closing prices.</li>
+              <li>Money flow: swaps in each stock&apos;s main pool on Base over 24 hours.</li>
+            </ul>
+            <InsightSources />
           </Sec>
 
           <Sec id="agent" title="Spend Agent">

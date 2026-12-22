@@ -47,22 +47,6 @@ function Card({ c, onShare, compact = false }: { c: ReadCard; onShare?: () => vo
       {!compact && <div style={{ fontSize: 14, lineHeight: 1.45, opacity: 0.92 }}>{c.line}</div>}
       {!compact && (
         <div style={{ marginTop: "auto", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 12, opacity: 0.85 }}>
-            {c.sources?.length
-              ? c.sources.map((x, i) => (
-                  <span key={x.label + i}>
-                    {i ? ", " : "From "}
-                    {x.url ? (
-                      <a href={x.url} target="_blank" rel="noreferrer" style={{ color: "inherit", textDecoration: "underline" }}>
-                        {x.label}
-                      </a>
-                    ) : (
-                      x.label
-                    )}
-                  </span>
-                ))
-              : c.source}
-          </span>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {c.cta && (
               <Link href={c.cta.href} style={{ ...btn, border: `1.5px solid ${t.button}`, background: t.button, color: t.buttonText, textDecoration: "none" }}>

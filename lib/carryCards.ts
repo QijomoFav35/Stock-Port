@@ -12,9 +12,9 @@ const dayOf = (ms: number) => new Date(ms).toLocaleDateString("en-US", { timeZon
 export function dated(c: ReadCard, now: number): ReadCard {
   if (!c.at) return c;
   if (c.kind === "flow") {
-    if (now - c.at < 3600_000 || c.source.includes(" as of ")) return c;
+    if (now - c.at < 3600_000 || c.tag.includes(", as of ")) return c;
     const t = new Date(c.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: NY });
-    return { ...c, source: `${c.source}, as of ${t} ET` };
+    return { ...c, tag: `${c.tag}, as of ${t} ET` };
   }
   if (dayOf(c.at) === dayOf(now)) return c;
   const on = `on ${new Date(c.at).toLocaleDateString("en-US", { weekday: "long", timeZone: NY })}`;

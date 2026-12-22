@@ -80,7 +80,7 @@ const snap = globalThis as unknown as { __read?: { at: number; r: MarketRead }; 
 /** The last finished cards, saved outside the server: loaded before the first visitor is answered. */
 export function loadSavedRead(): Promise<void> {
   return (snap.__readBoot ??= recall<MarketRead>(KEEP).then((r) => {
-    const cards = (r?.cards ?? []).filter((c) => c.at && Date.now() - c.at < CARRY_MS);
+    const cards = (r?.cards ?? []).filter((c) => c.at && !c.line.startsWith("Reported by") && Date.now() - c.at < CARRY_MS);
     if (snap.__read || !r || !cards.length) return;
     // `at: 0` marks it as old, so it is shown at once and renewed straight away.
     snap.__read = { at: 0, r: { cards: carry(cards, [], Date.now(), { agent: false }), asOf: r.asOf } };

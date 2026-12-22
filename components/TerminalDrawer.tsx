@@ -227,7 +227,7 @@ export default function TerminalDrawer({ openWith }: { openWith?: string }) {
               <p className="term-text">Checking…</p>
             ) : (
               <>
-                <p className="term-text">Sign once to verify this wallet. Free, no transaction. Needs $1 on Base.</p>
+                <p className="term-text">Sign once to verify this wallet. Free, no transaction.</p>
                 <button className="btn btn-blue term-btn" onClick={signIn} disabled={signing} aria-busy={signing || undefined}>
                   {signing ? "Confirm in wallet…" : "Sign in"}
                 </button>

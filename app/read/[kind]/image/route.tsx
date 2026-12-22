@@ -48,7 +48,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
         </div>
 
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 20, opacity: 0.85 }}>
-          <span>{`${c.source || (c.sources ?? []).map((x) => x.label).join(", ")} · ${updated} UTC`}</span>
+          <span>{`${updated} UTC`}</span>
           <span>stockport.pro · built on Base · Not financial advice</span>
         </div>
       </div>

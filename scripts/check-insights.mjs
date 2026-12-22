@@ -49,6 +49,13 @@ ok("keeps decimals and U.S. whole", text("Congress passed a bill that the U.S. c
 ok("refuses an empty answer", !say("", [], ""));
 ok("refuses text that isn't JSON", !("ok" in checkAnswer("Sandisk fell.", ev)));
 
+const copied = "Congress passed limits on AI hardware exports, and memory stocks fell with the chip sector today.";
+const news = [{ id: "news1", label: "example.com", text: copied }];
+const sayNews = (why) => "ok" in checkAnswer(JSON.stringify({ headline: "Export limits hit chips", why, uses: ["news1"] }), news);
+ok("refuses an article's own wording", !sayNews(copied));
+ok("accepts the same facts in other words", sayNews("Memory makers are falling because Congress voted to restrict exports of AI hardware."));
+ok("refuses naming the publisher", !sayNews("According to Example, Congress voted to restrict exports of AI hardware, which hurts memory makers."));
+
 // Keeping cards up until new ones are ready.
 const H = 3600_000;
 const card = (id, kind, at, more = {}) => ({ id, kind, at, tone: "red", tag: `${id} today`, headline: id, line: "Fell today on today's news.", source: "s", share: "x", ...more });
@@ -61,6 +68,6 @@ ok("a stock that turned around loses its reason", ids(carry(old, [], nyMorning, 
 ok("one that still falls keeps it", ids(carry(old, [], nyMorning, { moves: { SNDK: -0.03 }, agent: true })).includes("why-sndk"));
 const next = carry(old, [], nyMorning + 24 * H, { moves: { SNDK: 0.03 }, agent: true });
 ok("the next day it says which day it was", next[0].tag === "market on Tuesday" && next[0].line === "Fell on Tuesday on today's news.");
-ok("older trade totals say when they were counted", next.find((c) => c.kind === "flow").source === "s, as of Dec 22, 8:00 AM ET");
+ok("older trade totals say when they were counted", next.find((c) => c.kind === "flow").tag === "flow today, as of Dec 22, 8:00 AM ET");
 ok("nothing stays longer than 36 hours", !carry(old, [], nyMorning + 37 * H, { agent: false }).length);
 process.exit(bad ? 1 : 0);

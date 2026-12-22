@@ -7,7 +7,7 @@
  *     lib/terminalTools.ts, then writes a short answer from what they returned.
  * The model never writes calldata, addresses or slippage. A trade comes back as an intent that the browser carries
  * out with the app's own hooks, checked by lib/txGuard.ts, and the user reviews and signs it in their wallet.
- * Only for signed-in wallets with at least $1 on Base (lib/terminalAuth.ts); the wallet comes from the session
+ * Only for signed-in wallets, no balance needed (lib/terminalAuth.ts); the wallet comes from the session
  * cookie, never from the request body. Rate limit: 25 per minute per IP (lib/rateLimit.ts), plus a daily number of
  * AI answers per wallet. General questions are answered once and shared from a 30-minute cache.
  */
@@ -16,8 +16,9 @@ import { z } from "zod";
 import { TOOL_SCHEMAS, parseIntent, runTool, type TerminalBlock } from "@/lib/terminalTools";
 import { chatProviders, complete, llmConfigured, type ChatMsg } from "@/lib/terminalLLM";
 import { SESSION_LABEL, marketNow } from "@/lib/marketSession";
+import { spend } from "@/lib/dailyCap";
 import { followUps, walletSummary } from "@/lib/terminalSuggest";
-import { DAILY_AI, SESSION_COOKIE, cached, questionKey, remember, sessionWallet, takeAi } from "@/lib/terminalAuth";
+import { DAILY_AI, TOTAL_AI, SESSION_COOKIE, cached, questionKey, remember, sessionWallet, takeAi } from "@/lib/terminalAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -81,6 +82,13 @@ export async function POST(req: NextRequest) {
   if (!takeAi(wallet)) {
     return NextResponse.json({
       blocks: [{ text: `You've used today's ${DAILY_AI} assistant answers. Quick requests still work: "Buy $20 of Big 7", "Sell 50% of my Big 7", "Show my portfolio".` }],
+      source: "quota",
+    });
+  }
+
+  if (!(await spend("chat", TOTAL_AI))) {
+    return NextResponse.json({
+      blocks: [{ text: 'The assistant is very busy today and will be back tomorrow. Quick requests still work: "Buy $20 of Big 7", "Sell 50% of my Big 7", "Show my portfolio".' }],
       source: "quota",
     });
   }

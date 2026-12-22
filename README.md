@@ -117,7 +117,7 @@ Every one of these is a real transaction from the app, signed in a normal wallet
 - `lib/aave.ts` `minHealthNow()`: new loans need health 1.3, or 1.5 while the US market is closed.
 - `middleware.ts`, `lib/geo.ts`, `lib/rateLimit.ts`: country check and per-IP rate limits on every request.
 - `/api/rpc`: read-only RPC proxy, so the RPC key never reaches the browser. The browser falls back to the public Base RPC.
-- Stock Port Terminal: a wallet signature plus at least $1 on Stock Port starts a 24-hour session (signed cookie), with per-wallet daily AI limits, cached answers and per-IP rate limits. Questions stay on Stock Port topics.
+- Stock Port Terminal: a wallet signature (no balance needed) starts a 24-hour session (signed cookie), with daily AI limits per wallet and in total, cached answers and per-IP rate limits. Questions stay on Stock Port topics.
 - `next.config.ts`: Content-Security-Policy and security headers on every response.
 
 ## For AI agents: Stock Port MCP server
