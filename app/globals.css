@@ -269,7 +269,7 @@ input[type="checkbox"] {
 .gridbg {
   position: absolute;
   inset: 0;
-  background-image: linear-gradient(rgba(0, 0, 255, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 0, 255, 0.05) 1px, transparent 1px);
+  background-image: linear-gradient(rgba(0, 0, 255, 0.016) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 0, 255, 0.016) 1px, transparent 1px);
   background-size: 56px 56px;
   background-position: center top;
   -webkit-mask-image: linear-gradient(#000 70%, transparent);
@@ -1376,8 +1376,6 @@ body {
     place-items: center;
     width: 48px;
     height: 28px;
-    border-radius: 16px;
-    background: var(--raised);
   }
   /* The card is always there and only fades and grows from its corner, so opening it costs no layout or script. */
   .menu-card {
@@ -1408,7 +1406,6 @@ body {
   .menu-tab.open .menu-pill {
     position: relative;
     z-index: 3;
-    background: transparent;
     color: var(--ink);
   }
   .menu-tab.open .menu-label {
@@ -1523,7 +1520,11 @@ body {
   z-index: 20;
   background: #fff;
   color: var(--ink);
-  border-bottom: 1px solid var(--line);
+  /* No line under the bar. It only shows while the desktop More panel hangs from it. */
+  border-bottom: 1px solid transparent;
+}
+.topbar:has(.desk-more-menu) {
+  border-bottom-color: var(--line);
 }
 .topbar .wordmark {
   color: var(--ink);
