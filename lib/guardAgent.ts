@@ -31,7 +31,7 @@ const SPOKE_FROM_BLOCK = BigInt(process.env.AAVE_SPOKE_FROM_BLOCK || "59900000")
 const STEP = 50_000n;
 const PARALLEL = 4n;
 type Scan = { cursor: bigint; saved: bigint; ready: boolean; loaded: boolean; candidates: Set<Address>; running?: Promise<void> };
-const g = globalThis as unknown as { __agentScan?: Scan; __agentRun?: { at: number; report: AgentReport }; __agentBusy?: Promise<AgentReport>; __agentLog?: AgentLogLine[] };
+const g = globalThis as unknown as { __agentScan?: Scan; __agentLoans?: LoanView[]; __agentRun?: { at: number; report: AgentReport }; __agentBusy?: Promise<AgentReport>; __agentLog?: AgentLogLine[] };
 
 /** Log reads need wide block ranges. Of the free nodes only PublicNode allows that, so it goes last and its error is the one we see. */
 const logRpc = createPublicClient({
@@ -140,6 +140,12 @@ export type AgentReport = {
 const CACHE_MS = 60_000;
 const WATCH_BELOW = 1.5; // show loans whose projected health is under this
 
+/** Every open stock loan from the latest run. The report itself only carries the ones worth watching. */
+export async function getAllLoans(): Promise<{ at: number; ready: boolean; loans: LoanView[] }> {
+  const r = await getAgentReport();
+  return { at: r.at, ready: r.scanReady, loans: g.__agentLoans ?? [] };
+}
+
 async function run(): Promise<AgentReport> {
   const now = Date.now();
   const closed = marketClosed(now);
@@ -236,6 +242,7 @@ async function run(): Promise<AgentReport> {
     return { user: mask(b.user), health: b.health, projected, debtUsd: b.debtUsd, collateral: mix, guarded, trigger: trig, reserveUsd, decision, why };
   });
 
+  g.__agentLoans = loans;
   const watch = loans.filter((l) => l.guarded || l.projected < WATCH_BELOW).sort((a, b) => a.projected - b.projected);
   const drift = [...ratio.entries()].map(([symbol, r]) => ({ symbol, pct: (r - 1) * 100 })).sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
 
