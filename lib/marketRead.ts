@@ -6,6 +6,7 @@
  *  - gap, risk, corp, weekend: things about to matter, shown only when they apply
  * Everything is built in the background and served from memory. No price targets, labelled not financial advice.
  */
+import { note } from "@/lib/insightLog";
 import { UNIVERSE } from "@/lib/baskets";
 import { readPoolFlow, stockFlow, type PoolRef } from "@/lib/poolFlow";
 import { getAgentReport, type AgentReport } from "@/lib/guardAgent";
@@ -34,7 +35,7 @@ async function slow<T>(key: string, read: () => Promise<T>, ms = 1500): Promise<
   if (age >= SLOW_MS && !slowBusy.has(key)) {
     const p = read()
       .then((value) => void slowCache.set(key, { at: Date.now(), value }))
-      .catch((e) => console.warn(`[market-read] ${key}: ${(e as Error).message}`))
+      .catch((e) => note(`${key}: ${(e as Error).message}`))
       .finally(() => slowBusy.delete(key));
     slowBusy.set(key, p);
   }
@@ -111,7 +112,7 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
   // Each pass reads the next blocks of pool trades, in the background.
   void slow<PoolRef[]>("pools", mainPools)
     .then((p) => p && readPoolFlow(p))
-    .catch((e) => console.warn(`[market-read] pool trades: ${(e as Error).message.slice(0, 160)}`));
+    .catch((e) => note(`pool trades: ${(e as Error).message.slice(0, 160)}`));
   const [moves, agent, corp] = await Promise.all([
     slow<Moves>("moves", () => sessionMoves()),
     slow<AgentReport>("agent", () => getAgentReport()),
@@ -125,7 +126,7 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
 
   // Stories wait for the first full day of Base trades (about 2 minutes after a start), so they can include them.
   const flow = moneyFlow();
-  const ready = flow.length > 0 || process.uptime() > 240;
+  const ready = flow.length > 0 || process.uptime() > 100;
   const [market, why] = moves && ready ? await Promise.all([marketStory(moves), whyMoving(moves)]) : [undefined, []];
   const short = (x: string) => (x.length < 170 ? x : `${x.slice(0, x.lastIndexOf(" ", 165))}…`);
 

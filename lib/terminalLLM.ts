@@ -92,7 +92,7 @@ export async function complete(
   body: { messages: ChatMsg[]; tools?: unknown[]; tool_choice?: "auto" | "none"; max_tokens?: number; temperature?: number; response_format?: unknown },
   timeoutMs: number,
 ): Promise<Completion> {
-  let last = "no AI key configured";
+  const tried: string[] = [];
   for (const p of providers) {
     let model = await pickModel(p);
     try {
@@ -117,20 +117,20 @@ export async function complete(
         // The reason goes to the server log (never the key), so a failing provider is easy to diagnose.
         const why = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 300);
         console.warn(`[terminal] ${p.name} ${model} answered ${res.status}: ${why}`);
-        last = `${p.name} ${res.status}`;
+        tried.push(`${p.name} ${res.status}`);
         continue;
       }
       const j = (await res.json()) as { choices?: { message?: { content?: string | null; tool_calls?: ToolCall[] } }[] };
       const m = j.choices?.[0]?.message;
       if (!m) {
-        last = `${p.name} empty`;
+        tried.push(`${p.name} empty`);
         continue;
       }
       return { content: m.content ?? null, toolCalls: m.tool_calls ?? [], provider: p.name };
     } catch (e) {
-      last = `${p.name} ${(e as Error).name === "TimeoutError" ? "timeout" : "error"}`;
+      tried.push(`${p.name} ${(e as Error).name === "TimeoutError" ? "timeout" : "error"}`);
       console.warn(`[terminal] ${p.name} ${model} failed: ${(e as Error).name} ${(e as Error).message}`.slice(0, 300));
     }
   }
-  throw new Error(last);
+  throw new Error(tried.join(", ") || "no AI key configured");
 }

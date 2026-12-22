@@ -9,9 +9,11 @@
 import { parseAbiItem, type Address } from "viem";
 import { logsClient } from "@/lib/usage";
 import { blocksFor } from "@/lib/blockTime";
+import { recall, remember } from "@/lib/keep";
 import { USDC_BASE } from "@/lib/constants";
 
 const SWAP = parseAbiItem("event Swap(address indexed sender, address indexed recipient, int256 amount0, int256 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick)");
+const KEEP = "stockport:flow:v1";
 export const LARGE_USD = 10_000;
 const MAX_STEP = 10_000n;
 const MIN_STEP = 100n;
@@ -57,8 +59,11 @@ export async function readPoolFlow(pools: PoolRef[]): Promise<void> {
   const key = pools.map((p) => lower(p.pool)).sort().join();
   let st = g.__flow;
   if (!st || st.key !== key) {
+    // Carry on from where the last run stopped, if that was within the day.
+    const old = await recall<{ key: string; cursor: string; slots: [string, StockFlow][] }>(KEEP);
     const [head, window] = await Promise.all([logsClient.getBlockNumber(), blocksFor(logsClient, 86_400)]);
-    st = g.__flow = { key, cursor: head - window, head, window, step: MAX_STEP, slots: new Map() };
+    const from = old?.key === `${key}|${window / 48n}` && BigInt(old.cursor) > head - window && BigInt(old.cursor) <= head + 1n ? old : undefined;
+    st = g.__flow = { key, cursor: from ? BigInt(from.cursor) : head - window, head, window, step: MAX_STEP, slots: new Map(from?.slots) };
   }
   const s = st;
   s.running ??= (async () => {
@@ -89,6 +94,7 @@ export async function readPoolFlow(pools: PoolRef[]): Promise<void> {
     }
     const oldest = Math.floor(Number(s.head - s.window) / slotBlocks);
     for (const k of s.slots.keys()) if (Number(k.split("|")[0]) < oldest) s.slots.delete(k);
+    if (s.cursor > s.head) await remember(KEEP, { key: `${s.key}|${s.window / 48n}`, cursor: String(s.cursor), slots: [...s.slots] }, 86_400);
   })().finally(() => (s.running = undefined));
   await s.running;
 }

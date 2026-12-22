@@ -2,7 +2,7 @@
 /** The Market read cards, each with Save (downloads the card image) and Share (pop-up with a ready post for X). */
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { TONES, type ReadCard } from "@/lib/readCards";
+import { TONES, type ReadCard, type ReadKind } from "@/lib/readCards";
 
 function cardUrl(id: string) {
   return `${window.location.origin}/read/${id}`;
@@ -143,9 +143,11 @@ function ShareModal({ c, onClose }: { c: ReadCard; onClose: () => void }) {
   );
 }
 
-export default function ReadCards({ cards: first, max }: { cards: ReadCard[]; max?: number }) {
+export default function ReadCards({ cards: first, kinds, max, quiet = false }: { cards: ReadCard[]; kinds: ReadKind[]; max?: number; /** Show nothing instead of a loading state. */ quiet?: boolean }) {
   const [open, setOpen] = useState<ReadCard | null>(null);
   const [cards, setCards] = useState(first);
+  const wanted = kinds.join();
+  const some = cards.length > 0;
   // Keep the cards live while the page is open: re-read every minute.
   useEffect(() => {
     let dead = false;
@@ -154,23 +156,31 @@ export default function ReadCards({ cards: first, max }: { cards: ReadCard[]; ma
       try {
         const j = await (await fetch("/api/market-read", { cache: "no-store" })).json();
         if (!dead && j.ok && Array.isArray(j.cards)) {
-          setCards(j.cards);
+          setCards((j.cards as ReadCard[]).filter((c) => wanted.includes(c.kind)));
         }
       } catch {}
     };
-    const poll = setInterval(pull, first.length ? 60_000 : 8_000);
+    const poll = setInterval(pull, some ? 60_000 : 8_000);
     return () => {
       dead = true;
       clearInterval(poll);
     };
-  }, [first.length]);
-  if (!cards.length) return <div className="card pad muted">Reading the news, filings and every trade on Base. The first insights show up in about two minutes.</div>;
+  }, [some, wanted]);
+  if (!some)
+    return quiet ? null : (
+      <div role="status">
+        <p className="muted" style={{ textAlign: "center", margin: "0 0 16px", fontSize: 14 }}>
+          Reading today&apos;s news, filings and trades. This can take a few minutes.
+        </p>
+        <div className="readgrid" aria-hidden="true">
+          {[0, 1, 2].slice(0, max).map((i) => (
+            <div key={i} className="readwait" />
+          ))}
+        </div>
+      </div>
+    );
   return (
     <>
-      <div className="muted" style={{ fontSize: 13, margin: "-4px 0 12px", display: "flex", alignItems: "center", gap: 8 }}>
-        <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 999, background: "var(--green)", display: "inline-block" }} />
-        Checked every few minutes. Not financial advice.
-      </div>
       <div className="readgrid">
         {cards.slice(0, max).map((c) => (
           <Card key={c.id} c={c} onShare={() => setOpen(c)} />

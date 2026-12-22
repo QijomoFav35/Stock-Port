@@ -14,13 +14,14 @@
  * is closed, or after 30 minutes when the stock moved another 3 points. Daily caps: NEWS_SEARCH_MAX searches (30) and
  * INSIGHTS_LLM_MAX model calls (30). Stories are saved in Upstash, so a deploy doesn't spend them again.
  */
+import { note } from "@/lib/insightLog";
 import { checkAnswer, type Evidence } from "@/lib/answerCheck";
 import { spend } from "@/lib/dailyCap";
 import { recentFilings } from "@/lib/secFilings";
 import { fedStatement, findArticles, type Article } from "@/lib/stockNews";
 import { stockFlow } from "@/lib/poolFlow";
 import { complete, insightProviders, llmConfigured, type ChatMsg } from "@/lib/terminalLLM";
-import { redis, storeOn } from "@/lib/usageStore";
+import { recall, remember } from "@/lib/keep";
 import { getCloses, type Close } from "@/lib/priceHistory";
 import { findPattern, type Pattern } from "@/lib/patterns";
 import { listTokenizedStocks } from "@/lib/tokenizedStocks";
@@ -62,7 +63,7 @@ export async function sessionMoves(now = Date.now()): Promise<Moves> {
   const tokens = await listTokenizedStocks();
   const list: Move[] = [];
   for (const symbol of UNIVERSE) {
-    const closes = await getCloses(symbol).catch((e) => (console.warn(`[insights] closes for ${symbol}: ${(e as Error).message}`), [] as Close[]));
+    const closes = await getCloses(symbol).catch((e) => (note(`closes for ${symbol}: ${(e as Error).message}`), [] as Close[]));
     const last = closes.at(-1);
     const from = live ? last : closes.at(-2);
     const to = live ? Number(tokens.find((t) => t.symbol === symbol)?.nav_price) : last?.[1];
@@ -135,9 +136,10 @@ const MAX_CALLS = Number(process.env.INSIGHTS_LLM_MAX ?? 30);
 const storeKey = (id: string) => `stockport:story:v2:${id}`;
 
 async function load(id: string): Promise<Story | undefined> {
-  if (stories.has(id) || !storeOn()) return stories.get(id);
-  const raw = await redis(["GET", storeKey(id)]).catch(() => null);
-  if (raw) stories.set(id, JSON.parse(String(raw)) as Story);
+  if (!stories.has(id)) {
+    const kept = await recall<Story>(storeKey(id));
+    if (kept && !stories.has(id)) stories.set(id, kept);
+  }
   return stories.get(id);
 }
 
@@ -152,7 +154,7 @@ async function story(id: string, key: string, move: number, live: boolean, gathe
     // One at a time: free plans count tokens a minute.
     g.__storyQueue = (g.__storyQueue ?? Promise.resolve())
       .then(() => write(id, key, move, same, gather))
-      .catch((e) => console.warn(`[insights] ${id}: ${(e as Error).message}`))
+      .catch((e) => note(`${id}: ${(e as Error).message}`))
       .finally(() => busy.delete(id));
   }
   return same?.text ? same : undefined;
@@ -165,23 +167,23 @@ async function write(id: string, key: string, move: number, before: Story | unde
     try {
       const list = evidence.map((e) => `[${e.id}] ${e.text}`).join("\n");
       const messages: ChatMsg[] = [{ role: "system", content: SYSTEM }, { role: "user", content: list }];
-      const ask = () => complete(insightProviders(), { messages, max_tokens: 3000, temperature: 0.3, response_format: { type: "json_object" } }, 40_000);
+      const ask = (providers = insightProviders()) => complete(providers, { messages, max_tokens: 3000, temperature: 0.3, response_format: { type: "json_object" } }, 40_000);
       let r = await ask();
       let a = checkAnswer(r.content ?? "", evidence);
       if ("bad" in a && r.content && (await spend("insights", MAX_CALLS))) {
-        console.warn(`[insights] ${id}: asking again, ${a.bad}`);
+        note(`${id}: asking again, ${a.bad}`);
         messages.push({ role: "assistant", content: r.content }, { role: "user", content: `That answer can't be used: ${a.bad}. Fix it, keep to the evidence and answer with the same JSON. If the evidence gives no cause, return empty strings.` });
-        r = await ask();
+        r = await ask(insightProviders().reverse()); // another model, if there is one
         a = checkAnswer(r.content ?? "", evidence);
       }
       if ("ok" in a) {
         next.headline = a.ok.headline;
         next.text = a.ok.why;
         next.sources = evidence.filter((e) => e.label && a.ok.uses.includes(e.id)).map((e) => ({ label: e.label!, url: e.url })).slice(0, 3);
-        console.log(`[insights] ${id}: "${a.ok.headline}" (${r.provider})`);
-      } else console.warn(`[insights] ${id}: ${r.provider}'s answer was dropped, ${a.bad}`);
+        note(`${id}: "${a.ok.headline}" (${r.provider})`);
+      } else note(`${id}: ${r.provider}'s answer was dropped, ${a.bad}`);
     } catch (e) {
-      console.warn(`[insights] ${id}: ${(e as Error).message}`);
+      note(`${id}: ${(e as Error).message}`);
     }
   }
   if (!next.text && before?.text) Object.assign(next, { headline: before.headline, text: before.text, sources: before.sources });
@@ -191,7 +193,7 @@ async function write(id: string, key: string, move: number, before: Story | unde
     if (a) Object.assign(next, { headline: a.title.replace(/\s+[-|]\s+[^-|]*$/, ""), text: `Reported by ${a.site}. ${flow}`, sources: [{ label: a.site, url: a.url }] });
   }
   stories.set(id, next);
-  if (storeOn() && next.text) await redis(["SET", storeKey(id), JSON.stringify(next), "EX", "259200"]).catch(() => undefined);
+  if (next.text) await remember(storeKey(id), next, 259_200);
 }
 
 const asEvidence = (list: Article[]): Evidence[] => list.map((a) => ({ id: a.id, text: `${a.site}${a.at ? `, ${day(a.at)}` : ""}: "${a.title}". ${a.text}`, label: a.site, url: a.url }));

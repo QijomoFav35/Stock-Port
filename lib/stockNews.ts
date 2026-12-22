@@ -6,6 +6,7 @@
  * Google Search through Gemini isn't used: its terms allow showing results only to the person who asked.
  * NEWS_SEARCH_MAX caps searches a day for the whole site (default 30, which stays inside Tavily's free plan).
  */
+import { note } from "@/lib/insightLog";
 import { spend } from "@/lib/dailyCap";
 
 export type Article = { id: string; title: string; text: string; site: string; url: string; at?: number };
@@ -100,7 +101,7 @@ export async function findArticles(t: Topic, log: string): Promise<{ from: strin
   for (const [from, read] of sources) {
     if (!read) continue;
     if ((from === "Tavily" || from === "Groq search") && !(await spend("news", Number(process.env.NEWS_SEARCH_MAX ?? 30)))) {
-      console.warn(`[insights] ${log}: today's news searches are used up`);
+      note(`${log}: today's news searches are used up`);
       continue;
     }
     try {
@@ -113,10 +114,10 @@ export async function findArticles(t: Topic, log: string): Promise<{ from: strin
         })
         .slice(0, 6)
         .map((a, i) => ({ ...a, id: `news${i + 1}` }));
-      console.log(`[insights] ${log}: ${list.length} articles from ${from}`);
+      note(`${log}: ${list.length} articles from ${from}`);
       if (list.length) return { from, list };
     } catch (e) {
-      console.warn(`[insights] ${log}: ${from} failed: ${(e as Error).message}`);
+      note(`${log}: ${from} failed: ${(e as Error).message}`);
     }
   }
   return { from: "", list: [] };

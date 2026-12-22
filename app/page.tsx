@@ -11,6 +11,7 @@ import StockIcon from "@/components/StockIcon";
 import TerminalHeroBar from "@/components/TerminalHeroBar";
 import Marquee from "@/components/Marquee";
 import MarketRead from "@/components/MarketRead";
+import { INSIGHT_KINDS } from "@/lib/readCards";
 import WorldMap from "@/components/WorldMap";
 
 export const dynamic = "force-dynamic";
@@ -125,7 +126,7 @@ export default async function Home() {
           <p className="gate-sub">{t("home.insightsSub")}</p>
         </div>
         <Suspense fallback={<div className="card skel" style={{ height: 260 }} />}>
-          <MarketRead max={3} />
+          <MarketRead kinds={INSIGHT_KINDS} max={3} />
         </Suspense>
         <p style={{ textAlign: "center", marginTop: 20 }}>
           <Link href="/insights" className="btn btn-ghost">

@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# values kept between restarts while developing (lib/keep.ts)
+/.data/

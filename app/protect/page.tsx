@@ -1,9 +1,14 @@
 /** /protect: everything that watches a loan. Loan Guard, Weekend Stop and the Guard Agent's live log. */
+import { Suspense } from "react";
 import GateHead from "@/components/GateHead";
 import GuardAgent from "@/components/GuardAgent";
 import GuardCard from "@/components/GuardCard";
 import LendTabs from "@/components/LendTabs";
+import MarketRead from "@/components/MarketRead";
+import { LOAN_KINDS } from "@/lib/readCards";
 import WeekendStopCard from "@/components/WeekendStopCard";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Loan protection · Stock Port",
@@ -26,6 +31,9 @@ export default function ProtectPage() {
         />
         <LendTabs on="/protect" />
         <div className="sec-narrow" style={{ display: "grid", gap: 16 }}>
+          <Suspense>
+            <MarketRead kinds={LOAN_KINDS} quiet />
+          </Suspense>
           <div id="guard">
             <GuardCard />
           </div>

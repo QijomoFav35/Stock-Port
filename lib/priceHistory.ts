@@ -11,7 +11,7 @@ import { feedFor } from "@/lib/aerodrome";
 import { MASK, readAll, roundAbi, runSearches, type Search } from "@/lib/leaderboard";
 import { listTokenizedStocks } from "@/lib/tokenizedStocks";
 import { pastCloses } from "@/lib/marketSession";
-import { redis, storeOn } from "@/lib/usageStore";
+import { recall, remember } from "@/lib/keep";
 
 /** [closing time in unix seconds, price], oldest first. */
 export type Close = [number, number];
@@ -25,11 +25,7 @@ const key = (symbol: string) => `stockport:closes:v1:${symbol}`;
 
 async function read(symbol: string): Promise<Close[]> {
   let have = mem.get(symbol);
-  if (!have && storeOn()) {
-    const raw = await redis(["GET", key(symbol)]).catch(() => null);
-    if (raw) have = JSON.parse(String(raw)) as Close[];
-  }
-  have ??= [];
+  have ??= (await recall<Close[]>(key(symbol))) ?? [];
   const last = have.at(-1)?.[0] ?? 0;
   const now = Date.now();
   const days = Math.min(MAX_DAYS, Math.ceil(((now - LAUNCH) / 86_400_000) * (5 / 7)));
@@ -61,7 +57,7 @@ async function read(symbol: string): Promise<Close[]> {
       add.push([s.ts, Number(s.loAnswer) / 1e8]);
     }
     have = [...have, ...add].slice(-MAX_DAYS);
-    if (add.length && storeOn()) await redis(["SET", key(symbol), JSON.stringify(have)]).catch(() => undefined);
+    if (add.length) await remember(key(symbol), have, 400 * 86_400);
   }
   mem.set(symbol, have);
   return have;

@@ -31,3 +31,8 @@ export const TONES: Record<ReadTone, { bg: string; fg: string; chip: string; bor
 
 /** What a card id in a share link looks like. */
 export const isReadId = (k: unknown): k is string => typeof k === "string" && /^[a-z]{2,10}(-[a-z]{1,8})?$/.test(k);
+
+/** Which cards belong on which page: insights explain the market, loan warnings live with loan protection. */
+export const INSIGHT_KINDS: ReadKind[] = ["market", "why", "flow", "hint"];
+export const MORE_KINDS: ReadKind[] = [...INSIGHT_KINDS, "gap", "corp"];
+export const LOAN_KINDS: ReadKind[] = ["risk", "weekend"];

@@ -3605,3 +3605,8 @@ html:has(#privy-dialog-backdrop) :is(main, header, nav, footer) *::after {
     flex-direction: column;
   }
 }
+.readwait {
+  min-height: 230px;
+  border-radius: 22px;
+  background: var(--raised);
+}

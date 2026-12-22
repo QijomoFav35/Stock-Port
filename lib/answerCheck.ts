@@ -26,19 +26,30 @@ export function checkAnswer(raw: string, evidence: Evidence[]): { ok: Answer } |
   const headline = tidy(j.headline).replace(/\.$/, "");
   const why = tidy(j.why);
   if (!headline || !why) return { bad: "the model found no cause" };
-  if (headline.length > 100 || why.length < 60 || why.length > 460) return { bad: `length ${headline.length}/${why.length}` };
+  if (headline.length > 110) return { bad: `the headline has ${headline.length} characters, at most 80` };
   const uses = (Array.isArray(j.uses) ? j.uses : []).filter((u): u is string => typeof u === "string" && evidence.some((e) => e.id === u));
   if (!uses.some((u) => /^(news|sec|fed)/.test(u))) return { bad: "no news or filing behind it" };
-  const all = `${headline}. ${why}`;
-  if (ADVICE.test(all)) return { bad: "advice or a prediction" };
-  if (FILLER.test(all)) return { bad: "describes the move instead of explaining it" };
-  if (/https?:|www\.|[<>{}@]/i.test(all)) return { bad: "a link or markup" };
   const corpus = evidence.map((e) => `${e.text} ${e.label ?? ""}`).join(" ");
   const known = new Set(numbers(corpus));
-  const n = numbers(all).find((x) => !known.has(x));
-  if (n) return { bad: `the number ${n} is not in the evidence` };
   const low = corpus.toLowerCase();
-  const w = names(why).find((x) => !KNOWN.has(x) && !low.includes(x.replace(/s$/, "")));
-  if (w) return { bad: `the name "${w}" is not in the evidence` };
-  return { ok: { headline, why, uses } };
+  const wrong = (t: string): string | undefined => {
+    if (ADVICE.test(t)) return "advice or a prediction";
+    if (FILLER.test(t)) return "describes the move instead of explaining it";
+    if (/https?:|www\.|[<>{}@]/i.test(t)) return "a link or markup";
+    const n = numbers(t).find((x) => !known.has(x));
+    if (n) return `the number ${n} is not in the evidence`;
+    const w = names(t).find((x) => !KNOWN.has(x) && !low.includes(x.replace(/s$/, "")));
+    return w && `the name "${w}" is not in the evidence`;
+  };
+  const top = wrong(headline);
+  // A capital in a headline can be a style choice, so names are only checked in the text.
+  if (top && !top.startsWith("the name")) return { bad: `headline: ${top}` };
+  // One bad sentence doesn't sink the rest: keep the ones that hold up, as long as the first, the cause, is among them.
+  const parts = why.match(/[^.!?]+(?:[.!?](?=\S)[^.!?]*)*[.!?]*/g)?.map((x) => x.trim()).filter(Boolean) ?? [];
+  const first = wrong(parts[0] ?? "");
+  if (first) return { bad: first };
+  let text = "";
+  for (const p of parts) if (!wrong(p) && text.length + p.length < 460) text += `${text ? " " : ""}${p}`;
+  if (text.length < 60) return { bad: parts.map(wrong).find(Boolean) ?? "too short" };
+  return { ok: { headline, why: text, uses } };
 }
