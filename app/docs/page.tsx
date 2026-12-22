@@ -333,6 +333,11 @@ export default async function DocsPage() {
               <li>Prices: Coinbase&apos;s tokenized stock data and Chainlink closing prices.</li>
               <li>Money flow: swaps in each stock&apos;s main pool on Base over 24 hours.</li>
             </ul>
+            <p>
+              Each stock page also shows a bull case and a bear case: what could go right for the company and what could go wrong. Both sides
+              have the same number of points, and every point rests on a news article, a filing or the company&apos;s reported results. They are
+              written about once a trading day. There is no score and no price target, and the choice is yours.
+            </p>
             <InsightSources />
           </Sec>
 

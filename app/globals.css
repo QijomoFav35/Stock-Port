@@ -3610,3 +3610,74 @@ html:has(#privy-dialog-backdrop) :is(main, header, nav, footer) *::after {
   border-radius: 22px;
   background: var(--raised);
 }
+
+/* Bull and bear case on a stock page */
+.thesis {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 16px;
+  scroll-margin-top: calc(var(--nav-h) + 16px);
+}
+.thesis-top {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.thesis-price {
+  font-size: 26px;
+  font-weight: 600;
+}
+.thesis-move.up {
+  color: #3b7500;
+}
+.thesis-move.down {
+  color: #c4290c;
+}
+.thesis-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.thesis-side {
+  border-radius: 16px;
+  padding: 16px;
+}
+.thesis-side.bull {
+  background: #eef8e0;
+}
+.thesis-side.bear {
+  background: #ffece8;
+}
+.thesis-side h2 {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.thesis-side ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 18px;
+  list-style: disc;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.thesis-watch {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.thesis-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 13px;
+}
+@media (max-width: 640px) {
+  .thesis-sides {
+    grid-template-columns: 1fr;
+  }
+}

@@ -53,6 +53,11 @@ function Card({ c, onShare, compact = false }: { c: ReadCard; onShare?: () => vo
                 {c.cta.label}
               </Link>
             )}
+            {c.more && (
+              <Link href={c.more.href} style={{ ...btn, border: "1.5px solid currentColor", color: "inherit", textDecoration: "none" }}>
+                {c.more.label}
+              </Link>
+            )}
             <button type="button" onClick={() => saveImage(c.id)} style={{ ...btn, border: "1.5px solid currentColor", background: "transparent", color: "inherit" }}>
               Save
             </button>

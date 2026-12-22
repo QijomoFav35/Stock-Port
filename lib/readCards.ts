@@ -19,6 +19,8 @@ export type ReadCard = {
   /** Ready-to-post text for X, without the link (the link is added when sharing). */
   share: string;
   cta?: { href: string; label: string };
+  /** A second, quieter link. */
+  more?: { href: string; label: string };
 };
 
 export const TONES: Record<ReadTone, { bg: string; fg: string; chip: string; border?: string; button: string; buttonText: string }> = {
