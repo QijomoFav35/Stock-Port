@@ -20,8 +20,12 @@ export async function register() {
   g.__readWarm = true;
   const { warmMarketRead, loadSavedRead } = await import("@/lib/marketRead");
   const { warmTheses, loadTheses } = await import("@/lib/thesis");
-  await Promise.all([loadSavedRead(), loadTheses()]);
-  const tick = () => void warmMarketRead().catch(() => undefined);
+  const { warmDiscover, loadDiscover } = await import("@/lib/discover");
+  await Promise.all([loadSavedRead(), loadTheses(), loadDiscover()]);
+  const tick = () => {
+    void warmMarketRead().catch(() => undefined);
+    void warmDiscover().catch(() => undefined);
+  };
   setTimeout(tick, 3_000); // let the server finish booting first
   setInterval(tick, 30_000).unref?.();
   // Bull and bear cases, one stock at a time. The insights go first after a start.

@@ -4,20 +4,12 @@
  * number simply changes in place, with no color flash and no movement.
  */
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import type { Quote, ThesisView } from "@/lib/thesisTypes";
 
 const usd = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const ago = (ms: number) => {
-  const m = Math.max(1, Math.round((Date.now() - ms) / 60_000));
-  const [n, w] = m < 60 ? [m, "minute"] : m < 2880 ? [Math.round(m / 60), "hour"] : [Math.round(m / 1440), "day"];
-  return `${n} ${w}${n === 1 ? "" : "s"} ago`;
-};
-
 export default function StockThesis({ symbol, ticker, quote, thesis }: { symbol: string; ticker: string; quote?: Quote; thesis?: ThesisView }) {
   const [q, setQ] = useState(quote);
   const [t, setT] = useState(thesis);
-  const [when, setWhen] = useState("");
   useEffect(() => {
     let dead = false;
     const pull = async () => {
@@ -36,15 +28,6 @@ export default function StockThesis({ symbol, ticker, quote, thesis }: { symbol:
       clearInterval(timer);
     };
   }, [symbol]);
-  // Worked out in the browser, so the server's clock and the visitor's never disagree.
-  const at = t?.at;
-  useEffect(() => {
-    if (!at) return;
-    const set = () => setWhen(ago(at));
-    set();
-    const timer = setInterval(set, 60_000);
-    return () => clearInterval(timer);
-  }, [at]);
   if (!q && !t) return null;
 
   const link = `https://www.stockport.pro/stocks/${symbol.toLowerCase()}#thesis`;
@@ -72,18 +55,12 @@ export default function StockThesis({ symbol, ticker, quote, thesis }: { symbol:
             </p>
           )}
           <div className="thesis-foot">
-            <span className="muted">
-              {when && `Written ${when}. `}
-              <Link href="/docs#insights">How it&apos;s made</Link>
-            </span>
-            <span style={{ display: "flex", gap: 8 }}>
               <a className="btn btn-ghost" href={`/stocks/${symbol.toLowerCase()}/image`} download={`${ticker}-bull-vs-bear.png`}>
                 Save
               </a>
               <a className="btn btn-ghost" href={post} target="_blank" rel="noreferrer">
                 Share
               </a>
-            </span>
           </div>
         </>
       )}

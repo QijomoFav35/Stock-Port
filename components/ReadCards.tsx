@@ -159,7 +159,7 @@ export default function ReadCards({ cards: first, kinds, max, quiet = false }: {
     return quiet ? null : (
       <div role="status">
         <p className="muted" style={{ textAlign: "center", margin: "0 0 16px", fontSize: 14 }}>
-          Reading today&apos;s news, filings and trades. This can take a few minutes.
+          Getting today&apos;s insights…
         </p>
         <div className="readgrid" aria-hidden="true">
           {[0, 1, 2].slice(0, max).map((i) => (

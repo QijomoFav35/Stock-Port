@@ -1372,11 +1372,15 @@ body {
     line-height: 1.15;
   }
   .menu-pill {
+    display: grid;
+    place-items: center;
     width: 48px;
     height: 28px;
+    border-radius: 16px;
     background: var(--raised);
   }
-  .menu-tab .menu-pill.open {
+  /* The card is always there and only fades and grows from its corner, so opening it costs no layout or script. */
+  .menu-card {
     position: absolute;
     right: 8px;
     bottom: calc(6px + env(safe-area-inset-bottom));
@@ -1384,13 +1388,30 @@ body {
     display: flex;
     flex-direction: column;
     width: min(400px, calc(100vw - 16px));
-    height: auto;
     max-height: calc(100dvh - 90px);
-    overflow: hidden;
+    padding-bottom: 50px;
+    border-radius: 26px;
     background: #fff;
     box-shadow: 0 16px 48px rgba(10, 11, 13, 0.2);
+    transform: translateY(12px) scale(0.92);
+    transform-origin: calc(100% - 40px) calc(100% - 24px);
+    opacity: 0;
+    visibility: hidden;
+    transition: transform 0.16s ease-in, opacity 0.12s ease-in, visibility 0s 0.16s;
   }
-  .menu-tab:has(.open) .menu-label {
+  .menu-tab.open .menu-card {
+    transform: none;
+    opacity: 1;
+    visibility: visible;
+    transition: transform 0.26s cubic-bezier(0.2, 1.25, 0.4, 1), opacity 0.12s ease-out;
+  }
+  .menu-tab.open .menu-pill {
+    position: relative;
+    z-index: 3;
+    background: transparent;
+    color: var(--ink);
+  }
+  .menu-tab.open .menu-label {
     visibility: hidden;
   }
   .mnav .menu-btn {
@@ -1407,16 +1428,6 @@ body {
     content: "";
     position: absolute;
     inset: -9px -12px -18px;
-  }
-  .menu-pill.open .menu-btn {
-    flex: none;
-    align-self: flex-end;
-    height: 44px;
-    margin: 0 10px 6px 0;
-    color: var(--ink);
-  }
-  .menu-pill.open .menu-btn::after {
-    inset: 0;
   }
   .burger {
     position: relative;
@@ -1442,8 +1453,19 @@ body {
   .burger > span:nth-child(3) {
     top: 12px;
   }
-  .burger.minus > span:nth-child(odd) {
+  .mnav .menu-btn .burger > span {
+    transition: transform 0.26s ease, opacity 0.12s ease;
+  }
+  .menu-tab.open .menu-btn .burger > span:nth-child(1) {
     opacity: 0;
+    transform: translateY(6px) scaleX(0.2);
+  }
+  .menu-tab.open .menu-btn .burger > span:nth-child(2) {
+    transform: rotate(180deg);
+  }
+  .menu-tab.open .menu-btn .burger > span:nth-child(3) {
+    opacity: 0;
+    transform: translateY(-6px) scaleX(0.2);
   }
   .menu-scrim {
     position: fixed;
@@ -1768,15 +1790,6 @@ html {
   to {
     transform: scaleX(0.9);
   }
-}
-.page-loader {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-  animation: fadein 0.2s ease;
 }
 .page-loader-inline {
   position: static;
@@ -2875,6 +2888,11 @@ ol.steps {
   .menu-scrim {
     animation: none;
   }
+  .menu-tab .menu-card,
+  .menu-tab.open .menu-card,
+  .mnav .menu-btn .burger > span {
+    transition: none;
+  }
 }
 /* Phones use the bottom tab bar and its own menu. */
 @media (max-width: 720px) {
@@ -3611,6 +3629,12 @@ html:has(#privy-dialog-backdrop) :is(main, header, nav, footer) *::after {
   background: var(--raised);
 }
 
+/* Taps act at once: the browser needn't wait to see whether a second tap follows */
+a,
+button {
+  touch-action: manipulation;
+}
+
 /* Bull and bear case on a stock page */
 .thesis {
   display: grid;
@@ -3670,14 +3694,117 @@ html:has(#privy-dialog-backdrop) :is(main, header, nav, footer) *::after {
 }
 .thesis-foot {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  font-size: 13px;
+  gap: 8px;
 }
 @media (max-width: 640px) {
   .thesis-sides {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Discover feed on the home page. Phones swipe it sideways, so it stays one card tall. */
+.disc {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.disc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: #fff;
+  color: var(--ink);
+  text-decoration: none;
+}
+.disc-card:hover {
+  border-color: var(--line-hi);
+  text-decoration: none;
+}
+.disc-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.disc-logo {
+  width: 38px;
+  height: 38px;
+  flex: none;
+}
+.disc-name,
+.disc-price {
+  display: grid;
+  line-height: 1.3;
+  font-size: 15px;
+}
+.disc-name {
+  flex: 1;
+  min-width: 0;
+}
+.disc-name span {
+  color: var(--g60);
+  font-size: 13px;
+}
+.disc-price {
+  text-align: right;
+}
+.disc-price span {
+  font-size: 13px;
+}
+.disc-price .up {
+  color: #3b7500;
+}
+.disc-price .down {
+  color: #c4290c;
+}
+.disc-side {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 8px;
+  align-items: start;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.disc-side > b {
+  padding: 1px 0;
+  border-radius: 8px;
+  font-size: 12px;
+  text-align: center;
+}
+.disc-side.bull > b {
+  background: #eef8e0;
+}
+.disc-side.bear > b {
+  background: #ffece8;
+}
+.disc-side > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+@media (max-width: 960px) {
+  .disc {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  .disc {
+    display: flex;
+    margin: 0 -16px;
+    padding: 0 16px 6px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding: 16px;
+    scrollbar-width: none;
+  }
+  .disc::-webkit-scrollbar {
+    display: none;
+  }
+  .disc-card {
+    flex: 0 0 min(300px, 82%);
+    scroll-snap-align: start;
   }
 }

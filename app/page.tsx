@@ -10,6 +10,7 @@ import Faq, { QA } from "@/components/Faq";
 import StockIcon from "@/components/StockIcon";
 import TerminalHeroBar from "@/components/TerminalHeroBar";
 import Marquee from "@/components/Marquee";
+import Discover from "@/components/Discover";
 import MarketRead from "@/components/MarketRead";
 import { INSIGHT_KINDS } from "@/lib/readCards";
 import WorldMap from "@/components/WorldMap";
@@ -133,6 +134,13 @@ export default async function Home() {
             {t("home.insightsAll")}
           </Link>
         </p>
+      </section>
+
+      <section id="discover" className="wrap sec" style={{ paddingBottom: 8 }}>
+        <div className="gate-head">
+          <h2 className="disp gate-title">{t("home.discover")}</h2>
+        </div>
+        <Discover />
       </section>
 
       <section className="wrap sec" style={{ paddingBottom: 48 }}>

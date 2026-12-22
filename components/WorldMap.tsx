@@ -9,6 +9,7 @@ import { useEffect, useRef } from "react";
 import { WORLD_ROWS } from "@/lib/worldDots";
 
 type Dot = { lon: number; lat: number; x: number; y: number; z: number; delay: number };
+const SHADES = 10;
 const RAD = Math.PI / 180;
 const BLUE = "60,138,255"; // light Base blue
 
@@ -86,18 +87,21 @@ export default function WorldMap() {
       const rot = -10 + (t * 4 + p * 150) * ease(clamp(p * 1.4));
       const r0 = w < 720 ? 1.15 : 1.5;
 
+      // Dots of nearly the same shade share one fill. One fill per dot kept phones busy while scrolling.
+      const shades = Array.from({ length: SHADES + 1 }, () => new Path2D());
       for (const d of dots) {
         const k = ease(clamp(p * 2.8 - d.delay * 0.7));
         const s = spot(d.lon, d.lat, k, rot);
         if (s.x < -4 || s.x > w + 4 || s.y < -4 || s.y > h + 4) continue;
         const face = s.z > 0 ? 0.35 + 0.65 * s.z : 0.1;
-        const alpha = 0.34 * face;
-        c.fillStyle = `rgba(${BLUE},${alpha.toFixed(3)})`;
-        c.beginPath();
-        c.arc(s.x, s.y, r0, 0, 6.2832);
-        c.fill();
+        const path = shades[Math.round(face * SHADES)];
+        path.moveTo(s.x + r0, s.y);
+        path.arc(s.x, s.y, r0, 0, 6.2832);
       }
-
+      shades.forEach((path, i) => {
+        c.fillStyle = `rgba(${BLUE},${((0.34 * i) / SHADES).toFixed(3)})`;
+        c.fill(path);
+      });
     };
 
     const frame = (ms: number) => {
