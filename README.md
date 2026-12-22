@@ -20,7 +20,7 @@ different thing you can do with your stocks.
 | **Loop** (/loop) | Go 1.5x or 2x long one stock in one transaction in any wallet (StockLoop contract): buy, deposit on Aave, borrow USDC, buy more, deposit. Wallets that don't bundle sign 2 permits first. Close in one transaction by selling just enough stock to repay. 0.3% fee |
 | **Spend Agent** | Give an AI agent a USDC budget backed by your stocks, inside limits set onchain |
 | **Communities** (/communities) | A memecoin community picks a basket and turns its fees into a shared stock treasury |
-| **Market insights** | Plain-language cards on what moved this week, built from live data |
+| **Market insights** | Why stocks are moving, from SEC filings, headlines, live prices and Base trades, and what past closing prices suggest |
 
 ### The gate we went deepest on: the weekend gap
 

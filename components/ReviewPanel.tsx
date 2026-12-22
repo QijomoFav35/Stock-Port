@@ -47,7 +47,7 @@ export default function ReviewPanel({ plan, onConfirm, onCancel }: { plan: PortP
         {fmtUsd(plan.totalUsdc)}
       </div>
       <div style={{ textAlign: "center", fontSize: 14, color: "var(--g60)", display: "flex", gap: 6, justifyContent: "center", alignItems: "center" }}>
-        <Icon name="tok-usdc" size={16} /> USDC into the basket
+        <Icon name="tok-usdc" size={16} /> USDC into {plan.buys.length === 1 ? plan.buys[0].symbol : "the basket"}
       </div>
 
       <div style={{ marginTop: 16, fontWeight: 600 }}>You&apos;ll sign</div>

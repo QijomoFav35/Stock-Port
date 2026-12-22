@@ -292,7 +292,7 @@ export default async function DocsPage() {
                 <b>Basket vault.</b> Wallets that can&apos;t bundle transactions (Rabby, MetaMask without smart accounts) would need one approval per
                 stock to sell a basket. So for those wallets, a basket you buy goes into the basket vault under your address instead. Selling or
                 rotating it is then one transaction, with no approvals. The vault has no owner: only you can sell or withdraw what it holds for you,
-                and <b>Withdraw all to my wallet</b> on the Dashboard sends it back in one transaction. Aave can only lend against stocks in your wallet,
+                and <b>Withdraw all to my wallet</b> on the Portfolio page sends it back in one transaction. Aave can only lend against stocks in your wallet,
                 so withdraw first if you want to borrow against them. Coinbase Wallet and Base Account already bundle, so their baskets go straight
                 to the wallet.
               </p>
@@ -336,7 +336,7 @@ export default async function DocsPage() {
             <p>
               With a Bankr account you can post &ldquo;@bankrbot borrow 10 USDC against my NVDAc on Stock Port&rdquo;. Stock Port builds the exact
               transactions and Bankr signs them from your own Bankr wallet, under the same rules: exact approvals and no new loan under health{" "}
-              {MIN_HEALTH}. Setup is on the <Link href="/borrow#x">Borrow page</Link>.
+              {MIN_HEALTH}. Setup is on the <Link href="/agents#x">AI Agents page</Link>.
             </p>
           </Sec>
 
@@ -458,7 +458,7 @@ export default async function DocsPage() {
               app.
             </p>
             <p>
-              <b>Where do I see my loan?</b> On the <Link href="/dashboard">Dashboard</Link>, after connecting your wallet.
+              <b>Where do I see my loan?</b> On the <Link href="/dashboard">Portfolio page</Link>, after connecting your wallet.
             </p>
           </Sec>
         </div>

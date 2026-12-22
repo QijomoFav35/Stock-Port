@@ -67,9 +67,22 @@ export default function DashboardView({ stocks, pricesDown }: { stocks: Record<s
 
   return (
     <>
+      {viewAs && (
+        <p style={{ margin: "0 0 12px", fontSize: 13 }}>
+          Viewing {label ? `${label} (${shortAddr(viewAs)})` : shortAddr(viewAs)}, read-only.{" "}
+          <button type="button" className="linkish" onClick={clear}>
+            Back to my wallet
+          </button>
+        </p>
+      )}
+      <Portfolio key={viewAs ?? "me"} stocks={stocks} pricesDown={pricesDown} viewAs={viewAs} />
+      <div id="loan">
+        <MyLoan key={`loan-${viewAs ?? "me"}`} viewAs={viewAs} />
+      </div>
       <form
+        id="lookup-wallet"
         className="card pad"
-        style={{ marginBottom: 16, display: "grid", gap: 8 }}
+        style={{ marginTop: 16, display: "grid", gap: 8 }}
         onSubmit={(e) => {
           e.preventDefault();
           void look(input);
@@ -93,22 +106,12 @@ export default function DashboardView({ stocks, pricesDown }: { stocks: Record<s
             {busy ? "Looking…" : "View"}
           </button>
         </div>
-        {viewAs && (
-          <p style={{ margin: 0, fontSize: 13 }}>
-            Viewing {label ? `${label} (${shortAddr(viewAs)})` : shortAddr(viewAs)}, read-only.{" "}
-            <button type="button" className="linkish" onClick={clear}>
-              Back to my wallet
-            </button>
-          </p>
-        )}
         {err && (
           <p className="err" role="alert" style={{ margin: 0 }}>
             {err}
           </p>
         )}
       </form>
-      <Portfolio key={viewAs ?? "me"} stocks={stocks} pricesDown={pricesDown} viewAs={viewAs} />
-      <MyLoan key={`loan-${viewAs ?? "me"}`} viewAs={viewAs} />
     </>
   );
 }

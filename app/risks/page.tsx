@@ -1,5 +1,7 @@
 import Link from "next/link";
 import GateHead from "@/components/GateHead";
+import Guardrails from "@/components/Guardrails";
+import MoneyFlow from "@/components/MoneyFlow";
 
 export const metadata = {
   title: "Risks · Stock Port",
@@ -16,7 +18,7 @@ const RISKS: { h: string; p: string; link?: [string, string] }[] = [
   {
     h: "Liquidation",
     p: "If you borrow and your stock falls, your Aave health drops. At 1.00 Aave can sell part of your collateral, with a penalty. Loan Guard only repays from the reserve you funded, so a big gap can still liquidate you.",
-    link: ["/borrow", "Check your loan health"],
+    link: ["/protect#guard", "Set up Loan Guard"],
   },
   { h: "Thin pools", p: "Stock pools on Base hold tens of thousands of USDC, not millions. Big trades move the price. We cap slippage against the Chainlink price and pause buys when a pool drifts too far, so a trade can be refused." },
   { h: "Reference price", p: "Contracts price stocks from Chainlink NAV feeds. If a feed is late or wrong, trades can be refused or loans priced off." },
@@ -52,6 +54,21 @@ export default function RisksPage() {
               )}
             </div>
           ))}
+        </div>
+        <div style={{ marginTop: 24 }}>
+          <Guardrails />
+        </div>
+        <div id="flow" style={{ marginTop: 56 }}>
+          <GateHead
+            label="The Stack"
+            title={
+              <>
+                The stack behind <em>every loan.</em>
+              </>
+            }
+            sub="Who holds your assets, and what each contract can do."
+          />
+          <MoneyFlow />
         </div>
       </section>
     </main>

@@ -7,9 +7,9 @@
  */
 import { marketClosed } from "./marketClock.ts";
 
-/** Full-day closures and 13:00 closes, Nov 2026 to Dec 2027 (NYSE calendar). Add 2028 before Dec 2027. */
+/** Full-day closures and 13:00 closes, Sep 2026 to Dec 2027 (NYSE calendar). Add 2028 before Dec 2027. */
 const HOLIDAYS = new Set([
-  "2026-11-26", "2026-12-25", "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26",
+  "2026-09-07", "2026-11-26", "2026-12-25", "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26",
   "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24",
 ]);
 const EARLY_CLOSE = new Set(["2026-11-27", "2026-12-24", "2027-11-26"]);
@@ -76,6 +76,20 @@ export function nextClose(ms: number): number {
   if (t > ms) return t;
   const next = nextTradingDay(addDays(day, 1));
   return at(next, closeMin(next));
+}
+
+/** Weekday in New York, 1 = Monday to 5 = Friday. */
+export const nyWeekday = (ms: number) => new Date(noon(ny(ms).day)).getUTCDay();
+
+/** Closing times of the last `n` finished trading days, oldest first. */
+export function pastCloses(ms: number, n: number): number[] {
+  const out: number[] = [];
+  let day = ny(ms).day;
+  while (out.length < n) {
+    if (tradingDay(day) && at(day, closeMin(day)) <= ms) out.push(at(day, closeMin(day)));
+    day = addDays(day, -1);
+  }
+  return out.reverse();
 }
 
 /** The next stretch with at least one full day shut, or the one we are in (`inside`). */

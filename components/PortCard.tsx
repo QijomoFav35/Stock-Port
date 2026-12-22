@@ -18,7 +18,9 @@ import Success from "@/components/Success";
 const ATTEST_KEY = "sp_attest_non_us";
 const PRESETS = [1, 5, 25, 100];
 
-export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; basket: { id: string; name: string } }) {
+/** Buy a basket, or one stock when `stock` is set. */
+export default function PortCard({ geoBlocked, basket, stock }: { geoBlocked: boolean; basket: { id: string; name: string }; stock?: string }) {
+  const name = stock ?? basket.name;
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
   const { port, confirm, cancel, plan, status, step, error, result, builderCodeConfigured } = usePortBundle(walletClient, address);
@@ -51,14 +53,14 @@ export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; 
     const spent = Number(result.quote.totalUsdc) / 1e6;
     return (
       <section className="card pad" style={{ textAlign: "center" }}>
-        <Success kind="buy" basket={basket.id} amount={spent} />
-        <ShareButtons hashes={result.txHashes} spent={spent} basket={basket} />
+        {stock ? <Success kind="buy" amount={spent} chips={[stock.replace(/c$/, "")]} /> : <Success kind="buy" basket={basket.id} amount={spent} />}
+        <ShareButtons hashes={result.txHashes} spent={spent} basket={stock ? undefined : basket} />
         <Link href="/borrow" className="btn btn-ghost" style={{ marginTop: 14, width: "100%" }}>
           Borrow USDC against it, keep the stock →
         </Link>
         <p className="muted" style={{ marginTop: 10, fontSize: 14 }}>
           It&apos;s in your wallet. <Link href="/dashboard">View your portfolio</Link> or{" "}
-          <a href={`/baskets?basket=${basket.id}&mode=sell`}>sell back to USDC</a> any time.
+          <a href={stock ? `/stocks/${stock.toLowerCase()}?side=sell#trade` : `/baskets?basket=${basket.id}&mode=sell#trade`}>sell back to USDC</a> any time.
         </p>
       </section>
     );
@@ -66,7 +68,7 @@ export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; 
 
   return (
     <section id="port" className="card pad">
-      <div className="eyebrow">Buy {basket.name}</div>
+      <div className="eyebrow">Buy {name}</div>
       <label
         style={{
           display: "flex",
@@ -122,7 +124,7 @@ export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; 
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
           <span>You get</span>
           <span className="num" style={{ color: "var(--ink)" }}>
-            the basket&apos;s tokenized stock mix
+            {stock ?? "the basket's tokenized stock mix"}
           </span>
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
@@ -157,7 +159,7 @@ export default function PortCard({ geoBlocked, basket }: { geoBlocked: boolean; 
         ) : (
           <>
             <button aria-busy={Boolean(busy) || undefined}
-              onClick={() => port(amount, { attestNonUS: attest, review: true, basketId: basket.id }).catch(() => {})}
+              onClick={() => port(amount, { attestNonUS: attest, review: true, ...(stock ? { stock } : { basketId: basket.id }) }).catch(() => {})}
               disabled={!attest || !validAmount || busy || !builderCodeConfigured}
               className="btn btn-blue"
               style={{ width: "100%", minHeight: 58, fontSize: 17, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}

@@ -1,4 +1,5 @@
 import AgentTabs from "@/components/AgentTabs";
+import BankrCard from "@/components/BankrCard";
 import Link from "next/link";
 import GateHead from "@/components/GateHead";
 import { PAYWALL_ON, PAYWALL_PRICE } from "@/lib/paywall";
@@ -134,7 +135,7 @@ export default function AgentsPage() {
               your Aave borrow allowance.
             </li>
             <li>
-              <Link href="/borrow">Loan Guard</Link> repays part of your loan before liquidation.
+              <Link href="/protect#guard">Loan Guard</Link> repays part of your loan before liquidation.
             </li>
           </ul>
         </div>
@@ -151,6 +152,10 @@ export default function AgentsPage() {
               It shows up on <Link href="/stats">Onchain stats</Link>, verifiable on Basescan.
             </li>
           </ol>
+        </div>
+
+        <div id="x" style={{ marginTop: 16 }}>
+          <BankrCard site={SITE} />
         </div>
 
         <div className="card pad" style={{ marginTop: 16 }}>

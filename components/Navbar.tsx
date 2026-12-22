@@ -30,38 +30,24 @@ export function LogoMark({ size = 30, inverted = false }: { size?: number; inver
 /** Phones get five tabs: these four, then the menu (components/MobileMenu.tsx). */
 const TABS: { href: string; label: Key; icon: IconName }[] = [
   { href: "/markets", label: "nav.markets", icon: "ph-chart-line-up" },
-  { href: "/baskets", label: "nav.baskets", icon: "ph-scales" },
-  { href: "/loop", label: "nav.loop", icon: "ph-lightning" },
-  { href: "/earn", label: "nav.borrow", icon: "ph-receipt" },
+  { href: "/baskets", label: "nav.baskets", icon: "ph-arrows-left-right" },
+  { href: "/borrow", label: "nav.borrowShort", icon: "ph-receipt" },
+  { href: "/dashboard", label: "nav.loan", icon: "ph-wallet" },
 ];
 
 /** Small looping motion per tab icon (see "Tab icon motion" in globals.css). */
 const ANIM: Partial<Record<IconName, string>> = {
   "ph-chart-line-up": "anim-chart",
-  "ph-scales": "anim-scales",
-  "ph-lightning": "anim-bolt",
+  "ph-arrows-left-right": "anim-scales",
   "ph-receipt": "anim-lift",
 };
 
-/** A tab icon with its motion. The bolt also gets a blue and white shine inside it. */
-function TabIcon({ name }: { name: IconName }) {
-  const anim = ANIM[name];
-  if (name !== "ph-lightning") return <Icon name={name} size={22} className={anim} />;
-  return (
-    <span className="ic bolt" style={{ width: 22, height: 22 }} aria-hidden="true">
-      <span className="bolt-fill" />
-      <Icon name={name} size={22} className={anim} />
-    </span>
-  );
-}
-
-/** Desktop: the five things people come to do, then More, then Dashboard next to Connect. */
+/** Desktop: what people come to do, then More, then Portfolio next to Connect. */
 const DESK: { href: string; label: Key }[] = [
   { href: "/markets", label: "nav.markets" },
+  { href: "/insights", label: "nav.insights" },
   { href: "/baskets", label: "nav.baskets" },
   { href: "/borrow", label: "nav.borrowShort" },
-  { href: "/earn", label: "nav.earn" },
-  { href: "/loop", label: "nav.loop" },
 ];
 const deskOn = (path: string, href: string) => path === href || path.startsWith(href + "/");
 
@@ -119,7 +105,7 @@ function DeskMore({ path }: { path: string }) {
       <button
         ref={btn}
         type="button"
-        className={on && !path.startsWith("/dashboard") ? "on" : undefined}
+        className={on && on !== "/insights" ? "on" : undefined}
         aria-expanded={open}
         aria-controls={open ? "desk-menu" : undefined}
         onClick={() => {
@@ -134,27 +120,29 @@ function DeskMore({ path }: { path: string }) {
       </button>
       {open && (
         <div className="desk-more-menu" id="desk-menu">
-          {MENU.map((g) => (
-            <div key={g.title} role="group" aria-label={t(g.title)}>
-              <div className="menu-title">{t(g.title)}</div>
-              {g.items
-                .filter((i) => !i.phoneOnly)
-                .map((i) => (
-                  <Link key={i.href} href={i.href} prefetch={false} className={on === i.href ? "on" : undefined} aria-current={path === i.href ? "page" : undefined}>
-                    <Icon name={i.icon} size={18} />
-                    {t(i.label)}
-                  </Link>
-                ))}
-            </div>
-          ))}
+          <div className="desk-more-cols">
+            {MENU.map((g) => (
+              <div key={g.title} role="group" aria-label={t(g.title)}>
+                <div className="menu-title">{t(g.title)}</div>
+                {g.items
+                  .filter((i) => !i.phoneOnly)
+                  .map((i) => (
+                    <Link key={i.href} href={i.href} prefetch={false} className={on === i.href ? "on" : undefined} aria-current={path === i.href ? "page" : undefined}>
+                      <Icon name={i.icon} size={18} />
+                      {t(i.label)}
+                    </Link>
+                  ))}
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>
   );
 }
 
-/** The Lending tab covers Earn and Borrow. */
-const isOn = (path: string, href: string) => deskOn(path, href) || (href === "/earn" && path === "/borrow");
+/** On phones, Earn, Loop and Loan protection live under Borrow (components/LendTabs.tsx). */
+const isOn = (path: string, href: string) => (href === "/borrow" ? ["/borrow", "/earn", "/loop", "/protect"].includes(path) : href === "/dashboard" ? path === href : deskOn(path, href));
 
 export default function Navbar() {
   const path = usePathname();
@@ -179,12 +167,9 @@ export default function Navbar() {
           <Link href="/dashboard" className={`desk-dash${deskOn(path, "/dashboard") ? " on" : ""}`} aria-current={deskOn(path, "/dashboard") ? "page" : undefined}>
             {t("nav.loan")}
           </Link>
-          {/* Tablets: Markets as an icon when its text link is hidden. Phones: Dashboard as an icon (Markets is a tab). */}
+          {/* Tablets: Markets as an icon when its text link is hidden. */}
           <Link href="/markets" className={`mkt-icon${path === "/markets" ? " on" : ""}`} aria-label={t("nav.markets")} title={t("nav.markets")}>
             <Icon name="ph-chart-line-up" size={20} />
-          </Link>
-          <Link href="/dashboard" className={`dash-icon${isOn(path, "/dashboard") ? " on" : ""}`} aria-label={t("nav.loan")} title={t("nav.loan")}>
-            <Icon name="ph-squares-four" size={20} />
           </Link>
           <ConnectSlot />
         </div>
@@ -194,7 +179,7 @@ export default function Navbar() {
       <nav className="mnav" aria-label="Pages">
         {TABS.map((l) => (
           <Link key={l.href} href={l.href} className={isOn(path, l.href) ? "on" : undefined} aria-current={isOn(path, l.href) ? "page" : undefined}>
-            <TabIcon name={l.icon} />
+            <Icon name={l.icon} size={22} className={ANIM[l.icon]} />
             <span>{t(l.label)}</span>
           </Link>
         ))}

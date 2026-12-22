@@ -44,16 +44,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
 
         <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
           <div style={{ display: "flex", fontSize: 68, fontWeight: 800, lineHeight: 1.08, letterSpacing: -2, maxWidth: 1060 }}>{c.headline}</div>
-          {c.meter !== undefined && (
-            <div style={{ display: "flex", position: "relative", height: 22, width: 900, borderRadius: 999, background: "linear-gradient(90deg,#FC401F,#FFD12F 50%,#66C800)" }}>
-              <div style={{ display: "flex", position: "absolute", top: -10, left: (900 * c.meter) / 100 - 6, width: 12, height: 42, borderRadius: 6, background: "#0A0B0D" }} />
-            </div>
-          )}
           <div style={{ display: "flex", fontSize: 32, lineHeight: 1.35, maxWidth: 1000, opacity: 0.92 }}>{c.line}</div>
         </div>
 
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 20, opacity: 0.85 }}>
-          <span>{`${c.source} · ${updated} UTC`}</span>
+          <span>{`${c.source || (c.sources ?? []).map((x) => x.label).join(", ")} · ${updated} UTC`}</span>
           <span>stockport.pro · built on Base · Not financial advice</span>
         </div>
       </div>

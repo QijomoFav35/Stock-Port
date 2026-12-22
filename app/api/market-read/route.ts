@@ -1,4 +1,4 @@
-/** GET /api/market-read: the live Market read cards, rebuilt from Base prices, Aave and Fear & Greed. */
+/** GET /api/market-read: the live Market insights cards, from memory. */
 import { NextResponse } from "next/server";
 import { getMarketRead } from "@/lib/marketRead";
 

@@ -1,23 +1,23 @@
 /** Market read cards: shared types and the color for each signal (Base palette). Client-safe, no server imports. */
 
-export type ReadKind = "flow" | "aave" | "port" | "now" | "backed" | "gap" | "risk" | "corp" | "mood" | "hot" | "rotation" | "weekend" | "fear" | "earn";
+export type ReadKind = "why" | "hint" | "whale" | "gap" | "risk" | "corp" | "weekend";
 export type ReadTone = "green" | "red" | "white" | "blue" | "yellow" | "cerulean" | "lime";
 
 export type ReadCard = {
+  /** Used in the share link: /read/<id>. */
+  id: string;
   kind: ReadKind;
   tone: ReadTone;
   tag: string;
   headline: string;
   line: string;
   source: string;
+  /** Where an explanation comes from, linked when there is a page to open. */
+  sources?: { label: string; url?: string }[];
   /** Ready-to-post text for X, without the link (the link is added when sharing). */
   share: string;
-  /** Fear & Greed value 0..100, drawn as a meter. */
-  meter?: number;
   cta?: { href: string; label: string };
 };
-
-export const READ_KINDS: ReadKind[] = ["flow", "aave", "port", "now", "backed", "gap", "risk", "corp", "mood", "hot", "rotation", "weekend", "fear", "earn"];
 
 export const TONES: Record<ReadTone, { bg: string; fg: string; chip: string; border?: string; button: string; buttonText: string }> = {
   green: { bg: "#66C800", fg: "#0A0B0D", chip: "rgba(10,11,13,0.10)", button: "#0A0B0D", buttonText: "#FFFFFF" },
@@ -29,6 +29,5 @@ export const TONES: Record<ReadTone, { bg: string; fg: string; chip: string; bor
   lime: { bg: "#B6F569", fg: "#0A0B0D", chip: "rgba(10,11,13,0.10)", button: "#0A0B0D", buttonText: "#FFFFFF" },
 };
 
-export function isReadKind(k: unknown): k is ReadKind {
-  return typeof k === "string" && (READ_KINDS as string[]).includes(k);
-}
+/** What a card id in a share link looks like. */
+export const isReadId = (k: unknown): k is string => typeof k === "string" && /^[a-z]{2,10}(-[a-z]{1,8})?$/.test(k);

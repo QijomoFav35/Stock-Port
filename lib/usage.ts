@@ -106,7 +106,8 @@ const LOG_RPCS = [
 export const logsClient = createPublicClient({
   chain: base,
   transport: fallback(
-    LOG_RPCS.map((u) => http(u, { batch: { batchSize: 20, wait: 10 }, retryCount: 1, timeout: 12_000 })),
+    // PublicNode, the one free node with wide block ranges, refuses batched requests.
+    LOG_RPCS.map((u) => http(u, { batch: u.includes("publicnode.com") ? undefined : { batchSize: 20, wait: 10 }, retryCount: 1, timeout: 12_000 })),
     // An odd error from one RPC (e.g. "Transaction creation failed.") must not stop the others from being tried.
     { retryCount: 1, shouldThrow: () => false },
   ),

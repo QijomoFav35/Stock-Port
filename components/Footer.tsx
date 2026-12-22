@@ -9,11 +9,13 @@ const COLUMNS: [string, [string, string][]][] = [
   [
     "Products",
     [
-      ["/baskets", "Baskets"],
+      ["/baskets", "Trade"],
       ["/loop", "Loop"],
       ["/borrow", "Borrow"],
       ["/earn", "Earn"],
+      ["/protect", "Loan protection"],
       ["/markets", "Markets"],
+      ["/insights", "Market insights"],
       ["/communities", "Communities"],
       ["/agent", "AI Agents"],
     ],

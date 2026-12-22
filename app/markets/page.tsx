@@ -15,7 +15,7 @@ import { PEG_LABEL, PEG_STYLE, type PegHealth } from "@/lib/peg";
 import { getT } from "@/lib/i18nServer";
 import { signedPct } from "@/lib/format";
 import { corpActionStatuses, type CorpActionStatus } from "@/lib/corporateActions";
-import { basketFor, UNIVERSE } from "@/lib/baskets";
+import { UNIVERSE } from "@/lib/baskets";
 
 export const dynamic = "force-dynamic";
 
@@ -132,8 +132,11 @@ export default async function MarketsPage() {
         />
 
         <MarketClock />
+        <p className="next-links" style={{ marginTop: 12 }}>
+          <Link href="/insights">Why stocks are moving</Link>
+        </p>
 
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 16 }}>
+        <div className="mkt-stats">
           <div className="card pad" style={{ flex: "1 1 200px" }}>
             <Stat label={t("mkt.ready")} value={big(borrowable)} />
           </div>
@@ -198,18 +201,21 @@ export default async function MarketsPage() {
                         </span>
                       </div>
                     </th>
-                    <td data-label={t("mkt.price")}>
+                    <td className="mkt-price" data-label={t("mkt.price")}>
                       <span className="num">{usd(r.peg?.poolPrice)}</span>
                     </td>
-                    <td data-label={t("mkt.gap")}>
-                      <span className="num">{gap(r.peg)}</span>
+                    <td className="mkt-gap" data-label={t("mkt.gap")}>
+                      <span className="num">
+                        {gap(r.peg)}
+                        <span className="mkt-vs"> vs NAV</span>
+                      </span>
                       {r.peg?.refPrice !== undefined && <span className="mkt-sub">NAV {usd(r.peg.refPrice)}</span>}
                       {r.peg?.refPrice !== undefined && when(r.peg.refUpdatedAt) && <span className="mkt-sub">as of {when(r.peg.refUpdatedAt)}</span>}
                     </td>
-                    <td data-label={t("mkt.depth")}>
+                    <td className="mkt-wide" data-label={t("mkt.depth")}>
                       <span className="num">{big(r.peg?.poolUsdc)}</span>
                     </td>
-                    <td data-label={t("mkt.per100")}>
+                    <td className="mkt-wide" data-label={t("mkt.per100")}>
                       {r.onAave ? (
                         <>
                           <span className="num">{usd(Math.floor((100 * r.cf) / MIN_HEALTH), 0)}</span>
@@ -219,30 +225,30 @@ export default async function MarketsPage() {
                         <span className="mkt-sub">Not on Aave</span>
                       )}
                     </td>
-                    <td data-label="Corporate actions">
+                    <td className="mkt-wide" data-label="Corporate actions">
                       <span>{action.value}</span>
                       {action.sub && <span className="mkt-sub">{action.sub}</span>}
                     </td>
                     <td className="mkt-act">
                       {(() => {
-                        const b = basketFor(r.symbol);
-                        return b ? (
-                          <span style={{ display: "inline-flex", gap: 6, marginRight: 6 }}>
-                            <a href={`/baskets?basket=${b.id}#desk`} className="btn btn-ghost btn-sm" title={`Buy through the ${b.name} basket`}>
+                        const page = `/stocks/${r.symbol.toLowerCase()}`;
+                        return (UNIVERSE as readonly string[]).includes(r.symbol) ? (
+                          <span className="mkt-trade">
+                            <Link href={`${page}?side=buy#trade`} className="btn btn-ghost btn-sm">
                               Buy
-                            </a>
-                            <a href={`/baskets?basket=${b.id}&mode=sell&symbol=${r.symbol}#desk`} className="btn btn-ghost btn-sm" title={`Sell your ${r.symbol} for USDC`}>
+                            </Link>
+                            <Link href={`${page}?side=sell#trade`} className="btn btn-ghost btn-sm mkt-wide">
                               Sell
-                            </a>
+                            </Link>
                           </span>
                         ) : null;
                       })()}
                       {r.collateral ? (
-                        <Link href={`/borrow?stock=${r.symbol}`} className="btn btn-blue btn-sm">
+                        <Link href={`/borrow?stock=${r.symbol}#borrow`} className="btn btn-blue btn-sm mkt-wide">
                           {t("mkt.borrow")}
                         </Link>
                       ) : (
-                        <span className="mkt-nolend">{r.onAave ? t("mkt.closedLoans") : "No loans"}</span>
+                        <span className="mkt-nolend mkt-wide">{r.onAave ? t("mkt.closedLoans") : "No loans"}</span>
                       )}
                     </td>
                   </tr>

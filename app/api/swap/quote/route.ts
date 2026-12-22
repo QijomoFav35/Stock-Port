@@ -10,9 +10,8 @@ import { z } from "zod";
 import { getAddress, parseUnits } from "viem";
 import { GEO_HEADER, isTradingBlocked } from "@/lib/geo";
 import { MAX_PORT_USDC, MIN_DUST_PORT_USDC, MIN_PORT_USDC, USDC_DECIMALS } from "@/lib/constants";
-import { BASKET_IDS, getBasket } from "@/lib/baskets";
+import { BASKET_IDS, UNIVERSE, getBasket } from "@/lib/baskets";
 import { RouteError, quoteBasketBuy } from "@/lib/basketQuote";
-import { STOCK_RESERVES } from "@/lib/aave";
 import { logAndMask } from "@/lib/safeError";
 
 export type { PortCall, PortQuote } from "@/lib/basketQuote";
@@ -27,8 +26,8 @@ const Body = z.object({
   provider: z.enum(["aerodrome", "o1", "0x"]).optional(),
   purpose: z.enum(["port", "dust"]).optional(),
   basketId: z.preprocess((v) => (v === "mag7" ? "big7" : v), z.enum(BASKET_IDS)).optional(),
-  /** Buy one stock instead of a basket (used by Buy and borrow). Must be an Aave V4 collateral stock. */
-  stock: z.enum(STOCK_RESERVES.map((r) => r.symbol) as [string, ...string[]]).optional(),
+  /** Buy one stock instead of a basket (stock pages, Buy and borrow). */
+  stock: z.enum(UNIVERSE).optional(),
 });
 
 export async function POST(req: NextRequest) {

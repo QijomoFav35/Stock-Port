@@ -50,7 +50,7 @@ export default function MarketClock({ guardLink = true }: { guardLink?: boolean 
         </div>
       </div>
       {guardLink && (
-        <Link suppressHydrationWarning href="/borrow#guard" style={{ fontSize: 14, fontWeight: 600, color: closed ? "var(--lime)" : "var(--blue)", whiteSpace: "nowrap" }}>
+        <Link suppressHydrationWarning href="/protect#guard" style={{ fontSize: 14, fontWeight: 600, color: closed ? "var(--lime)" : "var(--blue)", whiteSpace: "nowrap" }}>
           {closed ? t("clock.onDuty") : t("clock.guard")}
         </Link>
       )}

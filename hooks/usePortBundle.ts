@@ -43,6 +43,8 @@ export type PortOpts = {
   purpose?: "port" | "dust";
   /** Which themed basket to buy (lib/baskets.ts). Server default when omitted. */
   basketId?: string;
+  /** Buy only this stock instead of a basket. */
+  stock?: string;
   /** Pause on a plain-English summary until the user presses Confirm (see `plan`). */
   review?: boolean;
 };
@@ -96,6 +98,7 @@ export function usePortBundle(signer: WalletClient | undefined, account: Address
               provider,
               purpose: opts.purpose,
               basketId: opts.basketId,
+              stock: opts.stock,
             }),
           });
           const q = (await res.json()) as PortQuote & { error?: string; message?: string; symbols?: string[] };

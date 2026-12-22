@@ -129,7 +129,7 @@ export default function CrewActions({ mode }: { mode: Mode }) {
       {inThis ? (
         <>
           <p style={{ fontSize: 15 }}>You&apos;re in this community.</p>
-          <a className="btn btn-blue" style={{ height: 50, display: "flex", alignItems: "center", justifyContent: "center" }} href={`/baskets?basket=${mode.basket}`}>
+          <a className="btn btn-blue" style={{ height: 50, display: "flex", alignItems: "center", justifyContent: "center" }} href={`/baskets?basket=${mode.basket}#trade`}>
             Buy the community basket from $1
           </a>
           <a className="btn btn-ghost" style={{ height: 50, display: "flex", alignItems: "center", justifyContent: "center" }} href="/borrow">

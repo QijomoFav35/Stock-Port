@@ -242,13 +242,38 @@ input[type="checkbox"] {
   background: radial-gradient(60% 50% at 50% 0%, rgba(0, 0, 255, 0.1), rgba(0, 0, 255, 0) 70%),
     radial-gradient(40% 30% at 80% 20%, rgba(60, 138, 255, 0.1), rgba(255, 255, 255, 0) 70%);
 }
-/* Faint grid behind the home hero, fading out from the centre */
+/* Home background: a grid from edge to edge with the moving map on it (components/WorldMap.tsx). It covers the hero and
+   the sections under it, and the picture stays in place while the page scrolls over it. */
+.home {
+  position: relative;
+}
+.home > :not(.worldmap) {
+  position: relative;
+}
+.worldmap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: min(100%, 250vh);
+  pointer-events: none;
+}
+.worldmap > canvas {
+  position: sticky;
+  top: 0;
+  display: block;
+  width: 100%;
+  height: 100vh;
+  height: 100svh;
+}
 .gridbg {
-  background-image: linear-gradient(rgba(10, 11, 13, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(10, 11, 13, 0.045) 1px, transparent 1px);
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(rgba(0, 0, 255, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 0, 255, 0.05) 1px, transparent 1px);
   background-size: 56px 56px;
-  -webkit-mask-image: radial-gradient(70% 60% at 50% 30%, #000, transparent);
-  mask-image: radial-gradient(70% 60% at 50% 30%, #000, transparent);
+  background-position: center top;
+  -webkit-mask-image: linear-gradient(#000 70%, transparent);
+  mask-image: linear-gradient(#000 70%, transparent);
 }
 
 /* Marquee: two flat rows, one below the other, faded at both edges */
@@ -1107,7 +1132,7 @@ input[type="checkbox"] {
 .readgrid {
   display: grid;
   gap: 14px;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
 }
 .chiprow {
   display: flex;
@@ -1140,23 +1165,6 @@ input[type="checkbox"] {
   box-shadow: 0 20px 60px rgba(0, 0, 40, 0.18);
 }
 @media (max-width: 720px) {
-  /* Cards swipe sideways, one and a bit on screen, like wallet home screens. */
-  .readgrid {
-    display: flex;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    gap: 12px;
-    margin: 0 -16px;
-    padding: 0 16px 6px;
-    scrollbar-width: none;
-  }
-  .readgrid::-webkit-scrollbar {
-    display: none;
-  }
-  .readgrid > * {
-    flex: 0 0 86%;
-    scroll-snap-align: center;
-  }
   /* Basket picker: one swipeable row instead of three wrapped lines. */
   .chiprow {
     flex-wrap: nowrap;
@@ -1219,7 +1227,6 @@ textarea {
   .pad {
     padding: 18px !important;
   }
-  .readgrid,
   .chiprow {
     margin: 0 -14px;
     padding-left: 14px;
@@ -1250,14 +1257,6 @@ body {
 }
 .readgrid > * {
   overflow-wrap: anywhere;
-}
-@media (max-width: 720px) {
-  .readgrid > * {
-    scroll-snap-align: start;
-  }
-  .readgrid {
-    scroll-padding-left: 16px;
-  }
 }
 
 /* ---- FAQ ---- */
@@ -2809,26 +2808,38 @@ ol.steps {
 .desk-more > button {
   height: 44px;
 }
+/* Groups sit side by side, so the menu is short even on a zoomed laptop. */
+.desk-more {
+  position: static;
+}
 .desk-more-menu {
   position: absolute;
-  top: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
-  min-width: 224px;
-  display: grid;
-  gap: 6px;
-  padding: 8px;
+  top: calc(100% - 4px);
+  right: 24px;
+  width: min(780px, calc(100% - 48px));
   background: #fff;
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 20px;
   box-shadow: 0 12px 32px rgba(10, 11, 13, 0.1);
   z-index: 30;
   animation: desk-menu 0.16s ease-out;
 }
+/* Bridge between the button and the menu, so the pointer can cross the gap. */
 .desk-more-menu::before {
   content: "";
   position: absolute;
-  inset: -12px 0 100%;
+  inset: -16px 0 100%;
+}
+.desk-more-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+  gap: 8px;
+  padding: 12px;
+  max-height: calc(100dvh - 88px);
+  overflow-y: auto;
+}
+.topbar > .wrap {
+  position: relative;
 }
 .menu-title {
   padding: 6px 12px 4px;
@@ -2854,7 +2865,7 @@ ol.steps {
 @keyframes desk-menu {
   from {
     opacity: 0;
-    transform: translate(-50%, -6px);
+    transform: translateY(-6px);
   }
 }
 @keyframes menu-scrim {
@@ -3403,4 +3414,160 @@ html:has(#privy-dialog-backdrop) :is(main, header, nav, footer) *,
 html:has(#privy-dialog-backdrop) :is(main, header, nav, footer) *::before,
 html:has(#privy-dialog-backdrop) :is(main, header, nav, footer) *::after {
   animation-play-state: paused !important;
+}
+
+/* ---- Page groups, exact-spot links, shorter pages on phones ---- */
+.pilltabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--raised);
+  margin: 0 auto 20px;
+  width: 100%;
+}
+.pilltabs > a {
+  flex: 1 1 auto;
+  text-align: center;
+  padding: 9px 8px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--g60);
+  white-space: nowrap;
+}
+.pilltabs > a[aria-current] {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(10, 11, 13, 0.08);
+}
+.next-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 20px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.next-links.sec-narrow {
+  margin: 20px auto 0;
+}
+.spot {
+  animation: spot 1.8s ease-out;
+  border-radius: 24px;
+}
+@keyframes spot {
+  0%,
+  40% {
+    box-shadow: 0 0 0 3px var(--blue);
+  }
+  100% {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+.desk-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 24px;
+  align-items: start;
+}
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.fold {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.fold > summary {
+  cursor: pointer;
+  min-height: 32px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--g60);
+}
+.mkt-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+.mkt-trade {
+  display: inline-flex;
+  gap: 6px;
+  margin-right: 6px;
+}
+.mkt-vs {
+  display: none;
+}
+@media (max-width: 860px) {
+  /* The trade box comes first; what's inside the basket follows. */
+  .desk-two > .desk-trade {
+    order: -1;
+  }
+  /* Markets: one row per stock. Depth, loan size and splits are on the stock's own page. */
+  .mkt tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    padding: 10px 14px;
+    column-gap: 12px;
+  }
+  .mkt th.mkt-stock,
+  .mkt td {
+    padding: 0;
+    min-width: 0;
+  }
+  .mkt-stock {
+    grid-row: 1 / span 2;
+  }
+  .mkt-name {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mkt-stock .tag {
+    display: none;
+  }
+  .mkt td.mkt-price,
+  .mkt td.mkt-gap {
+    display: block;
+    grid-column: 2;
+    text-align: right;
+  }
+  .mkt td.mkt-price {
+    font-weight: 600;
+    font-size: 15px;
+  }
+  .mkt td.mkt-gap {
+    font-size: 12px;
+    color: var(--g60);
+  }
+  .mkt td.mkt-price::before,
+  .mkt td.mkt-gap::before,
+  .mkt td.mkt-gap .mkt-sub,
+  .mkt .mkt-wide {
+    display: none !important;
+  }
+  .mkt-vs {
+    display: inline;
+  }
+  .mkt td.mkt-act {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    padding: 0 !important;
+  }
+  .mkt-trade {
+    margin: 0;
+  }
+  .mkt-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .mkt-stats > :last-child {
+    display: none;
+  }
 }

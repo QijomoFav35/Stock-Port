@@ -4,24 +4,24 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { TONES, type ReadCard } from "@/lib/readCards";
 
-function cardUrl(kind: string) {
-  return `${window.location.origin}/read/${kind}`;
+function cardUrl(id: string) {
+  return `${window.location.origin}/read/${id}`;
 }
 
-async function saveImage(kind: string) {
+async function saveImage(id: string) {
   try {
-    const r = await fetch(`/read/${kind}/image`);
+    const r = await fetch(`/read/${id}/image`);
     if (!r.ok) throw new Error("image");
     const blob = await r.blob();
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `stock-port-${kind}.png`;
+    a.download = `stock-port-${id}.png`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   } catch {
-    window.open(`/read/${kind}/image`, "_blank", "noopener");
+    window.open(`/read/${id}/image`, "_blank", "noopener");
   }
 }
 
@@ -44,33 +44,36 @@ function Card({ c, onShare, compact = false }: { c: ReadCard; onShare?: () => vo
     >
       <span style={{ alignSelf: "flex-start", fontWeight: 700, fontSize: 12, padding: "5px 10px", borderRadius: 999, background: t.chip }}>{c.tag}</span>
       <div style={{ fontWeight: 600, fontSize: compact ? 22 : 26, lineHeight: 1.15, letterSpacing: -0.5 }}>{c.headline}</div>
-      {c.meter !== undefined && (
-        <div>
-          <div style={{ position: "relative", height: 10, borderRadius: 999, background: "linear-gradient(90deg,#FC401F,#FFD12F 50%,#66C800)", margin: "6px 0 4px" }}>
-            <i style={{ position: "absolute", top: -5, left: `calc(${c.meter}% - 3px)`, width: 6, height: 20, borderRadius: 3, background: "#0A0B0D" }} />
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, opacity: 0.7 }}>
-            <span>0 very scared</span>
-            <span>50 calm</span>
-            <span>100 very greedy</span>
-          </div>
-        </div>
-      )}
       {!compact && <div style={{ fontSize: 14, lineHeight: 1.45, opacity: 0.92 }}>{c.line}</div>}
       {!compact && (
         <div style={{ marginTop: "auto", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 12, opacity: 0.85 }}>{c.source}</span>
+          <span style={{ fontSize: 12, opacity: 0.85 }}>
+            {c.sources?.length
+              ? c.sources.map((x, i) => (
+                  <span key={x.label + i}>
+                    {i ? ", " : "From "}
+                    {x.url ? (
+                      <a href={x.url} target="_blank" rel="noreferrer" style={{ color: "inherit", textDecoration: "underline" }}>
+                        {x.label}
+                      </a>
+                    ) : (
+                      x.label
+                    )}
+                  </span>
+                ))
+              : c.source}
+          </span>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {c.cta && (
-              <Link href={c.cta.href} style={{ ...btn, border: "1.5px solid currentColor", color: "inherit", textDecoration: "none" }}>
+              <Link href={c.cta.href} style={{ ...btn, border: `1.5px solid ${t.button}`, background: t.button, color: t.buttonText, textDecoration: "none" }}>
                 {c.cta.label}
               </Link>
             )}
-            <button type="button" onClick={() => saveImage(c.kind)} style={{ ...btn, border: "1.5px solid currentColor", background: "transparent", color: "inherit" }}>
+            <button type="button" onClick={() => saveImage(c.id)} style={{ ...btn, border: "1.5px solid currentColor", background: "transparent", color: "inherit" }}>
               Save
             </button>
-            <button type="button" onClick={onShare} style={{ ...btn, border: `1.5px solid ${t.button}`, background: t.button, color: t.buttonText }}>
-              Share on X
+            <button type="button" onClick={onShare} style={{ ...btn, border: "1.5px solid currentColor", background: "transparent", color: "inherit" }}>
+              Share
             </button>
           </div>
         </div>
@@ -83,11 +86,11 @@ function ShareModal({ c, onClose }: { c: ReadCard; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
   const [url, setUrl] = useState("");
   useEffect(() => {
-    setUrl(cardUrl(c.kind));
+    setUrl(cardUrl(c.id));
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
-  }, [c.kind, onClose]);
+  }, [c.id, onClose]);
   const intent = `https://x.com/intent/post?${new URLSearchParams({ text: c.share, url })}`;
   const pill = { borderRadius: 999, padding: "11px 18px", fontWeight: 600, fontSize: 14, cursor: "pointer", border: 0 } as const;
   return (
@@ -131,7 +134,7 @@ function ShareModal({ c, onClose }: { c: ReadCard; onClose: () => void }) {
           >
             {copied ? "Copied" : "Copy text"}
           </button>
-          <button type="button" style={{ ...pill, background: "var(--raised)", color: "var(--ink)" }} onClick={() => saveImage(c.kind)}>
+          <button type="button" style={{ ...pill, background: "var(--raised)", color: "var(--ink)" }} onClick={() => saveImage(c.id)}>
             Save image
           </button>
         </div>
@@ -140,7 +143,7 @@ function ShareModal({ c, onClose }: { c: ReadCard; onClose: () => void }) {
   );
 }
 
-export default function ReadCards({ cards: first }: { cards: ReadCard[] }) {
+export default function ReadCards({ cards: first, max }: { cards: ReadCard[]; max?: number }) {
   const [open, setOpen] = useState<ReadCard | null>(null);
   const [cards, setCards] = useState(first);
   // Keep the cards live while the page is open: re-read every minute.
@@ -155,21 +158,22 @@ export default function ReadCards({ cards: first }: { cards: ReadCard[] }) {
         }
       } catch {}
     };
-    const poll = setInterval(pull, 60_000);
+    const poll = setInterval(pull, first.length ? 60_000 : 8_000);
     return () => {
       dead = true;
       clearInterval(poll);
     };
-  }, []);
+  }, [first.length]);
+  if (!cards.length) return <div className="card pad muted">Reading prices, filings and trades. The first insights show up in under a minute.</div>;
   return (
     <>
       <div className="muted" style={{ fontSize: 13, margin: "-4px 0 12px", display: "flex", alignItems: "center", gap: 8 }}>
         <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 999, background: "var(--green)", display: "inline-block" }} />
-        Live prices updated in real time
+        Checked every few minutes. Not financial advice.
       </div>
       <div className="readgrid">
-        {cards.map((c) => (
-          <Card key={c.kind} c={c} onShare={() => setOpen(c)} />
+        {cards.slice(0, max).map((c) => (
+          <Card key={c.id} c={c} onShare={() => setOpen(c)} />
         ))}
       </div>
       {open && <ShareModal c={open} onClose={() => setOpen(null)} />}

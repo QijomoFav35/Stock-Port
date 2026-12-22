@@ -1,0 +1,42 @@
+/** /protect: everything that watches a loan. Loan Guard, Weekend Stop and the Guard Agent's live log. */
+import GateHead from "@/components/GateHead";
+import GuardAgent from "@/components/GuardAgent";
+import GuardCard from "@/components/GuardCard";
+import LendTabs from "@/components/LendTabs";
+import WeekendStopCard from "@/components/WeekendStopCard";
+
+export const metadata = {
+  title: "Loan protection · Stock Port",
+  description: "Loan Guard repays part of your loan before liquidation, from your own USDC reserve. Weekend Stop acts before US markets close.",
+};
+
+export default function ProtectPage() {
+  return (
+    <main className="glowbg">
+      <section className="wrap sec-page" style={{ paddingBottom: 64 }}>
+        <GateHead
+          page
+          label="Loan Guard"
+          title={
+            <>
+              Repays part of the loan <em>before liquidation.</em>
+            </>
+          }
+          sub="From your own USDC reserve. A higher trigger applies on weekends."
+        />
+        <LendTabs on="/protect" />
+        <div className="sec-narrow" style={{ display: "grid", gap: 16 }}>
+          <div id="guard">
+            <GuardCard />
+          </div>
+          <div id="weekend">
+            <WeekendStopCard />
+          </div>
+          <div id="watch">
+            <GuardAgent />
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}

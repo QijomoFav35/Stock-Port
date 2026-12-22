@@ -174,7 +174,7 @@ export function buildLoanAction(a: { symbol?: string }): TerminalBlock {
 
 export function buildGuardAction(): TerminalBlock {
   return {
-    action: { kind: "link", label: "Set up Loan Guard", href: "/borrow#guard", note: "Loan Guard repays part of your loan from a USDC reserve before Aave would liquidate you." },
+    action: { kind: "link", label: "Set up Loan Guard", href: "/protect#guard", note: "Loan Guard repays part of your loan from a USDC reserve before Aave would liquidate you." },
   };
 }
 

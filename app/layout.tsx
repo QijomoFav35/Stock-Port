@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import JsonLd from "@/components/JsonLd";
 import localFont from "next/font/local";
 import "./globals.css";
+import ExactSpot from "@/components/ExactSpot";
 import NavProgress from "@/components/NavProgress";
 import Navbar from "@/components/Navbar";
 import TerminalSlot from "@/components/TerminalSlot";
@@ -72,6 +73,7 @@ export default async function RootLayout({
         <LangProvider lang={lang}>
           <Navbar />
           <NavProgress />
+          <ExactSpot />
           <JsonLd
             data={{
               "@context": "https://schema.org",

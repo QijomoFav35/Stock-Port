@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getReadCard } from "@/lib/marketRead";
-import { isReadKind } from "@/lib/readCards";
+import { isReadId } from "@/lib/readCards";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +11,7 @@ type Props = { params: Promise<{ kind: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { kind } = await params;
-  if (!isReadKind(kind)) return {};
+  if (!isReadId(kind)) return {};
   const r = await getReadCard(kind);
   const title = r ? r.card.headline : "Market insights";
   const img = `/read/${kind}/image`;
@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ReadPage({ params }: Props) {
   const { kind } = await params;
-  if (!isReadKind(kind)) notFound();
+  if (!isReadId(kind)) notFound();
   const r = await getReadCard(kind);
   return (
     <main className="wrap" style={{ maxWidth: 760, paddingTop: 56, paddingBottom: 48 }}>
@@ -37,12 +37,14 @@ export default async function ReadPage({ params }: Props) {
         <p className="muted">This signal isn&apos;t showing right now. The market moved since it was shared.</p>
       )}
       <div style={{ display: "flex", gap: 10, marginTop: 20, flexWrap: "wrap" }}>
-        <Link className="btn btn-blue" href="/baskets">
+        <Link className="btn btn-blue" href="/insights">
           See all market insights
         </Link>
-        <Link className="btn btn-ghost" href="/borrow">
-          Borrow against stocks
-        </Link>
+        {r?.card.cta && (
+          <Link className="btn btn-ghost" href={r.card.cta.href}>
+            {r.card.cta.label}
+          </Link>
+        )}
       </div>
     </main>
   );

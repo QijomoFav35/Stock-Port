@@ -2,7 +2,7 @@
 //   1. npm run build && npm start      2. npm run check-light -- [http://localhost:3000]
 import { gzipSync } from "node:zlib";
 const SITE = process.argv[2] ?? "http://localhost:3000";
-const LIGHT = ["/", "/markets", "/learn", "/learn/what-is-a-stock", "/docs", "/stats", "/stocks/nvdac", "/agents", "/risks", "/privacy", "/terms", "/next"];
+const LIGHT = ["/", "/markets", "/insights", "/learn", "/learn/what-is-a-stock", "/docs", "/stats", "/stocks/nvdac", "/agents", "/risks", "/privacy", "/terms", "/next"];
 const WALLET = ["/baskets", "/borrow", "/dashboard"]; // for comparison
 const MAX_KB = 200;
 const MARK = /useConnectorClient|WagmiProviderNotFound/; // wagmi
