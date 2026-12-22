@@ -10,7 +10,7 @@
  *    answer with the resource plus PAYMENT-RESPONSE / X-PAYMENT-RESPONSE (base64 settlement).
  *
  * The SpendAgent route (X-PAYMENT: <tx hash>, lib/paywall.ts) stays for agents that pay by borrowing against stocks.
- * Server env: PAYWALL_PAYEE (receives payments), PAYWALL_PRICE_USDC (default 0.25), X402_SETTLER_KEY (optional).
+ * Server env: PAYWALL_PAYEE (receives payments), PAYWALL_PRICE_USDC (default 0.05), X402_SETTLER_KEY (optional).
  */
 import {
   createWalletClient,

@@ -7,7 +7,7 @@
  * authorization, because the payer is a contract borrowing on the user's behalf, not a wallet holding USDC.
  *
  * Server env: PAYWALL_PAYEE (address that receives payments), PAYWALL_SECRET (32+ chars; falls back to
- * KEEPER_CRON_SECRET), PAYWALL_PRICE_USDC (default 0.25).
+ * KEEPER_CRON_SECRET), PAYWALL_PRICE_USDC (default 0.05).
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { decodeEventLog, getAddress, isAddress, isAddressEqual, parseUnits, type Address, type Hex } from "viem";
@@ -18,7 +18,7 @@ import { USDC_BASE } from "@/lib/constants";
 const rawPayee = process.env.PAYWALL_PAYEE ?? "";
 export const PAYWALL_PAYEE: Address | undefined = isAddress(rawPayee) ? getAddress(rawPayee) : undefined;
 const SECRET = process.env.PAYWALL_SECRET || process.env.KEEPER_CRON_SECRET || "";
-export const PAYWALL_PRICE = parseUnits(process.env.PAYWALL_PRICE_USDC || "0.25", 6);
+export const PAYWALL_PRICE = parseUnits(process.env.PAYWALL_PRICE_USDC || "0.05", 6);
 export const PAYWALL_ON = !!(PAYWALL_PAYEE && SPEND_AGENT && SECRET.length >= 32);
 const MEMO_TTL_S = 3600;
 

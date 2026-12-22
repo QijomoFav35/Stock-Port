@@ -83,7 +83,7 @@ export const SERVICES: Service[] = [
     path: "/api/brief",
     name: "Gap brief",
     description: BRIEF_DESCRIPTION,
-    usd: process.env.PAYWALL_PRICE_USDC || "0.25",
+    usd: process.env.PAYWALL_PRICE_USDC || "0.05",
     params: { stock: { ...STOCK, description: `${STOCK.description}. Leave out for every stock` } },
     input: {},
     schema: BRIEF_SCHEMA,
