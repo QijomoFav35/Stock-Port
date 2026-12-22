@@ -33,6 +33,10 @@ const en = {
   "nav.docs": "Docs",
   "nav.swap": "Swap and add funds",
   "nav.next": "What's next",
+  "nav.activity": "Activity",
+  "menu.money": "Your money",
+  "menu.do": "Do more",
+  "menu.learn": "Learn and check",
 
   "foot.disclaimer":
     "Not available in the US, UK or other restricted regions. Tokenized stocks track a reference price and grant no shareholder or voting rights in the underlying companies. Reference prices are not execution prices. Past results don't predict future ones. Not investment advice.",
@@ -159,6 +163,10 @@ const fr: Dict = {
   "nav.stats": "Stats onchain",
   "nav.more": "Plus",
   "nav.next": "À venir",
+  "nav.activity": "Activité",
+  "menu.money": "Votre argent",
+  "menu.do": "Aller plus loin",
+  "menu.learn": "Apprendre et vérifier",
   "foot.disclaimer":
     "Non disponible aux États-Unis, au Royaume-Uni et dans les autres régions restreintes. Les actions tokenisées suivent un prix de référence et ne donnent aucun droit d'actionnaire ni droit de vote dans les sociétés sous-jacentes. Les prix de référence sont des valeurs NAV Chainlink, pas des prix d'exécution. Les résultats passés ne préjugent pas des résultats futurs. Ceci n'est pas un conseil en investissement.",
   "foot.builtOn": "Stock Port · construit sur Base",
@@ -273,6 +281,10 @@ const es: Dict = {
   "nav.stats": "Estadísticas onchain",
   "nav.more": "Más",
   "nav.next": "Próximamente",
+  "nav.activity": "Actividad",
+  "menu.money": "Tu dinero",
+  "menu.do": "Más opciones",
+  "menu.learn": "Aprende y verifica",
   "foot.disclaimer":
     "No disponible en EE. UU., el Reino Unido ni otras regiones restringidas. Las acciones tokenizadas siguen un precio de referencia y no otorgan derechos de accionista ni de voto en las empresas subyacentes. Los precios de referencia son valores NAV de Chainlink, no precios de ejecución. Los resultados pasados no garantizan los futuros. No es asesoramiento de inversión.",
   "foot.builtOn": "Stock Port · construido en Base",
@@ -387,6 +399,10 @@ const pt: Dict = {
   "nav.stats": "Estatísticas onchain",
   "nav.more": "Mais",
   "nav.next": "Em breve",
+  "nav.activity": "Atividade",
+  "menu.money": "Seu dinheiro",
+  "menu.do": "Mais opções",
+  "menu.learn": "Aprenda e confira",
   "foot.disclaimer":
     "Não disponível nos EUA, no Reino Unido ou em outras regiões restritas. Ações tokenizadas seguem um preço de referência e não dão direitos de acionista nem de voto nas empresas subjacentes. Os preços de referência são valores NAV da Chainlink, não preços de execução. Resultados passados não garantem resultados futuros. Não é recomendação de investimento.",
   "foot.builtOn": "Stock Port · feito na Base",
@@ -501,6 +517,10 @@ const zh: Dict = {
   "nav.stats": "链上数据",
   "nav.more": "更多",
   "nav.next": "即将推出",
+  "nav.activity": "活动",
+  "menu.money": "你的资金",
+  "menu.do": "更多功能",
+  "menu.learn": "学习与查证",
   "foot.disclaimer":
     "不向美国、英国及其他受限地区提供。代币化股票跟踪参考价格,不赋予对应公司的股东权利或投票权。参考价格为 Chainlink NAV 数值,并非成交价格。过往表现不代表未来结果。不构成投资建议。",
   "foot.builtOn": "Stock Port · 构建于 Base",

@@ -6,7 +6,7 @@
  * The list scrolls upward in a loop and pauses on hover; new txs appear at the top on the next refresh.
  */
 import { useEffect, useState } from "react";
-import { basescanTx } from "@/lib/txGuard";
+import { basescanTx } from "@/lib/basescan";
 import type { TxAmount, UsageKind, UsageSummary } from "@/lib/usage";
 import { notDust } from "@/lib/txDust";
 

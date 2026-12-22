@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import JsonLd from "@/components/JsonLd";
 import localFont from "next/font/local";
 import "./globals.css";
-import Providers from "./providers";
 import NavProgress from "@/components/NavProgress";
 import Navbar from "@/components/Navbar";
-import TerminalDrawer from "@/components/TerminalDrawer";
+import TerminalSlot from "@/components/TerminalSlot";
+import WalletHost from "@/components/WalletHost";
 import Footer from "@/components/Footer";
 import Analytics from "@/components/Analytics";
 import { LangProvider } from "@/components/LangProvider";
@@ -70,22 +70,21 @@ export default async function RootLayout({
     <html lang={htmlLang(lang)}>
       <body className={`${montserrat.variable} ${inter.variable} ${plexMono.variable}`}>
         <LangProvider lang={lang}>
-          <Providers>
-            <Navbar />
-            <NavProgress />
-            <JsonLd
-              data={{
-                "@context": "https://schema.org",
-                "@graph": [
-                  { "@type": "Organization", "@id": `${SITE}/#org`, name: "Stock Port", url: SITE, logo: `${SITE}/icon.svg`, email: "support@stockport.pro" },
-                  { "@type": "WebSite", "@id": `${SITE}/#site`, name: "Stock Port", url: SITE, description: DESCRIPTION, publisher: { "@id": `${SITE}/#org` } },
-                ],
-              }}
-            />
-            {children}
-            <Footer />
-            <TerminalDrawer />
-          </Providers>
+          <Navbar />
+          <NavProgress />
+          <JsonLd
+            data={{
+              "@context": "https://schema.org",
+              "@graph": [
+                { "@type": "Organization", "@id": `${SITE}/#org`, name: "Stock Port", url: SITE, logo: `${SITE}/icon.svg`, email: "support@stockport.pro" },
+                { "@type": "WebSite", "@id": `${SITE}/#site`, name: "Stock Port", url: SITE, description: DESCRIPTION, publisher: { "@id": `${SITE}/#org` } },
+              ],
+            }}
+          />
+          {children}
+          <Footer />
+          <TerminalSlot />
+          <WalletHost />
         </LangProvider>
         <Analytics />
       </body>

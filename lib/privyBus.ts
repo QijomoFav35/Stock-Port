@@ -10,12 +10,16 @@ export const PRIVY_LOGIN = "sp:privy-login";
 export const PRIVY_LOGOUT = "sp:privy-logout";
 export const PRIVY_FUND = "sp:privy-fund";
 
-type State = { ready: boolean; authenticated: boolean };
-let state: State = { ready: false, authenticated: false };
+/** opening: someone tapped Connect and Privy is still loading. */
+type State = { ready: boolean; authenticated: boolean; opening: boolean };
+const START: State = { ready: false, authenticated: false, opening: false };
+let state = START;
 const subs = new Set<() => void>();
 
-export function setPrivyState(next: State) {
-  if (next.ready === state.ready && next.authenticated === state.authenticated) return;
+export function setPrivyState(patch: Partial<State>) {
+  const next = { ...state, ...patch };
+  if (next.ready) next.opening = false;
+  if (next.ready === state.ready && next.authenticated === state.authenticated && next.opening === state.opening) return;
   state = next;
   subs.forEach((f) => f());
 }
@@ -24,7 +28,7 @@ export function usePrivyState(): State {
   return useSyncExternalStore(
     (f) => (subs.add(f), () => subs.delete(f)),
     () => state,
-    () => ({ ready: false, authenticated: false }),
+    () => START,
   );
 }
 
@@ -32,6 +36,8 @@ export function usePrivyState(): State {
 export function privyLogin() {
   if (state.ready) return window.dispatchEvent(new Event(PRIVY_LOGIN));
   (window as { __spLoginQueued?: boolean }).__spLoginQueued = true;
+  setPrivyState({ opening: true });
+  setTimeout(() => setPrivyState({ opening: false }), 15_000); // never stuck if Privy can't load
   window.dispatchEvent(new Event(PRIVY_LOAD));
 }
 

@@ -142,6 +142,7 @@ agent at it (coding agents, Bankr, OpenClaw...).
 `/openapi.json` lists the paid brief in the format x402scan and other agent directories read. `npm run agent:sim` builds
 one-stock buys and sells through the MCP server and runs them on live Base state without signing. `npm run check-hours`
 checks the NYSE clock behind every market label.
+`npm run check-light` (with the built site running) fails if a read-only page downloads wallet code.
 
 The server never holds keys or sends anything. Every tx carries the Stock Port Builder Code, and the agent's wallet
 signs after the user approves. Not for persons in the US, UK or other restricted regions.

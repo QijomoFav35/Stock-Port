@@ -6,7 +6,7 @@
  *    progress stay (the panel stays mounted, just hidden).
  *  - "×" closes it and clears the conversation, so it opens fresh next time.
  * Answers come as plain text, hairline rows of numbers (green up, red down) and at most one action card, which the
- * user reviews and signs. Mounted once, in the layout.
+ * user reviews and signs. Loaded by TerminalSlot, in the layout.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
@@ -23,8 +23,9 @@ type Turn = { role: "user"; text: string } | { role: "assistant"; blocks: Termin
 const pct = (d: number) => `${d >= 0 ? "+" : "−"}${Math.abs(d * 100).toFixed(1)}%`;
 const asText = (t: Turn) => (t.role === "user" ? t.text : t.blocks.map((b) => [b.text, b.title, b.action && JSON.stringify(b.action)].filter(Boolean).join(" ")).join(" ").slice(0, 600));
 
-export default function TerminalDrawer() {
-  const [mode, setMode] = useState<"closed" | "open" | "min">("closed");
+/** Mounted by TerminalSlot the first time it is opened, so it starts open. `openWith` is what was typed. */
+export default function TerminalDrawer({ openWith }: { openWith?: string }) {
+  const [mode, setMode] = useState<"closed" | "open" | "min">("open");
   const panel = useRef<HTMLDivElement>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [q, setQ] = useState("");
@@ -35,7 +36,7 @@ export default function TerminalDrawer() {
   const [session, setSession] = useState<string | null>();
   const [signing, setSigning] = useState(false);
   const [gateErr, setGateErr] = useState<string>();
-  const pending = useRef<string>(undefined);
+  const pending = useRef<string>(openWith); // runs right after sign-in
   const ready = !!address && !!session && session.toLowerCase() === address.toLowerCase();
   const path = usePathname();
   const input = useRef<HTMLInputElement>(null);
@@ -102,6 +103,11 @@ export default function TerminalDrawer() {
       window.removeEventListener("keydown", onKey);
     };
   }, [ask]);
+
+  useEffect(() => {
+    const t = setTimeout(() => input.current?.focus(), 30);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });

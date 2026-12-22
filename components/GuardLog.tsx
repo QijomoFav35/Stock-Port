@@ -1,8 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { formatUnits } from "viem";
-import { GUARD_PREVIEW } from "@/lib/loanGuard";
-import { basescanAddress } from "@/lib/txGuard";
+import { basescanAddress } from "@/lib/basescan";
 
 type Stats = {
   deployed: boolean;
@@ -14,7 +12,10 @@ type Stats = {
   lastCheck?: { at: number; checked: number; atRisk: number } | null;
 };
 
-const usd = (raw: string) => "$" + Number(formatUnits(BigInt(raw || "0"), 6)).toLocaleString("en-US", { maximumFractionDigits: 2 });
+/** Same switch as lib/loanGuard.ts, read here so this page doesn't load the loan code. */
+const GUARD_PREVIEW = process.env.NEXT_PUBLIC_GUARD_PREVIEW === "1" && !process.env.NEXT_PUBLIC_LOAN_GUARD_ADDRESS;
+
+const usd = (raw: string) => "$" + (Number(raw || "0") / 1e6).toLocaleString("en-US", { maximumFractionDigits: 2 });
 function ago(ms: number) {
   const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
   if (s < 60) return `${s}s ago`;

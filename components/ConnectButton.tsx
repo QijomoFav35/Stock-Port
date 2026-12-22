@@ -9,18 +9,16 @@ import { useAccount, useDisconnect } from "wagmi";
 import { privyLogin, privyLogout, usePrivyState } from "@/lib/privyBus";
 import Icon from "@/components/Icon";
 import WalletMenu from "@/components/WalletMenu";
-import { OPEN_CONNECT } from "@/components/ConnectPrompt";
+import { hadSession } from "@/lib/walletBus";
 
 export default function ConnectButton({ className = "", full = false }: { className?: string; full?: boolean }) {
   const { address, isConnected, status } = useAccount();
   // After a refresh, wagmi takes a moment to reconnect. If this browser had a wallet connected last time, show the
   // Connected pill straight away instead of flashing "Connect" (the flag is just "1", no address is stored).
-  const [hadWallet, setHadWallet] = useState(false);
+  // In the top bar this only renders in the browser, so the flag is read before the first paint.
+  const [hadWallet] = useState(() => !full && typeof window !== "undefined" && hadSession());
   const [settled, setSettled] = useState(false);
   useEffect(() => {
-    try {
-      setHadWallet(localStorage.getItem("sp_had_wallet") === "1");
-    } catch {}
     const t = setTimeout(() => setSettled(true), 4000); // never wait longer than this
     return () => clearTimeout(t);
   }, []);
@@ -31,15 +29,7 @@ export default function ConnectButton({ className = "", full = false }: { classN
     if (isConnected) setSettled(true);
   }, [isConnected]);
   const { disconnect } = useDisconnect();
-  const { authenticated } = usePrivyState();
-
-  // "Connect your wallet" links in cards open the same sign-in (only the top bar one listens).
-  useEffect(() => {
-    if (full) return;
-    const onOpen = () => privyLogin();
-    window.addEventListener(OPEN_CONNECT, onOpen);
-    return () => window.removeEventListener(OPEN_CONNECT, onOpen);
-  }, [full]);
+  const { authenticated, opening } = usePrivyState();
 
   if (isConnected && address) {
     return (
@@ -57,7 +47,7 @@ export default function ConnectButton({ className = "", full = false }: { classN
     );
   }
 
-  if (!full && !settled && (status === "reconnecting" || status === "connecting" || hadWallet)) {
+  if (!full && !settled && !opening && (status === "reconnecting" || status === "connecting" || hadWallet)) {
     return (
       <div className={className}>
         <button className="btn btn-ghost btn-sm" style={{ whiteSpace: "nowrap" }} disabled aria-busy="true">
@@ -76,7 +66,7 @@ export default function ConnectButton({ className = "", full = false }: { classN
         style={{ width: full ? "100%" : undefined }}
       >
         <Icon name="ph-wallet" size={18} />
-        {authenticated && !isConnected ? "Connecting…" : "Connect"}
+        {opening ? "Opening…" : authenticated && !isConnected ? "Connecting…" : "Connect"}
       </button>
     </div>
   );

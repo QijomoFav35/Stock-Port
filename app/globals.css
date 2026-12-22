@@ -1354,37 +1354,135 @@ body {
     background: transparent;
     color: var(--blue);
   }
-  /* More: a bottom sheet of the pages that aren't tabs, every row a full-width 52px target. */
-  .more-back {
-    z-index: 70;
-  }
-  .more-sheet {
-    padding: 8px 12px calc(16px + env(safe-area-inset-bottom));
-    gap: 4px;
-  }
-  .more-grab {
-    width: 36px;
-    height: 5px;
-    border-radius: 3px;
-    background: var(--line-hi);
-    margin: 4px auto 8px;
-  }
-  .more-list {
-    display: grid;
-    gap: 2px;
-  }
-  .more-list a {
+  /* The menu tab (components/MobileMenu.tsx): a pill that springs up into a card, its corner icon staying put. */
+  .menu-tab {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 14px;
-    min-height: 52px;
-    padding: 0 14px;
-    border-radius: 14px;
-    color: var(--ink);
-    font-size: 17px;
+    min-height: 48px;
+    padding: 3px 0 6px;
+    color: var(--g60);
+    font-size: clamp(10px, 2.9vw, 11px);
     font-weight: 600;
   }
-  .more-list a.on {
+  .menu-tab.on {
+    color: var(--blue);
+  }
+  .menu-label {
+    margin-top: auto;
+    line-height: 1.15;
+  }
+  .menu-pill {
+    width: 48px;
+    height: 28px;
+    background: var(--raised);
+  }
+  .menu-tab .menu-pill.open {
+    position: absolute;
+    right: 8px;
+    bottom: calc(6px + env(safe-area-inset-bottom));
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    width: min(400px, calc(100vw - 16px));
+    height: auto;
+    max-height: calc(100dvh - 90px);
+    overflow: hidden;
+    background: #fff;
+    box-shadow: 0 16px 48px rgba(10, 11, 13, 0.2);
+  }
+  .menu-tab:has(.open) .menu-label {
+    visibility: hidden;
+  }
+  .mnav .menu-btn {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 28px;
+    min-height: 0;
+    padding: 0;
+    position: relative;
+    color: inherit;
+  }
+  .mnav .menu-btn::after {
+    content: "";
+    position: absolute;
+    inset: -9px -12px -18px;
+  }
+  .menu-pill.open .menu-btn {
+    flex: none;
+    align-self: flex-end;
+    height: 44px;
+    margin: 0 10px 6px 0;
+    color: var(--ink);
+  }
+  .menu-pill.open .menu-btn::after {
+    inset: 0;
+  }
+  .burger {
+    position: relative;
+    display: block;
+    width: 18px;
+    height: 14px;
+  }
+  .mnav .menu-btn .burger > span {
+    position: absolute;
+    left: 0;
+    width: 18px;
+    max-width: none;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+  }
+  .burger > span:nth-child(1) {
+    top: 0;
+  }
+  .burger > span:nth-child(2) {
+    top: 6px;
+  }
+  .burger > span:nth-child(3) {
+    top: 12px;
+  }
+  .burger.minus > span:nth-child(odd) {
+    opacity: 0;
+  }
+  .menu-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    height: 100dvh;
+    background: rgba(10, 11, 13, 0.32);
+    animation: menu-scrim 0.18s ease;
+  }
+  .menu-body {
+    display: grid;
+    gap: 12px;
+    padding: 16px 12px 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .menu-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+  .mnav .menu-grid a {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    min-height: 48px;
+    padding: 4px 12px;
+    border-radius: 14px;
+    color: var(--ink);
+    font-size: 15px;
+  }
+  .mnav .menu-grid a span {
+    text-align: left;
+    overflow-wrap: normal;
+  }
+  .mnav .menu-grid a.on {
     background: var(--raised);
     color: var(--blue);
   }
@@ -2669,6 +2767,14 @@ ol.steps {
   }
 }
 
+@media (max-width: 359px) {
+  .mnav .menu-grid a {
+    gap: 8px;
+    padding: 4px 6px;
+    font-size: 14px;
+  }
+}
+
 /* ---- Desktop More menu ---- */
 .desk-more {
   position: relative;
@@ -2693,24 +2799,48 @@ ol.steps {
 .desk-more > button.on {
   color: var(--blue);
 }
+.desk-more > button svg {
+  transition: transform 0.2s;
+}
+.desk-more > button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+/* A taller hover area on the button, and an invisible bridge from it to the menu. */
+.desk-more > button {
+  height: 44px;
+}
 .desk-more-menu {
   position: absolute;
-  top: calc(100% + 18px);
+  top: calc(100% + 6px);
   left: 50%;
   transform: translateX(-50%);
-  min-width: 200px;
-  display: flex;
-  flex-direction: column;
-  padding: 6px;
+  min-width: 224px;
+  display: grid;
+  gap: 6px;
+  padding: 8px;
   background: #fff;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 18px;
   box-shadow: 0 12px 32px rgba(10, 11, 13, 0.1);
   z-index: 30;
+  animation: desk-menu 0.16s ease-out;
+}
+.desk-more-menu::before {
+  content: "";
+  position: absolute;
+  inset: -12px 0 100%;
+}
+.menu-title {
+  padding: 6px 12px 4px;
+  color: var(--g60);
+  font-size: 12px;
+  font-weight: 600;
 }
 .topbar .navlinks .desk-more-menu a {
-  display: block;
-  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
   border-radius: 10px;
   color: var(--ink);
   white-space: nowrap;
@@ -2721,7 +2851,24 @@ ol.steps {
 .topbar .navlinks .desk-more-menu a.on {
   color: var(--blue);
 }
-/* Phones use the bottom tab bar and its own More sheet. */
+@keyframes desk-menu {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+}
+@keyframes menu-scrim {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk-more-menu,
+  .menu-scrim {
+    animation: none;
+  }
+}
+/* Phones use the bottom tab bar and its own menu. */
 @media (max-width: 720px) {
   .desk-more {
     display: none;
@@ -2734,7 +2881,7 @@ ol.steps {
   }
 }
 .topbar .navlinks .desk-more-menu a[href="/learn"] {
-  display: block;
+  display: flex;
 }
 
 /* ==== Stock Port terminal (components/TerminalHeroBar.tsx, TerminalDrawer.tsx, TerminalActions.tsx) ==== */

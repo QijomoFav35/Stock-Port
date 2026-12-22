@@ -36,8 +36,7 @@ export function contractName(addr: Address): string | undefined {
   return Object.values(KNOWN_CONTRACTS).find((c) => isAddressEqual(c.address, addr))?.name;
 }
 
-export const basescanAddress = (a: Address) => `https://basescan.org/address/${a}`;
-export const basescanTx = (h: string) => `https://basescan.org/tx/${h}`;
+export { basescanAddress, basescanTx } from "@/lib/basescan";
 
 const FORBIDDEN_SELECTORS = new Set(
   [
