@@ -31,10 +31,10 @@ const g = globalThis as unknown as { __liveAgentRuns?: Run[] };
 const runs = (g.__liveAgentRuns ??= []);
 
 /** What the brief means for a stock-backed loan, in one line. */
-function decide(b: { marketClosed?: boolean; stocks?: { symbol: string; gapPct: number }[] }): string {
+function decide(b: { navFrozen?: boolean; stocks?: { symbol: string; gapPct: number }[] }): string {
   const worst = (b.stocks ?? []).reduce<{ symbol: string; gapPct: number } | undefined>((m, s) => (!m || s.gapPct < m.gapPct ? s : m), undefined);
   if (!worst) return "No pool data: hold.";
-  if (b.marketClosed && worst.gapPct <= -3) return `${worst.symbol} trades ${Math.abs(worst.gapPct)}% under its frozen NAV: Loan Guard should repay early before the open.`;
+  if (b.navFrozen && worst.gapPct <= -3) return `${worst.symbol} trades ${Math.abs(worst.gapPct)}% under its frozen NAV: Loan Guard should repay early before the open.`;
   if (worst.gapPct <= -1.5) return `${worst.symbol} is ${Math.abs(worst.gapPct)}% under NAV: watch the loan, no action yet.`;
   return "Pools track NAV: loans are fine, hold.";
 }
@@ -62,7 +62,7 @@ export async function runLiveAgent(): Promise<Run> {
     run.paid = (Number(amount) / 1e6).toFixed(2);
 
     // The receipt can take a moment to be visible to the paywall's RPC.
-    let body: { headline?: string; marketClosed?: boolean; stocks?: { symbol: string; gapPct: number }[] } | undefined;
+    let body: { headline?: string; navFrozen?: boolean; stocks?: { symbol: string; gapPct: number }[] } | undefined;
     for (let i = 0; i < 4 && !body; i++) {
       const r = await fetch(url, { headers: { "x-payment": tx }, cache: "no-store" });
       if (r.ok) body = await r.json();

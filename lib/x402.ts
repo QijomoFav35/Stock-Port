@@ -43,8 +43,29 @@ export const X402_ON = !!PAYWALL_PAYEE && /^0x[0-9a-fA-F]{64}$/.test(settlerKey)
 
 const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64");
 
+/** Bazaar listing data for a GET with no inputs: how to call it and what comes back. Changes no price or check. */
+function bazaarInfo(output: { schema: object; example: object }) {
+  return {
+    info: { input: { type: "http", method: "GET", queryParams: {} }, output: { type: "json", example: output.example } },
+    schema: {
+      $schema: "https://json-schema.org/draft/2020-12/schema",
+      type: "object",
+      properties: {
+        input: {
+          type: "object",
+          properties: { type: { type: "string", const: "http" }, method: { type: "string", enum: ["GET"] }, queryParams: { type: "object", properties: {} } },
+          required: ["type", "method"],
+          additionalProperties: false,
+        },
+        output: { type: "object", properties: { type: { type: "string" }, example: output.schema }, required: ["type"] },
+      },
+      required: ["input"],
+    },
+  };
+}
+
 /** What a client must pay for `url`, in x402 v2 and v1 shapes. */
-export function x402Required(url: string, description: string) {
+export function x402Required(url: string, description: string, output?: { schema: object; example: object }) {
   const amount = PAYWALL_PRICE.toString();
   const extra = { name: USDC_DOMAIN.name, version: USDC_DOMAIN.version };
   const v2 = {
@@ -52,6 +73,7 @@ export function x402Required(url: string, description: string) {
     error: "payment_required",
     resource: { url, description, mimeType: "application/json", serviceName: "Stock Port" },
     accepts: [{ scheme: "exact", network: NETWORK_V2, amount, asset: USDC_BASE, payTo: PAYWALL_PAYEE, maxTimeoutSeconds: TIMEOUT_S, extra }],
+    ...(output ? { extensions: { bazaar: bazaarInfo(output) } } : {}),
   };
   const v1 = {
     x402Version: 1,

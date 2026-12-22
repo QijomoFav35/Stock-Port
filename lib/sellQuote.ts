@@ -142,6 +142,8 @@ export async function quoteSell(p: {
   slippageBps?: number;
   /** "vault": sell what the taker holds in BasketVault instead of the wallet. */
   holder?: "wallet" | "vault";
+  /** Agents get Aerodrome only: exact approvals and a minimum enforced onchain. */
+  aerodromeOnly?: boolean;
 }): Promise<SellQuote> {
   const slippageBps = p.slippageBps ?? 300;
   if (!Number.isInteger(p.pctBps) || p.pctBps < 1 || p.pctBps > 10_000) {
@@ -178,7 +180,7 @@ export async function quoteSell(p: {
     throw new RouteError(400, { error: "nothing_to_sell", message: `You don't hold any ${target.name} yet.` });
   }
 
-  const sells = await buildSells({ held, taker: p.taker, slippageBps, aerodromeOnly: fromVault });
+  const sells = await buildSells({ held, taker: p.taker, slippageBps, aerodromeOnly: fromVault || p.aerodromeOnly });
   const minUsdc = sells.legs.reduce((s, l) => s + BigInt(l.minUsdc), 0n);
   if (minUsdc === 0n) throw new RouteError(400, { error: "too_small", message: "That amount is too small to sell." });
   // The minimum is NAV minus slippage on every leg, so NAV is the minimum grossed back up.

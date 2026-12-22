@@ -13,7 +13,8 @@ const KEY = "stockport:usage:txs";
 
 export const storeOn = () => !!URL_ && !!TOKEN;
 
-async function cmd(args: string[]): Promise<unknown> {
+/** One Redis command. Throws on any failure. */
+export async function redis(args: string[]): Promise<unknown> {
   const res = await fetch(URL_!, {
     method: "POST",
     headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
@@ -29,14 +30,14 @@ async function cmd(args: string[]): Promise<unknown> {
 /** Save one counted tx. Fire and forget. */
 export function saveTx(tx: UsageTx) {
   if (!storeOn()) return;
-  cmd(["HSET", KEY, tx.hash, JSON.stringify(tx)]).catch((e) => console.warn(`[usage] save failed: ${(e as Error).message}`));
+  redis(["HSET", KEY, tx.hash, JSON.stringify(tx)]).catch((e) => console.warn(`[usage] save failed: ${(e as Error).message}`));
 }
 
 /** Every saved tx, or [] when the store is off or unreachable. */
 export async function loadTxs(): Promise<UsageTx[]> {
   if (!storeOn()) return [];
   try {
-    const flat = (await cmd(["HGETALL", KEY])) as string[] | null;
+    const flat = (await redis(["HGETALL", KEY])) as string[] | null;
     const out: UsageTx[] = [];
     for (let i = 1; i < (flat?.length ?? 0); i += 2) {
       try {

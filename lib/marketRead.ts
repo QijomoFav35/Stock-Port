@@ -33,7 +33,8 @@ function within<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
 }
 const usd = (x: number) => (x >= 1e6 ? `$${(x / 1e6).toFixed(1)}M` : x >= 1e3 ? `$${Math.round(x / 1e3)}K` : `$${Math.round(x)}`);
 const num = (x: number) => x.toLocaleString("en-US");
-import { marketClosed, untilFlip } from "@/lib/marketClock";
+import { marketClosed } from "@/lib/marketClock";
+import { longBreak } from "@/lib/marketSession";
 import type { ReadCard } from "@/lib/readCards";
 
 export type MarketRead = { cards: ReadCard[]; asOf: number };
@@ -348,22 +349,23 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
     });
   }
 
-  // 4 · Weekend warning
-  const closed = marketClosed(now);
-  const hours = Math.max(1, Math.round(untilFlip(now) / 3600_000));
-  const when = hours >= 48 ? `${Math.round(hours / 24)} days` : `${hours} hours`;
+  // 4 · The next long break (weekend or holiday), on NYSE hours
+  const gapB = longBreak(now);
+  const hours = Math.max(1, Math.round(((gapB.inside ? gapB.opensAt : gapB.closesAt) - now) / 3600_000));
+  const when = hours >= 48 ? `${Math.round(hours / 24)} days` : `${hours} ${hours === 1 ? "hour" : "hours"}`;
+  const shut = `${gapB.days} ${gapB.days === 1 ? "day" : "days"}`;
   cards.push({
     kind: "weekend",
     tone: "cerulean",
-    tag: closed ? "Markets are closed" : "Weekend warning",
-    headline: closed ? `US stock markets open again in ${when}` : `US stock markets close in ${when}`,
-    line: closed
+    tag: gapB.inside ? "Markets are closed" : gapB.holiday ? "Holiday warning" : "Weekend warning",
+    headline: gapB.inside ? `US stock markets open again in ${when}` : `US stock markets shut for ${shut} in ${when}`,
+    line: gapB.inside
       ? "When they open, prices can jump up or down all at once. If you borrowed against your stocks, keep Loan Guard on until then."
-      : "They stay shut all weekend. On Monday prices can jump up or down all at once. If you borrowed against your stocks, turn on Loan Guard first.",
+      : "When they open again, prices can jump up or down all at once. If you borrowed against your stocks, turn on Loan Guard first.",
     source: "US market hours",
-    share: closed
+    share: gapB.inside
       ? `US stock markets open again in ${when}, and prices can jump at the open. My loan against tokenized stocks on @base is protected with Stock Port.`
-      : `US stock markets close in ${when} and stay shut all weekend. Prices can jump on Monday. Protect your loan against tokenized stocks on @base with Stock Port.`,
+      : `US stock markets shut for ${shut} in ${when}. Prices can jump when they open again. Protect your loan against tokenized stocks on @base with Stock Port.`,
     cta: { href: "/borrow#guard", label: "Turn on Loan Guard" },
   });
 

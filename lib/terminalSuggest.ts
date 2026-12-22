@@ -7,7 +7,7 @@ import { erc20Abi, getAddress, isAddress, type Address } from "viem";
 import { publicClient } from "@/lib/publicClient";
 import { BASKETS, UNIVERSE } from "@/lib/baskets";
 import { listTokenizedStocks } from "@/lib/tokenizedStocks";
-import { marketClosed } from "@/lib/marketClock";
+import { marketNow } from "@/lib/marketSession";
 import { BASKET_VAULT, basketVaultAbi } from "@/lib/basketVault";
 import { AAVE_SPOKE, RAY, VALUE_SCALE, spokeAbi } from "@/lib/aave";
 import { USDC_BASE } from "@/lib/constants";
@@ -90,7 +90,7 @@ export function localSuggestions(q: string, ctx: SuggestContext, max = 6): strin
 
 export const suggestContext = async (path: string, wallet?: string): Promise<SuggestContext> => ({
   path: path.slice(0, 60),
-  closed: marketClosed(Date.now()),
+  closed: marketNow().marketClosed,
   wallet: await walletSummary(wallet).catch(() => undefined),
 });
 

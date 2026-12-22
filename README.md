@@ -131,11 +131,17 @@ agent at it (coding agents, Bankr, OpenClaw...).
 | `stockport_scan` | Baskets ranked now by gap risk, Aave reward, past return and pool depth |
 | `stockport_baskets` | Themed baskets and their weights |
 | `stockport_buy_basket` | Unsigned txs to buy a basket with USDC on Aerodrome, min-out from Chainlink |
+| `stockport_buy_stock` | Unsigned txs to buy one stock with USDC, refused when the pool is past the slippage |
+| `stockport_sell` | Unsigned txs to sell a stock or a basket from the wallet for USDC, exact approvals |
 | `stockport_loan` | Aave V4 loan status, or unsigned txs to borrow, top up, repay |
 | `stockport_loan_guard` | Loan Guard status, or unsigned txs to arm, fund, withdraw |
 | `stockport_spend` | The Spend Agent payment tx (borrow and pay, never sell) |
 | `stockport_gap_brief_offer` | Price and memo for the paid gap brief below |
 | `stockport_stats` | Public usage counted by Builder Code |
+
+`/openapi.json` lists the paid brief in the format x402scan and other agent directories read. `npm run agent:sim` builds
+one-stock buys and sells through the MCP server and runs them on live Base state without signing. `npm run check-hours`
+checks the NYSE clock behind every market label.
 
 The server never holds keys or sends anything. Every tx carries the Stock Port Builder Code, and the agent's wallet
 signs after the user approves. Not for persons in the US, UK or other restricted regions.

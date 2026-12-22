@@ -9,6 +9,9 @@ export async function register() {
   // Onchain stats: catch up to the chain head in the background, so /stats is never stuck "catching up".
   const { startUsageLoop } = await import("@/lib/usage");
   startUsageLoop();
+  // Pool vs reference price history, every 5 minutes (needs Upstash).
+  const { startGapRecorder } = await import("@/lib/gapHistory");
+  startGapRecorder();
   if (process.env.MARKET_READ_WARM === "off") return;
   const g = globalThis as unknown as { __readWarm?: boolean };
   if (g.__readWarm) return;

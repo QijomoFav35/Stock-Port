@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { AgentReport, LoanView } from "@/lib/guardAgent";
 import { signedPct } from "@/lib/format";
+import { SESSION_LABEL, sessionAt } from "@/lib/marketSession";
 
 function dur(ms: number) {
   const h = Math.floor(ms / 3600_000);
@@ -66,8 +67,8 @@ export default function GuardAgent({ compact = false }: { compact?: boolean }) {
         <span className="card-title">Guard Agent</span>
         {r && (
           <span className={`ag-clock ${r.marketClosed ? "ag-closed" : ""}`}>
-            {r.marketClosed ? "Markets closed, NAV frozen" : "Markets open"}
-            {r.flipInMs > 0 && now > 0 && ` · ${r.marketClosed ? "opens" : "shield on"} in ${dur(Math.max(0, r.flipInMs - (now - r.at)))}`}
+            {r.marketClosed ? "NAV frozen" : SESSION_LABEL[sessionAt(now || r.at)]}
+            {r.flipInMs > 0 && now > 0 && ` · ${r.marketClosed ? "resumes" : "weekend shield"} in ${dur(Math.max(0, r.flipInMs - (now - r.at)))}`}
           </span>
         )}
       </div>

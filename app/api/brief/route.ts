@@ -11,12 +11,12 @@ import { X402_ON, isX402Header, settleX402, settlementHeaders, x402Required } fr
 import { listTokenizedStocks } from "@/lib/tokenizedStocks";
 import { UNIVERSE } from "@/lib/baskets";
 import { getPegHealth } from "@/lib/pegHealth";
-import { marketClosed, untilFlip } from "@/lib/marketClock";
+import { marketNow } from "@/lib/marketSession";
+import { BRIEF_DESCRIPTION as DESCRIPTION, BRIEF_EXAMPLE, BRIEF_SCHEMA, SITE_URL } from "@/lib/briefInfo";
 import { logAndMask } from "@/lib/safeError";
 
 export const dynamic = "force-dynamic";
 const TAG = "gap";
-const DESCRIPTION = "Monday gap brief: pool price vs NAV for every Stock Port stock, ranked by gap risk";
 
 async function brief(paidBy: string, via: string) {
   const all = await listTokenizedStocks();
@@ -31,8 +31,7 @@ async function brief(paidBy: string, via: string) {
     paidBy,
     via,
     at: new Date(now).toISOString(),
-    marketClosed: marketClosed(now),
-    nextFlipInMin: Math.round(untilFlip(now) / 60000),
+    ...marketNow(now),
     headline: top
       ? `${top.symbol} has the widest gap: pool ${top.gapPct > 0 ? "above" : "below"} NAV by ${Math.abs(top.gapPct)}%. ${rows.filter((r) => Math.abs(r.gapPct) >= 1).length} of ${rows.length} stocks are 1% or more off NAV.`
       : "No pool data right now.",
@@ -43,10 +42,11 @@ async function brief(paidBy: string, via: string) {
 export async function GET(req: NextRequest) {
   if (!PAYWALL_ON && !X402_ON) return NextResponse.json({ error: "not_configured", message: "The paid brief isn't switched on yet." }, { status: 503 });
   const pay = (req.headers.get("payment-signature") || req.headers.get("x-payment") || "").trim();
-  const url = new URL("/api/brief", req.nextUrl.origin).toString();
+  // The public address, not the one behind Render's proxy: directories check that it matches.
+  const url = `${SITE_URL}/api/brief`;
 
   if (!pay) {
-    const x = X402_ON ? x402Required(url, DESCRIPTION) : undefined;
+    const x = X402_ON ? x402Required(url, DESCRIPTION, { schema: BRIEF_SCHEMA, example: BRIEF_EXAMPLE }) : undefined;
     const body = { ...(x?.v1 ?? { error: "payment_required" }), ...(PAYWALL_ON ? { spendAgent: paymentRequired(TAG, "/api/brief", DESCRIPTION) } : {}) };
     return NextResponse.json(body, {
       status: 402,

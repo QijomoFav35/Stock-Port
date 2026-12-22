@@ -1,11 +1,12 @@
 "use client";
 /**
- * Weekend gap clock. Tokenized stocks trade 24/7 onchain, but the reference price (NAV) stops when
- * US markets close for the weekend, so a loan can be hit by a Monday-open gap. Same rule as LoanGuard.
+ * Market clock. The badge and countdown follow NYSE hours (lib/marketSession.ts). Over weekends and holidays the
+ * reference price (NAV) stops, so a loan can be hit by a gap at the open: that line uses the same window as LoanGuard.
  */
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { marketClosed, untilFlip } from "@/lib/marketClock";
+import { nextClose, nextOpen, sessionAt } from "@/lib/marketSession";
 import { useT } from "@/components/LangProvider";
 
 function span(ms: number) {
@@ -25,8 +26,11 @@ export default function MarketClock({ guardLink = true }: { guardLink?: boolean 
     return () => clearInterval(id);
   }, []);
 
-  const closed = marketClosed(now);
-  const left = span(untilFlip(now));
+  const session = sessionAt(now);
+  const open = session === "open";
+  const closed = !open && marketClosed(now); // NAV frozen
+  const left = span(open ? nextClose(now) - now : closed ? untilFlip(now) : nextOpen(now) - now);
+  const badge = open ? "clock.open" : session === "pre-market" ? "clock.pre" : session === "after-hours" ? "clock.after" : "clock.closed";
   return (
     <div
       suppressHydrationWarning
@@ -37,12 +41,12 @@ export default function MarketClock({ guardLink = true }: { guardLink?: boolean 
         <span
           suppressHydrationWarning
           className="tag"
-          style={{ background: closed ? "var(--yellow)" : "var(--lime)", color: "var(--ink)", fontSize: 11, padding: "4px 10px", whiteSpace: "nowrap" }}
+          style={{ background: open ? "var(--lime)" : "var(--yellow)", color: "var(--ink)", fontSize: 11, padding: "4px 10px", whiteSpace: "nowrap" }}
         >
-          {closed ? t("clock.closed") : t("clock.open")}
+          {t(badge)}
         </span>
         <div suppressHydrationWarning style={{ fontSize: 14, lineHeight: 1.45 }}>
-          {t(closed ? "clock.closedLine" : "clock.openLine", { left })}
+          {t(open ? "clock.openLine" : closed ? "clock.closedLine" : "clock.opensLine", { left })}
         </div>
       </div>
       {guardLink && (

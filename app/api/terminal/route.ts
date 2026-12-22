@@ -15,7 +15,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { TOOL_SCHEMAS, parseIntent, runTool, type TerminalBlock } from "@/lib/terminalTools";
 import { chatProviders, complete, llmConfigured, type ChatMsg } from "@/lib/terminalLLM";
-import { marketClosed } from "@/lib/marketClock";
+import { SESSION_LABEL, marketNow } from "@/lib/marketSession";
 import { followUps, walletSummary } from "@/lib/terminalSuggest";
 import { DAILY_AI, SESSION_COOKIE, cached, questionKey, remember, sessionWallet, takeAi } from "@/lib/terminalAuth";
 
@@ -29,11 +29,11 @@ const Body = z.object({
   path: z.string().max(80).optional(),
 });
 
-const SYSTEM = (closed: boolean, hasWallet: boolean) =>
+const SYSTEM = (m: ReturnType<typeof marketNow>, hasWallet: boolean) =>
   [
     "You are the assistant inside Stock Port, a self-custody app on Base to buy baskets of tokenized US stocks, sell them for USDC, swap ETH and USDC, borrow USDC against stocks on Aave without selling, and protect loans with Loan Guard.",
     "Baskets: Big 7, AI Bubble, IPO Szn, Port Elon, Crypto Port. Stocks: NVDA AAPL MSFT GOOGL AMZN META TSLA SPCX ANT MSTR CRCL SNDK.",
-    `US markets are ${closed ? "closed now, so reference prices are frozen, but the tokens still trade on Base" : "open now"}. ${hasWallet ? "The user's wallet is connected." : "No wallet is connected."}`,
+    `US stock market right now: ${SESSION_LABEL[m.session]}. Regular hours are 9:30 to 16:00 New York time. ${m.navFrozen ? "Reference prices are frozen until it reopens. " : ""}The tokens trade on Base at any hour. ${hasWallet ? "The user's wallet is connected." : "No wallet is connected."}`,
     "Rules:",
     "- Answer in 1 to 3 short plain sentences. No markdown, no lists, no emojis.",
     "- Never give financial advice: don't say what to buy or sell, don't predict prices. Explain and do what the user asks.",
@@ -87,7 +87,7 @@ export async function POST(req: NextRequest) {
 
   // 3. AI with tools, two steps at most.
   const convo: ChatMsg[] = [
-    { role: "system", content: SYSTEM(marketClosed(Date.now()), !!wallet) },
+    { role: "system", content: SYSTEM(marketNow(), !!wallet) },
     ...messages.slice(-8).map((m) => ({ role: m.role, content: m.content }) as ChatMsg),
   ];
   try {

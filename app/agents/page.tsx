@@ -28,6 +28,8 @@ const GROUPS: { title: string; note: string; tools: [string, string][] }[] = [
     note: "Returns txs only. It never signs and never holds your keys.",
     tools: [
       ["stockport_buy_basket", "Ready-to-sign txs to buy a basket with USDC"],
+      ["stockport_buy_stock", "Ready-to-sign txs to buy one stock with USDC"],
+      ["stockport_sell", "Ready-to-sign txs to sell a stock or basket for USDC"],
       ["stockport_loan", "Loan status, or txs to borrow, top up or repay"],
       ["stockport_loan_guard", "Loan Guard status, or txs to turn it on, fund or withdraw"],
       ["stockport_spend", "The Spend Agent payment: borrow and pay, never sell"],
