@@ -7,7 +7,7 @@
  *     lib/terminalTools.ts, then writes a short answer from what they returned.
  * The model never writes calldata, addresses or slippage. A trade comes back as an intent that the browser carries
  * out with the app's own hooks, checked by lib/txGuard.ts, and the user reviews and signs it in their wallet.
- * Only for signed-in wallets with at least $1 on Base (lib/terminalAuth.ts); the wallet comes from the session
+ * Only for signed-in wallets, no balance needed (lib/terminalAuth.ts); the wallet comes from the session
  * cookie, never from the request body. Rate limit: 25 per minute per IP (lib/rateLimit.ts), plus a daily number of
  * AI answers per wallet. General questions are answered once and shared from a 30-minute cache.
  */
@@ -15,9 +15,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { TOOL_SCHEMAS, parseIntent, runTool, type TerminalBlock } from "@/lib/terminalTools";
 import { chatProviders, complete, llmConfigured, type ChatMsg } from "@/lib/terminalLLM";
-import { marketClosed } from "@/lib/marketClock";
+import { SESSION_LABEL, marketNow } from "@/lib/marketSession";
+import { spend } from "@/lib/dailyCap";
 import { followUps, walletSummary } from "@/lib/terminalSuggest";
-import { DAILY_AI, SESSION_COOKIE, cached, questionKey, remember, sessionWallet, takeAi } from "@/lib/terminalAuth";
+import { DAILY_AI, TOTAL_AI, SESSION_COOKIE, cached, questionKey, remember, sessionWallet, takeAi } from "@/lib/terminalAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -29,11 +30,11 @@ const Body = z.object({
   path: z.string().max(80).optional(),
 });
 
-const SYSTEM = (closed: boolean, hasWallet: boolean) =>
+const SYSTEM = (m: ReturnType<typeof marketNow>, hasWallet: boolean) =>
   [
     "You are the assistant inside Stock Port, a self-custody app on Base to buy baskets of tokenized US stocks, sell them for USDC, swap ETH and USDC, borrow USDC against stocks on Aave without selling, and protect loans with Loan Guard.",
     "Baskets: Big 7, AI Bubble, IPO Szn, Port Elon, Crypto Port. Stocks: NVDA AAPL MSFT GOOGL AMZN META TSLA SPCX ANT MSTR CRCL SNDK.",
-    `US markets are ${closed ? "closed now, so reference prices are frozen, but the tokens still trade on Base" : "open now"}. ${hasWallet ? "The user's wallet is connected." : "No wallet is connected."}`,
+    `US stock market right now: ${SESSION_LABEL[m.session]}. Regular hours are 9:30 to 16:00 New York time. ${m.navFrozen ? "Reference prices are frozen until it reopens. " : ""}The tokens trade on Base at any hour. ${hasWallet ? "The user's wallet is connected." : "No wallet is connected."}`,
     "Rules:",
     "- Answer in 1 to 3 short plain sentences. No markdown, no lists, no emojis.",
     "- Never give financial advice: don't say what to buy or sell, don't predict prices. Explain and do what the user asks.",
@@ -85,9 +86,16 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  if (!(await spend("chat", TOTAL_AI))) {
+    return NextResponse.json({
+      blocks: [{ text: 'The assistant is very busy today and will be back tomorrow. Quick requests still work: "Buy $20 of Big 7", "Sell 50% of my Big 7", "Show my portfolio".' }],
+      source: "quota",
+    });
+  }
+
   // 3. AI with tools, two steps at most.
   const convo: ChatMsg[] = [
-    { role: "system", content: SYSTEM(marketClosed(Date.now()), !!wallet) },
+    { role: "system", content: SYSTEM(marketNow(), !!wallet) },
     ...messages.slice(-8).map((m) => ({ role: m.role, content: m.content }) as ChatMsg),
   ];
   try {

@@ -11,6 +11,7 @@ import { erc20Abi, formatUnits, type Address } from "viem";
 import { publicClient } from "@/lib/publicClient";
 import { USDC_BASE } from "@/lib/constants";
 import { basketFor } from "@/lib/baskets";
+import { STOCK_RESERVES } from "@/lib/aave";
 import { usd } from "@/lib/format";
 import { useEarn } from "@/hooks/useEarn";
 import { useLoanGuard, guardStatus, GUARD_STATUS_LABEL } from "@/hooks/useLoanGuard";
@@ -88,6 +89,45 @@ export default function Portfolio({ stocks, pricesDown, viewAs }: { stocks: Reco
   const pilotStocks = pilot.state ? Object.entries(pilot.state.inside).filter(([k, v]) => k !== USDC_BASE.toLowerCase() && v > 0n).length : 0;
   const gs = guardStatus(guard.state);
 
+  const pilotUsd = pilot.state ? `${usd(pilotUsdc)} USDC${pilotStocks ? ` + ${pilotStocks} stock${pilotStocks > 1 ? "s" : ""}` : ""}` : "";
+  const working = [
+    { name: "Earn", state: earn.state ? `${usd(earnUsd)} lent on Aave` : "…", href: "/earn", has: earnUsd > 0 },
+    { name: "Loan Guard", state: !guard.deployed ? "Not available" : guard.state ? `${GUARD_STATUS_LABEL[gs]}, ${usd(reserveUsd)} in reserve` : "…", href: "/protect#guard", has: reserveUsd > 0 },
+    { name: "Weekend Stop", state: !stop.deployed ? "Not available" : stop.state ? (stop.state.on ? "On" : "Off") : "…", href: "/protect#weekend", has: Boolean(stop.state?.on) },
+    { name: "AutoPilot", state: !pilot.deployed ? "Not available" : pilot.state ? `${pilot.state.pilot.on ? "On" : "Off"}, ${pilotUsd}` : "…", href: "/baskets?mode=autopilot#trade", has: pilotUsdc > 0 || pilotStocks > 0 || Boolean(pilot.state?.pilot.on) },
+    { name: "Spend Agent", state: "Pays from borrowed USDC, inside your limits", href: "/agent", has: false },
+    { name: "Communities", state: "Held by each community, shown on its page", href: "/communities", has: false },
+  ];
+
+  // Stocks worth less than a dollar fold away, so leftovers don't bury what matters. A stock without a price stays visible.
+  const isSmall = (r: Wallet["rows"][number]) => !!r.s.nav && r.value < 1;
+  const main = wallet.rows.filter((r) => !isSmall(r));
+  const small = wallet.rows.filter(isSmall);
+  const stockRow = ({ s, amount, value }: Wallet["rows"][number]) => (
+    <div key={s.symbol} style={row}>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontWeight: 600 }}>{s.symbol}</div>
+        <div className="muted num" style={{ fontSize: 13 }}>
+          {amount.toLocaleString("en-US", { maximumSignificantDigits: 4 })} · {s.nav ? usd(value) : "price unavailable"}
+        </div>
+      </div>
+      {!readOnly && (
+        <div style={{ display: "flex", gap: 6, flex: "none" }}>
+          {basketFor(s.symbol) && (
+            <Link href={`/stocks/${s.symbol.toLowerCase()}?side=sell#trade`} className="btn btn-sm btn-blue">
+              Sell
+            </Link>
+          )}
+          {STOCK_RESERVES.some((r) => r.symbol === s.symbol) && (
+            <Link href={`/borrow?stock=${s.symbol}#borrow`} className="btn btn-sm btn-ghost">
+              Borrow
+            </Link>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div style={{ display: "grid", gap: 16, marginBottom: 16 }}>
       <div className="card pad">
@@ -95,55 +135,49 @@ export default function Portfolio({ stocks, pricesDown, viewAs }: { stocks: Reco
         <div className="disp num" style={{ fontSize: "clamp(28px, 8vw, 36px)", margin: "8px 0 12px" }}>
           {usd(stockTotal + wallet.usdc)}
         </div>
+        {!readOnly && (
+          <div className="quick">
+            <Link href="/baskets#trade" className="btn btn-sm btn-blue">
+              Buy
+            </Link>
+            <Link href="/dashboard/swap" className="btn btn-sm btn-ghost">
+              Add or swap
+            </Link>
+            {wallet.usdc > 0 && (
+              <button className="btn btn-sm btn-ghost" onClick={() => setSendOpen((o) => !o)} aria-expanded={sendOpen}>
+                Send USDC
+              </button>
+            )}
+          </div>
+        )}
+        {sendOpen && <SendUsdc balance={wallet.usdc} onDone={() => setTick((t) => t + 1)} />}
         {wallet.rows.length === 0 && <p className="muted" style={{ margin: "0 0 10px" }}>No stocks in this wallet yet.</p>}
-        {wallet.rows.map(({ s, amount, value }) => {
-          const b = basketFor(s.symbol);
-          return (
-            <div key={s.symbol} style={row}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 600 }}>{s.symbol}</div>
-                <div className="muted num" style={{ fontSize: 13 }}>
-                  {amount.toLocaleString("en-US", { maximumSignificantDigits: 4 })} · {s.nav ? usd(value) : "price unavailable"}
-                </div>
-              </div>
-              {!readOnly && (
-              <div style={{ display: "flex", gap: 6, flex: "none" }}>
-                {b && (
-                  <a href={`/baskets?basket=${b.id}&mode=sell&symbol=${s.symbol}#desk`} className="btn btn-sm btn-blue">
-                    Sell to USDC
-                  </a>
-                )}
-                <Link href="/borrow" className="btn btn-sm btn-ghost">
-                  Borrow
-                </Link>
-              </div>
-              )}
-            </div>
-          );
-        })}
+        {main.map(stockRow)}
         <div style={row}>
           <div>
             <div style={{ fontWeight: 600 }}>USDC</div>
             <div className="muted num" style={{ fontSize: 13 }}>{usd(wallet.usdc)}</div>
           </div>
-          <div style={{ display: "flex", gap: 6, flex: "none" }}>
-            {wallet.usdc > 0 && !readOnly && (
-              <button className="btn btn-sm btn-blue" onClick={() => setSendOpen((o) => !o)} aria-expanded={sendOpen}>
-                Offramp
-              </button>
-            )}
-            <Link href="/baskets" className="btn btn-sm btn-ghost">
-              Buy stocks
-            </Link>
-          </div>
         </div>
-        {sendOpen && <SendUsdc balance={wallet.usdc} onDone={() => setTick((t) => t + 1)} />}
         <div style={row}>
           <div>
             <div style={{ fontWeight: 600 }}>ETH for gas</div>
             <div className="muted num" style={{ fontSize: 13 }}>{Number(formatUnits(wallet.eth, 18)).toFixed(5)} ETH</div>
           </div>
         </div>
+        {small.length > 0 && (
+          <details className="fold">
+            <summary>
+              {small.length} {small.length === 1 ? "stock" : "stocks"} under $1
+            </summary>
+            {small.map(stockRow)}
+            {!readOnly && (
+              <p style={{ margin: "8px 0 0", fontSize: 13 }}>
+                <Link href="/baskets?mode=sweep#trade">Sweep them into a basket</Link>
+              </p>
+            )}
+          </details>
+        )}
         {wallet.eth === 0n && (
           <p className="soft" style={{ fontSize: 13, margin: "8px 0 0", padding: 12, borderRadius: 12 }}>
             This wallet has no ETH on Base. Wallets without sponsored gas need a little ETH to send any transaction, selling included.
@@ -152,70 +186,22 @@ export default function Portfolio({ stocks, pricesDown, viewAs }: { stocks: Reco
       </div>
       <VaultCard stocks={stocks} address={address} walletClient={walletClient} readOnly={readOnly} onChange={() => setTick((t) => t + 1)} />
 
-      <div className="card pad">
-        <p style={h}>Parked funds</p>
-        <p className="muted" style={{ fontSize: 13, margin: "0 0 4px" }}>Money you put to work. Each one can be withdrawn back to your wallet.</p>
-        <div style={row}>
-          <div>
-            <div style={{ fontWeight: 600 }}>Earn (USDC lent on Aave)</div>
-            <div className="muted num" style={{ fontSize: 13 }}>{earn.state ? usd(earnUsd) : "…"}</div>
-          </div>
-          <Link href="/earn" className="btn btn-sm btn-ghost">
-            {earnUsd > 0 ? "Withdraw" : "Open"}
-          </Link>
-        </div>
-        <div style={row}>
-          <div>
-            <div style={{ fontWeight: 600 }}>Loan Guard reserve</div>
-            <div className="muted num" style={{ fontSize: 13 }}>{guard.deployed ? (guard.state ? usd(reserveUsd) : "…") : "Not available"}</div>
-          </div>
-          <Link href="/borrow#guard" className="btn btn-sm btn-ghost">
-            {reserveUsd > 0 ? "Withdraw" : "Open"}
-          </Link>
-        </div>
-        <div style={row}>
-          <div>
-            <div style={{ fontWeight: 600 }}>AutoPilot</div>
-            <div className="muted num" style={{ fontSize: 13 }}>
-              {pilot.deployed ? (pilot.state ? `${usd(pilotUsdc)} USDC${pilotStocks ? ` + ${pilotStocks} stock${pilotStocks > 1 ? "s" : ""}` : ""}` : "…") : "Not available"}
-            </div>
-          </div>
-          <a href="/baskets?mode=autopilot#desk" className="btn btn-sm btn-ghost">
-            {pilotUsdc > 0 || pilotStocks > 0 ? "Withdraw" : "Open"}
-          </a>
-        </div>
-        <div style={row}>
-          <div>
-            <div style={{ fontWeight: 600 }}>Community vaults</div>
-            <div className="muted" style={{ fontSize: 13 }}>Held by each community, shown on its page</div>
-          </div>
-          <Link href="/communities" className="btn btn-sm btn-ghost">
-            Open
-          </Link>
-        </div>
-      </div>
-
-      <div className="card pad">
-        <p style={h}>Automations on your wallet</p>
+      <div id="working" className="card pad">
+        <p style={h}>Working for you</p>
         <p className="muted" style={{ fontSize: 13, margin: "0 0 4px" }}>
-          What can act for you, and where to switch it off. Each one only does what your onchain rules allow.
+          Money you put to work and what can act for you. Each one can be stopped or withdrawn any time.
         </p>
-        <div style={row}>
-          <span>Loan Guard</span>
-          <Link href="/borrow#guard">{!guard.deployed ? "Not available" : guard.state ? GUARD_STATUS_LABEL[gs] : "…"}</Link>
-        </div>
-        <div style={row}>
-          <span>Weekend Stop</span>
-          <Link href="/borrow#guard">{!stop.deployed ? "Not available" : stop.state ? (stop.state.on ? "On · manage" : "Off") : "…"}</Link>
-        </div>
-        <div style={row}>
-          <span>AutoPilot</span>
-          <a href="/baskets?mode=autopilot#desk">{!pilot.deployed ? "Not available" : pilot.state ? (pilot.state.pilot.on ? "On · manage" : "Off") : "…"}</a>
-        </div>
-        <div style={row}>
-          <span>Spend Agent</span>
-          <Link href="/agent">Manage</Link>
-        </div>
+        {working.map((w) => (
+          <div key={w.name} style={row}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 600 }}>{w.name}</div>
+              <div className="muted num" style={{ fontSize: 13 }}>{w.state}</div>
+            </div>
+            <Link href={w.href} className="btn btn-sm btn-ghost">
+              {w.has ? "Manage" : "Open"}
+            </Link>
+          </div>
+        ))}
       </div>
     </div>
   );

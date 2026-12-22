@@ -12,7 +12,7 @@ import { BASKETS, UNIVERSE, findBasket, type Basket } from "@/lib/baskets";
 import { listTokenizedStocks } from "@/lib/tokenizedStocks";
 import { getLeaderboard } from "@/lib/leaderboard";
 import { getSafetyScore } from "@/lib/loanSafety";
-import { marketClosed } from "@/lib/marketClock";
+import { marketNow } from "@/lib/marketSession";
 import { USDC_BASE, MIN_PORT_USDC, MAX_PORT_USDC } from "@/lib/constants";
 import { BASKET_VAULT, basketVaultAbi } from "@/lib/basketVault";
 
@@ -68,14 +68,16 @@ export async function getMarketsSnapshot(): Promise<TerminalBlock[]> {
     return { label: tick(s), value: p ? money(p) : "–", delta: Number.isFinite(d) ? d : undefined };
   });
   const baskets: TerminalRow[] = (board?.baskets ?? []).map((b) => ({ label: b.name, value: "", delta: Number.isFinite(b.d1) ? b.d1 : undefined }));
-  const closed = marketClosed(Date.now());
+  const m = marketNow();
   return [
     { title: "Stocks · 24h", rows: stocks },
     ...(baskets.length ? [{ title: "Baskets · 24h", rows: baskets }] : []),
     {
-      text: closed
-        ? "US markets are closed, so reference prices are frozen until the next open. Stocks still trade on Base."
-        : "US markets are open.",
+      text: !m.marketClosed
+        ? "US markets are open."
+        : m.navFrozen
+          ? "US markets are closed, so reference prices are frozen until the next open. Stocks still trade on Base."
+          : "US markets are closed right now. Stocks still trade on Base.",
     },
   ];
 }
@@ -172,7 +174,7 @@ export function buildLoanAction(a: { symbol?: string }): TerminalBlock {
 
 export function buildGuardAction(): TerminalBlock {
   return {
-    action: { kind: "link", label: "Set up Loan Guard", href: "/borrow#guard", note: "Loan Guard repays part of your loan from a USDC reserve before Aave would liquidate you." },
+    action: { kind: "link", label: "Set up Loan Guard", href: "/protect#guard", note: "Loan Guard repays part of your loan from a USDC reserve before Aave would liquidate you." },
   };
 }
 

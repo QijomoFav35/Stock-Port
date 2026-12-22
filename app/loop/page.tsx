@@ -1,7 +1,8 @@
 import { headers } from "next/headers";
 import { GEO_HEADER, isTradingBlocked } from "@/lib/geo";
 import BorrowCard from "@/components/BorrowCard";
-import WeekendStopCard from "@/components/WeekendStopCard";
+import LendTabs from "@/components/LendTabs";
+import Link from "next/link";
 import GateHead from "@/components/GateHead";
 import MarketClock from "@/components/MarketClock";
 import { STOCK_RESERVES } from "@/lib/aave";
@@ -32,15 +33,16 @@ export default async function LoopPage({ searchParams }: { searchParams: Promise
           }
           sub="Pick a stock, pick 1.5x or 2x. Close anytime."
         />
+        <LendTabs on="/loop" />
         <div className="sec-narrow" style={{ marginBottom: 16 }}>
           <MarketClock />
         </div>
-        <div className="sec-narrow">
+        <div id="loop" className="sec-narrow">
           <BorrowCard geoBlocked={geoBlocked} initial={initial} mode="lev" />
         </div>
-        <div className="sec-narrow" style={{ marginTop: 16 }}>
-          <WeekendStopCard />
-        </div>
+        <p className="next-links sec-narrow">
+          <Link href="/protect#weekend">Close it before the weekend with Weekend Stop</Link>
+        </p>
       </section>
     </main>
   );

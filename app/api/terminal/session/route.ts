@@ -2,7 +2,6 @@
  * Stock Port Terminal sign-in (lib/terminalAuth.ts).
  * GET    -> { wallet } of the current session, or { wallet: null }
  * POST   { wallet, issuedAt, nonce, signature } -> sets a 24h HttpOnly cookie when the signature matches the wallet
- *        and it holds at least $1 on Base
  * DELETE -> signs out
  */
 import { NextResponse, type NextRequest } from "next/server";

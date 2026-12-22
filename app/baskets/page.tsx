@@ -1,17 +1,15 @@
-import { Suspense } from "react";
+import Link from "next/link";
 import { headers } from "next/headers";
 import { GEO_HEADER, isTradingBlocked } from "@/lib/geo";
 import { BASKETS, getBasket } from "@/lib/baskets";
 import { loadStockData } from "@/lib/stockData";
 import BasketDesk from "@/components/BasketDesk";
-import Guardrails from "@/components/Guardrails";
 import GateHead from "@/components/GateHead";
-import MarketRead from "@/components/MarketRead";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Baskets · Stock Port",
+  title: "Trade · Stock Port",
   description: "Buy a themed basket of tokenized stocks from $1 in USDC, or rotate between baskets in one tx. Self-custody.",
 };
 
@@ -38,21 +36,17 @@ export default async function BasketsPage({ searchParams }: { searchParams: Prom
         />
         {error && <p className="err" role="alert">Prices are unavailable right now. Try again in a minute.</p>}
         <BasketDesk
-          key={`${initial.id}-${typeof sp.mode === "string" ? sp.mode : ""}-${typeof sp.from === "string" ? sp.from : ""}`}
+          key={`${initial.id}-${typeof sp.mode === "string" ? sp.mode : ""}-${typeof sp.from === "string" ? sp.from : ""}-${typeof sp.symbol === "string" ? sp.symbol : ""}`}
           baskets={BASKETS}
           initialId={initial.id}
           stocks={stocks}
           peg={pegBy}
           geoBlocked={geoBlocked}
         />
-        <div style={{ marginTop: 40 }}>
-          <Suspense fallback={null}>
-            <MarketRead />
-          </Suspense>
-        </div>
-        <div style={{ marginTop: 24 }}>
-          <Guardrails />
-        </div>
+        <p className="next-links">
+          <Link href="/insights">Why stocks are moving</Link>
+          <Link href="/risks">How we limit risk</Link>
+        </p>
       </section>
 
     </main>

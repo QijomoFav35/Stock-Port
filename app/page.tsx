@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import JsonLd from "@/components/JsonLd";
 import { UNIVERSE } from "@/lib/baskets";
@@ -9,6 +10,9 @@ import Faq, { QA } from "@/components/Faq";
 import StockIcon from "@/components/StockIcon";
 import TerminalHeroBar from "@/components/TerminalHeroBar";
 import Marquee from "@/components/Marquee";
+import MarketRead from "@/components/MarketRead";
+import { INSIGHT_KINDS } from "@/lib/readCards";
+import WorldMap from "@/components/WorldMap";
 
 export const dynamic = "force-dynamic";
 
@@ -77,9 +81,9 @@ export default async function Home() {
   ];
 
   return (
-    <main>
-      <div className="glowbg" style={{ position: "relative" }}>
-      <div className="gridbg" style={{ position: "absolute", inset: 0, pointerEvents: "none" }} />
+    <main className="home">
+      <WorldMap />
+      <div className="glowbg">
       <header className="wrap" style={{ position: "relative", textAlign: "center", paddingTop: "clamp(40px, 7vw, 80px)", paddingBottom: 48 }}>
         <h1 className="disp" style={{ fontSize: "clamp(46px,7.4vw,84px)", lineHeight: 1.02, margin: 0 }}>
           {t("home.title1")} {t("home.title2")}
@@ -116,25 +120,24 @@ export default async function Home() {
 
       <Marquee top={tickerItems} bottom={infoItems} label="Basket tokens and how Stock Port works" />
 
-      <section className="wrap sec" style={{ paddingBottom: 8 }}>
-        <div className="gate-head" style={{ marginBottom: 0 }}>
-          <h2 className="disp gate-title">
-            {t("home.guard1")} {t("home.guard2")}
-          </h2>
-          <p className="gate-sub">{t("home.guardSub")}</p>
-          <p style={{ marginTop: 24 }}>
-            <Link href="/borrow#guard" className="btn btn-ghost">
-              Turn on Loan Guard
-            </Link>
-          </p>
+      <section id="insights" className="wrap sec" style={{ paddingBottom: 8 }}>
+        <div className="gate-head">
+          <h2 className="disp gate-title">{t("home.insights")}</h2>
+          <p className="gate-sub">{t("home.insightsSub")}</p>
         </div>
+        <Suspense fallback={<div className="card skel" style={{ height: 260 }} />}>
+          <MarketRead kinds={INSIGHT_KINDS} max={3} />
+        </Suspense>
+        <p style={{ textAlign: "center", marginTop: 20 }}>
+          <Link href="/insights" className="btn btn-ghost">
+            {t("home.insightsAll")}
+          </Link>
+        </p>
       </section>
 
       <section className="wrap sec" style={{ paddingBottom: 48 }}>
         <div className="gate-head">
-          <h2 className="disp gate-title">
-            {t("home.how1")} {t("home.how2")}
-          </h2>
+          <h2 className="disp gate-title">{t("home.how1")}</h2>
         </div>
         <div className="steps">
           {(

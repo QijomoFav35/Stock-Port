@@ -21,17 +21,17 @@ const roundOutputs = [
   { type: "uint256", name: "updatedAt" },
   { type: "uint80", name: "answeredInRound" },
 ] as const;
-const roundAbi = [
+export const roundAbi = [
   { type: "function", name: "latestRoundData", stateMutability: "view", inputs: [], outputs: roundOutputs },
   { type: "function", name: "getRoundData", stateMutability: "view", inputs: [{ type: "uint80", name: "roundId" }], outputs: roundOutputs },
 ] as const;
 
-const MASK = (1n << 64n) - 1n;
+export const MASK = (1n << 64n) - 1n;
 const PROBES = 15;
 const MAX_STEPS = 8;
 const BATCH_BYTES = 16_384;
 
-type Search = {
+export type Search = {
   feed: Address;
   phase: bigint;
   ts: number;
@@ -48,7 +48,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * Multicall that retries the reads that failed. A rate-limited RPC fails a whole chunk at once, and without a retry
  * every stock in it would read as "no change". Two retries, with a short pause between them.
  */
-async function readAll(contracts: Call[]): Promise<CallResult[]> {
+export async function readAll(contracts: Call[]): Promise<CallResult[]> {
   const out = (await publicClient.multicall({ contracts: contracts as never, allowFailure: true, batchSize: BATCH_BYTES })) as unknown as CallResult[];
   for (let attempt = 0; attempt < 2; attempt++) {
     const failed = out.map((r, i) => (r.status === "failure" ? i : -1)).filter((i) => i >= 0);
@@ -75,7 +75,7 @@ function probesFor(s: Search): bigint[] {
 }
 
 /** Runs every search to the end, batching all probes of a step into one multicall. */
-async function runSearches(searches: Search[]) {
+export async function runSearches(searches: Search[]) {
   for (let step = 0; step < MAX_STEPS; step++) {
     const plan = searches.map((s) => ({ s, rounds: probesFor(s) })).filter((p) => p.rounds.length);
     if (!plan.length) return;

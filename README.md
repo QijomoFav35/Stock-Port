@@ -20,7 +20,7 @@ different thing you can do with your stocks.
 | **Loop** (/loop) | Go 1.5x or 2x long one stock in one transaction in any wallet (StockLoop contract): buy, deposit on Aave, borrow USDC, buy more, deposit. Wallets that don't bundle sign 2 permits first. Close in one transaction by selling just enough stock to repay. 0.3% fee |
 | **Spend Agent** | Give an AI agent a USDC budget backed by your stocks, inside limits set onchain |
 | **Communities** (/communities) | A memecoin community picks a basket and turns its fees into a shared stock treasury |
-| **Market insights** | Plain-language cards on what moved this week, built from live data |
+| **Market insights** | Why stocks are moving, from SEC filings, headlines, live prices and Base trades, and what past closing prices suggest |
 
 ### The gate we went deepest on: the weekend gap
 
@@ -117,7 +117,7 @@ Every one of these is a real transaction from the app, signed in a normal wallet
 - `lib/aave.ts` `minHealthNow()`: new loans need health 1.3, or 1.5 while the US market is closed.
 - `middleware.ts`, `lib/geo.ts`, `lib/rateLimit.ts`: country check and per-IP rate limits on every request.
 - `/api/rpc`: read-only RPC proxy, so the RPC key never reaches the browser. The browser falls back to the public Base RPC.
-- Stock Port Terminal: a wallet signature plus at least $1 on Stock Port starts a 24-hour session (signed cookie), with per-wallet daily AI limits, cached answers and per-IP rate limits. Questions stay on Stock Port topics.
+- Stock Port Terminal: a wallet signature (no balance needed) starts a 24-hour session (signed cookie), with daily AI limits per wallet and in total, cached answers and per-IP rate limits. Questions stay on Stock Port topics.
 - `next.config.ts`: Content-Security-Policy and security headers on every response.
 
 ## For AI agents: Stock Port MCP server
@@ -131,11 +131,18 @@ agent at it (coding agents, Bankr, OpenClaw...).
 | `stockport_scan` | Baskets ranked now by gap risk, Aave reward, past return and pool depth |
 | `stockport_baskets` | Themed baskets and their weights |
 | `stockport_buy_basket` | Unsigned txs to buy a basket with USDC on Aerodrome, min-out from Chainlink |
+| `stockport_buy_stock` | Unsigned txs to buy one stock with USDC, refused when the pool is past the slippage |
+| `stockport_sell` | Unsigned txs to sell a stock or a basket from the wallet for USDC, exact approvals |
 | `stockport_loan` | Aave V4 loan status, or unsigned txs to borrow, top up, repay |
 | `stockport_loan_guard` | Loan Guard status, or unsigned txs to arm, fund, withdraw |
 | `stockport_spend` | The Spend Agent payment tx (borrow and pay, never sell) |
 | `stockport_gap_brief_offer` | Price and memo for the paid gap brief below |
 | `stockport_stats` | Public usage counted by Builder Code |
+
+`/openapi.json` lists the paid brief in the format x402scan and other agent directories read. `npm run agent:sim` builds
+one-stock buys and sells through the MCP server and runs them on live Base state without signing. `npm run check-hours`
+checks the NYSE clock behind every market label.
+`npm run check-light` (with the built site running) fails if a read-only page downloads wallet code.
 
 The server never holds keys or sends anything. Every tx carries the Stock Port Builder Code, and the agent's wallet
 signs after the user approves. Not for persons in the US, UK or other restricted regions.

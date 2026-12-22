@@ -13,7 +13,8 @@
  * agent can't spend more than the user's reserve or act on a healthy loan. Everything here is read from
  * Base. Nothing is simulated.
  */
-import { getAddress, type Address } from "viem";
+import { createPublicClient, fallback, getAddress, http, type Address } from "viem";
+import { base } from "viem/chains";
 import { publicClient } from "@/lib/publicClient";
 import { AAVE_ORACLE, AAVE_SPOKE, STOCK_RESERVES, aaveOracleAbi, spokeAbi } from "@/lib/aave";
 import { LOAN_GUARD, loanGuardAbi } from "@/lib/loanGuard";
@@ -22,38 +23,90 @@ import { getPegHealth } from "@/lib/pegHealth";
 import { keeperLog } from "@/lib/guardKeeper";
 import { marketClosed, untilFlip } from "@/lib/marketClock";
 import { shortAddr as mask } from "@/lib/format";
+import { publicMessage } from "@/lib/safeError";
+import { redis, storeOn } from "@/lib/usageStore";
 
 // --- borrower discovery from Spoke logs ---
 const SPOKE_FROM_BLOCK = BigInt(process.env.AAVE_SPOKE_FROM_BLOCK || "59900000");
 const STEP = 50_000n;
-type Scan = { cursor: bigint; candidates: Set<Address>; running?: Promise<void> };
-const g = globalThis as unknown as { __agentScan?: Scan; __agentRun?: { at: number; report: AgentReport }; __agentBusy?: Promise<AgentReport>; __agentLog?: AgentLogLine[] };
+const PARALLEL = 4n;
+type Scan = { cursor: bigint; saved: bigint; ready: boolean; loaded: boolean; candidates: Set<Address>; running?: Promise<void> };
+const g = globalThis as unknown as { __agentScan?: Scan; __agentLoans?: LoanView[]; __agentRun?: { at: number; report: AgentReport }; __agentBusy?: Promise<AgentReport>; __agentLog?: AgentLogLine[] };
+
+/** Log reads need wide block ranges. Of the free nodes only PublicNode allows that, so it goes last and its error is the one we see. */
+const logRpc = createPublicClient({
+  chain: base,
+  transport: fallback([process.env.BASE_RPC_URL, "https://base-rpc.publicnode.com"].filter((u): u is string => !!u).map((u) => http(u, { retryCount: 1 })), { retryCount: 0 }),
+});
+const spokeLogs = (fromBlock: bigint, toBlock: bigint) => logRpc.getLogs({ address: AAVE_SPOKE, fromBlock, toBlock });
+/** Free nodes drop old blocks ("Archive requests require a personal token"). */
+const isPruned = (e: unknown) => /archive|pruned|missing trie|history/i.test(`${(e as Error)?.message} ${(e as { details?: string })?.details}`);
+
+/** The oldest block from `lo` on that the node still serves, to within one step. */
+async function firstReadable(lo: bigint, head: bigint): Promise<bigint> {
+  let hi = head;
+  while (hi - lo > STEP) {
+    const mid = (lo + hi) / 2n;
+    try {
+      await spokeLogs(mid, mid);
+      hi = mid;
+    } catch (e) {
+      if (!isPruned(e)) throw e;
+      lo = mid;
+    }
+  }
+  return hi;
+}
+
+const K_USERS = "stockport:aave:users";
+const K_CURSOR = "stockport:aave:cursor";
 
 /** Indexed address topics on Spoke events are the users acting or acted on. Collect them all, filter by debt later. */
-async function scanBorrowers(budgetMs: number): Promise<Set<Address>> {
-  const st = (g.__agentScan ??= { cursor: SPOKE_FROM_BLOCK, candidates: new Set<Address>() });
+async function scanBorrowers(budgetMs: number): Promise<Scan> {
+  const st = (g.__agentScan ??= { cursor: SPOKE_FROM_BLOCK, saved: 0n, ready: false, loaded: false, candidates: new Set<Address>() });
   st.running ??= (async () => {
     const started = Date.now();
-    const head = await publicClient.getBlockNumber();
-    let step = STEP;
+    // Pick up where the last deploy stopped: blocks it read may be gone from the free nodes by now.
+    if (!st.loaded && storeOn()) {
+      const [users, cursor] = await Promise.all([redis(["SMEMBERS", K_USERS]), redis(["GET", K_CURSOR])]);
+      for (const u of (users as string[]) ?? []) st.candidates.add(getAddress(u));
+      if (cursor && BigInt(String(cursor)) > st.cursor) st.cursor = st.saved = BigInt(String(cursor));
+    }
+    st.loaded = true;
+    const head = await logRpc.getBlockNumber();
+    const fresh = new Set<Address>();
     while (st.cursor <= head && Date.now() - started < budgetMs) {
-      const to = st.cursor + step - 1n > head ? head : st.cursor + step - 1n;
-      const logs = await publicClient.getLogs({ address: AAVE_SPOKE, fromBlock: st.cursor, toBlock: to }).catch(() => null);
-      if (!logs) {
-        if (step <= 500n) break;
-        step /= 4n;
+      const from = Array.from({ length: Number(PARALLEL) }, (_, i) => st.cursor + BigInt(i) * STEP).filter((b) => b <= head);
+      const batch = await Promise.all(from.map((b) => spokeLogs(b, b + STEP - 1n > head ? head : b + STEP - 1n))).catch((e) => e as Error);
+      if (batch instanceof Error) {
+        if (!isPruned(batch)) throw batch;
+        st.cursor = await firstReadable(st.cursor, head);
+        console.warn(`[agent] loan scan starts at block ${st.cursor}: older blocks are not on the free nodes`);
         continue;
       }
-      for (const l of logs) {
+      for (const l of batch.flat()) {
         for (const t of l.topics.slice(1)) {
-          if (t && /^0x0{24}[0-9a-fA-F]{40}$/.test(t) && !/^0x0{64}$/.test(t)) st.candidates.add(getAddress(`0x${t.slice(26)}`));
+          if (!t || !/^0x0{24}[0-9a-fA-F]{40}$/.test(t) || /^0x0{64}$/.test(t)) continue;
+          const a = getAddress(`0x${t.slice(26)}`);
+          if (!st.candidates.has(a)) fresh.add(a);
+          st.candidates.add(a);
         }
       }
-      st.cursor = to + 1n;
+      st.cursor = from[from.length - 1] + STEP > head ? head + 1n : from[from.length - 1] + STEP;
     }
-  })().finally(() => (st.running = undefined));
+    st.ready = st.cursor > head;
+    // Users first, then the cursor, so a failed save is read again and never skipped.
+    if (storeOn() && (fresh.size || st.cursor - st.saved > STEP)) {
+      const list = [...fresh];
+      for (let i = 0; i < list.length; i += 500) await redis(["SADD", K_USERS, ...list.slice(i, i + 500)]);
+      await redis(["SET", K_CURSOR, String(st.cursor)]);
+      st.saved = st.cursor;
+    }
+  })()
+    .catch((e) => console.warn(`[agent] loan scan: ${publicMessage(e)}`))
+    .finally(() => (st.running = undefined));
   await st.running;
-  return st.candidates;
+  return st;
 }
 
 // --- types ---
@@ -74,6 +127,8 @@ export type AgentReport = {
   at: number;
   marketClosed: boolean;
   flipInMs: number;
+  /** False until every block the node serves has been read: a zero before that means "not read yet". */
+  scanReady: boolean;
   scanned: number;
   borrowers: number;
   guarded: number;
@@ -85,10 +140,17 @@ export type AgentReport = {
 const CACHE_MS = 60_000;
 const WATCH_BELOW = 1.5; // show loans whose projected health is under this
 
+/** Every open stock loan from the latest run. The report itself only carries the ones worth watching. */
+export async function getAllLoans(): Promise<{ at: number; ready: boolean; loans: LoanView[] }> {
+  const r = await getAgentReport();
+  return { at: r.at, ready: r.scanReady, loans: g.__agentLoans ?? [] };
+}
+
 async function run(): Promise<AgentReport> {
   const now = Date.now();
   const closed = marketClosed(now);
-  const candidates = [...(await scanBorrowers(8000))];
+  const scan = await scanBorrowers(8000);
+  const candidates = [...scan.candidates];
 
   // Live drift: pool price vs NAV for each collateral stock.
   const all = await listTokenizedStocks();
@@ -180,6 +242,7 @@ async function run(): Promise<AgentReport> {
     return { user: mask(b.user), health: b.health, projected, debtUsd: b.debtUsd, collateral: mix, guarded, trigger: trig, reserveUsd, decision, why };
   });
 
+  g.__agentLoans = loans;
   const watch = loans.filter((l) => l.guarded || l.projected < WATCH_BELOW).sort((a, b) => a.projected - b.projected);
   const drift = [...ratio.entries()].map(([symbol, r]) => ({ symbol, pct: (r - 1) * 100 })).sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
 
@@ -190,10 +253,10 @@ async function run(): Promise<AgentReport> {
   const gap = worst ? `Biggest NAV gap: ${worst.symbol} pool ${Math.abs(worst.pct).toFixed(2)}% ${worst.pct >= 0 ? "above" : "below"} NAV.` : "";
   const run: AgentLogLine = {
     at: now,
-    key: `${loans.length}|${atRisk}|${worst?.symbol ?? ""}|${worst && worst.pct >= 0 ? "+" : "-"}`,
+    key: `${scan.ready}|${loans.length}|${atRisk}|${worst?.symbol ?? ""}|${worst && worst.pct >= 0 ? "+" : "-"}`,
     text: loans.length
       ? `Checked ${loans.length} Aave stock loan${loans.length > 1 ? "s" : ""}. ${gap} ${atRisk ? `${atRisk} flagged.` : "All clear."}`.replace(/\s+/g, " ").trim()
-      : `No open stock loans on Aave yet. ${gap}`.trim(),
+      : `${scan.ready ? "No open stock loans found on Aave." : "Reading Aave's stock loans."} ${gap}`.trim(),
   };
   // Same state as the last run: refresh that line instead of stacking copies of it.
   if (log[0]?.key && log[0].key === run.key) log[0] = run;
@@ -207,6 +270,7 @@ async function run(): Promise<AgentReport> {
     at: now,
     marketClosed: closed,
     flipInMs: untilFlip(now),
+    scanReady: scan.ready,
     scanned: candidates.length,
     borrowers: loans.length,
     guarded: loans.filter((l) => l.guarded).length,

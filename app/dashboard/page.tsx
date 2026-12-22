@@ -6,7 +6,7 @@ import { loadStockData } from "@/lib/stockData";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Dashboard · Stock Port",
+  title: "Portfolio · Stock Port",
   description: "Your portfolio on Base: stocks in your wallet, USDC, parked funds, loans and Loan Guard, with a way out for each.",
 };
 

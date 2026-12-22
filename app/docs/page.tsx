@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import GateHead from "@/components/GateHead";
 import DocsSearch from "@/components/DocsSearch";
+import InsightSources from "@/components/InsightSources";
 import { BASKET_VAULT } from "@/lib/basketVault";
 import { BASKET_SELL } from "@/lib/basketSell";
 import { AAVE_SPOKE, MIN_HEALTH, STOCK_RESERVES, WEEKEND_MIN_HEALTH } from "@/lib/aave";
@@ -35,6 +36,7 @@ const SECTIONS = [
   ["loop", "Loop (1.5x or 2x long)"],
   ["baskets", "Baskets"],
   ["communities", "Communities"],
+  ["insights", "Market insights"],
   ["agent", "Spend Agent"],
   ["x", "Borrow from X"],
   ["fees", "Fees"],
@@ -292,7 +294,7 @@ export default async function DocsPage() {
                 <b>Basket vault.</b> Wallets that can&apos;t bundle transactions (Rabby, MetaMask without smart accounts) would need one approval per
                 stock to sell a basket. So for those wallets, a basket you buy goes into the basket vault under your address instead. Selling or
                 rotating it is then one transaction, with no approvals. The vault has no owner: only you can sell or withdraw what it holds for you,
-                and <b>Withdraw all to my wallet</b> on the Dashboard sends it back in one transaction. Aave can only lend against stocks in your wallet,
+                and <b>Withdraw all to my wallet</b> on the Portfolio page sends it back in one transaction. Aave can only lend against stocks in your wallet,
                 so withdraw first if you want to borrow against them. Coinbase Wallet and Base Account already bundle, so their baskets go straight
                 to the wallet.
               </p>
@@ -320,6 +322,20 @@ export default async function DocsPage() {
             </p>
           </Sec>
 
+          <Sec id="insights" title="Market insights">
+            <p>
+              Insights explain what is moving tokenized stocks. An AI model writes them from the evidence below, and a check drops any number or
+              name that isn&apos;t in it. They can still be wrong, and they are not financial advice.
+            </p>
+            <ul>
+              <li>News: articles found through web search, linked below.</li>
+              <li>Company filings from the SEC and rate statements from the Federal Reserve.</li>
+              <li>Prices: Coinbase&apos;s tokenized stock data and Chainlink closing prices.</li>
+              <li>Money flow: swaps in each stock&apos;s main pool on Base over 24 hours.</li>
+            </ul>
+            <InsightSources />
+          </Sec>
+
           <Sec id="agent" title="Spend Agent">
             <p>
               Spend Agent lets an agent you choose pay approved addresses by borrowing USDC against your stocks, inside limits you set: per payment,
@@ -336,7 +352,7 @@ export default async function DocsPage() {
             <p>
               With a Bankr account you can post &ldquo;@bankrbot borrow 10 USDC against my NVDAc on Stock Port&rdquo;. Stock Port builds the exact
               transactions and Bankr signs them from your own Bankr wallet, under the same rules: exact approvals and no new loan under health{" "}
-              {MIN_HEALTH}. Setup is on the <Link href="/borrow#x">Borrow page</Link>.
+              {MIN_HEALTH}. Setup is on the <Link href="/agents#x">AI Agents page</Link>.
             </p>
           </Sec>
 
@@ -458,7 +474,7 @@ export default async function DocsPage() {
               app.
             </p>
             <p>
-              <b>Where do I see my loan?</b> On the <Link href="/dashboard">Dashboard</Link>, after connecting your wallet.
+              <b>Where do I see my loan?</b> On the <Link href="/dashboard">Portfolio page</Link>, after connecting your wallet.
             </p>
           </Sec>
         </div>

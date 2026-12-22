@@ -7,7 +7,7 @@
  * authorization, because the payer is a contract borrowing on the user's behalf, not a wallet holding USDC.
  *
  * Server env: PAYWALL_PAYEE (address that receives payments), PAYWALL_SECRET (32+ chars; falls back to
- * KEEPER_CRON_SECRET), PAYWALL_PRICE_USDC (default 0.25).
+ * KEEPER_CRON_SECRET), PAYWALL_PRICE_USDC (default 0.05).
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { decodeEventLog, getAddress, isAddress, isAddressEqual, parseUnits, type Address, type Hex } from "viem";
@@ -18,7 +18,7 @@ import { USDC_BASE } from "@/lib/constants";
 const rawPayee = process.env.PAYWALL_PAYEE ?? "";
 export const PAYWALL_PAYEE: Address | undefined = isAddress(rawPayee) ? getAddress(rawPayee) : undefined;
 const SECRET = process.env.PAYWALL_SECRET || process.env.KEEPER_CRON_SECRET || "";
-export const PAYWALL_PRICE = parseUnits(process.env.PAYWALL_PRICE_USDC || "0.25", 6);
+export const PAYWALL_PRICE = parseUnits(process.env.PAYWALL_PRICE_USDC || "0.05", 6);
 export const PAYWALL_ON = !!(PAYWALL_PAYEE && SPEND_AGENT && SECRET.length >= 32);
 const MEMO_TTL_S = 3600;
 
@@ -41,14 +41,14 @@ function memoValid(memo: string, tag: string, now = Math.floor(Date.now() / 1000
 }
 
 /** The 402 body: what to pay, to whom, and how. */
-export function paymentRequired(tag: string, resource: string, description: string) {
+export function paymentRequired(tag: string, resource: string, description: string, price = PAYWALL_PRICE) {
   return {
     error: "payment_required",
     scheme: "spend-agent",
     network: "eip155:8453",
     asset: USDC_BASE,
-    amount: PAYWALL_PRICE.toString(),
-    amountUsd: Number(PAYWALL_PRICE) / 1e6,
+    amount: price.toString(),
+    amountUsd: Number(price) / 1e6,
     payTo: PAYWALL_PAYEE,
     spendAgent: SPEND_AGENT,
     memo: newMemo(tag),
@@ -62,7 +62,7 @@ const used = ((globalThis as unknown as { __paywallUsed?: Set<string> }).__paywa
 const pending = new Set<string>();
 
 /** Checks the tx: a SpendAgent Spent event to our payee, at least the price, with a fresh memo for this tag. */
-export async function verifyPayment(hash: string, tag: string): Promise<{ ok: true; user: Address } | { ok: false; why: string }> {
+export async function verifyPayment(hash: string, tag: string, price = PAYWALL_PRICE): Promise<{ ok: true; user: Address } | { ok: false; why: string }> {
   if (!PAYWALL_ON || !SPEND_AGENT || !PAYWALL_PAYEE) return { ok: false, why: "paywall not configured" };
   if (!/^0x[0-9a-fA-F]{64}$/.test(hash)) return { ok: false, why: "X-PAYMENT must be a tx hash" };
   const key = hash.toLowerCase();
@@ -70,13 +70,13 @@ export async function verifyPayment(hash: string, tag: string): Promise<{ ok: tr
   // Hold the hash while it's being checked, so two requests sent at the same moment can't both pass.
   pending.add(key);
   try {
-    return await check(hash, key, tag);
+    return await check(hash, key, tag, price);
   } finally {
     pending.delete(key);
   }
 }
 
-async function check(hash: string, key: string, tag: string): Promise<{ ok: true; user: Address } | { ok: false; why: string }> {
+async function check(hash: string, key: string, tag: string, price: bigint): Promise<{ ok: true; user: Address } | { ok: false; why: string }> {
   if (!SPEND_AGENT || !PAYWALL_PAYEE) return { ok: false, why: "paywall not configured" };
   const rc = await publicClient.getTransactionReceipt({ hash: hash as Hex }).catch(() => null);
   if (!rc) return { ok: false, why: "tx not found yet, try again in a few seconds" };
@@ -87,7 +87,7 @@ async function check(hash: string, key: string, tag: string): Promise<{ ok: true
       const ev = decodeEventLog({ abi: spendAgentAbi, data: l.data, topics: l.topics });
       if (ev.eventName !== "Spent") continue;
       const a = ev.args as unknown as { user: Address; payee: Address; amount: bigint; memo: Hex };
-      if (!isAddressEqual(a.payee, PAYWALL_PAYEE) || a.amount < PAYWALL_PRICE) continue;
+      if (!isAddressEqual(a.payee, PAYWALL_PAYEE) || a.amount < price) continue;
       if (!memoValid(bytes32ToMemo(a.memo), tag)) continue;
       used.add(key);
       return { ok: true, user: a.user };

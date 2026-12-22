@@ -10,7 +10,7 @@
  *    answer with the resource plus PAYMENT-RESPONSE / X-PAYMENT-RESPONSE (base64 settlement).
  *
  * The SpendAgent route (X-PAYMENT: <tx hash>, lib/paywall.ts) stays for agents that pay by borrowing against stocks.
- * Server env: PAYWALL_PAYEE (receives payments), PAYWALL_PRICE_USDC (default 0.25), X402_SETTLER_KEY (optional).
+ * Server env: PAYWALL_PAYEE (receives payments), PAYWALL_PRICE_USDC (default 0.05), X402_SETTLER_KEY (optional).
  */
 import {
   createWalletClient,
@@ -43,15 +43,38 @@ export const X402_ON = !!PAYWALL_PAYEE && /^0x[0-9a-fA-F]{64}$/.test(settlerKey)
 
 const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64");
 
+export type Listing = { schema: object; example: object; params?: Record<string, object>; input?: Record<string, string> };
+/** Directory listing data for a GET: how to call it and what comes back. Changes no price or check. */
+function bazaarInfo(output: Listing) {
+  return {
+    info: { input: { type: "http", method: "GET", queryParams: output.input ?? {} }, output: { type: "json", example: output.example } },
+    schema: {
+      $schema: "https://json-schema.org/draft/2020-12/schema",
+      type: "object",
+      properties: {
+        input: {
+          type: "object",
+          properties: { type: { type: "string", const: "http" }, method: { type: "string", enum: ["GET"] }, queryParams: { type: "object", properties: output.params ?? {} } },
+          required: ["type", "method"],
+          additionalProperties: false,
+        },
+        output: { type: "object", properties: { type: { type: "string" }, example: output.schema }, required: ["type"] },
+      },
+      required: ["input"],
+    },
+  };
+}
+
 /** What a client must pay for `url`, in x402 v2 and v1 shapes. */
-export function x402Required(url: string, description: string) {
-  const amount = PAYWALL_PRICE.toString();
+export function x402Required(url: string, description: string, output?: Listing, price = PAYWALL_PRICE) {
+  const amount = price.toString();
   const extra = { name: USDC_DOMAIN.name, version: USDC_DOMAIN.version };
   const v2 = {
     x402Version: 2,
     error: "payment_required",
     resource: { url, description, mimeType: "application/json", serviceName: "Stock Port" },
     accepts: [{ scheme: "exact", network: NETWORK_V2, amount, asset: USDC_BASE, payTo: PAYWALL_PAYEE, maxTimeoutSeconds: TIMEOUT_S, extra }],
+    ...(output ? { extensions: { bazaar: bazaarInfo(output) } } : {}),
   };
   const v1 = {
     x402Version: 1,
@@ -116,7 +139,7 @@ const TYPES = {
 export type Settled = { ok: true; payer: Address; tx: Hash; version: number } | { ok: false; why: string; version: number };
 
 /** Verify an x402 "exact" USDC payment and settle it onchain. */
-export async function settleX402(header: string): Promise<Settled> {
+export async function settleX402(header: string, price = PAYWALL_PRICE): Promise<Settled> {
   let p: Payload;
   try {
     p = JSON.parse(Buffer.from(header.trim(), "base64").toString("utf8")) as Payload;
@@ -137,7 +160,7 @@ export async function settleX402(header: string): Promise<Settled> {
   const after = BigInt(a.validAfter);
   const before = BigInt(a.validBefore);
   const now = BigInt(Math.floor(Date.now() / 1000));
-  if (value < PAYWALL_PRICE) return { ok: false, why: "amount below price", version };
+  if (value < price) return { ok: false, why: "amount below price", version };
   if (after > now || before < now + 6n) return { ok: false, why: "authorization outside its time window", version };
 
   const msg = { from: getAddress(a.from), to: getAddress(a.to), value, validAfter: after, validBefore: before, nonce: a.nonce };
@@ -165,7 +188,7 @@ export async function settleX402(header: string): Promise<Settled> {
 }
 
 /** Headers for the paid answer: settlement receipt in both v2 and v1 header names. */
-export function settlementHeaders(s: Extract<Settled, { ok: true }>) {
-  const body = b64({ success: true, transaction: s.tx, network: NETWORK_V2, payer: s.payer, amount: PAYWALL_PRICE.toString() });
+export function settlementHeaders(s: Extract<Settled, { ok: true }>, price = PAYWALL_PRICE) {
+  const body = b64({ success: true, transaction: s.tx, network: NETWORK_V2, payer: s.payer, amount: price.toString() });
   return { "PAYMENT-RESPONSE": body, "X-PAYMENT-RESPONSE": body, "Access-Control-Expose-Headers": "PAYMENT-RESPONSE, X-PAYMENT-RESPONSE, PAYMENT-REQUIRED" };
 }

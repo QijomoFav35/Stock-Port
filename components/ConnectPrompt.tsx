@@ -1,7 +1,7 @@
 "use client";
 /**
  * Cards that need a wallet don't get their own Connect button: the prompt is a link that opens
- * the one Connect tray in the top bar (ConnectButton listens for this event).
+ * the one Connect tray in the top bar (WalletHost listens for this event).
  */
 export const OPEN_CONNECT = "sp:open-connect";
 export const openConnect = () => {

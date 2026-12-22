@@ -8,7 +8,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getAddress } from "viem";
-import { GEO_HEADER, isTradingBlocked } from "@/lib/geo";
+import { blockedBrowser } from "@/lib/agentRegion";
 import { PlanError } from "@/lib/loanPlan";
 import { buildGuardPlan } from "@/lib/guardPlan";
 import { logAndMask } from "@/lib/safeError";
@@ -25,7 +25,7 @@ const Query = z.object({
 const CORS = { "access-control-allow-origin": "*", "cache-control": "no-store" };
 
 export async function GET(req: NextRequest) {
-  if (isTradingBlocked(req.headers.get(GEO_HEADER)) && req.headers.get("sec-fetch-mode")) {
+  if (blockedBrowser(req.headers)) {
     return NextResponse.json({ ok: false, error: "geo_blocked", message: "Not available in the US, UK or other restricted regions." }, { status: 451, headers: CORS });
   }
   const parsed = Query.safeParse(Object.fromEntries(req.nextUrl.searchParams));

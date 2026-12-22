@@ -1,7 +1,9 @@
 import AgentTabs from "@/components/AgentTabs";
+import BankrCard from "@/components/BankrCard";
 import Link from "next/link";
 import GateHead from "@/components/GateHead";
-import { PAYWALL_ON, PAYWALL_PRICE } from "@/lib/paywall";
+import CopyBox from "@/components/CopyBox";
+import { SERVICES, usdPrice } from "@/lib/agentServices";
 import { X402_ON } from "@/lib/x402";
 
 export const metadata = {
@@ -11,7 +13,7 @@ export const metadata = {
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://www.stockport.pro";
 
-/** The 9 tools /api/mcp answers to, grouped by what they can do. */
+/** The tools /api/mcp answers to, grouped by what they can do. */
 const GROUPS: { title: string; note: string; tools: [string, string][] }[] = [
   {
     title: "Read",
@@ -24,32 +26,27 @@ const GROUPS: { title: string; note: string; tools: [string, string][] }[] = [
     ],
   },
   {
-    title: "Act, you sign",
+    title: "Trade, free",
     note: "Returns txs only. It never signs and never holds your keys.",
     tools: [
       ["stockport_buy_basket", "Ready-to-sign txs to buy a basket with USDC"],
+      ["stockport_buy_stock", "Ready-to-sign txs to buy one stock with USDC"],
+      ["stockport_sell", "Ready-to-sign txs to sell a stock or basket for USDC"],
       ["stockport_loan", "Loan status, or txs to borrow, top up or repay"],
       ["stockport_loan_guard", "Loan Guard status, or txs to turn it on, fund or withdraw"],
       ["stockport_spend", "The Spend Agent payment: borrow and pay, never sell"],
     ],
-  },
-  {
-    title: "Paid",
-    note: "Pays per request over x402.",
-    tools: [["stockport_gap_brief_offer", "Price and memo for the paid Monday gap brief"]],
   },
 ];
 
 export default function AgentsPage() {
   const url = `${SITE}/api/mcp`;
   const config = JSON.stringify({ mcpServers: { "stock-port": { type: "http", url } } }, null, 2);
-  const briefOn = X402_ON || PAYWALL_ON;
-  const price = `$${(Number(PAYWALL_PRICE) / 1e6).toFixed(2)}`;
 
   const faq: [string, React.ReactNode][] = [
     ["Do I need an API key?", "No. The server is public."],
-    ["Can the agent move my funds?", "No. It only prepares txs. Your wallet signs every one after you approve it."],
-    ...(briefOn ? ([["What does the brief cost?", `${price} in USDC per request.`]] as [string, React.ReactNode][]) : []),
+    ["Can the agent move my funds?", "No. Stock Port only prepares txs. The wallet you give your agent signs them, so the agent can spend what is in that wallet and nothing else."],
+    ["What does it cost?", "Trading tools are free. Paid data costs the price shown above, per request."],
     ["Which AI apps work?", "Any MCP client, such as Cursor."],
   ];
 
@@ -70,12 +67,41 @@ export default function AgentsPage() {
         <AgentTabs on="/agents" />
 
         <div className="card pad">
-          <div className="card-title">Connect in one step</div>
+          <div className="card-title">Tell your agent</div>
           <p className="muted" style={{ fontSize: 14, margin: "8px 0 12px" }}>
-            Works with any MCP client, such as Cursor. Streamable HTTP, no API key.
+            Paste this into any AI agent. It reads the guide, connects itself and can start right away.
           </p>
-          <pre className="mono" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all", margin: "0 0 12px", fontSize: 14 }}>{url}</pre>
-          <pre className="mono soft" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all", padding: 14, borderRadius: 14, fontSize: 13, margin: 0 }}>{config}</pre>
+          <CopyBox mono={false} text={`Read ${SITE}/AGENTS.md and set up Stock Port. Then tell me what Nvidia is trading at.`} />
+          <p className="muted" style={{ fontSize: 14, margin: "20px 0 12px" }}>
+            Or install it as a skill:
+          </p>
+          <CopyBox text={`npx skills add ${SITE}`} />
+          <details className="fold" style={{ marginTop: 16 }}>
+            <summary>Add the MCP server yourself</summary>
+            <CopyBox text={config} />
+          </details>
+        </div>
+
+        <div id="services" className="card pad" style={{ marginTop: 16 }}>
+          <div className="card-title">What agents pay for</div>
+          <p className="muted" style={{ fontSize: 14, margin: "8px 0 8px" }}>
+            {X402_ON ? "Paid per request in USDC on Base over x402. No sign-up. Charged only when an answer is ready." : "Paid per request in USDC on Base over x402. Payments aren't switched on yet."}
+          </p>
+          {SERVICES.map((x) => (
+            <div key={x.id} className="service">
+              <span>
+                <strong style={{ display: "block" }}>{x.name}</strong>
+                <span className="muted">{x.description}.</span>
+              </span>
+              <span className="num" style={{ fontWeight: 600, flex: "none" }}>
+                {usdPrice(x)}
+              </span>
+            </div>
+          ))}
+          <p className="next-links" style={{ marginTop: 14 }}>
+            <a href="/openapi.json">OpenAPI file</a>
+            <a href="/AGENTS.md">Guide for agents</a>
+          </p>
         </div>
 
         <div className="card pad" style={{ marginTop: 16 }}>
@@ -98,57 +124,8 @@ export default function AgentsPage() {
           ))}
         </div>
 
-        {briefOn && (
-          <div className="card pad" style={{ marginTop: 16 }}>
-            <div className="card-title">Pay per request: the Monday gap brief</div>
-            <p className="muted" style={{ fontSize: 14, margin: "8px 0 0" }}>
-              Pool price vs NAV for every Stock Port stock, ranked by gap risk. <strong style={{ color: "var(--ink)" }}>{price} in USDC</strong> per request.
-            </p>
-            {X402_ON && (
-              <ol style={{ margin: "14px 0 0", paddingLeft: 20, display: "grid", gap: 8, fontSize: 15 }}>
-                <li>
-                  The agent asks <span className="num">/api/brief</span> and gets a 402 with the price.
-                </li>
-                <li>It signs a USDC payment and asks again with the payment header.</li>
-                <li>Stock Port checks the payment before it sends the brief.</li>
-                <li>The payment settles on Base and the brief comes back.</li>
-              </ol>
-            )}
-            {PAYWALL_ON && (
-              <p className="muted" style={{ fontSize: 14, marginBottom: 0 }}>
-                {X402_ON ? "Or pay" : "Pay"} with the <Link href="/agent">Spend Agent</Link>: USDC borrowed against your stocks, no selling.
-              </p>
-            )}
-          </div>
-        )}
-
-        <div className="card pad" style={{ marginTop: 16 }}>
-          <div className="card-title">Keep your agent on a leash</div>
-          <ul style={{ margin: "12px 0 0", paddingLeft: 20, display: "grid", gap: 8, fontSize: 15 }}>
-            <li>Your wallet approves every trade. The server only prepares txs.</li>
-            <li>Approvals are exact, never unlimited.</li>
-            <li>
-              The <Link href="/agent">Spend Agent</Link> checks your limits onchain on every payment: per-payment limit, daily limit, health floor, approved payees and
-              your Aave borrow allowance.
-            </li>
-            <li>
-              <Link href="/borrow">Loan Guard</Link> repays part of your loan before liquidation.
-            </li>
-          </ul>
-        </div>
-
-        <div className="card pad" style={{ marginTop: 16 }}>
-          <div className="card-title">How a trade runs</div>
-          <ol style={{ margin: "12px 0 0", paddingLeft: 20, display: "grid", gap: 8, fontSize: 15 }}>
-            <li>
-              The agent reads with <span className="num">stockport_markets</span> or <span className="num">stockport_scan</span>.
-            </li>
-            <li>It asks an action tool for the txs. Each one carries the Stock Port Builder Code.</li>
-            <li>You see what it will do and approve. Your wallet signs and sends the txs in order.</li>
-            <li>
-              It shows up on <Link href="/stats">Onchain stats</Link>, verifiable on Basescan.
-            </li>
-          </ol>
+        <div id="x" style={{ marginTop: 16 }}>
+          <BankrCard site={SITE} />
         </div>
 
         <div className="card pad" style={{ marginTop: 16 }}>

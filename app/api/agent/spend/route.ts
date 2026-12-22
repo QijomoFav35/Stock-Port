@@ -12,7 +12,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getAddress, type Address } from "viem";
-import { GEO_HEADER, isTradingBlocked } from "@/lib/geo";
+import { blockedBrowser } from "@/lib/agentRegion";
 import { PlanError } from "@/lib/loanPlan";
 import { buildSpendPay, buildSpendSetup, buildSpendStop, getSpendStatus } from "@/lib/spendPlan";
 import { logAndMask } from "@/lib/safeError";
@@ -50,7 +50,7 @@ export async function GET(req: NextRequest) {
   }
   const q = parsed.data;
   // Reading status is fine anywhere; building txs follows the trading region rules.
-  if (q.action !== "status" && isTradingBlocked(req.headers.get(GEO_HEADER)) && req.headers.get("sec-fetch-mode")) {
+  if (q.action !== "status" && blockedBrowser(req.headers)) {
     return NextResponse.json({ ok: false, error: "geo_blocked", message: "Not available in the US, UK or other restricted regions." }, { status: 451, headers: CORS });
   }
   const wallet = norm(q.wallet);

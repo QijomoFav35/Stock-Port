@@ -1,0 +1,25 @@
+"use client";
+/** Text to copy, with a button that does it. */
+import { useState } from "react";
+
+export default function CopyBox({ text, mono = true }: { text: string; mono?: boolean }) {
+  const [done, setDone] = useState(false);
+  return (
+    <div className="copybox">
+      <pre className={mono ? "mono" : undefined}>{text}</pre>
+      <button
+        type="button"
+        className="btn btn-sm btn-blue"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(text);
+            setDone(true);
+            setTimeout(() => setDone(false), 1600);
+          } catch {}
+        }}
+      >
+        {done ? "Copied" : "Copy"}
+      </button>
+    </div>
+  );
+}

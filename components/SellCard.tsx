@@ -31,11 +31,14 @@ export default function SellCard({
   stocks,
   geoBlocked,
   initialSymbol,
+  only = false,
 }: {
   basket: Basket;
   stocks: Record<string, StockInfo>;
   geoBlocked: boolean;
   initialSymbol?: string;
+  /** Stock pages: sell just `initialSymbol`, no picker. */
+  only?: boolean;
 }) {
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
@@ -93,21 +96,25 @@ export default function SellCard({
 
   return (
     <section className="card pad">
-      <div className="eyebrow">Sell to USDC</div>
+      <div className="eyebrow">{only ? `Sell ${symbol} to USDC` : "Sell to USDC"}</div>
       <div style={{ display: "grid", gap: 10, marginTop: 16 }}>
-        <label style={{ fontSize: 13, color: "var(--g60)" }}>What to sell</label>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button onClick={() => setSymbol("")} disabled={busy || s.status === "review"} className="btn btn-sm" style={pill(symbol === "")}>
-            All of {basket.name}
-            {address && <span className="num" style={{ opacity: 0.7, marginLeft: 6 }}>${total.toFixed(2)}</span>}
-          </button>
-          {basket.legs.map((l) => (
-            <button key={l.symbol} onClick={() => setSymbol(l.symbol)} disabled={busy || s.status === "review"} className="btn btn-sm" style={pill(symbol === l.symbol)}>
-              {l.symbol}
-              {address && <span className="num" style={{ opacity: 0.7, marginLeft: 6 }}>${(held[l.symbol] ?? 0).toFixed(2)}</span>}
-            </button>
-          ))}
-        </div>
+        {!only && (
+          <>
+            <label style={{ fontSize: 13, color: "var(--g60)" }}>What to sell</label>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button onClick={() => setSymbol("")} disabled={busy || s.status === "review"} className="btn btn-sm" style={pill(symbol === "")}>
+                All of {basket.name}
+                {address && <span className="num" style={{ opacity: 0.7, marginLeft: 6 }}>${total.toFixed(2)}</span>}
+              </button>
+              {basket.legs.map((l) => (
+                <button key={l.symbol} onClick={() => setSymbol(l.symbol)} disabled={busy || s.status === "review"} className="btn btn-sm" style={pill(symbol === l.symbol)}>
+                  {l.symbol}
+                  {address && <span className="num" style={{ opacity: 0.7, marginLeft: 6 }}>${(held[l.symbol] ?? 0).toFixed(2)}</span>}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         <label style={{ fontSize: 13, color: "var(--g60)", marginTop: 6 }}>How much</label>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
           {PRESETS.map((p) => (
@@ -123,8 +130,8 @@ export default function SellCard({
         )}
         {closed && (
           <p className="soft" style={{ fontSize: 13, margin: 0, padding: 12, borderRadius: 12 }}>
-            US markets are closed. The reference price is frozen at Friday&apos;s close, and the pool price can drift from it, so a
-            sale now may get a wider spread. You can sell now or wait for Monday&apos;s open.
+            US markets are closed. The reference price is frozen at the last close, and the pool price can drift from it, so a
+            sale now may get a wider spread. You can sell now or wait for the next open.
           </p>
         )}
       </div>

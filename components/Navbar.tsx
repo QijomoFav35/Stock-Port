@@ -2,11 +2,13 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import ConnectButton from "./ConnectButton";
+import ConnectSlot from "./ConnectSlot";
+import MobileMenu from "./MobileMenu";
 import Icon from "./Icon";
 import type { IconName } from "@/lib/icons";
 import { useT } from "./LangProvider";
 import type { Key } from "@/lib/i18n";
+import { MENU, menuHref } from "@/lib/menu";
 
 export function LogoMark({ size = 30, inverted = false }: { size?: number; inverted?: boolean }) {
   // Stock Port tail fin: an airline tail whose front edge is a rising price line.
@@ -25,83 +27,65 @@ export function LogoMark({ size = 30, inverted = false }: { size?: number; inver
   );
 }
 
-/** desk: top bar only. Phones get five tabs (Apple's 3 to 5 rule): four here plus More, which holds MORE below. */
-const LINKS: { href: string; label: Key; icon: IconName; desk?: boolean }[] = [
-  { href: "/dashboard", label: "nav.loan", icon: "ph-squares-four", desk: true },
+/** Phones get five tabs: these four, then the menu (components/MobileMenu.tsx). */
+const TABS: { href: string; label: Key; icon: IconName }[] = [
   { href: "/markets", label: "nav.markets", icon: "ph-chart-line-up" },
-  { href: "/baskets", label: "nav.baskets", icon: "ph-scales" },
-  { href: "/loop", label: "nav.loop", icon: "ph-lightning" },
-  { href: "/earn", label: "nav.borrow", icon: "ph-receipt" },
-  { href: "/communities", label: "nav.crews", icon: "ph-sparkle" },
-  { href: "/agent", label: "nav.agents", icon: "sp-agent" },
+  { href: "/baskets", label: "nav.baskets", icon: "ph-arrows-left-right" },
+  { href: "/borrow", label: "nav.borrowShort", icon: "ph-receipt" },
+  { href: "/dashboard", label: "nav.loan", icon: "ph-wallet" },
 ];
 
 /** Small looping motion per tab icon (see "Tab icon motion" in globals.css). */
 const ANIM: Partial<Record<IconName, string>> = {
   "ph-chart-line-up": "anim-chart",
-  "ph-scales": "anim-scales",
-  "ph-lightning": "anim-bolt",
+  "ph-arrows-left-right": "anim-scales",
   "ph-receipt": "anim-lift",
-  "ph-dots-three": "anim-lift",
-  "ph-sparkle": "anim-twinkle",
-  "sp-agent": "anim-lift",
-  "ph-squares-four": "anim-pulse",
-  "ph-book": "anim-tilt",
-  "ph-eye": "anim-blink",
 };
 
-/** A tab icon with its motion. The bolt also gets a blue and white shine inside it. */
-function TabIcon({ name }: { name: IconName }) {
-  const anim = ANIM[name];
-  if (name !== "ph-lightning") return <Icon name={name} size={22} className={anim} />;
-  return (
-    <span className="ic bolt" style={{ width: 22, height: 22 }} aria-hidden="true">
-      <span className="bolt-fill" />
-      <Icon name={name} size={22} className={anim} />
-    </span>
-  );
-}
-
-/** Phones: what the More tab opens, as a bottom sheet. */
-const MORE: { href: string; label: Key; icon: IconName }[] = [
-  { href: "/dashboard/swap", label: "nav.swap", icon: "ph-arrows-left-right" },
-  { href: "/communities", label: "nav.crews", icon: "ph-sparkle" },
-  { href: "/agent", label: "nav.agents", icon: "sp-agent" },
-  { href: "/dashboard", label: "nav.loan", icon: "ph-squares-four" },
-  { href: "/learn", label: "nav.learn", icon: "ph-book" },
-  { href: "/stats", label: "nav.stats", icon: "ph-eye" },
-];
-const TABS = ["/markets", "/baskets", "/loop", "/earn"];
-
-/** Desktop: the five things people come to do, then More, then Dashboard next to Connect. */
+/** Desktop: what people come to do, then More, then Portfolio next to Connect. */
 const DESK: { href: string; label: Key }[] = [
   { href: "/markets", label: "nav.markets" },
+  { href: "/insights", label: "nav.insights" },
   { href: "/baskets", label: "nav.baskets" },
   { href: "/borrow", label: "nav.borrowShort" },
-  { href: "/earn", label: "nav.earn" },
-  { href: "/loop", label: "nav.loop" },
 ];
-const DESK_MORE: { href: string; label: Key }[] = [
-  { href: "/dashboard/swap", label: "nav.swap" },
-  { href: "/communities", label: "nav.crews" },
-  { href: "/agent", label: "nav.agents" },
-  { href: "/learn", label: "nav.learn" },
-  { href: "/stats", label: "nav.stats" },
-  { href: "/docs", label: "nav.docs" },
-];
-const deskOn = (path: string, href: string) =>
-  path === href || path.startsWith(href + "/") || (href === "/agent" && path.startsWith("/agents"));
+const deskOn = (path: string, href: string) => path === href || path.startsWith(href + "/");
 
-/** Desktop More menu: opens on click, closes on Escape, outside click or page change. */
+/**
+ * Desktop More menu. A mouse opens it by hovering and closes it a moment after leaving, so crossing the gap or a corner
+ * doesn't shut it. Touch and keyboard still open it by click. Closes on Escape, outside click or page change.
+ */
 function DeskMore({ path }: { path: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => setOpen(false), [path]);
+  const btn = useRef<HTMLButtonElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const hover = useRef(false); // opened by hovering: the click that often follows must not close it
+  const show = (e: React.PointerEvent) => {
+    if (e.pointerType !== "mouse") return;
+    clearTimeout(timer.current);
+    if (!open) hover.current = true;
+    setOpen(true);
+  };
+  const hide = (e: React.PointerEvent) => {
+    if (e.pointerType !== "mouse") return;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setOpen(false), 180);
+  };
+  useEffect(() => {
+    clearTimeout(timer.current);
+    setOpen(false);
+  }, [path]);
+  useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
     if (!open) return;
     const away = (e: MouseEvent) => box.current && !box.current.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      if (box.current?.contains(document.activeElement)) btn.current?.focus();
+    };
     document.addEventListener("mousedown", away);
     document.addEventListener("keydown", esc);
     return () => {
@@ -109,37 +93,60 @@ function DeskMore({ path }: { path: string }) {
       document.removeEventListener("keydown", esc);
     };
   }, [open]);
-  const on = !path.startsWith("/dashboard") && DESK_MORE.some((m) => deskOn(path, m.href));
+  const on = menuHref(path);
   return (
-    <div className="desk-more" ref={box}>
-      <button type="button" className={on ? "on" : undefined} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+    <div
+      className="desk-more"
+      ref={box}
+      onPointerEnter={show}
+      onPointerLeave={hide}
+      onBlur={(e) => e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node) && setOpen(false)}
+    >
+      <button
+        ref={btn}
+        type="button"
+        className={on && on !== "/insights" ? "on" : undefined}
+        aria-expanded={open}
+        aria-controls={open ? "desk-menu" : undefined}
+        onClick={() => {
+          if (hover.current) hover.current = false;
+          else setOpen((v) => !v);
+        }}
+      >
         {t("nav.more")}
-        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style={{ transform: open ? "rotate(180deg)" : undefined }}>
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
           <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
       {open && (
-        <div className="desk-more-menu" role="menu">
-          {DESK_MORE.map((m) => (
-            <Link key={m.href} role="menuitem" href={m.href} className={deskOn(path, m.href) ? "on" : undefined} aria-current={deskOn(path, m.href) ? "page" : undefined}>
-              {t(m.label)}
-            </Link>
-          ))}
+        <div className="desk-more-menu" id="desk-menu">
+          <div className="desk-more-cols">
+            {MENU.map((g) => (
+              <div key={g.title} role="group" aria-label={t(g.title)}>
+                <div className="menu-title">{t(g.title)}</div>
+                {g.items
+                  .filter((i) => !i.phoneOnly)
+                  .map((i) => (
+                    <Link key={i.href} href={i.href} prefetch={false} className={on === i.href ? "on" : undefined} aria-current={path === i.href ? "page" : undefined}>
+                      <Icon name={i.icon} size={18} />
+                      {t(i.label)}
+                    </Link>
+                  ))}
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>
   );
 }
 
-/** Dashboard covers its tabs (positions, activity). */
-const isOn = (path: string, href: string) => path === href || (href === "/agent" && path === "/agents") || (href === "/earn" && path === "/borrow") || ((href === "/dashboard" || href === "/learn") && path.startsWith(href + "/"));
+/** On phones, Earn, Loop and Loan protection live under Borrow (components/LendTabs.tsx). */
+const isOn = (path: string, href: string) => (href === "/borrow" ? ["/borrow", "/earn", "/loop", "/protect"].includes(path) : href === "/dashboard" ? path === href : deskOn(path, href));
 
 export default function Navbar() {
   const path = usePathname();
   const t = useT();
-  const [more, setMore] = useState(false);
-  useEffect(() => setMore(false), [path]);
-  const moreOn = MORE.some((m) => isOn(path, m.href) || path.startsWith(m.href + "/"));
   return (
     <>
     <nav
@@ -160,45 +167,24 @@ export default function Navbar() {
           <Link href="/dashboard" className={`desk-dash${deskOn(path, "/dashboard") ? " on" : ""}`} aria-current={deskOn(path, "/dashboard") ? "page" : undefined}>
             {t("nav.loan")}
           </Link>
-          {/* Tablets: Markets as an icon when its text link is hidden. Phones: Dashboard as an icon (Markets is a tab). */}
+          {/* Tablets: Markets as an icon when its text link is hidden. */}
           <Link href="/markets" className={`mkt-icon${path === "/markets" ? " on" : ""}`} aria-label={t("nav.markets")} title={t("nav.markets")}>
             <Icon name="ph-chart-line-up" size={20} />
           </Link>
-          <Link href="/dashboard" className={`dash-icon${isOn(path, "/dashboard") ? " on" : ""}`} aria-label={t("nav.loan")} title={t("nav.loan")}>
-            <Icon name="ph-squares-four" size={20} />
-          </Link>
-          <ConnectButton />
+          <ConnectSlot />
         </div>
       </div>
     </nav>
       {/* Phones: the links above are hidden, so show them as a bottom tab bar, in thumb reach. */}
       <nav className="mnav" aria-label="Pages">
-        {LINKS.filter((l) => TABS.includes(l.href)).map((l) => (
+        {TABS.map((l) => (
           <Link key={l.href} href={l.href} className={isOn(path, l.href) ? "on" : undefined} aria-current={isOn(path, l.href) ? "page" : undefined}>
-            <TabIcon name={l.icon} />
+            <Icon name={l.icon} size={22} className={ANIM[l.icon]} />
             <span>{t(l.label)}</span>
           </Link>
         ))}
-        <button type="button" className={moreOn || more ? "on" : undefined} aria-haspopup="dialog" aria-expanded={more} onClick={() => setMore(true)}>
-          <TabIcon name="ph-dots-three" />
-          <span>{t("nav.more")}</span>
-        </button>
+        <MobileMenu path={path} />
       </nav>
-      {more && (
-        <div className="sheet-back more-back" role="presentation" onClick={() => setMore(false)}>
-          <div className="sheet more-sheet" role="dialog" aria-modal="true" aria-label={t("nav.more")} onClick={(e) => e.stopPropagation()}>
-            <div className="more-grab" aria-hidden="true" />
-            <nav className="more-list" aria-label={t("nav.more")}>
-              {MORE.map((m) => (
-                <Link key={m.href} href={m.href} className={isOn(path, m.href) ? "on" : undefined} aria-current={isOn(path, m.href) ? "page" : undefined}>
-                  <TabIcon name={m.icon} />
-                  <span>{t(m.label)}</span>
-                </Link>
-              ))}
-            </nav>
-          </div>
-        </div>
-      )}
     </>
   );
 }

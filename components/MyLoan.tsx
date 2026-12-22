@@ -182,7 +182,7 @@ export default function MyLoan({ viewAs }: { viewAs?: Address } = {}) {
               </div>
             )}
           </div>
-          <Link href="/borrow#guard" className={`btn btn-sm ${armed ? "btn-ghost" : "btn-blue"}`}>
+          <Link href="/protect#guard" className={`btn btn-sm ${armed ? "btn-ghost" : "btn-blue"}`}>
             {armed ? "Change guard" : configured ? "Fix Loan Guard" : "Turn on Loan Guard"}
           </Link>
         </div>

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import GateHead from "@/components/GateHead";
+import StockTrade from "@/components/StockTrade";
 import { MIN_HEALTH, STOCK_RESERVES } from "@/lib/aave";
 import { basketFor, UNIVERSE } from "@/lib/baskets";
 import { getMetadata, listTokenizedStocks } from "@/lib/tokenizedStocks";
@@ -56,7 +57,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
     [
       `How do I buy ${symbol}?`,
       basket
-        ? `Connect a wallet or sign in with email, then buy the ${basket.name} basket with USDC on Base, from $1. ${symbol} lands in your own wallet.`
+        ? `Connect a wallet or sign in with email, then buy ${symbol} on this page with USDC on Base, from $1. It lands in your own wallet. It's also part of the ${basket.name} basket.`
         : `Connect a wallet or sign in with email and buy with USDC on Base. ${symbol} lands in your own wallet.`,
     ],
     [
@@ -94,6 +95,12 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
           }
           sub={`${named ? `Tokenized ${name} stock` : "A tokenized stock"}. Buy from $1 in USDC and keep it in your own wallet.`}
         />
+
+        {basket && contract && (
+          <div style={{ marginBottom: 16 }}>
+            <StockTrade stock={{ symbol, name, address: contract, decimals: token?.decimals, nav: token?.nav_price }} basket={basket} />
+          </div>
+        )}
 
         <div className="card pad" style={{ display: "grid", gap: 14, fontSize: 15 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -139,12 +146,12 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
           )}
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 6 }}>
             {basket && (
-              <a href={`/baskets?basket=${basket.id}#desk`} className="btn btn-blue">
-                Buy {basket.name}
-              </a>
+              <Link href={`/baskets?basket=${basket.id}#trade`} className="btn btn-ghost">
+                Buy it in {basket.name}
+              </Link>
             )}
             {reserve && (
-              <Link href={`/borrow?stock=${symbol}`} className="btn btn-ghost">
+              <Link href={`/borrow?stock=${symbol}#borrow`} className="btn btn-ghost">
                 Borrow against {symbol}
               </Link>
             )}

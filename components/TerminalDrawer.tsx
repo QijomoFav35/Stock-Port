@@ -6,8 +6,9 @@
  *    progress stay (the panel stays mounted, just hidden).
  *  - "×" closes it and clears the conversation, so it opens fresh next time.
  * Answers come as plain text, hairline rows of numbers (green up, red down) and at most one action card, which the
- * user reviews and signs. Mounted once, in the layout.
+ * user reviews and signs. Loaded by TerminalSlot, in the layout.
  */
+import SendIcon from "@/components/SendIcon";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { resolveSigner } from "@/lib/signer";
@@ -23,8 +24,9 @@ type Turn = { role: "user"; text: string } | { role: "assistant"; blocks: Termin
 const pct = (d: number) => `${d >= 0 ? "+" : "−"}${Math.abs(d * 100).toFixed(1)}%`;
 const asText = (t: Turn) => (t.role === "user" ? t.text : t.blocks.map((b) => [b.text, b.title, b.action && JSON.stringify(b.action)].filter(Boolean).join(" ")).join(" ").slice(0, 600));
 
-export default function TerminalDrawer() {
-  const [mode, setMode] = useState<"closed" | "open" | "min">("closed");
+/** Mounted by TerminalSlot the first time it is opened, so it starts open. `openWith` is what was typed. */
+export default function TerminalDrawer({ openWith }: { openWith?: string }) {
+  const [mode, setMode] = useState<"closed" | "open" | "min">("open");
   const panel = useRef<HTMLDivElement>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [q, setQ] = useState("");
@@ -35,7 +37,7 @@ export default function TerminalDrawer() {
   const [session, setSession] = useState<string | null>();
   const [signing, setSigning] = useState(false);
   const [gateErr, setGateErr] = useState<string>();
-  const pending = useRef<string>(undefined);
+  const pending = useRef<string>(openWith); // runs right after sign-in
   const ready = !!address && !!session && session.toLowerCase() === address.toLowerCase();
   const path = usePathname();
   const input = useRef<HTMLInputElement>(null);
@@ -102,6 +104,11 @@ export default function TerminalDrawer() {
       window.removeEventListener("keydown", onKey);
     };
   }, [ask]);
+
+  useEffect(() => {
+    const t = setTimeout(() => input.current?.focus(), 30);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
@@ -220,7 +227,7 @@ export default function TerminalDrawer() {
               <p className="term-text">Checking…</p>
             ) : (
               <>
-                <p className="term-text">Sign once to verify this wallet. Free, no transaction. Needs $1 on Base.</p>
+                <p className="term-text">Sign once to verify this wallet. Free, no transaction.</p>
                 <button className="btn btn-blue term-btn" onClick={signIn} disabled={signing} aria-busy={signing || undefined}>
                   {signing ? "Confirm in wallet…" : "Sign in"}
                 </button>
@@ -296,10 +303,8 @@ export default function TerminalDrawer() {
             autoComplete="off"
             enterKeyHint="send"
           />
-          <button type="submit" className={`term-go${q.trim() ? " on" : ""}`} aria-label="Send" disabled={busy || !q.trim()}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+          <button type="submit" className="term-go" aria-label="Send" disabled={busy || !q.trim()}>
+            <SendIcon />
           </button>
         </form>
         </>

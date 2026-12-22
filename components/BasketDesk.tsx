@@ -109,10 +109,6 @@ export default function BasketDesk({
         if (last && baskets.some((b) => b.id === last)) setId(last);
       } catch {}
     }
-    // Links from the Market read cards end in #desk: bring the basket into view instead of the page top.
-    if (window.location.hash === "#desk") {
-      requestAnimationFrame(() => document.getElementById("desk")?.scrollIntoView({ behavior: "smooth", block: "start" }));
-    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const basket = baskets.find((b) => b.id === id) ?? baskets[0];
@@ -121,10 +117,6 @@ export default function BasketDesk({
     try {
       localStorage.setItem("sp-last-basket", next);
     } catch {}
-    // On phones the basket box sits below the picker: keep it in view.
-    if (window.matchMedia("(max-width: 720px)").matches) {
-      requestAnimationFrame(() => document.getElementById("desk")?.scrollIntoView({ behavior: "smooth", block: "start" }));
-    }
     try {
       const u = new URL(window.location.href);
       u.searchParams.set("basket", next);
@@ -133,40 +125,35 @@ export default function BasketDesk({
   };
 
   return (
-    <div id="desk" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 24, scrollMarginTop: "var(--nav-h)" }}>
+    <div id="desk" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 0 }}>
+      <div ref={chipsRef} onScroll={checkChips} role="tablist" aria-label="Baskets" className={`chiprow desk-chips${moreChips ? " more" : ""}`}>
+        {baskets.map((b) => {
+          const on = b.id === basket.id;
+          return (
+            <button
+              key={b.id}
+              role="tab"
+              aria-selected={on}
+              onClick={() => pick(b.id)}
+              className="btn btn-sm"
+              style={{
+                background: on ? b.color : "#fff",
+                color: on ? b.ink : "var(--ink)",
+                border: on ? `1px solid ${b.color}` : "1px solid var(--line-hi)",
+                boxShadow: "none",
+              }}
+            >
+              {b.name}
+            </button>
+          );
+        })}
+      </div>
       {/* Two separate boxes side by side, same height: the basket (with its live numbers) and the trade box. */}
       <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 360px), 1fr))",
-          gap: 24,
-          alignItems: "stretch",
-        }}
+        className="desk-two"
       >
         <div style={{ display: "flex", flexDirection: "column", gap: 24, minWidth: 0 }}>
         <div className="card pad" style={{ flex: 1 }}>
-          <div ref={chipsRef} onScroll={checkChips} role="tablist" aria-label="Baskets" className={`chiprow desk-chips${moreChips ? " more" : ""}`}>
-            {baskets.map((b) => {
-              const on = b.id === basket.id;
-              return (
-                <button
-                  key={b.id}
-                  role="tab"
-                  aria-selected={on}
-                  onClick={() => pick(b.id)}
-                  className="btn btn-sm"
-                  style={{
-                    background: on ? b.color : "#fff",
-                    color: on ? b.ink : "var(--ink)",
-                    border: on ? `1px solid ${b.color}` : "1px solid var(--line-hi)",
-                    boxShadow: "none",
-                  }}
-                >
-                  {b.name}
-                </button>
-              );
-            })}
-          </div>
           <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
             <span style={{ width: 14, height: 14, borderRadius: 7, background: basket.color, flex: "none" }} />
             <span className="muted" style={{ fontSize: 14 }}>{basket.legs.length} stocks</span>
@@ -205,7 +192,7 @@ export default function BasketDesk({
         {side}
         </div>
 
-        <div className="card desk-trade">
+        <div id="trade" className="card desk-trade">
           <div role="tablist" aria-label="Buy, sell or rotate" className="desk-tabs">
             {(["buy", "sell", "rotate", "sweep", "auto"] as const).map((m) => (
               <button
