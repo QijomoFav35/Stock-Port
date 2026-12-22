@@ -1,0 +1,10 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.QijomoFav35/stock-port",
+  "title": "Stock Port",
+  "description": "Trade tokenized stocks on Base, borrow against them, and read why they move. Your wallet signs.",
+  "version": "1.0.0",
+  "websiteUrl": "https://www.stockport.pro/agents",
+  "repository": { "url": "https://github.com/QijomoFav35/stock-port", "source": "github" },
+  "remotes": [{ "type": "streamable-http", "url": "https://www.stockport.pro/api/mcp" }]
+}

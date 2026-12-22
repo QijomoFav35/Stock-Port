@@ -41,7 +41,7 @@ if (!rich) throw new Error("no USDC holder found, try again");
 const list = (await tool("stockport_markets", {})).stocks;
 report(list.length === 12, `markets lists ${list.length} stocks`);
 for (const symbol of ["NVDAc", "CRCLc"]) {
-  const buy = await tool("stockport_buy_stock", { wallet: rich, stock: symbol, usdc: "5" });
+  const buy = await tool("stockport_buy_stock", { wallet: rich, stock: symbol, usdc: "5", eligible: true });
   if (buy.error) { report(false, `buy ${symbol}: ${buy.error}`); continue; }
   const swap = buy.transactions.at(-1);
   const token = `0x${swap.data.toLowerCase().split(USDC.slice(2).toLowerCase())[1].slice(24, 64)}`;
@@ -55,6 +55,8 @@ for (const symbol of ["NVDAc", "CRCLc"]) {
 }
 const none = await tool("stockport_sell", { wallet: "0x00000000000000000000000000000000000A11cE", stock: "NVDA" });
 report(/Nothing to sell/.test(none.error ?? ""), `empty wallet is refused: ${none.error}`);
-const tight = await tool("stockport_buy_stock", { wallet: rich, stock: "NVDA", usdc: "999999" });
+const tight = await tool("stockport_buy_stock", { wallet: rich, stock: "NVDA", usdc: "999999", eligible: true });
 report(/Spend between/.test(tight.error ?? ""), `oversized buy is refused: ${tight.error}`);
+const undeclared = await tool("stockport_buy_stock", { wallet: rich, stock: "NVDA", usdc: "5" });
+report(/eligible/.test(undeclared.error ?? ""), "a buy without the eligibility statement is refused");
 process.exit(bad ? 1 : 0);

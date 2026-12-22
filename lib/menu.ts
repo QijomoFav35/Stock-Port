@@ -7,13 +7,6 @@ export type MenuItem = { href: string; label: Key; icon: IconName; phoneOnly?: b
 
 export const MENU: { title: Key; items: MenuItem[] }[] = [
   {
-    title: "menu.money",
-    items: [
-      { href: "/dashboard/swap", label: "nav.swap", icon: "ph-arrows-left-right" },
-      { href: "/dashboard/activity", label: "nav.activity", icon: "ph-clock" },
-    ],
-  },
-  {
     title: "menu.grow",
     items: [
       { href: "/earn", label: "nav.earn", icon: "ph-receipt" },
@@ -27,6 +20,8 @@ export const MENU: { title: Key; items: MenuItem[] }[] = [
       { href: "/insights", label: "nav.insights", icon: "ph-chart-line-up", phoneOnly: true },
       { href: "/communities", label: "nav.crews", icon: "ph-sparkle" },
       { href: "/agent", label: "nav.agents", icon: "sp-agent" },
+      { href: "/dashboard/swap", label: "nav.swap", icon: "ph-arrows-left-right" },
+      { href: "/dashboard/activity", label: "nav.activity", icon: "ph-clock" },
     ],
   },
   {

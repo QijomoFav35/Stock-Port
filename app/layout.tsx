@@ -45,7 +45,7 @@ const DESCRIPTION = "Your port of entry to Tokenized Stocks on Base. Buy your fi
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
-  alternates: { canonical: "./" },
+  alternates: { canonical: "./", types: { "text/markdown": [{ url: "/AGENTS.md", title: "Guide for AI agents" }] } },
   title: TITLE,
   description: DESCRIPTION,
   applicationName: "Stock Port",

@@ -117,6 +117,9 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
     slow<AgentReport>("agent", () => getAgentReport()),
     slow<CorpActionStatus[]>("corp", () => corpActionStatuses(STOCK_RESERVES.map((r) => ({ symbol: r.symbol, token: r.token })))),
   ]);
+  // Right after a start the loan scan needs several passes: don't wait 5 minutes between them.
+  const scan = slowCache.get("agent");
+  if (agent && !agent.scanReady && scan) scan.at = Math.min(scan.at, Date.now() - SLOW_MS);
   const cards: ReadCard[] = [];
   const p1 = (x: number) => `${(Math.abs(x) * 100).toFixed(1)}%`;
 
