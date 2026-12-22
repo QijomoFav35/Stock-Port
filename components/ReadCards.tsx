@@ -164,7 +164,7 @@ export default function ReadCards({ cards: first, max }: { cards: ReadCard[]; ma
       clearInterval(poll);
     };
   }, [first.length]);
-  if (!cards.length) return <div className="card pad muted">Reading prices, filings and trades. The first insights show up in under a minute.</div>;
+  if (!cards.length) return <div className="card pad muted">Reading the news, filings and every trade on Base. The first insights show up in about two minutes.</div>;
   return (
     <>
       <div className="muted" style={{ fontSize: 13, margin: "-4px 0 12px", display: "flex", alignItems: "center", gap: 8 }}>

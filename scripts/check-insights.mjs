@@ -27,13 +27,21 @@ ok("too little history gives nothing", findPattern(closes.slice(-12), now) === u
 const holed = closes.filter((_, i) => i < 30 || i > 40);
 ok("a hole in the data is not a one-day move", findPattern(holed, Date.parse("2026-12-22T21:00:00Z"))?.hi <= 0.0101);
 
-const ev = [{ id: "move", text: "Nvidia is down 4.1% today." }, { id: "sec-1", text: "Nvidia reported results in an SEC filing on Dec 21.", label: "SEC 8-K" }];
-const say = (why, uses = ["sec-1"]) => checkAnswer(JSON.stringify({ why, uses }), ev);
-ok("accepts wording from the evidence", !!say("Nvidia is down 4.1% today, which comes as it reported results on Dec 21."));
-ok("refuses a number that isn't in the evidence", !say("Nvidia is down 4.1% today after revenue missed by 12%, per its filing."));
-ok("refuses advice", !say("Nvidia is down 4.1% today after results, a good time to add to a position."));
-ok("refuses a prediction", !say("Nvidia is down 4.1% today after results on Dec 21, but it will rebound soon."));
-ok("refuses a source it wasn't given", !say("Nvidia is down 4.1% today after it reported results on Dec 21.", ["news9"]));
-ok("refuses links", !say("Nvidia is down 4.1% today after results on Dec 21, read https://example.com."));
-ok("refuses text that isn't JSON", !checkAnswer("Nvidia fell.", ev));
+const ev = [
+  { id: "task", text: "Explain why Sandisk (SNDK) is down 6.5% today." },
+  { id: "news1", text: 'benzinga.com, Dec 22: "Sandisk Stock Tumbles as Congress Passes AI Chip Export Bill". Micron said it expects NAND supply to stay as tight as in 2026.', label: "benzinga.com" },
+  { id: "base", text: "On Base in 24 hours, traders net sold $580K of Sandisk.", label: "Base pool trades" },
+];
+const good = "Congress passed a bill that limits exports of AI chips, and memory makers sold off with the rest of the chip sector. It adds to Micron's cautious outlook. On Base, traders net sold $580K of Sandisk.";
+const say = (why, uses = ["news1"], headline = "Chip export bill hits Sandisk") => "ok" in checkAnswer(JSON.stringify({ headline, why, uses }), ev);
+ok("accepts a cause from the evidence", say(good));
+ok("refuses a number that isn't there", !say(good.replace("$580K", "$900K")));
+ok("refuses a name that isn't there", !say(good.replace("Micron's", "the Samsung")));
+ok("refuses describing instead of explaining", !say("Sandisk is down 6.5% today, which points to a stock-specific move and not a wider one, on heavy trading."));
+ok("refuses an answer without news or a filing", !say(good, ["base"]));
+ok("refuses advice", !say(`${good} It is a good time to add.`));
+ok("refuses a prediction", !say(`${good} It will rebound.`));
+ok("refuses links", !say(`${good} See https://example.com.`));
+ok("refuses an empty answer", !say("", [], ""));
+ok("refuses text that isn't JSON", !("ok" in checkAnswer("Sandisk fell.", ev)));
 process.exit(bad ? 1 : 0);

@@ -2947,14 +2947,9 @@ ol.steps {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #f1f2f4;
-  color: var(--g60);
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-.term-go.on {
   background: var(--blue);
   color: #fff;
+  cursor: pointer;
 }
 .term-go:disabled {
   cursor: default;

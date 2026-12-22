@@ -1,6 +1,6 @@
 /** Market read cards: shared types and the color for each signal (Base palette). Client-safe, no server imports. */
 
-export type ReadKind = "why" | "hint" | "whale" | "gap" | "risk" | "corp" | "weekend";
+export type ReadKind = "market" | "why" | "flow" | "hint" | "gap" | "risk" | "corp" | "weekend";
 export type ReadTone = "green" | "red" | "white" | "blue" | "yellow" | "cerulean" | "lime";
 
 export type ReadCard = {

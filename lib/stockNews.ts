@@ -1,13 +1,18 @@
 /**
- * Headlines about a company since a given moment. Finnhub when FINNHUB_API_KEY is set (free plan), otherwise
- * GDELT, a free public news index with no key. A source that
- * fails returns undefined, so a card never claims "no headline" when nobody could look.
+ * News about a company or the market, for the "why" behind a move. Sources, first one that finds something wins:
+ *  1. Tavily (TAVILY_API_KEY, free plan: 1,000 searches a month). Finds articles and returns the part that answers.
+ *  2. Groq's built-in web search, with the GROQ_API_KEY the terminal already uses.
+ *  3. Finnhub (FINNHUB_API_KEY), then GDELT, a free index with no key. Headlines only.
+ * Google Search through Gemini isn't used: its terms allow showing results only to the person who asked.
+ * NEWS_SEARCH_MAX caps searches a day for the whole site (default 30, which stays inside Tavily's free plan).
  */
-export type Headline = { id: string; title: string; site: string; url: string; at: number };
+import { spend } from "@/lib/dailyCap";
 
-const cache = new Map<string, { at: number; v?: Headline[] }>();
+export type Article = { id: string; title: string; text: string; site: string; url: string; at?: number };
+export type Topic = { query: string; ticker?: string; names: string[]; since: number };
+
 let lastGdelt = 0;
-const clean = (s: string) => s.replace(/\s+/g, " ").replace(/[<>]/g, "").trim().slice(0, 160);
+const clean = (s: string, max = 160) => s.replace(/<[^>]*>/g, " ").replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
 const host = (u: string) => {
   try {
     const x = new URL(u);
@@ -16,17 +21,54 @@ const host = (u: string) => {
     return "";
   }
 };
+const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
-async function finnhub(ticker: string, key: string, since: number): Promise<Headline[]> {
+async function tavily(t: Topic, key: string): Promise<Article[]> {
+  const r = await fetch("https://api.tavily.com/search", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+    body: JSON.stringify({ query: t.query, topic: "news", search_depth: "basic", max_results: 8, start_date: iso(t.since) }),
+    signal: AbortSignal.timeout(15_000),
+    cache: "no-store",
+  });
+  if (!r.ok) throw new Error(`${r.status} ${(await r.text().catch(() => "")).slice(0, 120)}`);
+  const j = (await r.json()) as { results?: { title: string; url: string; content: string; published_date?: string }[] };
+  return (j.results ?? []).map((x) => ({ id: "", title: clean(x.title), text: clean(x.content ?? "", 700), site: host(x.url), url: x.url, at: x.published_date ? Date.parse(x.published_date) || undefined : undefined }));
+}
+
+type GroqHit = { title?: string; url?: string; content?: string };
+/** Only pages the search tool really opened count, never a link the model wrote itself. */
+async function groqSearch(t: Topic, key: string): Promise<Article[]> {
+  const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+    body: JSON.stringify({
+      model: "openai/gpt-oss-20b",
+      reasoning_effort: "low",
+      max_completion_tokens: 1200,
+      tool_choice: "required",
+      tools: [{ type: "browser_search" }],
+      messages: [{ role: "user", content: `${t.query} Today is ${new Date().toDateString()}. Search recent financial news once and list the reasons reported, in short plain sentences.` }],
+    }),
+    signal: AbortSignal.timeout(45_000),
+    cache: "no-store",
+  });
+  if (!r.ok) throw new Error(`${r.status} ${(await r.text().catch(() => "")).slice(0, 160)}`);
+  const j = (await r.json()) as { choices?: { message?: { executed_tools?: { search_results?: { results?: GroqHit[] }; browser_results?: GroqHit[] }[] } }[] };
+  const hits = (j.choices?.[0]?.message?.executed_tools ?? []).flatMap((x) => [...(x.search_results?.results ?? []), ...(x.browser_results ?? [])]);
+  return hits.flatMap((x) => (x.url && x.title ? [{ id: "", title: clean(x.title), text: clean(x.content ?? "", 700), site: host(x.url), url: x.url }] : []));
+}
+
+async function finnhub(ticker: string, key: string, since: number): Promise<Article[]> {
   const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
   const q = new URLSearchParams({ symbol: ticker, from: day(since), to: day(Date.now()) });
   const r = await fetch(`https://finnhub.io/api/v1/company-news?${q}`, { headers: { "X-Finnhub-Token": key }, signal: AbortSignal.timeout(6000), cache: "no-store" });
   if (!r.ok) throw new Error(`finnhub ${r.status}`);
-  const j = (await r.json()) as { headline: string; source: string; url: string; datetime: number }[];
-  return j.map((x) => ({ id: "", title: clean(x.headline), site: clean(x.source), url: x.url, at: x.datetime * 1000 }));
+  const j = (await r.json()) as { headline: string; summary?: string; source: string; url: string; datetime: number }[];
+  return j.map((x) => ({ id: "", title: clean(x.headline), text: clean(x.summary ?? "", 500), site: clean(x.source), url: x.url, at: x.datetime * 1000 }));
 }
 
-async function gdelt(name: string, since: number): Promise<Headline[]> {
+async function gdelt(name: string, since: number): Promise<Article[]> {
   // Their limit is one request every 5 seconds.
   const wait = lastGdelt + 6000 - Date.now();
   lastGdelt = Math.max(Date.now(), lastGdelt + 6000);
@@ -38,38 +80,46 @@ async function gdelt(name: string, since: number): Promise<Headline[]> {
   return (j.articles ?? []).map((x) => ({
     id: "",
     title: clean(x.title),
+    text: "",
     site: clean(x.domain),
     url: x.url,
     at: Date.parse(x.seendate.replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/, "$1-$2-$3T$4:$5:$6Z")),
   }));
 }
 
-/** Up to 6 headlines since `since` (unix ms) that name the company, newest first. */
-export async function recentHeadlines(ticker: string, name: string, since: number): Promise<Headline[] | undefined> {
-  const hit = cache.get(ticker);
-  if (hit && Date.now() - hit.at < 30 * 60_000) return hit.v;
-  const key = process.env.FINNHUB_API_KEY;
-  const all = await (key ? finnhub(ticker, key, since) : gdelt(name, since)).catch((e) => {
-    console.warn(`[insights] news for ${ticker}: ${(e as Error).message}`);
-    return undefined;
-  });
-  if (!all) {
-    cache.set(ticker, { at: Date.now() - 20 * 60_000 }); // ask again in 10 minutes
-    return undefined;
+/** Up to 6 articles on the topic since `since`. An empty list means the search ran and found nothing useful. */
+export async function findArticles(t: Topic, log: string): Promise<{ from: string; list: Article[] }> {
+  const { TAVILY_API_KEY, GROQ_API_KEY, FINNHUB_API_KEY } = process.env;
+  const sources: [string, (() => Promise<Article[]>) | undefined][] = [
+    ["Tavily", TAVILY_API_KEY ? () => tavily(t, TAVILY_API_KEY) : undefined],
+    ["Groq search", GROQ_API_KEY ? () => groqSearch(t, GROQ_API_KEY) : undefined],
+    ["Finnhub", FINNHUB_API_KEY && t.ticker ? () => finnhub(t.ticker!, FINNHUB_API_KEY, t.since) : undefined],
+    ["GDELT", t.ticker ? () => gdelt(t.names[0], t.since) : undefined],
+  ];
+  const about = new RegExp(`(^|\\W)(${t.names.map((n) => n.replace(/[^\w ]/g, "")).join("|")})(\\W|$)`, "i");
+  for (const [from, read] of sources) {
+    if (!read) continue;
+    if ((from === "Tavily" || from === "Groq search") && !(await spend("news", Number(process.env.NEWS_SEARCH_MAX ?? 30)))) {
+      console.warn(`[insights] ${log}: today's news searches are used up`);
+      continue;
+    }
+    try {
+      const seen = new Set<string>();
+      const list = (await read())
+        .filter((a) => a.title && host(a.url) && (!a.at || a.at >= t.since) && (!t.names.length || about.test(`${a.title} ${a.text}`)))
+        .filter((a) => {
+          const k = a.title.toLowerCase().slice(0, 45);
+          return seen.has(k) ? false : (seen.add(k), true);
+        })
+        .slice(0, 6)
+        .map((a, i) => ({ ...a, id: `news${i + 1}` }));
+      console.log(`[insights] ${log}: ${list.length} articles from ${from}`);
+      if (list.length) return { from, list };
+    } catch (e) {
+      console.warn(`[insights] ${log}: ${from} failed: ${(e as Error).message}`);
+    }
   }
-  const seen = new Set<string>();
-  const about = new RegExp(`\\b(${name}|${ticker})\\b`, "i");
-  const v = all
-    .filter((h) => h.title && host(h.url) && h.at >= since && about.test(h.title))
-    .sort((a, b) => b.at - a.at)
-    .filter((h) => {
-      const k = h.title.toLowerCase().slice(0, 50);
-      return seen.has(k) ? false : (seen.add(k), true);
-    })
-    .slice(0, 6)
-    .map((h, i) => ({ ...h, id: `news${i + 1}` }));
-  cache.set(ticker, { at: Date.now(), v });
-  return v;
+  return { from: "", list: [] };
 }
 
 let fed: { at: number; v: { at: number; url: string }[] } | undefined;

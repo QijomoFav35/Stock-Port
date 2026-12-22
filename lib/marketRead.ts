@@ -1,8 +1,8 @@
 /**
  * Market insights: a few cards that answer a question about a stock, not counters.
- *  - why:  why the biggest movers are moving, from filings, headlines, the rest of the market and Base trades (lib/insights.ts)
+ *  - market, why: what is driving the market and its biggest movers, from news, filings and Base trades (lib/insights.ts)
+ *  - flow: which stocks money is moving into and out of on Base (lib/poolFlow.ts)
  *  - hint: what the stock did in past sessions like the next one, tested on its onchain closes (lib/patterns.ts)
- *  - whale: large trades leaning one way in a stock's Base pool
  *  - gap, risk, corp, weekend: things about to matter, shown only when they apply
  * Everything is built in the background and served from memory. No price targets, labelled not financial advice.
  */
@@ -15,13 +15,13 @@ import { getPegHealth } from "@/lib/pegHealth";
 import { listTokenizedStocks } from "@/lib/tokenizedStocks";
 import { marketClosed } from "@/lib/marketClock";
 import { longBreak } from "@/lib/marketSession";
-import { companyName, nextHint, sessionMoves, ticker, whyMoving, type Hint, type Why } from "@/lib/insights";
+import { companyName, marketStory, nextHint, sessionMoves, ticker, whyMoving, type Moves } from "@/lib/insights";
 import type { Address } from "viem";
 import type { ReadCard } from "@/lib/readCards";
 
 export type MarketRead = { cards: ReadCard[]; asOf: number };
 
-const MAX_CARDS = 6;
+const MAX_CARDS = 8;
 const SLOW_MS = 5 * 60_000;
 /** Older than this is not shown: a reason for a move goes stale faster than a price. */
 const KEEP_MS = 45 * 60_000;
@@ -44,15 +44,11 @@ async function slow<T>(key: string, read: () => Promise<T>, ms = 1500): Promise<
 }
 
 const usd = (x: number) => (x >= 1e6 ? `$${(x / 1e6).toFixed(1)}M` : x >= 1e3 ? `$${Math.round(x / 1e3)}K` : `$${Math.round(x)}`);
-const num = (x: number) => x.toLocaleString("en-US");
 const price = (x: number) => `$${x.toFixed(2)}`;
 const signed = (x: number) => `${x >= 0 ? "+" : "-"}${(Math.abs(x) * 100).toFixed(1)}%`;
 const tick = ticker;
 /** Straight to the buy box for that stock. */
 const buy = (symbol: string) => ({ href: `/stocks/${symbol.toLowerCase()}?side=buy#trade`, label: `Buy ${tick(symbol)}` });
-
-type Insights = { why: Why[]; hint?: Hint; when: string; quiet?: { symbol: string; d1: number }; whale?: Whale };
-type Whale = { symbol: string; selling: boolean; netUsd: number; count: number };
 
 /** Each stock's main pool, for the trade reader. Pools rarely change, so this is looked up every 5 minutes. */
 async function mainPools(): Promise<PoolRef[]> {
@@ -64,20 +60,13 @@ async function mainPools(): Promise<PoolRef[]> {
   });
 }
 
-async function buildInsights(): Promise<Insights> {
-  const moves = await sessionMoves();
-  const why = await whyMoving(moves);
-  let whale: Whale | undefined;
-  for (const symbol of UNIVERSE) {
+type Flow = { symbol: string; net: number; big: number; usd: number };
+/** Net money in and out of every stock on Base, most bought first. */
+function moneyFlow(): Flow[] {
+  return UNIVERSE.flatMap((symbol) => {
     const f = stockFlow(symbol);
-    if (!f || why.some((w) => w.symbol === symbol)) continue;
-    const net = f.largeBuyUsd - f.largeSellUsd;
-    const selling = net < 0;
-    const count = selling ? f.largeSells : f.largeBuys;
-    const lean = Math.abs(net) / Math.max(1, f.largeBuyUsd + f.largeSellUsd);
-    if (count >= 3 && Math.abs(net) >= 50_000 && lean >= 0.1 && Math.abs(net) > (whale?.netUsd ?? 0)) whale = { symbol, selling, netUsd: Math.abs(net), count };
-  }
-  return { why, hint: nextHint(moves), when: moves.when, quiet: !why.length && moves.list[0] ? moves.list[0] : undefined, whale };
+    return f ? [{ symbol, net: f.buyUsd - f.sellUsd, big: f.largeBuyUsd - f.largeSellUsd, usd: f.usd }] : [];
+  }).sort((a, b) => b.net - a.net);
 }
 
 const FRESH_MS = 30_000; // a snapshot younger than this is served as is
@@ -121,63 +110,83 @@ export const warmMarketRead = rebuild;
 async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined> {
   // Each pass reads the next blocks of pool trades, in the background.
   void slow<PoolRef[]>("pools", mainPools)
-    .then(async (p) => {
-      if (!p) return;
-      const before = stockFlow(p[0].symbol);
-      await readPoolFlow(p);
-      // The first full day of trades just came in: refresh the reasons now instead of in 5 minutes.
-      const ins = slowCache.get("insights");
-      if (!before && ins && stockFlow(p[0].symbol)) ins.at = Math.min(ins.at, Date.now() - SLOW_MS);
-    })
+    .then((p) => p && readPoolFlow(p))
     .catch((e) => console.warn(`[market-read] pool trades: ${(e as Error).message.slice(0, 160)}`));
-  const [ins, agent, corp] = await Promise.all([
-    slow<Insights>("insights", buildInsights),
+  const [moves, agent, corp] = await Promise.all([
+    slow<Moves>("moves", () => sessionMoves()),
     slow<AgentReport>("agent", () => getAgentReport()),
     slow<CorpActionStatus[]>("corp", () => corpActionStatuses(STOCK_RESERVES.map((r) => ({ symbol: r.symbol, token: r.token })))),
   ]);
   const cards: ReadCard[] = [];
   const p1 = (x: number) => `${(Math.abs(x) * 100).toFixed(1)}%`;
 
-  // 1 · Why the biggest movers are moving.
-  for (const w of ins?.why ?? []) {
-    const name = companyName(w.symbol);
-    const up = w.move > 0;
-    const past = !/today/.test(ins!.when);
+  // Stories wait for the first full day of Base trades (about 2 minutes after a start), so they can include them.
+  const flow = moneyFlow();
+  const ready = flow.length > 0 || process.uptime() > 240;
+  const [market, why] = moves && ready ? await Promise.all([marketStory(moves), whyMoving(moves)]) : [undefined, []];
+  const short = (x: string) => (x.length < 170 ? x : `${x.slice(0, x.lastIndexOf(" ", 165))}…`);
+
+  // 1 · What is driving the market, then its biggest movers.
+  if (market && moves) {
     cards.push({
-      id: `why-${tick(w.symbol).toLowerCase()}`,
+      id: "market",
+      kind: "market",
+      tone: "white",
+      tag: `The market ${moves.when}`,
+      headline: market.headline!,
+      line: market.text!,
+      source: "",
+      sources: market.sources,
+      share: `${market.headline}. ${short(market.text!)}`,
+      cta: { href: "/markets", label: "See Markets" },
+    });
+  }
+  for (const w of why) {
+    cards.push({
+      id: w.id,
       kind: "why",
-      tone: up ? "green" : "red",
-      tag: `${tick(w.symbol)} ${signed(w.move)} ${ins!.when}`,
-      headline: past ? `Why did ${name} ${up ? "go up" : "drop"} ${ins!.when}?` : `Why is ${name} ${up ? "going up" : "dropping"}?`,
-      line: w.text,
+      tone: w.d1 > 0 ? "green" : "red",
+      tag: `${tick(w.symbol)} ${signed(w.d1)} ${moves!.when}`,
+      headline: w.headline!,
+      line: w.text!,
       source: "",
       sources: w.sources,
-      share: `Why ${past ? "did" : "is"} ${name} ${past ? (up ? "go up" : "drop") : up ? "going up" : "dropping"}? ${tick(w.symbol)} ${signed(w.move)} ${ins!.when}. ${w.text.length < 170 ? w.text : `${w.text.slice(0, w.text.lastIndexOf(" ", 165))}…`}`,
+      share: `${tick(w.symbol)} ${signed(w.d1)} ${moves!.when}: ${w.headline}. ${short(w.text!)}`,
       cta: buy(w.symbol),
     });
   }
-  if (ins?.quiet) {
-    const { symbol, d1 } = ins.quiet;
-    cards.push({
-      id: "quiet",
-      kind: "why",
-      tone: "white",
-      tag: "Quiet market",
-      headline: `Nothing moved more than 1% ${ins.when}`,
-      line: `The biggest move of the ${UNIVERSE.length} stocks we list is ${companyName(symbol)}, ${signed(d1)}. When that changes, the reason shows up here.`,
-      source: "Chainlink prices on Base",
-      share: `A quiet market ${ins.when}: none of the ${UNIVERSE.length} tokenized stocks on Stock Port moved more than 1%.`,
-      cta: buy(symbol),
-    });
+
+  // 2 · Where money is moving on Base.
+  const into = flow.find((f) => f.net >= 10_000);
+  const outOf = [...flow].reverse().find((f) => f.net <= -10_000);
+  const lead = into ?? outOf;
+  if (lead) {
+    const total = flow.reduce((s, f) => s + f.usd, 0);
+    const second = outOf && flow.filter((f) => f.net <= -10_000 && f.symbol !== outOf.symbol).at(-1);
+    // Large and small traders on opposite sides is the part worth knowing.
+    const split = flow.filter((f) => Math.abs(f.big) >= 50_000 && Math.sign(f.big) !== Math.sign(f.net)).sort((a, b) => Math.abs(b.big) - Math.abs(a.big))[0];
+    const line = [
+      into && outOf
+        ? `In 24 hours traders put a net ${usd(into.net)} into ${companyName(into.symbol)} and took ${usd(-outOf.net)} out of ${companyName(outOf.symbol)}${second ? `, then ${usd(-second.net)} out of ${companyName(second.symbol)}` : ""}.`
+        : into
+          ? `In 24 hours traders put a net ${usd(into.net)} into ${companyName(into.symbol)}, the most of any stock here.`
+          : `In 24 hours sells beat buys in every stock that moved. ${companyName(outOf!.symbol)} lost the most, a net ${usd(-outOf!.net)}.`,
+      split ? `Large traders disagree on ${companyName(split.symbol)}: in trades of $10K or more they ${split.big > 0 ? "bought" : "sold"} a net ${usd(Math.abs(split.big))} while smaller ones ${split.big > 0 ? "sold" : "bought"}.` : "",
+      `${usd(total)} changed hands in all.`,
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const headline = into && outOf ? `Money is moving from ${companyName(outOf.symbol)} into ${companyName(into.symbol)} on Base` : into ? `Traders on Base are buying ${companyName(into.symbol)}` : `Traders on Base are pulling back, ${companyName(outOf!.symbol)} most of all`;
+    cards.push({ id: "flow", kind: "flow", tone: "blue", tag: "Money flow on Base", headline, line, source: "Every swap in the 12 main pools", share: `${headline}. ${short(line)}`, cta: buy(lead.symbol) });
   }
 
-  // 2 · What usually happens next, from past sessions.
-  if (ins?.hint) {
-    const { symbol, p, base, lo, hi, target } = ins.hint;
+  // 3 · What usually happens next, from past sessions.
+  const hint = moves && nextHint(moves, now);
+  if (hint) {
+    const { symbol, p, base, lo, hi, target } = hint;
     const name = companyName(symbol);
     const dayName = new Date(target).toLocaleDateString("en-US", { weekday: "long", timeZone: "America/New_York" });
     const what = p.kind === "weekday" ? `${dayName}s` : p.kind === "afterDrop" ? "days after a drop of 3% or more" : "days after a rise of 3% or more";
-    const plain = Math.abs(p.up / p.n - p.baseUp) < 0.15;
     cards.push({
       id: "hint",
       kind: "hint",
@@ -185,28 +194,11 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
       tag: "Hint from past days",
       headline: p.kind === "weekday" ? `What does ${name} usually do on a ${dayName}?` : `What does ${name} do after a big ${p.kind === "afterDrop" ? "drop" : "rise"}?`,
       line:
-        `It closed higher on ${p.up} of its last ${p.n} ${what}${plain ? ", about the same as any other day" : `, against ${Math.round(p.baseUp * 100)}% of all days`}. ` +
+        `It closed higher on ${p.up} of its last ${p.n} ${what}, against ${Math.round(p.baseUp * 100)}% of all days. ` +
         `If ${dayName} lands in the usual range, ${tick(symbol)} closes between ${price(lo)} and ${price(hi)}. The last close was ${price(base)}. Small sample, not a forecast.`,
       source: "Closing prices from Chainlink since August",
       share: `${name} closed higher on ${p.up} of its last ${p.n} ${what}. Counted from onchain closing prices on @base. A past pattern, not a forecast.`,
       cta: buy(symbol),
-    });
-  }
-
-  // 3 · Large trades leaning one way.
-  if (ins?.whale) {
-    const w = ins.whale;
-    const name = companyName(w.symbol);
-    cards.push({
-      id: "whale",
-      kind: "whale",
-      tone: "blue",
-      tag: "Large trades on Base",
-      headline: `Who is ${w.selling ? "selling" : "buying"} ${name}?`,
-      line: `Counting only trades of $10K or more in its Base pool, ${w.selling ? "sells beat buys" : "buys beat sells"} by ${usd(w.netUsd)} in 24 hours, over ${num(w.count)} ${w.selling ? "sells" : "buys"}. It shows where larger traders lean, not why.`,
-      source: "Every swap in the pool, read from Base",
-      share: `Larger traders are net ${w.selling ? "sellers" : "buyers"} of ${name} on @base: ${usd(w.netUsd)} in 24 hours, counting only trades of $10K or more.`,
-      cta: buy(w.symbol),
     });
   }
 

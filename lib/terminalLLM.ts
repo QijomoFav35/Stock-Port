@@ -21,6 +21,9 @@ const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/openai";
 const PREFS = {
   suggest: ["llama-3.1-8b-instant", "meta-llama/llama-4-scout-17b-16e-instruct", "openai/gpt-oss-20b", "qwen/qwen3-32b"],
   groqChat: ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "meta-llama/llama-4-maverick-17b-128e-instruct", "meta-llama/llama-4-scout-17b-16e-instruct", "qwen/qwen3-32b"],
+  /** Market insights: few calls, better reasoning. */
+  geminiInsight: ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
+  groqInsight: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"],
   geminiChat: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-4-hydrogen", "gemini-3.6-flash"],
 };
 
@@ -37,6 +40,11 @@ export function chatProviders(): Provider[] {
   return [gemini(PREFS.geminiChat, process.env.TERMINAL_CHAT_MODEL), groq(PREFS.groqChat, process.env.TERMINAL_FALLBACK_MODEL)].filter(
     (p): p is Provider => !!p,
   );
+}
+
+/** For Market insights (lib/insights.ts). The small Gemini model steps in when the larger one is out of free calls. */
+export function insightProviders(): Provider[] {
+  return [gemini(PREFS.geminiInsight, process.env.INSIGHTS_MODEL), groq(PREFS.groqInsight), gemini(PREFS.geminiChat)].filter((p): p is Provider => !!p);
 }
 
 const g = globalThis as unknown as { __spModels?: Map<string, { at: number; ids: string[] }> };

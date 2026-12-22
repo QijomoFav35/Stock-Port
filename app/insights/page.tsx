@@ -24,7 +24,7 @@ export default function InsightsPage() {
               Why stocks <em>are moving.</em>
             </>
           }
-          sub="Reasons come from SEC filings, headlines, live prices and trades on Base. Hints come from past closing prices."
+          sub="Causes come from news, SEC filings and every trade in the Base pools. Hints come from past closing prices."
         />
         <div style={{ marginBottom: 20 }}>
           <MarketClock guardLink={false} />

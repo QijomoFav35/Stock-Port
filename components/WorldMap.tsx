@@ -1,8 +1,8 @@
 "use client";
 /**
  * The moving picture behind the home page: a dotted map of the regions Stock Port serves (lib/worldDots.ts, built from
- * the site's own blocklist). Light runs across it and small ships fly between places. Scrolling folds the flat map into
- * a turning globe with a rocket in orbit. Decoration only: no text, hidden from screen readers, stops when it is off
+ * the site's own blocklist). Light runs across it and lines run between places. Scrolling folds the flat map into
+ * a turning globe. Decoration only: no text, hidden from screen readers, stops when it is off
  * screen or the tab is hidden, and holds still for people who ask for less motion.
  */
 import { useEffect, useRef } from "react";
@@ -13,7 +13,7 @@ const RAD = Math.PI / 180;
 const BLUE = "60,138,255"; // light Base blue
 const DEEP = "0,0,255";
 
-/** Where the ships start and land: [lon, lat], all inside served regions. */
+/** Where the lines start and end: [lon, lat], all inside served regions. */
 const PLACES: [number, number][] = [
   [3.4, 6.5], [-46.6, -23.5], [103.8, 1.35], [139.7, 35.7], [36.8, -1.3], [2.35, 48.9], [72.9, 19.1], [151.2, -33.9],
   [-99.1, 19.4], [18.4, -33.9], [29, 41], [-79.4, 43.7], [55.3, 25.2], [-58.4, -34.6],
@@ -125,7 +125,7 @@ export default function WorldMap() {
         c.fill();
       });
 
-      // Ships between places, each drawing the last part of its path.
+      // Lines between places, each drawing the last part of its path.
       for (let i = 0; i < 6; i++) {
         const time = t / 5 + i * 0.29;
         const leg = Math.floor(time);
@@ -151,67 +151,6 @@ export default function WorldMap() {
         }
       }
 
-      // The rocket comes in with the globe and circles it, passing behind.
-      const show = ease(clamp((p - 0.14) / 0.26));
-      if (show > 0.01) {
-        const R = Math.min(w * 0.44, h * 0.4);
-        const rx = R * (1.9 - 0.68 * show);
-        const orbit = (a: number) => {
-          const ox = Math.cos(a) * rx;
-          const oy = Math.sin(a) * R * 0.34;
-          const lean = -0.38;
-          return { x: w / 2 + ox * Math.cos(lean) - oy * Math.sin(lean), y: h / 2 + ox * Math.sin(lean) + oy * Math.cos(lean), back: Math.sin(a) < 0 };
-        };
-        const a0 = t * 0.55 + p * 7;
-        const hidden = (s: { x: number; y: number; back: boolean }) => s.back && Math.hypot(s.x - w / 2, s.y - h / 2) < R * 0.99;
-        for (let j = 0; j < 46; j++) {
-          const from = orbit(a0 - 0.12 - j * 0.03);
-          const to = orbit(a0 - 0.12 - (j + 1) * 0.03);
-          if (hidden(from)) continue;
-          c.strokeStyle = `rgba(${BLUE},${(0.75 * (1 - j / 46) * show).toFixed(3)})`;
-          c.lineWidth = 3.4 * (1 - j / 46) + 0.4;
-          c.lineCap = "round";
-          c.beginPath();
-          c.moveTo(from.x, from.y);
-          c.lineTo(to.x, to.y);
-          c.stroke();
-        }
-        const s = orbit(a0);
-        if (!hidden(s)) {
-          const nx = orbit(a0 + 0.02);
-          c.save();
-          c.translate(s.x, s.y);
-          c.rotate(Math.atan2(nx.y - s.y, nx.x - s.x));
-          c.scale(w < 720 ? 0.85 : 1.15, w < 720 ? 0.85 : 1.15);
-          c.globalAlpha = show;
-          c.fillStyle = `rgba(${BLUE},${(0.55 + 0.35 * Math.sin(t * 22)).toFixed(2)})`;
-          c.beginPath();
-          c.moveTo(-9, -3);
-          c.lineTo(-17 - 3 * Math.sin(t * 30), 0);
-          c.lineTo(-9, 3);
-          c.fill();
-          c.fillStyle = "#0000FF";
-          c.beginPath(); // body
-          c.moveTo(14, 0);
-          c.quadraticCurveTo(6, -6, -8, -4.5);
-          c.lineTo(-8, 4.5);
-          c.quadraticCurveTo(6, 6, 14, 0);
-          c.fill();
-          c.beginPath(); // fins
-          c.moveTo(-3, -4);
-          c.lineTo(-11, -9.5);
-          c.lineTo(-9, -3);
-          c.moveTo(-3, 4);
-          c.lineTo(-11, 9.5);
-          c.lineTo(-9, 3);
-          c.fill();
-          c.fillStyle = "#fff";
-          c.beginPath();
-          c.arc(4, 0, 1.8, 0, 6.2832);
-          c.fill();
-          c.restore();
-        }
-      }
     };
 
     const frame = (ms: number) => {

@@ -93,11 +93,12 @@ export async function readPoolFlow(pools: PoolRef[]): Promise<void> {
   await s.running;
 }
 
-/** One stock's last 24 hours. Undefined until the whole day has been read. */
-export function stockFlow(symbol: string): StockFlow | undefined {
+/** One stock's last `hours` (up to 24). Undefined until the whole day has been read. */
+export function stockFlow(symbol: string, hours = 24): StockFlow | undefined {
   const s = g.__flow;
   if (!s || s.cursor <= s.head - s.window / 288n) return undefined;
   const out = none();
-  for (const [k, f] of s.slots) if (k.endsWith(`|${symbol}`)) for (const n of Object.keys(out) as (keyof StockFlow)[]) out[n] += f[n];
+  const first = Math.floor(Number(s.head) / Number(s.window / 48n)) - hours * 2;
+  for (const [k, f] of s.slots) if (k.endsWith(`|${symbol}`) && Number(k.split("|")[0]) >= first) for (const n of Object.keys(out) as (keyof StockFlow)[]) out[n] += f[n];
   return out.trades ? out : undefined;
 }

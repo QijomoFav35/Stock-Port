@@ -136,9 +136,7 @@ export default async function Home() {
 
       <section className="wrap sec" style={{ paddingBottom: 48 }}>
         <div className="gate-head">
-          <h2 className="disp gate-title">
-            {t("home.how1")} {t("home.how2")}
-          </h2>
+          <h2 className="disp gate-title">{t("home.how1")}</h2>
         </div>
         <div className="steps">
           {(
