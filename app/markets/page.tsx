@@ -144,7 +144,7 @@ export default async function MarketsPage() {
             <Stat label={t("mkt.rate")} value={borrowApy === undefined ? "n/a" : (borrowApy * 100).toFixed(2) + "% APY"} sub={t("mkt.rateSub")} />
           </div>
           <div className="card pad" style={{ flex: "1 1 200px" }}>
-            <Stat label={t("mkt.floor")} value={`Health ${MIN_HEALTH}`} sub={t("mkt.floorSub", { pct: dropToLiquidation.toFixed(0) })} />
+            <Stat label={t("mkt.floor")} value={String(MIN_HEALTH)} sub={t("mkt.floorSub", { pct: dropToLiquidation.toFixed(0) })} />
           </div>
         </div>
         <p style={{ fontSize: 12, color: "var(--g60)", marginTop: 10 }}>

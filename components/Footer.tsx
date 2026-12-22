@@ -13,7 +13,7 @@ const COLUMNS: [string, [string, string][]][] = [
       ["/loop", "Loop"],
       ["/borrow", "Borrow"],
       ["/earn", "Earn"],
-      ["/protect", "Loan protection"],
+      ["/protect", "Loan Guard"],
       ["/markets", "Markets"],
       ["/insights", "Market insights"],
       ["/communities", "Communities"],

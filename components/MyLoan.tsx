@@ -100,7 +100,7 @@ export default function MyLoan({ viewAs }: { viewAs?: Address } = {}) {
       <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
         <Box label="You owe" value={usd(a.debtUsd)} sub="USDC, grows with interest" />
         <Box label="Collateral" value={usd(a.collateralUsd)} />
-        <Box label="Health" value={hasLoan ? a.health.toFixed(2) : "No loan"} sub="Liquidation at 1.00" />
+        <Box label="Health factor" value={hasLoan ? a.health.toFixed(2) : "No loan"} sub="Liquidation at 1.00" />
       </div>
 
       {drop !== undefined && (

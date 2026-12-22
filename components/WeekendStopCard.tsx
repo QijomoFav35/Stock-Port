@@ -63,7 +63,7 @@ export default function WeekendStopCard() {
               </div>
               {st.health !== undefined && (
                 <div className="rule">
-                  <span>Health now</span>
+                  <span>Health factor</span>
                   <span className="num">{st.health.toFixed(2)}</span>
                 </div>
               )}
@@ -97,7 +97,7 @@ export default function WeekendStopCard() {
             ))}
           </div>
 
-          <div style={{ fontSize: 14, fontWeight: 600, marginTop: 14 }}>Step in under health</div>
+          <div style={{ fontSize: 14, fontWeight: 600, marginTop: 14 }}>Step in under health factor</div>
           <div className="presets" role="radiogroup" aria-label="Trigger">
             {STOP_FLOORS.map((f) => (
               <button

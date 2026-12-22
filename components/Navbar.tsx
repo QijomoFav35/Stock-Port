@@ -142,7 +142,7 @@ function DeskMore({ path }: { path: string }) {
   );
 }
 
-/** On phones, Earn, Loop and Loan protection live under Borrow (components/LendTabs.tsx). */
+/** On phones, Earn, Loop and Loan Guard live under Borrow (components/LendTabs.tsx). */
 const isOn = (path: string, href: string) => (href === "/borrow" ? ["/borrow", "/earn", "/loop", "/protect"].includes(path) : href === "/dashboard" ? path === href : deskOn(path, href));
 
 export default function Navbar() {

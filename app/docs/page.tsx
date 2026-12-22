@@ -131,14 +131,14 @@ export default async function DocsPage() {
                 Pick a stock you hold and how much to deposit. Each stock has a collateral factor set by Aave, from 55% to 79%: the loan-to-value at
                 which liquidation starts.
               </li>
-              <li>Pick how much USDC to borrow. We show your health after the loan and the price at which you would be liquidated.</li>
+              <li>Pick how much USDC to borrow. We show your health factor after the loan and the price at which you would be liquidated.</li>
               <li>
                 Confirm. Wallets that support batching do the deposit, collateral switch and borrow in one confirm; others ask you to sign each step.
                 Approvals are exact, never unlimited.
               </li>
             </ol>
             <p>
-              <b>Health</b> is your collateral (weighted by LTV) divided by what you owe. Below 1.00, anyone can liquidate part of your position. Stock
+              <b>Health factor</b> is your collateral (weighted by LTV) divided by what you owe. Below 1.00, anyone can liquidate part of your position. Stock
               Port refuses new loans that would leave health under {MIN_HEALTH} ({WEEKEND_MIN_HEALTH} while the US market is closed, since the reference price is frozen and can gap at the open), so a new loan can survive about a {drop}% fall before liquidation. With Buy and borrow, each buy must land within slippage plus {NAV_DRIFT_MAX_PCT}% of the reference price, and the new stock counts at the lower of its reference value and the USDC you paid.
             </p>
             <p>You can repay any time, in part or in full, and withdraw your stock when the loan is closed.</p>
