@@ -4,6 +4,8 @@ export type ReadKind = "market" | "why" | "flow" | "hint" | "gap" | "risk" | "co
 export type ReadTone = "green" | "red" | "white" | "blue" | "yellow" | "cerulean" | "lime";
 
 export type ReadCard = {
+  /** When this card was made. Set by lib/marketRead.ts. */
+  at?: number;
   /** Used in the share link: /read/<id>. */
   id: string;
   kind: ReadKind;

@@ -7,6 +7,8 @@
  * Everything is built in the background and served from memory. No price targets, labelled not financial advice.
  */
 import { note } from "@/lib/insightLog";
+import { carry, CARRY_MS } from "@/lib/carryCards";
+import { recall, remember } from "@/lib/keep";
 import { UNIVERSE } from "@/lib/baskets";
 import { readPoolFlow, stockFlow, type PoolRef } from "@/lib/poolFlow";
 import { getAgentReport, type AgentReport } from "@/lib/guardAgent";
@@ -71,14 +73,39 @@ function moneyFlow(): Flow[] {
 }
 
 const FRESH_MS = 30_000; // a snapshot younger than this is served as is
-const MAX_STALE_MS = 15 * 60_000; // older than this, wait for a rebuild instead of showing old numbers
-const snap = globalThis as unknown as { __read?: { at: number; r: MarketRead }; __readBuild?: Promise<MarketRead | undefined> };
+const SAVE_MS = 5 * 60_000;
+const KEEP = "stockport:read:v1";
+const snap = globalThis as unknown as { __read?: { at: number; r: MarketRead }; __readBuild?: Promise<MarketRead | undefined>; __readBoot?: Promise<void>; __readSaved?: { at: number; what: string } };
+
+/** The last finished cards, saved outside the server: loaded before the first visitor is answered. */
+export function loadSavedRead(): Promise<void> {
+  return (snap.__readBoot ??= recall<MarketRead>(KEEP).then((r) => {
+    const cards = (r?.cards ?? []).filter((c) => c.at && Date.now() - c.at < CARRY_MS);
+    if (snap.__read || !r || !cards.length) return;
+    // `at: 0` marks it as old, so it is shown at once and renewed straight away.
+    snap.__read = { at: 0, r: { cards: carry(cards, [], Date.now(), { agent: false }), asOf: r.asOf } };
+    note(`showing ${snap.__read.r.cards.length} saved cards while new ones are prepared`);
+  }));
+}
+
+/** Save when a card changes, otherwise every 5 minutes. */
+function save(r: MarketRead) {
+  const what = r.cards.map((c) => `${c.id}${c.headline}`).join("|");
+  const last = snap.__readSaved;
+  if (last && last.what === what && Date.now() - last.at < SAVE_MS) return;
+  snap.__readSaved = { at: Date.now(), what };
+  void remember(KEEP, r, CARRY_MS / 1000);
+}
 
 /** Rebuild once, shared by every caller that asks at the same time. */
 function rebuild(): Promise<MarketRead | undefined> {
-  snap.__readBuild ??= buildMarketRead()
+  snap.__readBuild ??= loadSavedRead()
+    .then(() => buildMarketRead())
     .then((r) => {
-      if (r?.cards.length) snap.__read = { at: Date.now(), r };
+      if (r?.cards.length) {
+        snap.__read = { at: Date.now(), r };
+        save(r);
+      }
       return r;
     })
     .catch((e) => {
@@ -90,19 +117,15 @@ function rebuild(): Promise<MarketRead | undefined> {
 }
 
 /**
- * The cards, served from memory. Fresh snapshot: returned at once. Stale snapshot: returned at once and rebuilt in the
- * background (stale-while-revalidate). No snapshot yet (first visit after a deploy): built now.
- * instrumentation.ts keeps it warm every 30 seconds, so visitors almost always hit memory.
+ * The cards, always from memory: a visitor never waits for a rebuild while there is anything to show.
+ * instrumentation.ts loads the saved cards before the server answers and renews them every 30 seconds, visitors or not.
  */
 export async function getMarketRead(): Promise<MarketRead | undefined> {
+  await loadSavedRead();
   const s = snap.__read;
-  const age = s ? Date.now() - s.at : Infinity;
-  if (s && age < FRESH_MS) return s.r;
-  if (s && age < MAX_STALE_MS) {
-    void rebuild();
-    return s.r;
-  }
-  return rebuild();
+  if (!s) return rebuild();
+  if (Date.now() - s.at >= FRESH_MS) void rebuild();
+  return s.r;
 }
 
 /** Force a rebuild now (used by the warm loop and the warm route). */
@@ -303,7 +326,12 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
   });
 
 
-  return { cards: cards.slice(0, MAX_CARDS), asOf: now };
+  const fresh = cards.map((c) => ({ ...c, at: now }));
+  const all = carry(snap.__read?.r.cards ?? [], fresh, now, {
+    moves: moves && Object.fromEntries(moves.list.map((m) => [tick(m.symbol), m.d1])),
+    agent: !!agent?.scanReady,
+  });
+  return { cards: all.slice(0, MAX_CARDS), asOf: now };
 }
 
 export async function getReadCard(id: string): Promise<{ card: ReadCard; asOf: number } | undefined> {

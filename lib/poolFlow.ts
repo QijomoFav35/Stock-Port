@@ -23,7 +23,7 @@ export type PoolRef = { symbol: string; token: Address; pool: Address };
 export type StockFlow = { usd: number; buyUsd: number; sellUsd: number; trades: number; largeBuys: number; largeSells: number; largeBuyUsd: number; largeSellUsd: number };
 const none = (): StockFlow => ({ usd: 0, buyUsd: 0, sellUsd: 0, trades: 0, largeBuys: 0, largeSells: 0, largeBuyUsd: 0, largeSellUsd: 0 });
 
-type State = { key: string; cursor: bigint; head: bigint; window: bigint; step: bigint; slots: Map<string, StockFlow>; running?: Promise<void> };
+type State = { key: string; cursor: bigint; head: bigint; window: bigint; step: bigint; slots: Map<string, StockFlow>; saved?: number; running?: Promise<void> };
 const g = globalThis as unknown as { __flow?: State };
 const lower = (s: string) => s.toLowerCase();
 
@@ -94,7 +94,11 @@ export async function readPoolFlow(pools: PoolRef[]): Promise<void> {
     }
     const oldest = Math.floor(Number(s.head - s.window) / slotBlocks);
     for (const k of s.slots.keys()) if (Number(k.split("|")[0]) < oldest) s.slots.delete(k);
-    if (s.cursor > s.head) await remember(KEEP, { key: `${s.key}|${s.window / 48n}`, cursor: String(s.cursor), slots: [...s.slots] }, 86_400);
+    // Every 5 minutes is enough: a restart reads the few blocks after it again.
+    if (s.cursor > s.head && Date.now() - (s.saved ?? 0) > 300_000) {
+      s.saved = Date.now();
+      await remember(KEEP, { key: `${s.key}|${s.window / 48n}`, cursor: String(s.cursor), slots: [...s.slots] }, 86_400);
+    }
   })().finally(() => (s.running = undefined));
   await s.running;
 }

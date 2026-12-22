@@ -1,10 +1,11 @@
 /**
- * Checks the two parts of Market insights that could mislead: the pattern counts, and the filter on the model's wording.
+ * Checks the parts of Market insights that could mislead: the pattern counts, the filter on the model's wording, and old cards.
  * Run: npm run check-insights
  */
 import { findPattern } from "../lib/patterns.ts";
 import { pastCloses } from "../lib/marketSession.ts";
 import { checkAnswer } from "../lib/answerCheck.ts";
+import { carry } from "../lib/carryCards.ts";
 
 let bad = 0;
 const ok = (name, pass) => {
@@ -47,4 +48,19 @@ ok("drops links", !text(`${good} See https://example.com.`).includes("http"));
 ok("keeps decimals and U.S. whole", text("Congress passed a bill that the U.S. chip sector fears, with Sandisk down 6.5% today. Memory makers fell too.").includes("6.5%"));
 ok("refuses an empty answer", !say("", [], ""));
 ok("refuses text that isn't JSON", !("ok" in checkAnswer("Sandisk fell.", ev)));
+
+// Keeping cards up until new ones are ready.
+const H = 3600_000;
+const card = (id, kind, at, more = {}) => ({ id, kind, at, tone: "red", tag: `${id} today`, headline: id, line: "Fell today on today's news.", source: "s", share: "x", ...more });
+const nyMorning = Date.parse("2026-12-22T15:00:00Z");
+const ids = (x) => x.map((c) => c.id).join();
+const old = [card("market", "market", nyMorning - H), card("why-sndk", "why", nyMorning - H), card("flow", "flow", nyMorning - 2 * H)];
+ok("an empty rebuild keeps the cards", ids(carry(old, [], nyMorning, { agent: false })) === "market,why-sndk,flow");
+ok("a new card replaces the old one", carry(old, [card("market", "market", nyMorning, { headline: "new" })], nyMorning, { agent: false }).filter((c) => c.kind === "market").map((c) => c.headline).join() === "new");
+ok("a stock that turned around loses its reason", ids(carry(old, [], nyMorning, { moves: { SNDK: 0.03 }, agent: true })) === "market,flow");
+ok("one that still falls keeps it", ids(carry(old, [], nyMorning, { moves: { SNDK: -0.03 }, agent: true })).includes("why-sndk"));
+const next = carry(old, [], nyMorning + 24 * H, { moves: { SNDK: 0.03 }, agent: true });
+ok("the next day it says which day it was", next[0].tag === "market on Tuesday" && next[0].line === "Fell on Tuesday on today's news.");
+ok("older trade totals say when they were counted", next.find((c) => c.kind === "flow").source === "s, as of Dec 22, 8:00 AM ET");
+ok("nothing stays longer than 36 hours", !carry(old, [], nyMorning + 37 * H, { agent: false }).length);
 process.exit(bad ? 1 : 0);
