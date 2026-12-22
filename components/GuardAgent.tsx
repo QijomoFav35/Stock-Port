@@ -83,7 +83,7 @@ export default function GuardAgent({ compact = false }: { compact?: boolean }) {
               ["Open stock loans", String(r.borrowers)],
               ["Open loans guarded", String(r.guarded)],
               ["Flagged right now", String(r.loans.filter((l) => l.decision !== "hold").length)],
-            ].map(([k, v]) => (
+            ].map(([k, v]) => [k, r.scanReady || v !== "0" ? v : "…"]).map(([k, v]) => (
               <div key={k} className="soft stat">
                 <div className="stat-k">{k}</div>
                 <div className="num stat-v">{v}</div>

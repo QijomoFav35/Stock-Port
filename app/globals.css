@@ -2645,16 +2645,23 @@ ol.steps {
   }
 }
 
-/* Under 360px: tighter header so Connect never runs off the right edge. */
-@media (max-width: 359px) {
+/* Phones up to 411px (most Androids are 360): tighter header so Connect never runs off the right edge. */
+@media (max-width: 411px) {
   .topbar .wrap {
     gap: 8px !important;
   }
   .topbar .navlinks {
-    gap: 12px !important;
+    gap: 8px !important;
   }
   .topbar .wordmark {
-    font-size: 15px;
+    font-size: 14px;
+    letter-spacing: 0.1em;
+  }
+}
+@media (max-width: 359px) {
+  .topbar .wordmark {
+    font-size: 13px;
+    letter-spacing: 0.04em;
   }
   .topbar .btn-sm {
     padding-left: 12px;
