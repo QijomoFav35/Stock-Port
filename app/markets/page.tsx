@@ -133,7 +133,7 @@ export default async function MarketsPage() {
 
         <MarketClock />
         <p className="next-links" style={{ marginTop: 12 }}>
-          <Link href="/insights">Why stocks are moving</Link>
+          <Link href="/insights">Market catalysts</Link>
         </p>
 
         <div className="mkt-stats">

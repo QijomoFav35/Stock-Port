@@ -22,7 +22,7 @@ export default function InsightsPage() {
           help=""
           title={
             <>
-              Why stocks <em>are moving.</em>
+              Market <em>catalysts.</em>
             </>
           }
         />
