@@ -83,10 +83,11 @@ export async function quote(symbol: string, now = Date.now()): Promise<{ price: 
   const live = sessionAt(now) === "open";
   const [tokens, closes] = await Promise.all([listTokenizedStocks().catch(() => []), getCloses(symbol).catch(() => [] as Close[])]);
   const last = closes.at(-1);
-  const price = Number(tokens.find((t) => t.symbol === symbol)?.nav_price) || last?.[1];
+  const nav = Number(tokens.find((t) => t.symbol === symbol)?.nav_price) || undefined;
+  const price = nav ?? last?.[1];
   if (!price) return undefined;
   const from = live ? last : closes.at(-2);
-  const to = live ? price : last?.[1];
+  const to = live ? nav : last?.[1]; // without a live price there is no move to show
   const at = last ? last[0] * 1000 : now;
   const ny = (ms: number) => new Date(ms).toLocaleDateString("en-US", { timeZone: "America/New_York" });
   return { price, d1: from && to ? to / from[1] - 1 : undefined, when: live || ny(at) === ny(now) ? "today" : `on ${new Date(at).toLocaleDateString("en-US", { weekday: "long", timeZone: "America/New_York" })}` };

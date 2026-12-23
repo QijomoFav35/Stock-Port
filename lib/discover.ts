@@ -9,12 +9,14 @@ import { getThesis } from "@/lib/thesis";
 
 export type DiscoverItem = { symbol: string; ticker: string; name: string; price?: number; d1?: number; bull?: string; bear?: string };
 
-const KEEP = "stockport:discover:v1";
+const KEEP = "stockport:discover:v2";
 const g = globalThis as unknown as { __discover?: DiscoverItem[]; __discoverSaved?: number; __discoverBoot?: Promise<void> };
 
 export function loadDiscover(): Promise<void> {
-  return (g.__discoverBoot ??= recall<DiscoverItem[]>(KEEP).then((x) => {
-    if (x?.length) g.__discover ??= x;
+  return (g.__discoverBoot ??= recall<{ at: number; list: DiscoverItem[] }>(KEEP).then((x) => {
+    // A saved price older than half an hour isn't shown. The first build after a start brings the current one.
+    const old = Date.now() - (x?.at ?? 0) > 30 * 60_000;
+    if (x?.list?.length) g.__discover ??= old ? x.list.map((i) => ({ ...i, price: undefined, d1: undefined })) : x.list;
   }));
 }
 
@@ -29,7 +31,7 @@ export async function warmDiscover(): Promise<void> {
   g.__discover = list;
   if (Date.now() - (g.__discoverSaved ?? 0) < 5 * 60_000) return;
   g.__discoverSaved = Date.now();
-  await remember(KEEP, list, 3 * 86_400);
+  await remember(KEEP, { at: Date.now(), list }, 3 * 86_400);
 }
 
 /** Stocks with both cases come first, then what moved most. Before the first build the stocks are listed by name alone. */

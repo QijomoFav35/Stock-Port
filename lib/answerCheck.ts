@@ -101,7 +101,8 @@ export function checkCases(raw: string, evidence: Evidence[]): { ok: Cases } | {
     if (bad) return (why ||= bad), [];
     return [{ text, uses }];
   };
-  const side = (x: unknown) => (Array.isArray(x) ? x : []).flatMap(point);
+  const seen = new Set<string>();
+  const side = (x: unknown) => (Array.isArray(x) ? x : []).flatMap(point).filter((p) => !seen.has(p.text) && seen.add(p.text));
   const bull = side(j.bull);
   const bear = side(j.bear);
   const n = Math.min(3, bull.length, bear.length);

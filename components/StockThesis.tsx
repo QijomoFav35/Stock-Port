@@ -6,6 +6,8 @@
 import { useEffect, useState } from "react";
 import type { Quote, ThesisView } from "@/lib/thesisTypes";
 
+/** Both points together must stay under the 280 characters of a post. */
+const brief = (s: string) => (s.length <= 95 ? s : `${s.slice(0, s.lastIndexOf(" ", 94)).replace(/[,.;:]$/, "")}…`);
 const usd = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export default function StockThesis({ symbol, ticker, quote, thesis }: { symbol: string; ticker: string; quote?: Quote; thesis?: ThesisView }) {
   const [q, setQ] = useState(quote);
@@ -31,15 +33,15 @@ export default function StockThesis({ symbol, ticker, quote, thesis }: { symbol:
   if (!q && !t) return null;
 
   const link = `https://www.stockport.pro/stocks/${symbol.toLowerCase()}#thesis`;
-  const post = t && `https://x.com/intent/post?text=${encodeURIComponent(`$${ticker}: bull vs bear\n\nBull: ${t.bull[0]}\n\nBear: ${t.bear[0]}\n\nWhich side are you on?`)}&url=${encodeURIComponent(link)}`;
+  const post = t && `https://x.com/intent/post?text=${encodeURIComponent(`$${ticker}: bull vs bear\n\nBull: ${brief(t.bull[0])}\n\nBear: ${brief(t.bear[0])}\n\nWhich side are you on?`)}&url=${encodeURIComponent(link)}`;
   return (
     <section id="thesis" className="card pad thesis" aria-label={`${ticker} bull and bear case`}>
       <div className="thesis-top">
         <strong>{ticker}</strong>
         {q && <span className="num thesis-price">{usd(q.price)}</span>}
         {q?.d1 !== undefined && (
-          <span className={`num thesis-move ${q.d1 < 0 ? "down" : "up"}`}>
-            {q.d1 < 0 ? "Down" : "Up"} {(Math.abs(q.d1) * 100).toFixed(1)}% {q.when}
+          <span className={`num thesis-move ${Math.abs(q.d1) < 0.0005 ? "" : q.d1 < 0 ? "down" : "up"}`}>
+            {Math.abs(q.d1) < 0.0005 ? "Unchanged" : `${q.d1 < 0 ? "Down" : "Up"} ${(Math.abs(q.d1) * 100).toFixed(1)}%`} {q.when}
           </span>
         )}
       </div>

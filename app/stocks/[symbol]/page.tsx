@@ -72,7 +72,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
     [
       `Can I borrow against ${symbol}?`,
       reserve
-        ? `Yes. Deposit ${symbol} on Aave V4 and borrow USDC against it without selling. At launch terms, $100 of ${symbol} lets you borrow about $${Math.floor((100 * reserve.collateralFactor) / MIN_HEALTH)} while keeping a health of ${MIN_HEALTH}.`
+        ? `Yes. Deposit ${symbol} on Aave V4 and borrow USDC against it without selling. At launch terms, $100 of ${symbol} lets you borrow about $${Math.floor((100 * reserve.collateralFactor) / MIN_HEALTH)} while keeping a health factor of ${MIN_HEALTH}.`
         : `Not yet. ${symbol} isn't a collateral on Aave V4.`,
     ],
     [named ? `Do I own ${name} shares?` : `Do I own shares?`, `No. ${symbol} tracks a reference price and grants no shareholder or voting rights. Read the prospectus before you buy.`],
