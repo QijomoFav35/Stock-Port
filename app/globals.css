@@ -248,6 +248,14 @@ input[type="checkbox"] {
    the sections under it, and the picture stays in place while the page scrolls over it. */
 .home {
   position: relative;
+  /* Up behind the header, which is see-through at the top of this page. */
+  margin-top: -69px;
+}
+.home > .glowbg {
+  padding-top: 69px;
+  /* No white at the top here: there is no bar to blend into. */
+  background: radial-gradient(60% 460px at 50% 300px, rgba(0, 0, 255, 0.11), rgba(0, 0, 255, 0.055) 38%, rgba(0, 0, 255, 0) 74%),
+    radial-gradient(42% 380px at 80% 320px, rgba(60, 138, 255, 0.1), rgba(60, 138, 255, 0) 74%);
 }
 .home > :not(.worldmap) {
   position: relative;
@@ -260,13 +268,26 @@ input[type="checkbox"] {
   height: min(100%, 250vh);
   pointer-events: none;
 }
-.worldmap > canvas {
+.worldmap-view {
   position: sticky;
   top: 0;
-  display: block;
-  width: 100%;
   height: 100vh;
   height: 100svh;
+  overflow: hidden;
+}
+.worldmap-lean {
+  transition: transform 1.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.worldmap-lean canvas {
+  display: block;
+  max-width: none;
+  will-change: transform;
+}
+.worldmap-ball {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 .gridbg {
   position: absolute;
@@ -1521,6 +1542,7 @@ body {
   top: 0;
   z-index: 20;
   background: #fff;
+  transition: background-color 0.25s ease;
   color: var(--ink);
   /* No line under the bar. It only shows while the desktop More panel hangs from it. */
   border-bottom: 1px solid transparent;
@@ -1535,6 +1557,16 @@ body {
   height: 28px;
   background: linear-gradient(#fff, rgba(255, 255, 255, 0.72) 35%, rgba(255, 255, 255, 0.28) 70%, rgba(255, 255, 255, 0));
   pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+.topbar.clear {
+  background: transparent;
+}
+.topbar.clear::after {
+  opacity: 0;
+}
+.topbar:has(.desk-more-menu) {
+  background: #fff;
 }
 .topbar:has(.desk-more-menu)::after {
   display: none;

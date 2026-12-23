@@ -149,10 +149,18 @@ export default function Navbar() {
   const path = usePathname();
   const t = useT();
   const ready = useReadyTabs();
+  // Home: the bar is see-through until the page scrolls, so the map runs up behind it.
+  const [top, setTop] = useState(true);
+  useEffect(() => {
+    const on = () => setTop(window.scrollY < 8);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, [path]);
   return (
     <>
     <nav
-      className="topbar"
+      className={`topbar${path === "/" && top ? " clear" : ""}`}
     >
       <div className="wrap" style={{ height: 68, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
         <Link href="/" style={{ display: "flex", alignItems: "center", gap: 12, color: "var(--ink)" }}>
