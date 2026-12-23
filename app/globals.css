@@ -239,13 +239,23 @@ input[type="checkbox"] {
 
 /* Blue and white light behind page headings, as on the live site */
 .glowbg {
-  background: radial-gradient(60% 50% at 50% 0%, rgba(0, 0, 255, 0.1), rgba(0, 0, 255, 0) 70%),
-    radial-gradient(40% 30% at 80% 20%, rgba(60, 138, 255, 0.1), rgba(255, 255, 255, 0) 70%);
+  /* White at the top, easing out, so the glow and the map come out of the white bar without an edge. */
+  background: linear-gradient(#fff 0, rgba(255, 255, 255, 0.92) 28px, rgba(255, 255, 255, 0.7) 70px, rgba(255, 255, 255, 0.36) 120px, rgba(255, 255, 255, 0.12) 170px, rgba(255, 255, 255, 0) 220px),
+    radial-gradient(60% 440px at 50% 240px, rgba(0, 0, 255, 0.06), rgba(0, 0, 255, 0.03) 38%, rgba(0, 0, 255, 0) 72%),
+    radial-gradient(42% 360px at 80% 270px, rgba(60, 138, 255, 0.06), rgba(60, 138, 255, 0) 72%);
 }
 /* Home background: a grid from edge to edge with the moving map on it (components/WorldMap.tsx). It covers the hero and
    the sections under it, and the picture stays in place while the page scrolls over it. */
 .home {
   position: relative;
+  /* Up behind the header, which is see-through at the top of this page. */
+  margin-top: -69px;
+}
+.home > .glowbg {
+  padding-top: 69px;
+  /* No white at the top here: there is no bar to blend into. */
+  background: radial-gradient(60% 460px at 50% 300px, rgba(0, 0, 255, 0.06), rgba(0, 0, 255, 0.03) 38%, rgba(0, 0, 255, 0) 74%),
+    radial-gradient(42% 380px at 80% 320px, rgba(60, 138, 255, 0.06), rgba(60, 138, 255, 0) 74%);
 }
 .home > :not(.worldmap) {
   position: relative;
@@ -258,18 +268,31 @@ input[type="checkbox"] {
   height: min(100%, 250vh);
   pointer-events: none;
 }
-.worldmap > canvas {
+.worldmap-view {
   position: sticky;
   top: 0;
-  display: block;
-  width: 100%;
   height: 100vh;
   height: 100svh;
+  overflow: hidden;
+}
+.worldmap-lean {
+  transition: transform 1.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.worldmap-lean canvas {
+  display: block;
+  max-width: none;
+  will-change: transform;
+}
+.worldmap-ball {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 .gridbg {
   position: absolute;
   inset: 0;
-  background-image: linear-gradient(rgba(0, 0, 255, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 0, 255, 0.05) 1px, transparent 1px);
+  background-image: linear-gradient(rgba(0, 0, 255, 0.016) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 0, 255, 0.016) 1px, transparent 1px);
   background-size: 56px 56px;
   background-position: center top;
   -webkit-mask-image: linear-gradient(#000 70%, transparent);
@@ -1372,11 +1395,13 @@ body {
     line-height: 1.15;
   }
   .menu-pill {
+    display: grid;
+    place-items: center;
     width: 48px;
     height: 28px;
-    background: var(--raised);
   }
-  .menu-tab .menu-pill.open {
+  /* The card is always there and only fades and grows from its corner, so opening it costs no layout or script. */
+  .menu-card {
     position: absolute;
     right: 8px;
     bottom: calc(6px + env(safe-area-inset-bottom));
@@ -1384,13 +1409,29 @@ body {
     display: flex;
     flex-direction: column;
     width: min(400px, calc(100vw - 16px));
-    height: auto;
     max-height: calc(100dvh - 90px);
-    overflow: hidden;
+    padding-bottom: 50px;
+    border-radius: 26px;
     background: #fff;
     box-shadow: 0 16px 48px rgba(10, 11, 13, 0.2);
+    transform: translateY(12px) scale(0.92);
+    transform-origin: calc(100% - 40px) calc(100% - 24px);
+    opacity: 0;
+    visibility: hidden;
+    transition: transform 0.16s ease-in, opacity 0.12s ease-in, visibility 0s 0.16s;
   }
-  .menu-tab:has(.open) .menu-label {
+  .menu-tab.open .menu-card {
+    transform: none;
+    opacity: 1;
+    visibility: visible;
+    transition: transform 0.26s cubic-bezier(0.2, 1.25, 0.4, 1), opacity 0.12s ease-out;
+  }
+  .menu-tab.open .menu-pill {
+    position: relative;
+    z-index: 3;
+    color: var(--ink);
+  }
+  .menu-tab.open .menu-label {
     visibility: hidden;
   }
   .mnav .menu-btn {
@@ -1407,16 +1448,6 @@ body {
     content: "";
     position: absolute;
     inset: -9px -12px -18px;
-  }
-  .menu-pill.open .menu-btn {
-    flex: none;
-    align-self: flex-end;
-    height: 44px;
-    margin: 0 10px 6px 0;
-    color: var(--ink);
-  }
-  .menu-pill.open .menu-btn::after {
-    inset: 0;
   }
   .burger {
     position: relative;
@@ -1442,8 +1473,19 @@ body {
   .burger > span:nth-child(3) {
     top: 12px;
   }
-  .burger.minus > span:nth-child(odd) {
+  .mnav .menu-btn .burger > span {
+    transition: transform 0.26s ease, opacity 0.12s ease;
+  }
+  .menu-tab.open .menu-btn .burger > span:nth-child(1) {
     opacity: 0;
+    transform: translateY(6px) scaleX(0.2);
+  }
+  .menu-tab.open .menu-btn .burger > span:nth-child(2) {
+    transform: rotate(180deg);
+  }
+  .menu-tab.open .menu-btn .burger > span:nth-child(3) {
+    opacity: 0;
+    transform: translateY(-6px) scaleX(0.2);
   }
   .menu-scrim {
     position: fixed;
@@ -1500,8 +1542,37 @@ body {
   top: 0;
   z-index: 20;
   background: #fff;
+  transition: background-color 0.25s ease;
   color: var(--ink);
-  border-bottom: 1px solid var(--line);
+  /* No line under the bar. It only shows while the desktop More panel hangs from it. */
+  border-bottom: 1px solid transparent;
+}
+/* Content fades out as it scrolls under the bar. */
+.topbar::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 28px;
+  background: linear-gradient(#fff, rgba(255, 255, 255, 0.72) 35%, rgba(255, 255, 255, 0.28) 70%, rgba(255, 255, 255, 0));
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+.topbar.clear {
+  background: transparent;
+}
+.topbar.clear::after {
+  opacity: 0;
+}
+.topbar:has(.desk-more-menu) {
+  background: #fff;
+}
+.topbar:has(.desk-more-menu)::after {
+  display: none;
+}
+.topbar:has(.desk-more-menu) {
+  border-bottom-color: var(--line);
 }
 .topbar .wordmark {
   color: var(--ink);
@@ -1768,15 +1839,6 @@ html {
   to {
     transform: scaleX(0.9);
   }
-}
-.page-loader {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-  animation: fadein 0.2s ease;
 }
 .page-loader-inline {
   position: static;
@@ -2382,15 +2444,26 @@ ol.steps {
 
 /* Footer: brand, then link columns, then the disclaimer */
 .foot {
-  border-top: 1px solid var(--line);
-  margin-top: 48px;
+  margin-top: 64px;
+  /* Starts as the page itself and turns a light blue on the way down, so there is no line where it begins */
+  background: linear-gradient(180deg, rgba(214, 228, 255, 0), rgba(214, 228, 255, 0.1) 18%, rgba(214, 228, 255, 0.55) 52%, #d6e4ff);
   font-size: 14px;
+}
+.foot .foot-built,
+.foot .foot-social,
+.foot .foot-col a,
+.foot .foot-bottom {
+  color: #35405a;
+}
+.foot .foot-social:hover,
+.foot .foot-col a:hover {
+  color: var(--blue);
 }
 .foot-top {
   display: grid;
   grid-template-columns: 1.4fr repeat(3, 1fr);
   gap: 32px;
-  padding-top: 40px;
+  padding-top: 56px;
   padding-bottom: 32px;
 }
 .foot-brand {
@@ -2416,7 +2489,7 @@ ol.steps {
 }
 .foot-social:hover {
   color: var(--ink, #0a0b0d);
-  background: var(--g05, #f3f4f6);
+  background: rgba(255, 255, 255, 0.6);
 }
 .foot-col {
   display: grid;
@@ -2442,7 +2515,7 @@ ol.steps {
   padding-top: 20px;
   padding-bottom: 48px;
   /* Line spans the text column only, not the page padding */
-  background: linear-gradient(var(--line), var(--line)) 24px 0 / calc(100% - 48px) 1px no-repeat;
+  background: linear-gradient(#c3d6fa, #c3d6fa) 24px 0 / calc(100% - 48px) 1px no-repeat;
   font-size: 12px;
   color: var(--g60);
 }
@@ -2875,6 +2948,11 @@ ol.steps {
   .menu-scrim {
     animation: none;
   }
+  .menu-tab .menu-card,
+  .menu-tab.open .menu-card,
+  .mnav .menu-btn .burger > span {
+    transition: none;
+  }
 }
 /* Phones use the bottom tab bar and its own menu. */
 @media (max-width: 720px) {
@@ -2958,8 +3036,9 @@ ol.steps {
   top: 100%;
   z-index: 30;
   margin: 0;
-  padding: 6px 0 10px;
+  padding: 8px;
   list-style: none;
+  overflow: hidden;
   background: #fff;
   border: 1px solid var(--line-hi);
   border-top: 1px solid var(--line);
@@ -2970,8 +3049,10 @@ ol.steps {
   display: block;
   width: 100%;
   text-align: left;
-  padding: 10px 22px;
+  /* The highlight sits inside the box, its corners following the box's own. */
+  padding: 10px 14px;
   border: 0;
+  border-radius: 15px;
   background: transparent;
   font: 400 15px var(--font-inter), system-ui, sans-serif;
   color: var(--ink);
@@ -3609,4 +3690,389 @@ html:has(#privy-dialog-backdrop) :is(main, header, nav, footer) *::after {
   min-height: 230px;
   border-radius: 22px;
   background: var(--raised);
+}
+
+/* Taps act at once: the browser needn't wait to see whether a second tap follows */
+a,
+button {
+  touch-action: manipulation;
+}
+
+/* Bull and bear case on a stock page */
+.thesis {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 16px;
+  scroll-margin-top: calc(var(--nav-h) + 16px);
+}
+.thesis-top {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.thesis-price {
+  font-size: 26px;
+  font-weight: 600;
+}
+.thesis-move.up {
+  color: #3b7500;
+}
+.thesis-move.down {
+  color: #c4290c;
+}
+.thesis-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.thesis-side {
+  border-radius: 16px;
+  padding: 16px;
+}
+.thesis-side.bull {
+  background: #eef8e0;
+}
+.thesis-side.bear {
+  background: #ffece8;
+}
+.thesis-side h2 {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.thesis-side ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 18px;
+  list-style: disc;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.thesis-watch {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.thesis-foot {
+  display: flex;
+  gap: 8px;
+}
+@media (max-width: 640px) {
+  .thesis-sides {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Discover feed on the home page. Phones swipe it sideways, so it stays one card tall. */
+.disc {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+/* A warm band from edge to edge with slanted lines as in the logo. Its top and bottom melt into the page, no visible edge. */
+.disc-band {
+  position: relative;
+  padding: 72px 0;
+}
+.disc-bg,
+.cat-sides {
+  --fade: 190px;
+  position: absolute;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.08) calc(var(--fade) * 0.2), rgba(0, 0, 0, 0.5) calc(var(--fade) * 0.55), rgba(0, 0, 0, 0.9) calc(var(--fade) * 0.85), #000 var(--fade), #000 calc(100% - var(--fade)), rgba(0, 0, 0, 0.9) calc(100% - var(--fade) * 0.85), rgba(0, 0, 0, 0.5) calc(100% - var(--fade) * 0.55), rgba(0, 0, 0, 0.08) calc(100% - var(--fade) * 0.2), transparent);
+  mask-image: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.08) calc(var(--fade) * 0.2), rgba(0, 0, 0, 0.5) calc(var(--fade) * 0.55), rgba(0, 0, 0, 0.9) calc(var(--fade) * 0.85), #000 var(--fade), #000 calc(100% - var(--fade)), rgba(0, 0, 0, 0.9) calc(100% - var(--fade) * 0.85), rgba(0, 0, 0, 0.5) calc(100% - var(--fade) * 0.55), rgba(0, 0, 0, 0.08) calc(100% - var(--fade) * 0.2), transparent);
+}
+.disc-bg {
+  inset: -70px 0;
+  overflow: hidden;
+  background: #f4ead9;
+}
+.disc-bg::before,
+.disc-bg::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+.disc-bg::before {
+  inset: 0;
+  background: repeating-linear-gradient(114deg, rgba(150, 112, 60, 0.055) 0 1px, transparent 1px 34px);
+}
+/* One wide, soft light that wanders very slowly behind the cards. */
+.disc-bg::after {
+  inset: -30% -20%;
+  background: radial-gradient(32% 46% at 30% 40%, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0) 70%),
+    radial-gradient(30% 44% at 74% 66%, rgba(233, 205, 160, 0.5), rgba(233, 205, 160, 0) 70%);
+  animation: disc-light 26s ease-in-out infinite alternate;
+}
+@keyframes disc-light {
+  from {
+    transform: translate3d(-7%, -3%, 0);
+  }
+  to {
+    transform: translate3d(8%, 4%, 0);
+  }
+}
+.disc-band > .wrap {
+  position: relative;
+  z-index: 1;
+}
+/* Each card carries the color of its own logo: strongest behind the logo, thinning out toward the price. */
+.disc-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid color-mix(in srgb, var(--c1) 26%, #fff);
+  border-radius: 20px;
+  background: linear-gradient(115deg, color-mix(in srgb, var(--c1) 20%, #fff), color-mix(in srgb, var(--c1) 6%, #fff) 52%, color-mix(in srgb, var(--c2) 16%, #fff));
+  box-shadow: 0 1px 2px rgba(90, 64, 24, 0.05), 0 8px 20px -12px color-mix(in srgb, var(--c1) 45%, transparent);
+  color: var(--ink);
+  text-decoration: none;
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.25s ease;
+}
+/* A deeper tint and a slanted reflection, waiting for the mouse. */
+.disc-card::before,
+.disc-card::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  transition: opacity 0.35s ease, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.disc-card::before {
+  opacity: 0;
+  background: radial-gradient(90% 160% at 0 0, color-mix(in srgb, var(--c1) 24%, transparent), transparent 75%);
+}
+.disc-card::after {
+  transform: translate3d(-75%, 0, 0);
+  background: linear-gradient(114deg, transparent 38%, rgba(255, 255, 255, 0.6) 50%, transparent 62%);
+}
+.disc-logo {
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.disc-card:focus-visible,
+.disc-card:hover {
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--c1) 55%, #fff);
+  text-decoration: none;
+}
+@media (hover: hover) {
+  .disc-card:hover {
+    transform: translate3d(0, -4px, 0);
+  }
+  .disc-card:hover::before {
+    opacity: 1;
+  }
+  .disc-card:hover::after {
+    transform: translate3d(75%, 0, 0);
+  }
+  .disc-card:hover .disc-logo {
+    transform: scale(1.08);
+  }
+}
+/* The cards rise into place as they scroll in, where the browser can do that by itself. */
+@supports (animation-timeline: view()) {
+  @media (min-width: 721px) and (prefers-reduced-motion: no-preference) {
+    .disc-card {
+      animation: disc-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 90%;
+    }
+    @keyframes disc-rise {
+      from {
+        translate: 0 26px;
+        opacity: 0.35;
+      }
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .disc-bg::after {
+    animation: none;
+  }
+  .disc-card,
+  .disc-card::after,
+  .disc-logo {
+    transition: none;
+  }
+}
+.disc-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.disc-logo {
+  width: 38px;
+  height: 38px;
+  flex: none;
+}
+.disc-name,
+.disc-price {
+  display: grid;
+  line-height: 1.3;
+  font-size: 15px;
+}
+.disc-name {
+  flex: 1;
+  min-width: 0;
+}
+.disc-name span {
+  color: #4f5662;
+  font-size: 13px;
+}
+.disc-price {
+  text-align: right;
+}
+.disc-price span {
+  font-size: 13px;
+}
+.disc-price .up {
+  color: #3b7500;
+}
+.disc-price .down {
+  color: #c4290c;
+}
+.disc-side {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 8px;
+  align-items: start;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.disc-side > b {
+  padding: 1px 0;
+  border-radius: 8px;
+  font-size: 12px;
+  text-align: center;
+}
+.disc-side.bull > b {
+  background: #cdeba0;
+  color: #274d00;
+}
+.disc-side.bear > b {
+  background: #ffcfc5;
+  color: #8a1c07;
+}
+.disc-side > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+@media (max-width: 960px) {
+  .disc {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  .disc {
+    display: flex;
+    margin: 0 -16px;
+    padding: 4px 16px 26px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding: 16px;
+    scrollbar-width: none;
+  }
+  .disc::-webkit-scrollbar {
+    display: none;
+  }
+  .disc-card {
+    flex: 0 0 min(300px, 82%);
+    scroll-snap-align: start;
+  }
+}
+@media (max-width: 400px) {
+  .pilltabs > a {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+}
+
+/* Market catalysts: a soft blue panel at each side, melting away toward the middle where the globe is */
+.cat {
+  position: relative;
+}
+.cat > .wrap {
+  position: relative;
+}
+.cat-sides {
+  inset: -10px 0 -50px;
+}
+.cat-sides::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(114deg, rgba(0, 60, 255, 0.05) 0 1px, transparent 1px 34px), linear-gradient(180deg, #dbe7ff, #cfdfff 50%, #dbe7ff);
+  -webkit-mask-image: linear-gradient(90deg, #000 0, rgba(0, 0, 0, 0.9) 9%, rgba(0, 0, 0, 0.45) 21%, rgba(0, 0, 0, 0.12) 29%, transparent 36% 64%, rgba(0, 0, 0, 0.12) 71%, rgba(0, 0, 0, 0.45) 79%, rgba(0, 0, 0, 0.9) 91%, #000);
+  mask-image: linear-gradient(90deg, #000 0, rgba(0, 0, 0, 0.9) 9%, rgba(0, 0, 0, 0.45) 21%, rgba(0, 0, 0, 0.12) 29%, transparent 36% 64%, rgba(0, 0, 0, 0.12) 71%, rgba(0, 0, 0, 0.45) 79%, rgba(0, 0, 0, 0.9) 91%, #000);
+}
+
+/* A button with a light that passes through it: bright along the thin rim, faint inside. Slow and soft, never a flash. */
+.glide {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: inline-flex;
+  padding: 1.5px;
+  border-radius: 999px;
+  background: #c9daff;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 15px;
+  box-shadow: 0 6px 18px -8px rgba(0, 60, 255, 0.35);
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s ease;
+}
+.glide::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -60%;
+  left: 0;
+  width: 60%;
+  height: 220%;
+  background: radial-gradient(closest-side, #0000ff, rgba(60, 138, 255, 0.75) 45%, rgba(60, 138, 255, 0));
+  transform: translate3d(-110%, 0, 0);
+  animation: glide 5.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.glide > span {
+  padding: 12px 26px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.86);
+}
+.glide:hover {
+  color: var(--blue);
+  text-decoration: none;
+  transform: translate3d(0, -2px, 0);
+  box-shadow: 0 10px 24px -8px rgba(0, 60, 255, 0.5);
+}
+@keyframes glide {
+  to {
+    transform: translate3d(180%, 0, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glide::before {
+    animation: none;
+    transform: translate3d(40%, 0, 0);
+  }
+}
+@media (max-width: 720px) {
+  .disc-bg,
+  .cat-sides {
+    --fade: 130px;
+  }
+  .disc-band {
+    padding: 40px 0 16px;
+  }
+  /* Carry the color on behind the tab bar */
+  .foot {
+    box-shadow: 0 90px 0 #d6e4ff;
+  }
 }

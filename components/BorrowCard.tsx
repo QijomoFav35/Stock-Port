@@ -538,7 +538,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
               <span className="num">{usdN(b.acct.debtUsd)}</span>
             </div>
             <div className="rule">
-              <span>Health</span>
+              <span>Health factor</span>
               <span className="num">{Number.isFinite(b.acct.health) ? b.acct.health.toFixed(2) : "∞"}</span>
             </div>
             <div className="rule">

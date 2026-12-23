@@ -78,6 +78,21 @@ export async function sessionMoves(now = Date.now()): Promise<Moves> {
   return { live, when, since: from - 12 * 3600_000, list };
 }
 
+/** One stock's latest price and its move in the latest session, for the stock page. */
+export async function quote(symbol: string, now = Date.now()): Promise<{ price: number; d1?: number; when: string } | undefined> {
+  const live = sessionAt(now) === "open";
+  const [tokens, closes] = await Promise.all([listTokenizedStocks().catch(() => []), getCloses(symbol).catch(() => [] as Close[])]);
+  const last = closes.at(-1);
+  const nav = Number(tokens.find((t) => t.symbol === symbol)?.nav_price) || undefined;
+  const price = nav ?? last?.[1];
+  if (!price) return undefined;
+  const from = live ? last : closes.at(-2);
+  const to = live ? nav : last?.[1]; // without a live price there is no move to show
+  const at = last ? last[0] * 1000 : now;
+  const ny = (ms: number) => new Date(ms).toLocaleDateString("en-US", { timeZone: "America/New_York" });
+  return { price, d1: from && to ? to / from[1] - 1 : undefined, when: live || ny(at) === ny(now) ? "today" : `on ${new Date(at).toLocaleDateString("en-US", { weekday: "long", timeZone: "America/New_York" })}` };
+}
+
 /** What past sessions like the next one did, for the biggest mover whose history says something: a day like any other is no hint. */
 export function nextHint(m: Moves, now = Date.now()): Hint | undefined {
   const target = nextClose(now);
@@ -90,7 +105,7 @@ export function nextHint(m: Moves, now = Date.now()): Hint | undefined {
 }
 
 /** Net dollars traders put into a stock on Base, in words. */
-function flowText(symbol: string): string | undefined {
+export function flowText(symbol: string): string | undefined {
   const f = stockFlow(symbol);
   if (!f || f.usd < 10_000) return undefined;
   const net = f.buyUsd - f.sellUsd;
@@ -144,6 +159,11 @@ async function load(id: string): Promise<Story | undefined> {
   return stories.get(id);
 }
 
+/** One model job at a time: free plans count tokens a minute. */
+export function inTurn(id: string, job: () => Promise<void>): Promise<void> {
+  return (g.__storyQueue = (g.__storyQueue ?? Promise.resolve()).then(job).catch((e) => note(`${id}: ${(e as Error).message}`)));
+}
+
 /** Ask for a story, `why-<ticker>` or `market`. Returns what is ready now and refreshes it in the background. */
 async function story(id: string, key: string, move: number, live: boolean, gather: () => Promise<{ evidence: Evidence[] }>): Promise<Story | undefined> {
   const have = await load(id);
@@ -152,11 +172,7 @@ async function story(id: string, key: string, move: number, live: boolean, gathe
   const wait = !same?.text ? 30 * 60_000 : Math.abs(move - same.move) >= 0.03 ? 30 * 60_000 : (live ? 2 : 6) * 3600_000;
   if (age >= wait && !busy.has(id)) {
     busy.add(id);
-    // One at a time: free plans count tokens a minute.
-    g.__storyQueue = (g.__storyQueue ?? Promise.resolve())
-      .then(() => write(id, key, move, same, gather))
-      .catch((e) => note(`${id}: ${(e as Error).message}`))
-      .finally(() => busy.delete(id));
+    void inTurn(id, () => write(id, key, move, same, gather)).finally(() => busy.delete(id));
   }
   return same?.text ? same : undefined;
 }
@@ -192,9 +208,9 @@ async function write(id: string, key: string, move: number, before: Story | unde
   if (next.text) await remember(storeKey(id), next, 259_200);
 }
 
-const asEvidence = (list: Article[]): Evidence[] => list.map((a) => ({ id: a.id, text: `${a.site}${a.at ? `, ${day(a.at)}` : ""}: "${a.title}". ${a.text}`, label: a.site, url: a.url }));
+export const asEvidence = (list: Article[]): Evidence[] => list.map((a) => ({ id: a.id, text: `${a.site}${a.at ? `, ${day(a.at)}` : ""}: "${a.title}". ${a.text}`, label: a.site, url: a.url }));
 const moved = (m: Moves) => m.list.map((x) => `${companyName(x.symbol)} ${x.d1 >= 0 ? "+" : "-"}${pct(x.d1)}`).join(", ");
-const today = () => new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" });
+export const today = () => new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" });
 
 /** What is driving the whole market. */
 export async function marketStory(m: Moves): Promise<Story | undefined> {

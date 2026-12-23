@@ -9,6 +9,7 @@ import type { IconName } from "@/lib/icons";
 import { useT } from "./LangProvider";
 import type { Key } from "@/lib/i18n";
 import { MENU, menuHref } from "@/lib/menu";
+import { ahead, useReadyTabs } from "@/lib/useReadyTabs";
 
 export function LogoMark({ size = 30, inverted = false }: { size?: number; inverted?: boolean }) {
   // Stock Port tail fin: an airline tail whose front edge is a rising price line.
@@ -127,7 +128,7 @@ function DeskMore({ path }: { path: string }) {
                 {g.items
                   .filter((i) => !i.phoneOnly)
                   .map((i) => (
-                    <Link key={i.href} href={i.href} prefetch={false} className={on === i.href ? "on" : undefined} aria-current={path === i.href ? "page" : undefined}>
+                    <Link key={i.href} href={i.href} prefetch={null} className={on === i.href ? "on" : undefined} aria-current={path === i.href ? "page" : undefined}>
                       <Icon name={i.icon} size={18} />
                       {t(i.label)}
                     </Link>
@@ -141,16 +142,25 @@ function DeskMore({ path }: { path: string }) {
   );
 }
 
-/** On phones, Earn, Loop and Loan protection live under Borrow (components/LendTabs.tsx). */
+/** On phones, Earn, Loop and Loan Guard live under Borrow (components/LendTabs.tsx). */
 const isOn = (path: string, href: string) => (href === "/borrow" ? ["/borrow", "/earn", "/loop", "/protect"].includes(path) : href === "/dashboard" ? path === href : deskOn(path, href));
 
 export default function Navbar() {
   const path = usePathname();
   const t = useT();
+  const ready = useReadyTabs();
+  // Home: the bar is see-through until the page scrolls, so the map runs up behind it.
+  const [top, setTop] = useState(true);
+  useEffect(() => {
+    const on = () => setTop(window.scrollY < 8);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, [path]);
   return (
     <>
     <nav
-      className="topbar"
+      className={`topbar${path === "/" && top ? " clear" : ""}`}
     >
       <div className="wrap" style={{ height: 68, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
         <Link href="/" style={{ display: "flex", alignItems: "center", gap: 12, color: "var(--ink)" }}>
@@ -159,12 +169,12 @@ export default function Navbar() {
         </Link>
         <div className="navlinks" style={{ display: "flex", alignItems: "center", gap: 30, fontSize: 15, fontWeight: 600 }}>
           {DESK.map((l) => (
-            <Link key={l.href} href={l.href} className={deskOn(path, l.href) ? "on" : undefined} aria-current={deskOn(path, l.href) ? "page" : undefined}>
+            <Link key={l.href} href={l.href} prefetch={ahead(ready, l.href)} className={deskOn(path, l.href) ? "on" : undefined} aria-current={deskOn(path, l.href) ? "page" : undefined}>
               {t(l.label)}
             </Link>
           ))}
           <DeskMore path={path} />
-          <Link href="/dashboard" className={`desk-dash${deskOn(path, "/dashboard") ? " on" : ""}`} aria-current={deskOn(path, "/dashboard") ? "page" : undefined}>
+          <Link href="/dashboard" prefetch={ahead(ready, "/dashboard")} className={`desk-dash${deskOn(path, "/dashboard") ? " on" : ""}`} aria-current={deskOn(path, "/dashboard") ? "page" : undefined}>
             {t("nav.loan")}
           </Link>
           {/* Tablets: Markets as an icon when its text link is hidden. */}
@@ -178,7 +188,7 @@ export default function Navbar() {
       {/* Phones: the links above are hidden, so show them as a bottom tab bar, in thumb reach. */}
       <nav className="mnav" aria-label="Pages">
         {TABS.map((l) => (
-          <Link key={l.href} href={l.href} className={isOn(path, l.href) ? "on" : undefined} aria-current={isOn(path, l.href) ? "page" : undefined}>
+          <Link key={l.href} href={l.href} prefetch={ahead(ready, l.href)} className={isOn(path, l.href) ? "on" : undefined} aria-current={isOn(path, l.href) ? "page" : undefined}>
             <Icon name={l.icon} size={22} className={ANIM[l.icon]} />
             <span>{t(l.label)}</span>
           </Link>

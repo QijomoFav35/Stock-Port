@@ -11,7 +11,7 @@ import WeekendStopCard from "@/components/WeekendStopCard";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Loan protection · Stock Port",
+  title: "Loan Guard · Stock Port",
   description: "Loan Guard repays part of your loan before liquidation, from your own USDC reserve. Weekend Stop acts before US markets close.",
 };
 

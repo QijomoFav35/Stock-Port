@@ -5,7 +5,7 @@ const TABS = [
   { href: "/borrow", label: "Borrow" },
   { href: "/loop", label: "Loop" },
   { href: "/earn", label: "Earn" },
-  { href: "/protect", label: "Protect" },
+  { href: "/protect", label: "Loan Guard" },
 ];
 
 export default function LendTabs({ on }: { on: "/borrow" | "/loop" | "/earn" | "/protect" }) {

@@ -19,6 +19,7 @@ import { listTokenizedStocks } from "@/lib/tokenizedStocks";
 import { marketClosed } from "@/lib/marketClock";
 import { longBreak } from "@/lib/marketSession";
 import { companyName, marketStory, nextHint, sessionMoves, ticker, whyMoving, type Moves } from "@/lib/insights";
+import { hasThesis } from "@/lib/thesis";
 import type { Address } from "viem";
 import type { ReadCard } from "@/lib/readCards";
 
@@ -180,6 +181,7 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
       sources: w.sources,
       share: `${tick(w.symbol)} ${signed(w.d1)} ${moves!.when}: ${w.headline}. ${short(w.text!)}`,
       cta: buy(w.symbol),
+      ...(hasThesis(w.symbol) && { more: { href: `/stocks/${w.symbol.toLowerCase()}#thesis`, label: "Bull vs bear" } }),
     });
   }
 

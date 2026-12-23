@@ -6,9 +6,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import GateHead from "@/components/GateHead";
+import StockThesis from "@/components/StockThesis";
 import StockTrade from "@/components/StockTrade";
 import { MIN_HEALTH, STOCK_RESERVES } from "@/lib/aave";
 import { basketFor, UNIVERSE } from "@/lib/baskets";
+import { quote, ticker } from "@/lib/insights";
+import { getThesis, view } from "@/lib/thesis";
 import { getMetadata, listTokenizedStocks } from "@/lib/tokenizedStocks";
 import { basescanAddress } from "@/lib/txGuard";
 import { stockIcon } from "@/lib/stockIcons";
@@ -32,8 +35,14 @@ async function load(symbol: string) {
 export async function generateMetadata({ params }: { params: Promise<{ symbol: string }> }): Promise<Metadata> {
   const symbol = resolve((await params).symbol);
   if (!symbol) return {};
-  const { name } = await load(symbol);
+  const [{ name }, thesis] = await Promise.all([load(symbol), getThesis(symbol)]);
+  const share = thesis && {
+    title: `${ticker(symbol)}: bull vs bear`,
+    description: `What could go right for ${name}, and what could go wrong. Side by side on Stock Port.`,
+    images: [{ url: `/stocks/${symbol.toLowerCase()}/image`, width: 1200, height: 630 }],
+  };
   return {
+    ...(share && { openGraph: { type: "website" as const, siteName: "Stock Port", ...share }, twitter: { card: "summary_large_image" as const, site: "@0xStockport", ...share } }),
     title: name === symbol ? `${symbol} · Tokenized stock on Base · Stock Port` : `${name} (${symbol}) · Tokenized stock on Base · Stock Port`,
     description: `Buy ${symbol}, the tokenized ${name} stock, with USDC on Base from $1. Self-custody. See the contract, the prospectus and what you can borrow against it.`,
     alternates: { canonical: `/stocks/${symbol.toLowerCase()}` },
@@ -45,7 +54,7 @@ const usd = (n?: number) => (n === undefined || !Number.isFinite(n) ? "n/a" : "$
 export default async function StockPage({ params }: { params: Promise<{ symbol: string }> }) {
   const symbol = resolve((await params).symbol);
   if (!symbol) notFound();
-  const { token, meta, name } = await load(symbol);
+  const [{ token, meta, name }, q, thesis] = await Promise.all([load(symbol), quote(symbol).catch(() => undefined), getThesis(symbol)]);
   const reserve = STOCK_RESERVES.find((r) => r.symbol === symbol);
   const basket = basketFor(symbol);
   const icon = stockIcon(symbol);
@@ -63,7 +72,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
     [
       `Can I borrow against ${symbol}?`,
       reserve
-        ? `Yes. Deposit ${symbol} on Aave V4 and borrow USDC against it without selling. At launch terms, $100 of ${symbol} lets you borrow about $${Math.floor((100 * reserve.collateralFactor) / MIN_HEALTH)} while keeping a health of ${MIN_HEALTH}.`
+        ? `Yes. Deposit ${symbol} on Aave V4 and borrow USDC against it without selling. At launch terms, $100 of ${symbol} lets you borrow about $${Math.floor((100 * reserve.collateralFactor) / MIN_HEALTH)} while keeping a health factor of ${MIN_HEALTH}.`
         : `Not yet. ${symbol} isn't a collateral on Aave V4.`,
     ],
     [named ? `Do I own ${name} shares?` : `Do I own shares?`, `No. ${symbol} tracks a reference price and grants no shareholder or voting rights. Read the prospectus before you buy.`],
@@ -101,6 +110,8 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
             <StockTrade stock={{ symbol, name, address: contract, decimals: token?.decimals, nav: token?.nav_price }} basket={basket} />
           </div>
         )}
+
+        <StockThesis symbol={symbol} ticker={ticker(symbol)} quote={q} thesis={thesis && view(thesis)} />
 
         <div className="card pad" style={{ display: "grid", gap: 14, fontSize: 15 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>

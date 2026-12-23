@@ -44,7 +44,7 @@ export default async function BasketsPage({ searchParams }: { searchParams: Prom
           geoBlocked={geoBlocked}
         />
         <p className="next-links">
-          <Link href="/insights">Why stocks are moving</Link>
+          <Link href="/insights">Market catalysts</Link>
           <Link href="/risks">How we limit risk</Link>
         </p>
       </section>

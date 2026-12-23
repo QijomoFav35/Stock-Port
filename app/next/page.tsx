@@ -4,7 +4,7 @@ import { LOAN_GUARD } from "@/lib/loanGuard";
 import { AUTOPILOT } from "@/lib/autopilotContract";
 
 export const metadata: Metadata = {
-  title: "What's live and what's next · Stock Port",
+  title: "Roadmap · Stock Port",
   description: "What we're shipping next on Stock Port: Loan Guard, buy-and-borrow in one tx, basket collateral and more.",
 };
 

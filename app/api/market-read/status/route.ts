@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { notes } from "@/lib/insightLog";
 import { getMarketRead } from "@/lib/marketRead";
 import { stockFlow } from "@/lib/poolFlow";
+import { hasThesis } from "@/lib/thesis";
 import { UNIVERSE } from "@/lib/baskets";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +19,7 @@ export async function GET() {
     `Groq key: ${has("GROQ_API_KEY")}`,
     `Trades on Base: ${UNIVERSE.some((s) => stockFlow(s)) ? "read" : "still reading (about 2 minutes the first time)"}`,
     `Cards ready: ${cards.join(", ") || "none yet"}`,
+    `Bull and bear cases ready: ${UNIVERSE.filter(hasThesis).join(", ") || "none yet (they start after about 3 minutes, one stock at a time)"}`,
     "",
     "Latest steps:",
     ...(notes().length ? notes() : ["nothing yet"]),

@@ -4,7 +4,7 @@
  */
 import { findPattern } from "../lib/patterns.ts";
 import { pastCloses } from "../lib/marketSession.ts";
-import { checkAnswer } from "../lib/answerCheck.ts";
+import { checkAnswer, checkCases } from "../lib/answerCheck.ts";
 import { carry } from "../lib/carryCards.ts";
 
 let bad = 0;
@@ -55,6 +55,28 @@ const sayNews = (why) => "ok" in checkAnswer(JSON.stringify({ headline: "Export 
 ok("refuses an article's own wording", !sayNews(copied));
 ok("accepts the same facts in other words", sayNews("Memory makers are falling because Congress voted to restrict exports of AI hardware."));
 ok("refuses naming the publisher", !sayNews("According to Example, Congress voted to restrict exports of AI hardware, which hurts memory makers."));
+
+// Bull and bear cases.
+const cev = [
+  { id: "fin", text: "Nvidia, quarter that ended Oct 25, 2026. Revenue: $115.8 billion, against $57.0 billion in the same quarter a year before, up 103%." },
+  { id: "news1", label: "example.com", text: "Nvidia faces new export limits to China. Large customers such as Amazon design their own chips. Its next platform ships in 2027." },
+  { id: "price", text: "The price is down 4.0% in 30 days." },
+];
+const pt = (text, ...uses) => ({ text, uses });
+const up1 = pt("Revenue doubled in a year, up 103%, so customers are still spending heavily on its chips.", "fin");
+const up2 = pt("A new platform due in 2027 gives big customers a reason to order again.", "news1");
+const dn1 = pt("Export limits to China could close off one of its large markets.", "news1");
+const dn2 = pt("Amazon and others are building chips of their own, which could mean fewer orders.", "news1");
+const cases = (bull, bear, watch = "") => checkCases(JSON.stringify({ bull, bear, watch }), cev);
+ok("accepts two sourced points on each side", cases([up1, up2], [dn1, dn2]).ok?.bull.length === 2);
+ok("both sides get the same number", cases([up1, up2, pt("Demand for its chips keeps growing as data centers are built.", "news1")], [dn1, dn2]).ok?.bull.length === 2);
+ok("one-sided answers are refused", !cases([up1, up2], [dn1]).ok);
+ok("a point without a source is left out", !cases([up1, pt("Everyone agrees that this company has the best products.")], [dn1, dn2]).ok);
+ok("price alone can't carry a point", !cases([up1, up2], [dn1, pt("The price fell 4.0% in 30 days, which shows weak interest.", "price")]).ok);
+ok("a made-up number is left out", !cases([up1, pt("Profit margins reached 75% on its newest products this year.", "fin")], [dn1, dn2]).ok);
+ok("ratings and targets are left out", !cases([up1, pt("Analysts gave it a buy rating after the last quarter.", "news1")], [dn1, dn2]).ok);
+ok("an empty answer shows nothing", !cases([], []).ok);
+ok("a bad watch line is dropped, the cases stay", cases([up1, up2], [dn1, dn2], pt("The price target of 200 dollars is the next test.", "news1")).ok?.watch === undefined);
 
 // Keeping cards up until new ones are ready.
 const H = 3600_000;

@@ -3,6 +3,7 @@
  * - rebuilds the cards every 30 seconds (prices, Aave, Fear & Greed, the 24 hour onchain scans),
  * - the onchain scans only read new blocks each pass, about 15 Base blocks every 30 seconds.
  * - the finished cards are saved (Upstash) and loaded again here, before the server answers its first visitor.
+ * - writes the bull and bear case of each stock about once a day (lib/thesis.ts).
  * No paid service. Set MARKET_READ_WARM=off to turn it off.
  */
 export async function register() {
@@ -18,8 +19,19 @@ export async function register() {
   if (g.__readWarm) return;
   g.__readWarm = true;
   const { warmMarketRead, loadSavedRead } = await import("@/lib/marketRead");
-  await loadSavedRead();
-  const tick = () => void warmMarketRead().catch(() => undefined);
+  const { warmTheses, loadTheses } = await import("@/lib/thesis");
+  const { warmDiscover, loadDiscover } = await import("@/lib/discover");
+  await Promise.all([loadSavedRead(), loadTheses(), loadDiscover()]);
+  const tick = () => {
+    void warmMarketRead().catch(() => undefined);
+    void warmDiscover().catch(() => undefined);
+  };
   setTimeout(tick, 3_000); // let the server finish booting first
   setInterval(tick, 30_000).unref?.();
+  // Bull and bear cases, one stock at a time. The insights go first after a start.
+  const cases = () => void warmTheses().catch((e) => console.warn("[insights] thesis", (e as Error).message));
+  setTimeout(() => {
+    cases();
+    setInterval(cases, 30_000).unref?.();
+  }, 150_000).unref?.();
 }

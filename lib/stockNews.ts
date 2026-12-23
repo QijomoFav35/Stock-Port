@@ -10,7 +10,7 @@ import { note } from "@/lib/insightLog";
 import { spend } from "@/lib/dailyCap";
 
 export type Article = { id: string; title: string; text: string; site: string; url: string; at?: number };
-export type Topic = { query: string; ticker?: string; names: string[]; since: number };
+export type Topic = { query: string; ticker?: string; names: string[]; since: number; /** A daily allowance of its own, so it can't use up the insights'. */ cap?: { name: string; max: number } };
 
 let lastGdelt = 0;
 const clean = (s: string, max = 160) => s.replace(/<[^>]*>/g, " ").replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -100,7 +100,7 @@ export async function findArticles(t: Topic, log: string): Promise<{ from: strin
   const about = new RegExp(`(^|\\W)(${t.names.map((n) => n.replace(/[^\w ]/g, "")).join("|")})(\\W|$)`, "i");
   for (const [from, read] of sources) {
     if (!read) continue;
-    if ((from === "Tavily" || from === "Groq search") && !(await spend("news", Number(process.env.NEWS_SEARCH_MAX ?? 30)))) {
+    if ((from === "Tavily" || from === "Groq search") && !(await spend(t.cap?.name ?? "news", t.cap?.max ?? Number(process.env.NEWS_SEARCH_MAX ?? 30)))) {
       note(`${log}: today's news searches are used up`);
       continue;
     }
