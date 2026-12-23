@@ -2445,8 +2445,8 @@ ol.steps {
 /* Footer: brand, then link columns, then the disclaimer */
 .foot {
   margin-top: 64px;
-  /* Light Base blue, deepening toward the big name at the end */
-  background: linear-gradient(180deg, #e3edff, #c6daff 52%, #a3c2ff);
+  /* Starts as the page itself and turns a light blue on the way down, so there is no line where it begins */
+  background: linear-gradient(180deg, rgba(214, 228, 255, 0), rgba(214, 228, 255, 0.1) 18%, rgba(214, 228, 255, 0.55) 52%, #d6e4ff);
   font-size: 14px;
 }
 .foot .foot-built,
@@ -2515,7 +2515,7 @@ ol.steps {
   padding-top: 20px;
   padding-bottom: 48px;
   /* Line spans the text column only, not the page padding */
-  background: linear-gradient(#9dbcf2, #9dbcf2) 24px 0 / calc(100% - 48px) 1px no-repeat;
+  background: linear-gradient(#c3d6fa, #c3d6fa) 24px 0 / calc(100% - 48px) 1px no-repeat;
   font-size: 12px;
   color: var(--g60);
 }
@@ -3771,27 +3771,36 @@ button {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
 }
-/* A warm band from edge to edge, bending softly at the top and bottom, with slanted lines as in the logo. */
+/* A warm band from edge to edge with slanted lines as in the logo. Its top and bottom melt into the page, no visible edge. */
 .disc-band {
   position: relative;
-  overflow: hidden;
-  overflow: clip; /* hidden would tie the cards' rise to this box instead of the page */
   padding: 72px 0;
-  border-radius: 50% / 44px;
-  background: linear-gradient(180deg, #fbf6ec, #f3e8d6 48%, #f9f2e6);
 }
-.disc-band::before,
-.disc-band::after {
+.disc-bg,
+.cat-sides {
+  --fade: 190px;
+  position: absolute;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.08) calc(var(--fade) * 0.2), rgba(0, 0, 0, 0.5) calc(var(--fade) * 0.55), rgba(0, 0, 0, 0.9) calc(var(--fade) * 0.85), #000 var(--fade), #000 calc(100% - var(--fade)), rgba(0, 0, 0, 0.9) calc(100% - var(--fade) * 0.85), rgba(0, 0, 0, 0.5) calc(100% - var(--fade) * 0.55), rgba(0, 0, 0, 0.08) calc(100% - var(--fade) * 0.2), transparent);
+  mask-image: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.08) calc(var(--fade) * 0.2), rgba(0, 0, 0, 0.5) calc(var(--fade) * 0.55), rgba(0, 0, 0, 0.9) calc(var(--fade) * 0.85), #000 var(--fade), #000 calc(100% - var(--fade)), rgba(0, 0, 0, 0.9) calc(100% - var(--fade) * 0.85), rgba(0, 0, 0, 0.5) calc(100% - var(--fade) * 0.55), rgba(0, 0, 0, 0.08) calc(100% - var(--fade) * 0.2), transparent);
+}
+.disc-bg {
+  inset: -70px 0;
+  overflow: hidden;
+  background: #f4ead9;
+}
+.disc-bg::before,
+.disc-bg::after {
   content: "";
   position: absolute;
   pointer-events: none;
 }
-.disc-band::before {
+.disc-bg::before {
   inset: 0;
   background: repeating-linear-gradient(114deg, rgba(150, 112, 60, 0.055) 0 1px, transparent 1px 34px);
 }
 /* One wide, soft light that wanders very slowly behind the cards. */
-.disc-band::after {
+.disc-bg::after {
   inset: -30% -20%;
   background: radial-gradient(32% 46% at 30% 40%, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0) 70%),
     radial-gradient(30% 44% at 74% 66%, rgba(233, 205, 160, 0.5), rgba(233, 205, 160, 0) 70%);
@@ -3880,20 +3889,10 @@ button {
         opacity: 0.35;
       }
     }
-    .bigmark-row {
-      animation: mark-rise linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 100%;
-    }
-    @keyframes mark-rise {
-      from {
-        transform: translate3d(0, 34%, 0);
-      }
-    }
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .disc-band::after {
+  .disc-bg::after {
     animation: none;
   }
   .disc-card,
@@ -3996,35 +3995,6 @@ button {
   }
 }
 
-/* The big name at the end of the page (components/BigWordmark.tsx). The page's edge cuts it a little below the middle and
-   the last part melts into the background, as if it went on underneath. */
-.bigmark {
-  position: relative;
-  display: flow-root; /* keeps the negative margin below inside, so the letters are really cut */
-  overflow: hidden;
-  overflow: clip; /* hidden would tie the rise to this box instead of the page */
-  padding: 8px 12px 0;
-}
-.bigmark::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  height: 36%;
-  background: linear-gradient(rgba(163, 194, 255, 0), rgba(163, 194, 255, 0.5) 60%, #a3c2ff);
-}
-.bigmark-row {
-  display: flex;
-  gap: 3%;
-  max-width: 1900px;
-  margin: 0 auto -3.5%;
-}
-.bigmark svg {
-  display: block;
-  flex-basis: 0;
-  min-width: 0;
-  height: auto;
-}
-
 /* Market catalysts: a soft blue panel at each side, melting away toward the middle where the globe is */
 .cat {
   position: relative;
@@ -4033,10 +4003,13 @@ button {
   position: relative;
 }
 .cat-sides {
+  inset: -10px 0 -50px;
+}
+.cat-sides::before {
+  content: "";
   position: absolute;
-  inset: 40px 0 -24px;
-  border-radius: 50% / 44px;
-  background: repeating-linear-gradient(114deg, rgba(0, 60, 255, 0.05) 0 1px, transparent 1px 34px), linear-gradient(180deg, #eaf1ff, #cfdfff 50%, #e3ecff);
+  inset: 0;
+  background: repeating-linear-gradient(114deg, rgba(0, 60, 255, 0.05) 0 1px, transparent 1px 34px), linear-gradient(180deg, #dbe7ff, #cfdfff 50%, #dbe7ff);
   -webkit-mask-image: linear-gradient(90deg, #000 0, rgba(0, 0, 0, 0.9) 9%, rgba(0, 0, 0, 0.45) 21%, rgba(0, 0, 0, 0.12) 29%, transparent 36% 64%, rgba(0, 0, 0, 0.12) 71%, rgba(0, 0, 0, 0.45) 79%, rgba(0, 0, 0, 0.9) 91%, #000);
   mask-image: linear-gradient(90deg, #000 0, rgba(0, 0, 0, 0.9) 9%, rgba(0, 0, 0, 0.45) 21%, rgba(0, 0, 0, 0.12) 29%, transparent 36% 64%, rgba(0, 0, 0, 0.12) 71%, rgba(0, 0, 0, 0.45) 79%, rgba(0, 0, 0, 0.9) 91%, #000);
 }
@@ -4091,30 +4064,15 @@ button {
   }
 }
 @media (max-width: 720px) {
-  .bigmark {
-    padding: 4px 14px 0;
-  }
-  .bigmark-row {
-    flex-direction: column;
-    gap: 12px;
-    margin-bottom: -13.5%;
-  }
-  .bigmark svg {
-    flex: none;
-    width: 100%;
-  }
-  .bigmark::after {
-    height: 26%;
-  }
+  .disc-bg,
   .cat-sides {
-    border-radius: 50% / 22px;
+    --fade: 130px;
   }
   .disc-band {
     padding: 40px 0 16px;
-    border-radius: 50% / 22px;
   }
   /* Carry the color on behind the tab bar */
   .foot {
-    box-shadow: 0 90px 0 #a3c2ff;
+    box-shadow: 0 90px 0 #d6e4ff;
   }
 }

@@ -144,6 +144,7 @@ export default async function Home() {
           <h2 className="disp gate-title">{t("home.discover")}</h2>
         </div>
         <div className="disc-band">
+          <div className="disc-bg" aria-hidden="true" />
           <div className="wrap">
             <Discover />
           </div>
