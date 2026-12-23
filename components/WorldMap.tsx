@@ -7,6 +7,7 @@
  *
  * The flat map is drawn once and then only moved by the browser's compositor, so it costs no script and no repainting
  * while people read, tap and type. Dots are drawn one by one only while the page is scrolled and the globe shows.
+ * A device that can't keep up rests the globe whenever the page is not being scrolled.
  * Decoration only: hidden from screen readers, stops off screen, and holds still for people who ask for less motion.
  */
 import { useEffect, useRef } from "react";
@@ -60,6 +61,13 @@ export default function WorldMap() {
     let r0 = 1.5;
     let raf = 0;
     let last = 0;
+    let clock = 0; // milliseconds the globe has been turning; stands still while it rests, so it never jumps
+    let cost = 0; // usual milliseconds of work per drawing, painting included
+    let began = 0;
+    const after = new MessageChannel(); // answers once the browser has finished painting the frame
+    after.port1.onmessage = () => {
+      cost += (Math.min(performance.now() - began, 100) - cost) * 0.1;
+    };
     let seen = true;
     let globe = false; // the globe canvas is showing instead of the flat sheet
     let drift = 0; // where the flat map had got to, in degrees, when the page was scrolled
@@ -145,8 +153,8 @@ export default function WorldMap() {
       return { x: fx + (w / 2 + gx * R - fx) * k, y: fy + (h / 2 - gy * R - fy) * k, z: 1 + (z - 1) * k };
     };
 
-    const draw = (ms: number) => {
-      const t = still.matches ? 4 : ms / 1000;
+    const draw = () => {
+      const t = still.matches ? 4 : clock / 1000;
       c.clearRect(0, 0, w, h);
       const rot = -10 + (t * 4 + p * 150) * ease(clamp(p * 1.4));
       // Dots of nearly the same shade share one fill. One fill per dot kept phones busy while scrolling.
@@ -169,26 +177,40 @@ export default function WorldMap() {
 
     const frame = (ms: number) => {
       raf = 0;
-      if (!seen || document.hidden) return;
+      if (!seen || document.hidden) {
+        last = 0;
+        return;
+      }
       const goal = target();
       if (goal < 0.001 && p < 0.002) {
         // Back at the top: hand over to the sheet and stop drawing.
         p = 0;
+        last = 0;
         return show(false);
       }
       raf = requestAnimationFrame(frame);
       if (ms - last < 30) return; // about 30 frames a second is enough and saves battery
+      const passed = last ? ms - last : 33;
       last = ms;
+      clock += Math.min(passed, 66);
       p += (goal - p) * 0.12;
       show(true);
-      draw(ms);
+      began = performance.now();
+      draw();
+      after.port2.postMessage(0);
+      if (cost > 14 && goal >= 0.001 && Math.abs(goal - p) < 0.002) {
+        // Too much for this device: rest until the next scroll.
+        cancelAnimationFrame(raf);
+        raf = 0;
+        last = 0;
+      }
     };
     /** Something changed: draw if the globe is needed. */
     const wake = () => {
       if (still.matches) {
         p = target();
         show(p > 0.001);
-        if (globe) draw(0);
+        if (globe) draw();
       } else if (!raf) raf = requestAnimationFrame(frame);
     };
     const point = (e: PointerEvent) => {
@@ -206,7 +228,7 @@ export default function WorldMap() {
       size();
       if (globe) {
         move.forEach((a) => a.pause());
-        draw(last);
+        draw();
       }
       wake();
     };
@@ -224,6 +246,7 @@ export default function WorldMap() {
     still.addEventListener("change", change);
     return () => {
       cancelAnimationFrame(raf);
+      after.port1.close();
       move.forEach((a) => a.cancel());
       io.disconnect();
       ro.disconnect();
