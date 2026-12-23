@@ -26,13 +26,14 @@ export const paidOptions = () => new NextResponse(null, { status: 204, headers: 
 export function paidGet(id: ServiceId, answer: (q: URLSearchParams) => Promise<object>) {
   const s = service(id);
   const price = parseUnits(s.usd, 6);
+  // The public address, not the one behind the host's proxy: directories check that it matches.
+  const offer = () => x402Required(`${SITE_URL}${s.path}`, s.description, s, price);
   return async (req: NextRequest) => {
     const say = (body: object, status: number, headers: Record<string, string> = {}) => NextResponse.json(body, { status, headers: { ...CORS, ...headers } });
     if (!PAYWALL_ON && !X402_ON) return say({ error: "not_configured", message: "Payments aren't switched on yet." }, 503);
     const pay = (req.headers.get("payment-signature") || req.headers.get("x-payment") || "").trim();
     if (!pay) {
-      // The public address, not the one behind the host's proxy: directories check that it matches.
-      const x = X402_ON ? x402Required(`${SITE_URL}${s.path}`, s.description, s, price) : undefined;
+      const x = X402_ON ? offer() : undefined;
       return say({ ...(x?.v1 ?? { error: "payment_required" }), ...(PAYWALL_ON ? { spendAgent: paymentRequired(s.tag, s.path, s.description, price) } : {}) }, 402, {
         ...(x ? { "PAYMENT-REQUIRED": x.header } : {}),
         "x-payment-required": X402_ON ? "x402" : "spend-agent",
@@ -42,7 +43,7 @@ export function paidGet(id: ServiceId, answer: (q: URLSearchParams) => Promise<o
       const body = await answer(req.nextUrl.searchParams);
       if (isX402Header(pay)) {
         if (!X402_ON) return say({ error: "payment_invalid", message: "x402 isn't switched on yet; pay with the Spend Agent." }, 402);
-        const paid = await settleX402(pay, price);
+        const paid = await settleX402(pay, price, offer().v2);
         if (!paid.ok) return say({ x402Version: paid.version, error: "payment_invalid", message: paid.why }, 402);
         console.log(`[paid] ${id} ${s.usd} USDC by x402 ${paid.tx}`);
         return say({ paidBy: paid.payer, via: "x402", ...body }, 200, settlementHeaders(paid, price));
