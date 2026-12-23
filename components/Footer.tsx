@@ -1,4 +1,5 @@
 import Link from "next/link";
+import BigWordmark from "@/components/BigWordmark";
 import Icon from "@/components/Icon";
 import FeedbackBox from "@/components/FeedbackBox";
 import LangSelect from "@/components/LangSelect";
@@ -77,6 +78,7 @@ export default async function Footer() {
           {I18N_ON && <LangSelect />}
         </div>
       </div>
+      <BigWordmark />
     </footer>
   );
 }
