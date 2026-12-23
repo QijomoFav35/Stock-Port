@@ -239,8 +239,10 @@ input[type="checkbox"] {
 
 /* Blue and white light behind page headings, as on the live site */
 .glowbg {
-  background: radial-gradient(60% 50% at 50% 0%, rgba(0, 0, 255, 0.1), rgba(0, 0, 255, 0) 70%),
-    radial-gradient(40% 30% at 80% 20%, rgba(60, 138, 255, 0.1), rgba(255, 255, 255, 0) 70%);
+  /* White at the top, easing out, so the glow and the map come out of the white bar without an edge. */
+  background: linear-gradient(#fff 0, rgba(255, 255, 255, 0.92) 28px, rgba(255, 255, 255, 0.7) 70px, rgba(255, 255, 255, 0.36) 120px, rgba(255, 255, 255, 0.12) 170px, rgba(255, 255, 255, 0) 220px),
+    radial-gradient(60% 440px at 50% 240px, rgba(0, 0, 255, 0.11), rgba(0, 0, 255, 0.055) 38%, rgba(0, 0, 255, 0) 72%),
+    radial-gradient(42% 360px at 80% 270px, rgba(60, 138, 255, 0.1), rgba(60, 138, 255, 0) 72%);
 }
 /* Home background: a grid from edge to edge with the moving map on it (components/WorldMap.tsx). It covers the hero and
    the sections under it, and the picture stays in place while the page scrolls over it. */
@@ -1522,6 +1524,20 @@ body {
   color: var(--ink);
   /* No line under the bar. It only shows while the desktop More panel hangs from it. */
   border-bottom: 1px solid transparent;
+}
+/* Content fades out as it scrolls under the bar. */
+.topbar::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 28px;
+  background: linear-gradient(#fff, rgba(255, 255, 255, 0.72) 35%, rgba(255, 255, 255, 0.28) 70%, rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+.topbar:has(.desk-more-menu)::after {
+  display: none;
 }
 .topbar:has(.desk-more-menu) {
   border-bottom-color: var(--line);
