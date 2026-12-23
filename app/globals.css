@@ -241,8 +241,8 @@ input[type="checkbox"] {
 .glowbg {
   /* White at the top, easing out, so the glow and the map come out of the white bar without an edge. */
   background: linear-gradient(#fff 0, rgba(255, 255, 255, 0.92) 28px, rgba(255, 255, 255, 0.7) 70px, rgba(255, 255, 255, 0.36) 120px, rgba(255, 255, 255, 0.12) 170px, rgba(255, 255, 255, 0) 220px),
-    radial-gradient(60% 440px at 50% 240px, rgba(0, 0, 255, 0.11), rgba(0, 0, 255, 0.055) 38%, rgba(0, 0, 255, 0) 72%),
-    radial-gradient(42% 360px at 80% 270px, rgba(60, 138, 255, 0.1), rgba(60, 138, 255, 0) 72%);
+    radial-gradient(60% 440px at 50% 240px, rgba(0, 0, 255, 0.06), rgba(0, 0, 255, 0.03) 38%, rgba(0, 0, 255, 0) 72%),
+    radial-gradient(42% 360px at 80% 270px, rgba(60, 138, 255, 0.06), rgba(60, 138, 255, 0) 72%);
 }
 /* Home background: a grid from edge to edge with the moving map on it (components/WorldMap.tsx). It covers the hero and
    the sections under it, and the picture stays in place while the page scrolls over it. */
@@ -254,8 +254,8 @@ input[type="checkbox"] {
 .home > .glowbg {
   padding-top: 69px;
   /* No white at the top here: there is no bar to blend into. */
-  background: radial-gradient(60% 460px at 50% 300px, rgba(0, 0, 255, 0.11), rgba(0, 0, 255, 0.055) 38%, rgba(0, 0, 255, 0) 74%),
-    radial-gradient(42% 380px at 80% 320px, rgba(60, 138, 255, 0.1), rgba(60, 138, 255, 0) 74%);
+  background: radial-gradient(60% 460px at 50% 300px, rgba(0, 0, 255, 0.06), rgba(0, 0, 255, 0.03) 38%, rgba(0, 0, 255, 0) 74%),
+    radial-gradient(42% 380px at 80% 320px, rgba(60, 138, 255, 0.06), rgba(60, 138, 255, 0) 74%);
 }
 .home > :not(.worldmap) {
   position: relative;
@@ -3025,8 +3025,9 @@ ol.steps {
   top: 100%;
   z-index: 30;
   margin: 0;
-  padding: 6px 0 10px;
+  padding: 8px;
   list-style: none;
+  overflow: hidden;
   background: #fff;
   border: 1px solid var(--line-hi);
   border-top: 1px solid var(--line);
@@ -3037,8 +3038,10 @@ ol.steps {
   display: block;
   width: 100%;
   text-align: left;
-  padding: 10px 22px;
+  /* The highlight sits inside the box, its corners following the box's own. */
+  padding: 10px 14px;
   border: 0;
+  border-radius: 15px;
   background: transparent;
   font: 400 15px var(--font-inter), system-ui, sans-serif;
   color: var(--ink);
