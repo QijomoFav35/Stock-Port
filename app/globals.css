@@ -2446,14 +2446,14 @@ ol.steps {
 .foot {
   margin-top: 64px;
   /* Light Base blue, deepening toward the big name at the end */
-  background: linear-gradient(180deg, #edf3ff, #dbe8ff 55%, #cfe0ff);
+  background: linear-gradient(180deg, #e3edff, #c6daff 52%, #a3c2ff);
   font-size: 14px;
 }
 .foot .foot-built,
 .foot .foot-social,
 .foot .foot-col a,
 .foot .foot-bottom {
-  color: #4a5468;
+  color: #35405a;
 }
 .foot .foot-social:hover,
 .foot .foot-col a:hover {
@@ -2515,7 +2515,7 @@ ol.steps {
   padding-top: 20px;
   padding-bottom: 48px;
   /* Line spans the text column only, not the page padding */
-  background: linear-gradient(#bdd2f7, #bdd2f7) 24px 0 / calc(100% - 48px) 1px no-repeat;
+  background: linear-gradient(#9dbcf2, #9dbcf2) 24px 0 / calc(100% - 48px) 1px no-repeat;
   font-size: 12px;
   color: var(--g60);
 }
@@ -3996,17 +3996,27 @@ button {
   }
 }
 
-/* The big name at the end of the page (components/BigWordmark.tsx), cut off by the page's edge */
+/* The big name at the end of the page (components/BigWordmark.tsx). The page's edge cuts it a little below the middle and
+   the last part melts into the background, as if it went on underneath. */
 .bigmark {
+  position: relative;
+  display: flow-root; /* keeps the negative margin below inside, so the letters are really cut */
   overflow: hidden;
   overflow: clip; /* hidden would tie the rise to this box instead of the page */
-  padding: 24px 24px 0;
+  padding: 8px 12px 0;
+}
+.bigmark::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 36%;
+  background: linear-gradient(rgba(163, 194, 255, 0), rgba(163, 194, 255, 0.5) 60%, #a3c2ff);
 }
 .bigmark-row {
   display: flex;
-  gap: 4.5%;
-  max-width: 1500px;
-  margin: 0 auto -3.2%;
+  gap: 3%;
+  max-width: 1900px;
+  margin: 0 auto -3.5%;
 }
 .bigmark svg {
   display: block;
@@ -4014,18 +4024,90 @@ button {
   min-width: 0;
   height: auto;
 }
+
+/* Market catalysts: a soft blue panel at each side, melting away toward the middle where the globe is */
+.cat {
+  position: relative;
+}
+.cat > .wrap {
+  position: relative;
+}
+.cat-sides {
+  position: absolute;
+  inset: 40px 0 -24px;
+  border-radius: 50% / 44px;
+  background: repeating-linear-gradient(114deg, rgba(0, 60, 255, 0.05) 0 1px, transparent 1px 34px), linear-gradient(180deg, #eaf1ff, #cfdfff 50%, #e3ecff);
+  -webkit-mask-image: linear-gradient(90deg, #000 0, rgba(0, 0, 0, 0.9) 9%, rgba(0, 0, 0, 0.45) 21%, rgba(0, 0, 0, 0.12) 29%, transparent 36% 64%, rgba(0, 0, 0, 0.12) 71%, rgba(0, 0, 0, 0.45) 79%, rgba(0, 0, 0, 0.9) 91%, #000);
+  mask-image: linear-gradient(90deg, #000 0, rgba(0, 0, 0, 0.9) 9%, rgba(0, 0, 0, 0.45) 21%, rgba(0, 0, 0, 0.12) 29%, transparent 36% 64%, rgba(0, 0, 0, 0.12) 71%, rgba(0, 0, 0, 0.45) 79%, rgba(0, 0, 0, 0.9) 91%, #000);
+}
+
+/* A button with a light that passes through it: bright along the thin rim, faint inside. Slow and soft, never a flash. */
+.glide {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: inline-flex;
+  padding: 1.5px;
+  border-radius: 999px;
+  background: #c9daff;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 15px;
+  box-shadow: 0 6px 18px -8px rgba(0, 60, 255, 0.35);
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s ease;
+}
+.glide::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -60%;
+  left: 0;
+  width: 60%;
+  height: 220%;
+  background: radial-gradient(closest-side, #0000ff, rgba(60, 138, 255, 0.75) 45%, rgba(60, 138, 255, 0));
+  transform: translate3d(-110%, 0, 0);
+  animation: glide 5.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.glide > span {
+  padding: 12px 26px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.86);
+}
+.glide:hover {
+  color: var(--blue);
+  text-decoration: none;
+  transform: translate3d(0, -2px, 0);
+  box-shadow: 0 10px 24px -8px rgba(0, 60, 255, 0.5);
+}
+@keyframes glide {
+  to {
+    transform: translate3d(180%, 0, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glide::before {
+    animation: none;
+    transform: translate3d(40%, 0, 0);
+  }
+}
 @media (max-width: 720px) {
   .bigmark {
-    padding: 12px 16px 0;
+    padding: 4px 14px 0;
   }
   .bigmark-row {
     flex-direction: column;
-    gap: 10px;
-    margin-bottom: -7%;
+    gap: 12px;
+    margin-bottom: -13.5%;
   }
   .bigmark svg {
     flex: none;
     width: 100%;
+  }
+  .bigmark::after {
+    height: 26%;
+  }
+  .cat-sides {
+    border-radius: 50% / 22px;
   }
   .disc-band {
     padding: 40px 0 16px;
@@ -4033,6 +4115,6 @@ button {
   }
   /* Carry the color on behind the tab bar */
   .foot {
-    box-shadow: 0 90px 0 #cfe0ff;
+    box-shadow: 0 90px 0 #a3c2ff;
   }
 }

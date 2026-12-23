@@ -121,19 +121,22 @@ export default async function Home() {
 
       <Marquee top={tickerItems} bottom={infoItems} label="Basket tokens and how Stock Port works" />
 
-      <section id="insights" className="wrap sec" style={{ paddingBottom: 8 }}>
-        <div className="gate-head">
-          <h2 className="disp gate-title">{t("home.insights")}</h2>
-          <p className="gate-sub">{t("home.insightsSub")}</p>
+      <section id="insights" className="sec cat" style={{ paddingBottom: 8 }}>
+        <div className="cat-sides" aria-hidden="true" />
+        <div className="wrap">
+          <div className="gate-head">
+            <h2 className="disp gate-title">{t("home.insights")}</h2>
+            <p className="gate-sub">{t("home.insightsSub")}</p>
+          </div>
+          <Suspense fallback={<div className="card skel" style={{ height: 260 }} />}>
+            <MarketRead kinds={INSIGHT_KINDS} max={3} />
+          </Suspense>
+          <p style={{ textAlign: "center", marginTop: 24 }}>
+            <Link href="/insights" className="glide">
+              <span>{t("home.insightsAll")}</span>
+            </Link>
+          </p>
         </div>
-        <Suspense fallback={<div className="card skel" style={{ height: 260 }} />}>
-          <MarketRead kinds={INSIGHT_KINDS} max={3} />
-        </Suspense>
-        <p style={{ textAlign: "center", marginTop: 20 }}>
-          <Link href="/insights" className="btn btn-ghost">
-            {t("home.insightsAll")}
-          </Link>
-        </p>
       </section>
 
       <section id="discover" className="sec" style={{ paddingBottom: 8 }}>
