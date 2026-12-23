@@ -1,16 +1,19 @@
 /**
- * Standard x402 on Base for Stock Port's paid endpoints, self-settled (no outside facilitator).
+ * Standard x402 on Base for Stock Port's paid endpoints. Coinbase's facilitator settles when its key is set
+ * (lib/cdpFacilitator.ts); without the key, or when it gives no verdict, we settle ourselves.
  *
  * Any x402 client works unchanged:
  *  - 402 answer: JSON body (x402 v1 shape, for older clients) plus the base64 PAYMENT-REQUIRED header (v2).
  *  - The client signs an EIP-3009 TransferWithAuthorization for USDC ("exact" scheme) and retries with
  *    PAYMENT-SIGNATURE (v2) or X-PAYMENT (v1), base64 JSON.
- *  - We check the signature, amount, payee, time window, nonce and balance, then submit
- *    USDC.transferWithAuthorization ourselves (gas from X402_SETTLER_KEY, else KEEPER_PRIVATE_KEY), wait for it, and
+ *  - We check the signature, amount, payee, time window, nonce and balance, then Coinbase submits it, or we send
+ *    USDC.transferWithAuthorization ourselves (gas from X402_SETTLER_KEY, else KEEPER_PRIVATE_KEY). We wait for it and
  *    answer with the resource plus PAYMENT-RESPONSE / X-PAYMENT-RESPONSE (base64 settlement).
+ *  - USDC takes each authorization once, so trying both ways can never charge twice.
  *
  * The SpendAgent route (X-PAYMENT: <tx hash>, lib/paywall.ts) stays for agents that pay by borrowing against stocks.
- * Server env: PAYWALL_PAYEE (receives payments), PAYWALL_PRICE_USDC (default 0.05), X402_SETTLER_KEY (optional).
+ * Server env: PAYWALL_PAYEE (receives payments), PAYWALL_PRICE_USDC (default 0.05), X402_SETTLER_KEY (optional),
+ * CDP_API_KEY_ID and CDP_API_KEY_SECRET (optional, Coinbase settles).
  */
 import {
   createWalletClient,
@@ -20,6 +23,8 @@ import {
   http,
   isAddress,
   isAddressEqual,
+  parseAbiItem,
+  parseEventLogs,
   parseSignature,
   verifyTypedData,
   type Address,
@@ -30,7 +35,8 @@ import { privateKeyToAccount } from "viem/accounts";
 import { base } from "viem/chains";
 import { publicClient } from "@/lib/publicClient";
 import { USDC_BASE } from "@/lib/constants";
-import { withBuilderCode } from "@/lib/attribution";
+import { BUILDER_CODE, withBuilderCode } from "@/lib/attribution";
+import { CDP_ON, cdpSettle } from "@/lib/cdpFacilitator";
 import { PAYWALL_PAYEE, PAYWALL_PRICE } from "@/lib/paywall";
 
 const NETWORK_V2 = "eip155:8453";
@@ -39,23 +45,29 @@ const TIMEOUT_S = 300;
 const USDC_DOMAIN = { name: "USD Coin", version: "2", chainId: 8453, verifyingContract: USDC_BASE } as const;
 
 const settlerKey = (process.env.X402_SETTLER_KEY || process.env.KEEPER_PRIVATE_KEY || "") as Hex;
-export const X402_ON = !!PAYWALL_PAYEE && /^0x[0-9a-fA-F]{64}$/.test(settlerKey);
+const SELF_ON = /^0x[0-9a-fA-F]{64}$/.test(settlerKey);
+export const X402_ON = !!PAYWALL_PAYEE && (SELF_ON || CDP_ON);
 
 const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64");
 
-export type Listing = { schema: object; example: object; params?: Record<string, object>; input?: Record<string, string> };
+export type Listing = { schema: object; example: object; params?: Record<string, { type: string; description: string; required?: boolean }>; input?: Record<string, string> };
 /** Directory listing data for a GET: how to call it and what comes back. Changes no price or check. */
 function bazaarInfo(output: Listing) {
+  const params = Object.entries(output.params ?? {});
+  // Directories check the example against the schema: numbers as numbers, and required as a list beside the parameters.
+  const example = Object.fromEntries(Object.entries(output.input ?? {}).map(([k, v]) => [k, output.params?.[k]?.type === "number" ? Number(v) : v]));
+  const properties = Object.fromEntries(params.map(([k, p]) => [k, { type: p.type, description: p.description }]));
+  const required = params.filter(([, p]) => p.required).map(([k]) => k);
   return {
-    info: { input: { type: "http", method: "GET", queryParams: output.input ?? {} }, output: { type: "json", example: output.example } },
+    info: { input: { type: "http", method: "GET", queryParams: example }, output: { type: "json", example: output.example } },
     schema: {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       type: "object",
       properties: {
         input: {
           type: "object",
-          properties: { type: { type: "string", const: "http" }, method: { type: "string", enum: ["GET"] }, queryParams: { type: "object", properties: output.params ?? {} } },
-          required: ["type", "method"],
+          properties: { type: { type: "string", const: "http" }, method: { type: "string", enum: ["GET"] }, queryParams: { type: "object", properties, ...(required.length ? { required } : {}) } },
+          required: ["type", "method", ...(required.length ? ["queryParams"] : [])],
           additionalProperties: false,
         },
         output: { type: "object", properties: { type: { type: "string" }, example: output.schema }, required: ["type"] },
@@ -63,6 +75,14 @@ function bazaarInfo(output: Listing) {
       required: ["input"],
     },
   };
+}
+
+/** Keeps our Builder Code on payments that Coinbase submits (x402 builder-code extension, ERC-8021 schema 2). */
+function builderCode() {
+  if (!CDP_ON || !/^[a-z0-9_]{1,32}$/.test(BUILDER_CODE)) return {};
+  const code = { type: "string", pattern: "^[a-z0-9_]{1,32}$" };
+  const schema = { $schema: "https://json-schema.org/draft/2020-12/schema", type: "object", properties: { a: code, w: code, s: { type: "array", items: code } } };
+  return { "builder-code": { info: { a: BUILDER_CODE }, schema } };
 }
 
 /** What a client must pay for `url`, in x402 v2 and v1 shapes. */
@@ -74,7 +94,7 @@ export function x402Required(url: string, description: string, output?: Listing,
     error: "payment_required",
     resource: { url, description, mimeType: "application/json", serviceName: "Stock Port" },
     accepts: [{ scheme: "exact", network: NETWORK_V2, amount, asset: USDC_BASE, payTo: PAYWALL_PAYEE, maxTimeoutSeconds: TIMEOUT_S, extra }],
-    ...(output ? { extensions: { bazaar: bazaarInfo(output) } } : {}),
+    ...(output ? { extensions: { bazaar: bazaarInfo(output), ...builderCode() } } : {}),
   };
   const v1 = {
     x402Version: 1,
@@ -94,8 +114,9 @@ export function x402Required(url: string, description: string, output?: Listing,
       },
     ],
   };
-  return { v1, header: b64(v2) };
+  return { v1, v2, header: b64(v2) };
 }
+export type Offer = ReturnType<typeof x402Required>["v2"];
 
 type Authorization = { from: Address; to: Address; value: string; validAfter: string; validBefore: string; nonce: Hex };
 type Payload = { x402Version?: number; scheme?: string; network?: string; accepted?: { scheme?: string; network?: string }; payload?: { signature?: Hex; authorization?: Authorization } };
@@ -125,6 +146,38 @@ const authAbi = [
   { type: "function", name: "balanceOf", stateMutability: "view", inputs: [{ type: "address" }], outputs: [{ type: "uint256" }] },
 ] as const;
 
+const usedEvent = parseAbiItem("event AuthorizationUsed(address indexed authorizer, bytes32 indexed nonce)");
+const transferEvent = parseAbiItem("event Transfer(address indexed from, address indexed to, uint256 value)");
+
+type Signed = { from: Address; to: Address; value: bigint; validAfter: bigint; validBefore: bigint; nonce: Hex };
+
+/** The tx that already carried this authorization, if it paid us in full. Looks for up to `waitMs`. */
+async function findPaid(m: Signed, waitMs: number): Promise<Hash | null> {
+  const until = Date.now() + waitMs;
+  for (;;) {
+    const tx = await lookUpPaid(m).catch(() => null);
+    if (tx || Date.now() >= until) return tx;
+    await new Promise((r) => setTimeout(r, 2_000));
+  }
+}
+async function lookUpPaid(m: Signed): Promise<Hash | null> {
+  const used = await publicClient.readContract({ address: USDC_BASE, abi: authAbi, functionName: "authorizationState", args: [m.from, m.nonce] });
+  if (!used) return null;
+  const head = await publicClient.getBlockNumber();
+  const logs = await publicClient.getLogs({ address: USDC_BASE, event: usedEvent, args: { authorizer: m.from, nonce: m.nonce }, fromBlock: head - 150n, toBlock: head });
+  const tx = logs[0]?.transactionHash;
+  if (!tx) return null;
+  // The same nonce could have been signed twice, once to another address: only money that reached us counts.
+  const rc = await publicClient.getTransactionReceipt({ hash: tx });
+  const paid = parseEventLogs({ abi: [transferEvent], logs: rc.logs }).some(
+    (l) => isAddressEqual(l.address, USDC_BASE) && isAddressEqual(l.args.from, m.from) && isAddressEqual(l.args.to, m.to) && l.args.value === m.value,
+  );
+  return rc.status === "success" && paid ? tx : null;
+}
+
+/** Authorizations being settled now, so one payment sent twice at once can't buy two answers. */
+const busy = new Set<string>();
+
 const TYPES = {
   TransferWithAuthorization: [
     { name: "from", type: "address" },
@@ -138,8 +191,8 @@ const TYPES = {
 
 export type Settled = { ok: true; payer: Address; tx: Hash; version: number } | { ok: false; why: string; version: number };
 
-/** Verify an x402 "exact" USDC payment and settle it onchain. */
-export async function settleX402(header: string, price = PAYWALL_PRICE): Promise<Settled> {
+/** Verify an x402 "exact" USDC payment and settle it onchain. `offer` is the 402 it answers. */
+export async function settleX402(header: string, price: bigint, offer: Offer): Promise<Settled> {
   let p: Payload;
   try {
     p = JSON.parse(Buffer.from(header.trim(), "base64").toString("utf8")) as Payload;
@@ -166,24 +219,62 @@ export async function settleX402(header: string, price = PAYWALL_PRICE): Promise
   const msg = { from: getAddress(a.from), to: getAddress(a.to), value, validAfter: after, validBefore: before, nonce: a.nonce };
   const good = await verifyTypedData({ address: msg.from, domain: USDC_DOMAIN, types: TYPES, primaryType: "TransferWithAuthorization", message: msg, signature: sig }).catch(() => false);
   if (!good) return { ok: false, why: "bad signature", version };
-  const [usedNonce, bal] = await Promise.all([
-    publicClient.readContract({ address: USDC_BASE, abi: authAbi, functionName: "authorizationState", args: [msg.from, msg.nonce] }),
-    publicClient.readContract({ address: USDC_BASE, abi: authAbi, functionName: "balanceOf", args: [msg.from] }),
-  ]);
-  if (usedNonce) return { ok: false, why: "authorization already used", version };
-  if (bal < value) return { ok: false, why: "insufficient USDC", version };
+  const id = `${msg.from}:${msg.nonce}`.toLowerCase();
+  if (busy.has(id)) return { ok: false, why: "authorization already being settled", version };
+  busy.add(id);
+  try {
+    const [usedNonce, bal] = await Promise.all([
+      publicClient.readContract({ address: USDC_BASE, abi: authAbi, functionName: "authorizationState", args: [msg.from, msg.nonce] }),
+      publicClient.readContract({ address: USDC_BASE, abi: authAbi, functionName: "balanceOf", args: [msg.from] }),
+    ]);
+    if (usedNonce) return { ok: false, why: "authorization already used", version };
+    if (bal < value) return { ok: false, why: "insufficient USDC", version };
 
+    // Coinbase settles exact amounts only. An overpayment is still good, we take it ourselves.
+    if (CDP_ON && (value === price || !SELF_ON)) {
+      const done = await cdpSettle(
+        // Our own offer, not the caller's copy: what gets listed is what we wrote.
+        { x402Version: 2, resource: offer.resource, accepted: offer.accepts[0], payload: { signature: sig, authorization: { from: msg.from, to: msg.to, value: String(value), validAfter: String(after), validBefore: String(before), nonce: msg.nonce } }, extensions: offer.extensions },
+        offer.accepts[0],
+      );
+      if (done.kind === "paid") return { ok: true, payer: msg.from, tx: done.tx, version };
+      console.warn(`[x402] coinbase ${done.kind}: ${done.why}`);
+      // It may have gone out all the same, e.g. when the answer timed out.
+      const sent = await findPaid(msg, done.kind === "unknown" ? 6_000 : 0);
+      if (sent) return { ok: true, payer: msg.from, tx: sent, version };
+      if (done.kind === "refused") return { ok: false, why: "payment refused by the facilitator", version };
+      if (!SELF_ON) return { ok: false, why: "payment can't be settled right now, try again", version };
+    }
+    return await settleSelf(msg, sig, version);
+  } finally {
+    busy.delete(id);
+  }
+}
+
+/** Submit the authorization from our own wallet. */
+async function settleSelf(msg: Signed, sig: Hex, version: number): Promise<Settled> {
   const { v, r, s, yParity } = parseSignature(sig);
   const account = privateKeyToAccount(settlerKey);
   const wallet = createWalletClient({ account, chain: base, transport: fallback([http(process.env.BASE_RPC_URL || undefined), http("https://mainnet.base.org")]) });
   const data = encodeFunctionData({
     abi: authAbi,
     functionName: "transferWithAuthorization",
-    args: [msg.from, msg.to, value, after, before, msg.nonce, Number(v ?? BigInt(yParity + 27)), r, s],
+    args: [msg.from, msg.to, msg.value, msg.validAfter, msg.validBefore, msg.nonce, Number(v ?? BigInt(yParity + 27)), r, s],
   });
-  const tx = await wallet.sendTransaction({ to: USDC_BASE, data: withBuilderCode(data) });
+  let tx: Hash;
+  try {
+    tx = await wallet.sendTransaction({ to: USDC_BASE, data: withBuilderCode(data) });
+  } catch (e) {
+    const sent = CDP_ON ? await findPaid(msg, 4_000) : null;
+    if (sent) return { ok: true, payer: msg.from, tx: sent, version };
+    throw e;
+  }
   const rc = await publicClient.waitForTransactionReceipt({ hash: tx, timeout: 30_000 });
-  if (rc.status !== "success") return { ok: false, why: "settlement reverted", version };
+  if (rc.status !== "success") {
+    // Coinbase's copy got in first.
+    const sent = CDP_ON ? await findPaid(msg, 4_000) : null;
+    return sent ? { ok: true, payer: msg.from, tx: sent, version } : { ok: false, why: "settlement reverted", version };
+  }
   return { ok: true, payer: msg.from, tx, version };
 }
 

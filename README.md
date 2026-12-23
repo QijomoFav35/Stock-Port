@@ -154,8 +154,8 @@ Ask without payment and you get `402 Payment Required` with two ways to pay:
 
 **Standard x402 (any x402 client).** The 402 carries the x402 v1 body (`accepts`, scheme `exact`, USDC on Base) and
 the v2 `PAYMENT-REQUIRED` header. Sign an EIP-3009 `TransferWithAuthorization` and retry with `PAYMENT-SIGNATURE` (v2)
-or `X-PAYMENT` (v1). Stock Port verifies and settles it onchain itself (no outside facilitator) and answers with the
-brief plus `PAYMENT-RESPONSE`.
+or `X-PAYMENT` (v1). Stock Port verifies it, Coinbase's facilitator settles it when `CDP_API_KEY_ID` and
+`CDP_API_KEY_SECRET` are set (Stock Port settles it itself otherwise), and the answer comes with `PAYMENT-RESPONSE`.
 
 **Stock-backed (Spend Agent).** Pay with `SpendAgent.spend(user, payTo, amount, memo)` using the `spendAgent` block
 of the 402: the agent borrows exactly that USDC against the user's stocks on Aave V4 and pays, in one tx, stocks never
