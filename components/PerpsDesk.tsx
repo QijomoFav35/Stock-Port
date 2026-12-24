@@ -3,7 +3,7 @@
  * Stock perps. The layout and the words are the ones perps traders know from Hyperliquid, Phantom and OpenSea:
  * market bar, chart, order form (Market / Limit, Buy / Long, Sell / Short, Size, TP/SL), then Positions and Open Orders.
  */
-import { useEffect, useState, type ReactNode } from "react";
+import { type CSSProperties, useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { useAccount, useWalletClient } from "wagmi";
 import { AssetLines, AssetLogo, AssetRow, AssetSheet, AssetTabs } from "@/components/AssetPanel";
@@ -17,6 +17,7 @@ import { MAX_PORT_USDC } from "@/lib/constants";
 import { usd } from "@/lib/format";
 import type { ChartLine } from "@/components/PerpsChart";
 import { perpPrice } from "@/lib/perpMarkets";
+import { stockColors, textOn } from "@/lib/stockColors";
 import { PERPS_FEE_PCT, PERPS_TERMS, SLIPPAGE_PCT, appFee, liquidationPrice, perpTicker, pnl, triggerError, type PerpMarket, type PerpPosition, type PerpSide } from "@/lib/perps";
 
 const PerpsChart = dynamic(() => import("@/components/PerpsChart"), { ssr: false, loading: () => <div className="px-chart" /> });
@@ -62,10 +63,10 @@ const Field = ({ label, value, onChange, disabled, right, id }: { label: string;
 const Slider = ({ label, value, min = 0, max, onChange, disabled }: { label: string; value: number; min?: number; max: number; onChange: (n: number) => void; disabled?: boolean }) => (
   <input type="range" className="px-slider" aria-label={label} min={min} max={max} step={1} value={value} disabled={disabled} style={{ ["--at" as string]: `${max > min ? ((value - min) / (max - min)) * 100 : 0}%` }} onChange={(e) => onChange(Number(e.target.value))} />
 );
-const Stat = ({ label, children, className = "" }: { label: string; children: ReactNode; className?: string }) => (
+const Stat = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="px-stat">
     <span>{label}</span>
-    <b className={`num ${className}`}>{children}</b>
+    <b className="num">{children}</b>
   </div>
 );
 
@@ -176,10 +177,13 @@ export default function PerpsDesk({ geoBlocked, initial, first }: { geoBlocked: 
   };
   const label = (id: string, text: string) => (p.busy && job === id ? (p.step ?? "Working…") : text);
   const positions = p.positions ?? [];
+  const [c1, c2] = stockColors(m.symbol);
+  const on = textOn(c1);
   const orders = p.orders ?? [];
 
   return (
-    <div className="px">
+    <div className="px" style={{ "--c1": c1, "--c2": c2, "--on": on, "--shade": on === "#ffffff" ? "rgba(0, 0, 0, 0.22)" : "rgba(255, 255, 255, 0.34)" } as CSSProperties}>
+      <div className="px-glow" aria-hidden="true" />
       {open === "markets" && (
         <AssetSheet title="Markets" onClose={() => setOpen(undefined)}>
           <div className="ax-list">
@@ -256,11 +260,11 @@ export default function PerpsDesk({ geoBlocked, initial, first }: { geoBlocked: 
         </button>
         <div className="px-stats">
           <Stat label="Mark">{mark ? usd(mark) : "…"}</Stat>
-          <Stat label="24h Change" className={tone(day)}>
-            {day === undefined ? "…" : pct(day)}
+          <Stat label="24h Change">
+            {day === undefined ? "…" : `${day < 0 ? "▼" : "▲"} ${pct(day)}`}
           </Stat>
           <Stat label="Open Interest">{usd(m.interest)}</Stat>
-          <Stat label="Funding / 1h" className={tone(m.hourlyLong)}>
+          <Stat label="Funding / 1h">
             {pct(m.hourlyLong, 4)}
           </Stat>
         </div>

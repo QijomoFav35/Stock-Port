@@ -18,7 +18,7 @@ export default async function PerpsPage({ searchParams }: { searchParams: Promis
   const first = await Promise.race([getPerpMarkets().catch(() => []), new Promise<never[]>((r) => setTimeout(() => r([]), 2_000))]);
   const geoBlocked = isPerpsBlocked((await headers()).get(GEO_HEADER));
   return (
-    <main className="glowbg">
+    <main className="glowbg px-page">
       <section className="wrap" style={{ paddingTop: 16, paddingBottom: 64 }}>
         <TradeTabs />
         <h1 className="sr-only">Stock perps</h1>

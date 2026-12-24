@@ -4604,6 +4604,73 @@ button.ax-arrow::after {
   min-width: 0;
   padding: 16px;
 }
+/* The page takes the color of the chosen stock: the market bar in full, and two soft lights behind the cards. The color
+   fades over and the lights drift very slowly. Nothing here blinks or jumps. */
+.px-page {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+}
+.px-glow {
+  position: absolute;
+  z-index: -1;
+  inset: 40px 0 0;
+  height: 1100px;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(transparent, #000 220px, #000 560px, transparent);
+  mask-image: linear-gradient(transparent, #000 220px, #000 560px, transparent);
+}
+.px-glow::before,
+.px-glow::after {
+  content: "";
+  position: absolute;
+  inset: -10% -25%;
+  transition: background-color 1.2s ease;
+  animation: px-drift 44s ease-in-out infinite alternate;
+}
+.px-glow::before {
+  background-color: var(--c1);
+  opacity: 0.3;
+  -webkit-mask-image: radial-gradient(38% 46% at 26% 38%, #000, transparent);
+  mask-image: radial-gradient(38% 46% at 26% 38%, #000, transparent);
+}
+.px-glow::after {
+  background-color: var(--c2);
+  opacity: 0.42;
+  -webkit-mask-image: radial-gradient(36% 48% at 76% 52%, #000, transparent);
+  mask-image: radial-gradient(36% 48% at 76% 52%, #000, transparent);
+  animation-direction: alternate-reverse;
+}
+@keyframes px-drift {
+  from {
+    transform: translate3d(-6%, -2%, 0);
+  }
+  to {
+    transform: translate3d(6%, 4%, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .px-glow::before,
+  .px-glow::after {
+    animation: none;
+    transition: none;
+  }
+}
+.px > .card.px-bar {
+  border-color: transparent;
+  background: linear-gradient(105deg, transparent 35%, var(--shade)) var(--c1);
+  color: var(--on);
+  transition: background-color 0.9s ease, color 0.9s ease;
+}
+.px-bar .px-market,
+.px-bar .px-stat,
+.px-bar .px-stat b:not(.px-up, .px-down) {
+  color: inherit;
+}
+.px-bar .px-tag {
+  background: color-mix(in srgb, var(--on) 14%, transparent);
+  color: inherit;
+}
 .px-up {
   color: #15803d;
 }
