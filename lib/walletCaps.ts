@@ -67,7 +67,7 @@ export function shortError(e: unknown) {
   if (/exceeds (the )?balance|transfer amount exceeds/i.test(full)) return "Not enough balance for this amount. Lower it and try again.";
   if (/user rejected|denied/i.test(full)) return "You cancelled in your wallet.";
   if (/timeout|timed out|network|fetch failed/i.test(full)) return "Base didn't answer in time. Check your connection and try again.";
-  if (/chain|switch/i.test(m) && /mismatch|unsupported|switch/i.test(m)) return "Switch your wallet to Base and try again.";
+  if (/does not match the target chain|\bchain\b.*(mismatch|unsupported|switch)|(mismatch|unsupported|switch).*\bchain/i.test(m)) return "Switch your wallet to Base and try again.";
   return m.length > 240 ? m.slice(0, 240) + "…" : m;
 }
 
