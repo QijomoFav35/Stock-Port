@@ -44,6 +44,7 @@ export default function PerpsStill({ rows }: { rows?: Candle[] }) {
           </button>
         ))}
       </div>
+      <div className="px-ohlc" />
       <div className="px-canvas">
         <StillCandles rows={rows} />
       </div>

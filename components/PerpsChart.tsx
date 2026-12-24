@@ -13,6 +13,16 @@ const TIMES: [Interval, string][] = [
   ["D", "D"],
 ];
 const STEP: Record<Interval, number> = { "5": 300, "15": 900, "60": 3_600, "240": 14_400, D: 86_400 };
+const MAS = [
+  { n: 20, color: "#f59e0b" },
+  { n: 50, color: "#0000ff" },
+] as const;
+const average = (rows: Candle[], n: number, i: number) => {
+  let s = 0;
+  for (let k = i - n + 1; k <= i; k++) s += rows[k].close;
+  return s / n;
+};
+const money = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export type ChartLine = { label: string; price: number; color: string };
 
 const library = () => import("lightweight-charts");
@@ -51,6 +61,14 @@ export const prefetchChart = (symbol: string, feed: string) => void candles(symb
 
 export default function PerpsChart({ symbol, feed, name, price, lines, first }: { symbol: string; feed: string; name: string; price?: number; lines?: ChartLine[]; /** One hour candles that came with the page. */ first?: Candle[] }) {
   const box = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const rows_ = useRef<Candle[]>([]);
+  const mas = useRef<ISeriesApi<"Line">[]>([]);
+  /** The candle under the pointer. Without one, the newest. */
+  const [over, setOver] = useState<Candle>();
+  const [ma, setMa] = useState(false);
+  const [big, setBig] = useState(false);
+  const [canBig, setCanBig] = useState(false);
   const chart = useRef<IChartApi>(null);
   const series = useRef<ISeriesApi<"Candlestick">>(null);
   const last = useRef<Candle>(null);
@@ -74,10 +92,20 @@ export default function PerpsChart({ symbol, feed, name, price, lines, first }: 
       });
       chart.current = c;
       series.current = c.addSeries(k.CandlestickSeries, { upColor: "#16a34a", borderUpColor: "#16a34a", wickUpColor: "#16a34a", downColor: "#dc2626", borderDownColor: "#dc2626", wickDownColor: "#dc2626" });
+      mas.current = MAS.map(({ color }) => c.addSeries(k.LineSeries, { color, lineWidth: 1, visible: false, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }));
+      c.subscribeCrosshairMove((e) => {
+        const d = series.current && (e.seriesData.get(series.current) as CandlestickData<UTCTimestamp> | undefined);
+        setOver(d ? { time: d.time as number, open: d.open, high: d.high, low: d.low, close: d.close } : undefined);
+      });
       setMade(true);
     });
+    setCanBig(document.fullscreenEnabled === true);
+    const full = () => setBig(!!frame.current && document.fullscreenElement === frame.current);
+    document.addEventListener("fullscreenchange", full);
     return () => {
       dead = true;
+      document.removeEventListener("fullscreenchange", full);
+      mas.current = [];
       chart.current?.remove();
       chart.current = null;
       series.current = null;
@@ -93,6 +121,8 @@ export default function PerpsChart({ symbol, feed, name, price, lines, first }: 
       series.current.setData(rows as unknown as CandlestickData<UTCTimestamp>[]);
       if (place) chart.current?.timeScale().setVisibleLogicalRange({ from: rows.length - 70, to: rows.length + 3 });
       last.current = rows[rows.length - 1];
+      rows_.current = rows.slice();
+      MAS.forEach(({ n }, i) => mas.current[i]?.setData(rows.flatMap((r, k) => (k >= n - 1 ? [{ time: r.time as UTCTimestamp, value: average(rows, n, k) }] : []))));
       setState("ok");
     };
     // What is already here goes up at once, and the newest set follows without moving the view.
@@ -101,6 +131,8 @@ export default function PerpsChart({ symbol, feed, name, price, lines, first }: 
     else {
       setState("wait");
       series.current?.setData([]);
+      rows_.current = [];
+      mas.current.forEach((s) => s.setData([]));
     }
     candles(symbol, feed, span).then(
       (rows) => (rows.length || now?.length ? draw(rows, !now?.length || rows.length !== now.length) : !dead && setState("none")),
@@ -136,17 +168,51 @@ export default function PerpsChart({ symbol, feed, name, price, lines, first }: 
     const next = l.time + STEP[span] <= now && span !== "D";
     const c = next ? { time: now - (now % STEP[span]), open: l.close, high: Math.max(l.close, price), low: Math.min(l.close, price), close: price } : { ...l, high: Math.max(l.high, price), low: Math.min(l.low, price), close: price };
     last.current = c;
+    const all = rows_.current;
+    if (all.length) {
+      if (next) all.push(c);
+      else all[all.length - 1] = c;
+      MAS.forEach(({ n }, i) => all.length >= n && mas.current[i]?.update({ time: c.time as UTCTimestamp, value: average(all, n, all.length - 1) }));
+    }
     series.current.update({ time: c.time as UTCTimestamp, open: c.open, high: c.high, low: c.low, close: c.close });
   }, [price, span, state]);
 
+  useEffect(() => {
+    if (made) mas.current.forEach((s) => s.applyOptions({ visible: ma }));
+  }, [made, ma]);
+
+  const c = over ?? (state === "ok" ? last.current : null);
+  const move = c ? ((c.close - c.open) / c.open) * 100 : 0;
   return (
-    <div className="px-chart">
+    <div className="px-chart" ref={frame}>
       <div className="px-times" role="group" aria-label="Chart interval">
         {TIMES.map(([k, label]) => (
           <button key={k} type="button" aria-pressed={k === span} onClick={() => setSpan(k)}>
             {label}
           </button>
         ))}
+        <span className="px-tools">
+          <button type="button" aria-pressed={ma} title="Moving averages, 20 and 50 candles" onClick={() => setMa(!ma)}>
+            MA
+          </button>
+          {canBig && (
+            <button type="button" aria-label={big ? "Leave full screen" : "Full screen"} title={big ? "Leave full screen" : "Full screen"} onClick={() => void (big ? document.exitFullscreen() : frame.current?.requestFullscreen())?.catch(() => {})}>
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                <path d={big ? "M5 1v4H1M9 1v4h4M5 13V9H1M9 13V9h4" : "M1 5V1h4M13 5V1H9M1 9v4h4M13 9v4H9"} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          )}
+        </span>
+      </div>
+      <div className="px-ohlc num" aria-hidden="true">
+        {c &&
+          (["open", "high", "low", "close"] as const).map((k) => (
+            <span key={k}>
+              {k[0].toUpperCase()} <b className={c.close >= c.open ? "px-up" : "px-down"}>{money(c[k])}</b>
+            </span>
+          ))}
+        {c && <b className={c.close >= c.open ? "px-up" : "px-down"}>{`${move < 0 ? "−" : "+"}${Math.abs(move).toFixed(2)}%`}</b>}
+        {ma && MAS.map(({ n, color }) => <b key={n} style={{ color }}>{`MA ${n}`}</b>)}
       </div>
       <div ref={box} className="px-canvas" role="img" aria-label={`${name} price chart`}>
         {!made && <StillCandles rows={first} />}

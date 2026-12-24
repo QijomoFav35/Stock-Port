@@ -4731,8 +4731,8 @@ button.ax-arrow::after {
 .px-chart {
   position: relative;
   display: grid;
-  grid-template-rows: auto 1fr;
-  height: 300px;
+  grid-template-rows: auto auto 1fr;
+  height: 340px;
 }
 .px-canvas {
   min-width: 0;
@@ -4751,6 +4751,229 @@ button.ax-arrow::after {
   z-index: 3;
   position: absolute;
   inset: 45% 0 auto;
+}
+.px-tabs .ax-tabs button {
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+@media (max-width: 420px) {
+  .px-tabs .ax-tabs {
+    flex-basis: 100%;
+  }
+  .px-tabs .ax-tabs button {
+    font-size: 13px;
+  }
+}
+@media (max-width: 370px) {
+  .px-tabs .ax-tabs button {
+    padding-inline: 2px;
+    font-size: 12px;
+  }
+}
+@media (min-width: 1240px) {
+  .px-book .px-table {
+    display: table;
+    width: 100%;
+  }
+}
+/* Every market in one row, biggest move first. It stays still and is swiped by hand. */
+.px-movers {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.px-movers::-webkit-scrollbar {
+  display: none;
+}
+.px-movers button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 13px 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font: 500 13px var(--font-inter), system-ui, sans-serif;
+  cursor: pointer;
+}
+.px-movers b {
+  font-weight: 600;
+}
+.px-movers button[aria-pressed="true"] {
+  border-color: var(--ink);
+}
+@media (hover: hover) {
+  .px-movers button:hover {
+    border-color: var(--g30);
+  }
+}
+.px-tools {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.px-ohlc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  min-height: 18px;
+  padding: 6px 4px 4px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--g60);
+}
+.px-ohlc b {
+  font-weight: 600;
+}
+.px-chart:fullscreen {
+  height: 100%;
+  padding: 20px;
+  background: #fff;
+}
+.px-quick .ax-quick {
+  justify-content: space-between;
+}
+.px-quick .ax-quick button {
+  flex: 1;
+}
+.px-find {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--ink);
+  font-size: 16px;
+}
+.px-gain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.px-share {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: -6px 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--ink);
+  cursor: pointer;
+}
+.px-sums {
+  gap: 10px 28px;
+  padding: 18px 0 8px;
+}
+.px-sums .px-stat b {
+  font-size: 16px;
+}
+.px-more {
+  display: block;
+  margin: 12px auto 0;
+}
+.new-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  padding: 0 16px 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+  text-decoration: none;
+}
+.new-pill b {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--blue);
+  color: #fff;
+  font-size: 12px;
+}
+/* Share PNL */
+.sheet:has(.pnl-card) {
+  width: min(620px, 100%);
+}
+.pnl-card {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1200 / 630;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--raised);
+  font-size: 14px;
+  color: var(--g60);
+}
+.pnl-card img {
+  display: block;
+  width: 100%;
+  height: auto;
+  transition: opacity 0.3s ease;
+}
+.pnl-opts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.pnl-opts .ax-check {
+  margin: 0;
+}
+.pnl-styles {
+  display: flex;
+  gap: 6px;
+}
+.pnl-styles button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 13px 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font: 600 13px var(--font-inter), system-ui, sans-serif;
+  cursor: pointer;
+}
+.pnl-styles button[aria-checked="true"] {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 1px var(--blue);
+}
+.pnl-styles i {
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+.pnl-send {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.pnl-send .btn {
+  height: 46px;
+  min-width: 0;
+  padding: 0 10px;
+  font-size: 14px;
+}
+.pnl-send .btn:only-child,
+.pnl-send .btn:first-child:nth-last-child(3) {
+  grid-column: 1 / -1;
 }
 .px-times {
   display: flex;
@@ -4953,7 +5176,7 @@ button.px-pill {
   gap: 8px 16px;
 }
 .px-tabs .ax-tabs {
-  flex: 0 1 340px;
+  flex: 0 1 460px;
   margin: 0;
 }
 .px-table {
@@ -4994,21 +5217,29 @@ button.px-pill {
   gap: 8px;
 }
 @media (min-width: 1000px) {
+  .px-page > .wrap,
+  body:has(.px-page) nav > .wrap,
+  body:has(.px-page) footer > .wrap {
+    max-width: 1360px;
+  }
+  .px-movers {
+    grid-column: 1 / -1;
+  }
   .px {
-    grid-template-columns: minmax(0, 1fr) 340px;
-    grid-template-rows: auto 1fr auto;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-rows: auto auto 1fr auto;
   }
   .px-stats {
     gap: 24px;
   }
   .px-form {
     grid-column: 2;
-    grid-row: 1 / span 2;
+    grid-row: 2 / span 2;
     align-self: start;
   }
   .px-chart {
     height: 100%;
-    min-height: 440px;
+    min-height: 480px;
     contain: size;
   }
   .px-book {

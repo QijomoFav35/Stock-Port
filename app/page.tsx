@@ -1,7 +1,10 @@
 import { Suspense } from "react";
+import { headers } from "next/headers";
 import Link from "next/link";
 import JsonLd from "@/components/JsonLd";
 import { UNIVERSE } from "@/lib/baskets";
+import { GEO_HEADER, isPerpsBlocked } from "@/lib/geo";
+import { MAX_LEVERAGE } from "@/lib/perps";
 import { listTokenizedStocks, type TokenizedStock } from "@/lib/tokenizedStocks";
 import Icon from "@/components/Icon";
 import type { IconName } from "@/lib/icons";
@@ -86,6 +89,13 @@ export default async function Home() {
       <WorldMap />
       <div className="glowbg">
       <header className="wrap" style={{ position: "relative", textAlign: "center", paddingTop: "clamp(40px, 7vw, 80px)", paddingBottom: 48 }}>
+        {!isPerpsBlocked((await headers()).get(GEO_HEADER)) && (
+          <p style={{ margin: "0 0 18px" }}>
+            <Link href="/perps" className="new-pill">
+              <b>New</b>Stock perps: go long or short, up to {MAX_LEVERAGE}x
+            </Link>
+          </p>
+        )}
         <h1 className="disp" style={{ fontSize: "clamp(46px,7.4vw,84px)", lineHeight: 1.02, margin: 0 }}>
           {t("home.title1")} {t("home.title2")}
         </h1>

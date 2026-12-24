@@ -6,7 +6,7 @@ import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
 import { USDC_BASE } from "@/lib/constants";
 import { publicClient } from "@/lib/publicClient";
 import { assertDelegateMessage, assertOrderCall, type Wanted } from "@/lib/perpGuard";
-import { MAX_GAIN_PCT, PERPS, PERPS_CODE, PERPS_FEE_PCT, SESSION_SECONDS, SLIPPAGE_PCT, type PerpMarket, type PerpOrder, type PerpPosition, type PerpSide, type SetupNeed, appFee } from "@/lib/perps";
+import { PERPS, PERPS_CODE, PERPS_FEE_PCT, SESSION_SECONDS, SLIPPAGE_PCT, type PerpOrder, type PerpPosition, type PerpSide, type SetupNeed, appFee } from "@/lib/perps";
 
 export type Session = { key: Hex; address: Address; expiry: number };
 const slot = (trader: Address) => `sp_perps_${trader.toLowerCase()}`;
@@ -63,42 +63,7 @@ export async function sessionLive(trader: Address, s: Session): Promise<boolean>
   return d?.isEnabled === true && d?.canDelegatedAction === true;
 }
 
-export async function book(trader: Address, markets: PerpMarket[]): Promise<{ positions: PerpPosition[]; orders: PerpOrder[] }> {
-  const v = await kit();
-  const { positions, limitOrders } = await (await client(trader)).account.positions(trader);
-  const names = new Map(markets.map((m) => [m.pair, m.symbol]));
-  return {
-    positions: positions.flatMap((p) => {
-      const symbol = names.get(p.pairIndex);
-      if (!symbol) return [];
-      const [entry, lev, side] = [v.positionOpenPrice(p), v.positionLeverage(p), v.positionSide(p)];
-      const [tp, sl] = [v.positionTp(p), v.positionSl(p)];
-      const top = entry * (1 + (side === "long" ? 1 : -1) * (MAX_GAIN_PCT / 100 / lev));
-      return [
-        {
-          id: `${p.pairIndex}-${p.index}`,
-          pair: p.pairIndex,
-          index: p.index,
-          symbol,
-          side,
-          margin: v.positionCollateral(p),
-          lev,
-          entry,
-          liq: v.positionLiquidationPrice(p),
-          cost: v.positionRolloverFee(p) + v.positionUnrealisedFundingFee(p),
-          tp: tp > 0 && Math.abs(tp - top) > entry * 0.02 ? tp : undefined,
-          sl: sl > 0 ? sl : undefined,
-          openedAt: p.openedAt,
-        },
-      ];
-    }),
-    orders: limitOrders.flatMap((o) => {
-      const symbol = names.get(o.pairIndex);
-      if (!symbol) return [];
-      return [{ id: `${o.pairIndex}-${o.index}`, pair: o.pairIndex, index: o.index, symbol, side: v.limitOrderSide(o), margin: v.limitOrderCollateral(o), lev: v.limitOrderLeverage(o), price: v.limitOrderPrice(o) }];
-    }),
-  };
-}
+export { book } from "@/lib/perpBook";
 
 export type Ticket = { pair: number; side: PerpSide; margin: string; lev: number; /** Set = limit order. */ limit?: number; tp?: number; sl?: number };
 /** Limit orders carry no app fee: Veranta doesn't collect one on them. */

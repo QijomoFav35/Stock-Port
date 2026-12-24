@@ -167,6 +167,9 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
                 Borrow against {symbol}
               </Link>
             )}
+            <Link href={`/perps?stock=${symbol}`} className="btn btn-ghost">
+              Long or short {ticker(symbol)}
+            </Link>
             <Link href="/markets" className="btn btn-ghost">
               All markets
             </Link>
