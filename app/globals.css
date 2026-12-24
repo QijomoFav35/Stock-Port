@@ -2441,6 +2441,10 @@ ol.steps {
 }
 
 /* Footer: brand, then link columns, then the disclaimer */
+/* Short pages keep the footer below the first screen, so it doesn't jump up when a page finishes loading. */
+main {
+  min-height: calc(100vh - 72px);
+}
 .foot {
   margin-top: 64px;
   /* Starts as the page itself and turns a light blue on the way down, so there is no line where it begins */
@@ -4881,6 +4885,10 @@ button.ax-arrow::after {
 .px-more {
   display: block;
   margin: 12px auto 0;
+}
+.new-slot {
+  min-height: 40px;
+  margin: 0 0 18px;
 }
 .new-pill {
   display: inline-flex;

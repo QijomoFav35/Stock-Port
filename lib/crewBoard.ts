@@ -4,13 +4,14 @@
  * - "holding": the member's wallet holds at least $1 of their crew's basket stocks, or has Loan Guard on,
  * - "shielded": Loan Guard is on (a trigger is set and at least $1 sits in the reserve).
  * Crews rank by shielded members, then holders, then members. Volume plays no part, so wash trading can't move it.
- * Cached 2 min per server process.
+ * Kept in memory, renewed every 2 min.
  */
 import { getAddress, type Address, type Hex } from "viem";
 import { publicClient } from "@/lib/publicClient";
 import { CREWS, crewPortsAbi } from "@/lib/crews";
 import { LOAN_GUARD, loanGuardAbi } from "@/lib/loanGuard";
 import { getBasket } from "@/lib/baskets";
+import { keep } from "@/lib/fresh";
 import { listTokenizedStocks } from "@/lib/tokenizedStocks";
 
 export type CrewRow = {
@@ -31,8 +32,6 @@ const MAX_MEMBERS = 300;
 const TTL = 120_000;
 const erc20 = [{ type: "function", name: "balanceOf", stateMutability: "view", inputs: [{ type: "address" }], outputs: [{ type: "uint256" }] }] as const;
 
-let cache: { at: number; value: CrewBoard } | undefined;
-let inflight: Promise<CrewBoard> | undefined;
 
 async function compute(): Promise<CrewBoard> {
   if (!CREWS) return { crews: [], asOf: Date.now(), live: false };
@@ -106,16 +105,4 @@ async function compute(): Promise<CrewBoard> {
   return { crews: rows, asOf: Date.now(), live: true };
 }
 
-export async function getCrewBoard(): Promise<CrewBoard> {
-  if (cache && Date.now() - cache.at < TTL) return cache.value;
-  inflight ??= compute()
-    .then((value) => {
-      cache = { at: Date.now(), value };
-      return value;
-    })
-    .finally(() => {
-      inflight = undefined;
-    });
-  return inflight;
-}
-
+export const getCrewBoard = (): Promise<CrewBoard> => keep("crews", TTL, 30 * 60_000, compute);

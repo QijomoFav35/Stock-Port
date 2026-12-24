@@ -20,6 +20,13 @@ export async function register() {
   setTimeout(charts, 4_000);
   setInterval(charts, 5 * 60_000).unref?.();
   if (process.env.MARKET_READ_WARM === "off") return;
+  // The numbers pages show, so no visitor waits for them. Right after a start, each page is opened once too.
+  const { warmPageData, openPagesOnce } = await import("@/lib/warmPages");
+  if (!(globalThis as { __pagesWarm?: boolean }).__pagesWarm) {
+    (globalThis as { __pagesWarm?: boolean }).__pagesWarm = true;
+    setTimeout(() => void warmPageData().then(openPagesOnce), 1_500);
+    setInterval(() => void warmPageData(), 4 * 60_000).unref?.();
+  }
   const g = globalThis as unknown as { __readWarm?: boolean };
   if (g.__readWarm) return;
   g.__readWarm = true;

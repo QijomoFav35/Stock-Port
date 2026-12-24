@@ -10,7 +10,8 @@ import MarketClock from "@/components/MarketClock";
 import { MIN_HEALTH, STOCK_RESERVES } from "@/lib/aave";
 import { aaveMarketsReadAt, getAaveMarkets, type AaveMarket } from "@/lib/aaveMarkets";
 import { listTokenizedStocks, type TokenizedStock } from "@/lib/tokenizedStocks";
-import { getPegHealth } from "@/lib/pegHealth";
+import { keep } from "@/lib/fresh";
+import { pegHealthToShow } from "@/lib/pegHealth";
 import { PEG_LABEL, PEG_STYLE, type PegHealth } from "@/lib/peg";
 import { getT } from "@/lib/i18nServer";
 import { signedPct } from "@/lib/format";
@@ -46,25 +47,24 @@ const when = (ms?: number) => {
 };
 const gap = (p?: PegHealth) => (p?.spreadPct === undefined ? "n/a" : signedPct(p.spreadPct, 2));
 
-/** Corporate actions for the table, kept 60s so every visit doesn't re-read 8 contracts. Trade checks read live elsewhere. */
-let corpCache: { at: number; value: CorpActionStatus[] } | undefined;
-async function corpForTable() {
-  if (corpCache && Date.now() - corpCache.at < 60_000) return corpCache.value;
-  const value = await corpActionStatuses(STOCK_RESERVES.map((r) => ({ symbol: r.symbol, token: r.token })));
-  if (value.some((v) => v.state !== "unknown")) corpCache = { at: Date.now(), value };
-  return value;
-}
+/** Corporate actions for the table, renewed every minute. Trade checks read live elsewhere. */
+const corpForTable = () =>
+  keep("corp", 60_000, 10 * 60_000, async () => {
+    const value = await corpActionStatuses(STOCK_RESERVES.map((r) => ({ symbol: r.symbol, token: r.token })));
+    if (value.every((v) => v.state === "unknown")) throw new Error("no corporate action data");
+    return value;
+  });
 
 async function load() {
   const [tokens, aave] = await Promise.all([
     listTokenizedStocks().catch((): TokenizedStock[] => []),
-    getAaveMarkets().catch((): AaveMarket[] => []),
+    keep("aaveTable", 240_000, 15 * 60_000, getAaveMarkets).catch((): AaveMarket[] => []),
   ]);
   const onAave = (sym: string) => STOCK_RESERVES.some((r) => r.symbol === sym);
   // Every stock our baskets trade, borrowable on Aave or not.
   const listed = tokens.filter((t) => onAave(t.symbol) || (UNIVERSE as readonly string[]).includes(t.symbol));
   const [pegs, actions] = await Promise.all([
-    getPegHealth(listed).catch((): PegHealth[] => []),
+    pegHealthToShow(listed).catch((): PegHealth[] => []),
     corpForTable().catch((): CorpActionStatus[] => []),
   ]);
   const usdc = aave.find((m) => m.symbol === "USDC");
@@ -148,7 +148,7 @@ export default async function MarketsPage() {
           </div>
         </div>
         <p style={{ fontSize: 12, color: "var(--g60)", marginTop: 10 }}>
-          {when(aaveAt) ? `Aave rates as of ${when(aaveAt)}, updated every 5 minutes.` : "Aave rates unavailable."} Pool prices updated every minute. NAV
+          {when(aaveAt) ? `Aave rates as of ${when(aaveAt)}, checked every few minutes.` : "Aave rates unavailable."} Pool prices are at most 5 minutes old. NAV
           from Chainlink.
         </p>
 

@@ -3,8 +3,7 @@
  * Stock perps. The layout and the words are the ones perps traders know from Hyperliquid, Phantom and OpenSea:
  * market bar, chart, order form (Market / Limit, Buy / Long, Sell / Short, Size, TP/SL), then Positions and Open Orders.
  */
-import { type CSSProperties, useEffect, useState, type ReactNode } from "react";
-import dynamic from "next/dynamic";
+import { Suspense, lazy, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { AssetLines, AssetLogo, AssetQuick, AssetRow, AssetSheet, AssetTabs } from "@/components/AssetPanel";
 import { openConnect } from "@/components/ConnectPrompt";
@@ -26,7 +25,7 @@ import { PERPS_FEE_PCT, PERPS_TERMS, SLIPPAGE_PCT, appFee, liquidationPrice, per
 
 const chart = () => import("@/components/PerpsChart");
 if (typeof window !== "undefined") void chart().catch(() => {}); // asked for at once, not after the page has started up
-const PerpsChart = dynamic(chart, { ssr: false });
+const PerpsChart = lazy(chart);
 
 const num = (v: string) => (v.trim() ? Number(v) : undefined);
 const clean = (v: string) => v.replace(",", ".").replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1");
@@ -72,7 +71,7 @@ function ChartBox({ still, children }: { still?: Candle[]; children: ReactNode }
       dead = true;
     };
   }, []);
-  return on ? <>{children}</> : <PerpsStill rows={still} />;
+  return on ? <Suspense fallback={<PerpsStill rows={still} />}>{children}</Suspense> : <PerpsStill rows={still} />;
 }
 
 export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geoBlocked: boolean; initial?: string; first: PerpMarket[]; candles?: Candle[] }) {

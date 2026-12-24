@@ -3,7 +3,7 @@
  * the US block works on this host. Shows no IP and no secrets.
  */
 import { NextResponse, type NextRequest } from "next/server";
-import { GEO_HEADER, geoSource, isTradingBlocked } from "@/lib/geo";
+import { GEO_HEADER, geoSource, isPerpsBlocked, isTradingBlocked } from "@/lib/geo";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +13,7 @@ export function GET(req: NextRequest) {
     source: geoSource(),
     country,
     tradingBlocked: isTradingBlocked(country),
+    perpsBlocked: isPerpsBlocked(country),
     ipinfoConfigured: Boolean(process.env.IPINFO_TOKEN),
   });
 }

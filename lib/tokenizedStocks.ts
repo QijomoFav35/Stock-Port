@@ -5,6 +5,7 @@
  */
 import { z } from "zod";
 import { formatUnits, type Address, type PublicClient } from "viem";
+import { keep } from "@/lib/fresh";
 import { publicClient } from "@/lib/publicClient";
 import { STOCK_FEEDS } from "@/lib/stockFeeds";
 
@@ -70,8 +71,10 @@ async function get<T>(path: string, schema: z.ZodType<T>, revalidate = 300): Pro
 
 const lastGood = globalThis as unknown as { __tsList?: TokenizedStock[] };
 
-/** All listed tokens (follows pagination). Cached 5 min. If Coinbase can't be reached, the last list that loaded is used. */
-export async function listTokenizedStocks(): Promise<TokenizedStock[]> {
+/** All listed tokens (follows pagination). Kept in memory, renewed every minute. If Coinbase can't be reached, the last list that loaded is used. */
+export const listTokenizedStocks = () => keep("stocks", 60_000, 10 * 60_000, loadList);
+
+async function loadList(): Promise<TokenizedStock[]> {
   try {
     const list = await withPrices(await fetchAllTokens());
     lastGood.__tsList = list;

@@ -4,6 +4,7 @@
  * - USDC: the borrow rate and the Merkl borrow discounts that cut it.
  * Only rewards that haven't ended count. Cached 5 min per server process.
  */
+import { keep } from "@/lib/fresh";
 import { AAVE_API, AAVE_SPOKE } from "@/lib/aave";
 
 export type AaveYield = {
@@ -32,11 +33,10 @@ const QUERY = `{ reserves(request:{query:{spoke:{address:"${AAVE_SPOKE}",chainId
   } }
 } }`;
 
-const CACHE_MS = 300_000;
-let cache: { at: number; value: AaveYield } | undefined;
+/** Rates to show. Renewed every 5 minutes. */
+export const getAaveYield = () => keep("aaveYield", 300_000, 30 * 60_000, loadYield);
 
-export async function getAaveYield(): Promise<AaveYield> {
-  if (cache && Date.now() - cache.at < CACHE_MS) return cache.value;
+async function loadYield(): Promise<AaveYield> {
   const res = await fetch(AAVE_API, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -75,6 +75,5 @@ export async function getAaveYield(): Promise<AaveYield> {
     if (apy > 0) earn[sym] = { apy, ends: earliest(sup) };
   }
   const value: AaveYield = { earn, borrowApy, borrowDiscount, borrowNet: Math.max(0, borrowApy - borrowDiscount), discountEnds, usdcSupplyApy, usdcSupplyReward, usdcRewardEnds, asOf: now };
-  cache = { at: now, value };
   return value;
 }

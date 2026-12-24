@@ -11,7 +11,6 @@ import { decodeFunctionData, encodeFunctionData, getAddress, toFunctionSelector,
 import { publicClient } from "@/lib/publicClient";
 import { USDC_BASE } from "@/lib/constants";
 import { STOCK_FEEDS } from "@/lib/stockFeeds";
-import { getNavFeeds } from "@/lib/tokenizedStocks";
 
 /**
  * Aerodrome Slipstream V3 swap router (factory 0x9CB2…7a76, live since Oct 2026). The stock/USDC
@@ -27,7 +26,10 @@ export const AERODROME_ROUTER: Address = getAddress("0x9Ee35Bf1bd69a03c6F0393582
 
 /** Feed for a stock: the pinned address above, else the one the Tokenized Stocks API lists. */
 export async function feedFor(symbol: string, token: Address): Promise<Address | undefined> {
-  return STOCK_FEEDS[symbol] ?? (await getNavFeeds().catch(() => undefined))?.get(token.toLowerCase());
+  if (STOCK_FEEDS[symbol]) return STOCK_FEEDS[symbol];
+  // Loaded only when needed: it brings a 100 kB library that every wallet page would otherwise carry.
+  const feeds = await import("@/lib/tokenizedStocks").then((m) => m.getNavFeeds()).catch(() => undefined);
+  return feeds?.get(token.toLowerCase());
 }
 
 /** Skip pools thinner than this (USDC, 6 decimals). The Chainlink floor on min-out still protects every buy. */
