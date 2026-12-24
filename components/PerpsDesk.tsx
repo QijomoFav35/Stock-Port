@@ -15,6 +15,7 @@ import { usePerps } from "@/hooks/usePerps";
 import { useUsdcBalance } from "@/hooks/useUsdcBalance";
 import { MAX_PORT_USDC } from "@/lib/constants";
 import { usd } from "@/lib/format";
+import type { ChartLine } from "@/components/PerpsChart";
 import { perpPrice } from "@/lib/perpMarkets";
 import { PERPS_FEE_PCT, PERPS_TERMS, SLIPPAGE_PCT, appFee, liquidationPrice, perpTicker, pnl, triggerError, type PerpMarket, type PerpPosition, type PerpSide } from "@/lib/perps";
 
@@ -130,6 +131,12 @@ export default function PerpsDesk({ geoBlocked, initial, first }: { geoBlocked: 
   const balance = usdc === undefined ? undefined : Number(usdc) / 1e6;
   const most = Math.min(balance === undefined ? 0 : balance / (1 + (type === "market" ? appFee(lev) : 0)), MAX_PORT_USDC) * lev;
   const mine = (p.positions ?? []).filter((x) => x.pair === m.pair);
+  const lines: ChartLine[] = mine.flatMap((x) => [
+    { label: "Entry", price: x.entry, color: "#0000ff" },
+    { label: "Liq.", price: x.liq, color: "#dc2626" },
+    ...(x.tp ? [{ label: "TP", price: x.tp, color: "#16a34a" }] : []),
+    ...(x.sl ? [{ label: "SL", price: x.sl, color: "#b45309" }] : []),
+  ]);
   const held = mine.reduce((s, x) => s + ((x.margin * x.lev) / x.entry) * (x.side === "long" ? 1 : -1), 0);
   const [tpN, slN] = useTpSl ? [num(tp), num(sl)] : [undefined, undefined];
   const ready = p.isReady(raw > 0n ? raw : 1n, feeRaw);
@@ -260,7 +267,7 @@ export default function PerpsDesk({ geoBlocked, initial, first }: { geoBlocked: 
       </section>
 
       <section className="card px-graph">
-        <PerpsChart feed={m.feed} name={name} price={mark} />
+        <PerpsChart symbol={m.symbol} feed={m.feed} name={name} price={mark} lines={lines} />
       </section>
 
       <section className="card px-form">

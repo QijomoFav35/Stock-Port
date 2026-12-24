@@ -4666,6 +4666,7 @@ button.ax-arrow::after {
   min-height: 0;
 }
 .px-chart .px-empty {
+  z-index: 3;
   position: absolute;
   inset: 45% 0 auto;
 }
