@@ -11,6 +11,8 @@ const buckets = (g.__spRate ??= new Map());
 export const LIMITS: { prefix: string; perMinute: number }[] = [
   { prefix: "/api/rpc", perMinute: 240 },
   { prefix: "/api/swap", perMinute: 40 },
+  { prefix: "/api/bridge/quote", perMinute: 12 },
+  { prefix: "/api/bridge/balances", perMinute: 20 },
   { prefix: "/api/paymaster", perMinute: 60 },
   { prefix: "/api/guard/keeper", perMinute: 10 },
   { prefix: "/api/autopilot/run", perMinute: 10 },

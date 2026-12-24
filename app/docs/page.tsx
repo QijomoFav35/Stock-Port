@@ -374,6 +374,10 @@ export default async function DocsPage() {
                 <b>Swaps (Buy and borrow, Loop, Close position):</b> the Aerodrome pool fee and any price impact, capped by the 1% slippage limit.
               </li>
               <li>
+                <b>Bridge:</b> LI.FI takes 0.25%, plus what the bridge itself charges. The full cost is shown before you confirm. Stock Port adds
+                nothing.
+              </li>
+              <li>
                 <b>Liquidation:</b> if it happens, Aave gives liquidators a bonus paid from your collateral.
               </li>
               <li>

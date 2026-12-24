@@ -18,13 +18,14 @@ export function SuccessCheck({ size = 26 }: { size?: number }) {
 
 export type ReceiptKind =
   | "buy" | "sell" | "rotate" | "swap" | "earn" | "borrow" | "send" | "sweep"
-  | "guard" | "weekend" | "autopilot" | "agent" | "crew" | "withdraw";
+  | "guard" | "weekend" | "autopilot" | "agent" | "crew" | "withdraw" | "bridge";
 
 const COPY: Record<ReceiptKind, { eyebrow: string; title: string; sub: string; theme: string }> = {
   buy: { eyebrow: "Based Chad", title: "You're in", sub: "Your position is live", theme: "big7" },
   sell: { eyebrow: "Top Chad move", title: "Cashed out", sub: "At least this much is in your wallet", theme: "sell" },
   rotate: { eyebrow: "Fresh lineup", title: "Rotation complete", sub: "Your bag has new names", theme: "rotate" },
   swap: { eyebrow: "Swap", title: "Swap complete", sub: "It's in your wallet", theme: "swap" },
+  bridge: { eyebrow: "Bridge", title: "Landed on Base", sub: "It's in your wallet", theme: "swap" },
   earn: { eyebrow: "Earn", title: "USDC put to work", sub: "Interest adds up from today", theme: "earn" },
   borrow: { eyebrow: "Borrow", title: "USDC unlocked", sub: "Your stocks stay in place", theme: "borrow" },
   send: { eyebrow: "Send", title: "Sent", sub: "On its way", theme: "swap" },

@@ -52,6 +52,7 @@ export default function PrivacyPage() {
       <p>To quote, route and read onchain data, requests go to these providers. Each has its own privacy policy.</p>
       <ul>
         <li>o1 Exchange, Aerodrome and 0x (swap quotes; they see the wallet address and amount)</li>
+        <li>LI.FI (bridge quotes; it sees the wallet address and amount) and PublicNode (balances on other networks)</li>
         <li>Aave (lending market data), Chainlink (NAV feeds), Coinbase (tokenized stock list)</li>
         <li>Privy (email sign-in and embedded wallets)</li>
         <li>ipinfo.io (country check)</li>

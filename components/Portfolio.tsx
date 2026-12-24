@@ -143,6 +143,9 @@ export default function Portfolio({ stocks, pricesDown, viewAs }: { stocks: Reco
             <Link href="/dashboard/swap" className="btn btn-sm btn-ghost">
               Add or swap
             </Link>
+            <Link href="/dashboard/bridge" className="btn btn-sm btn-ghost">
+              Bridge
+            </Link>
             {wallet.usdc > 0 && (
               <button className="btn btn-sm btn-ghost" onClick={() => setSendOpen((o) => !o)} aria-expanded={sendOpen}>
                 Send USDC
