@@ -15,12 +15,16 @@ import { usePerps } from "@/hooks/usePerps";
 import { useUsdcBalance } from "@/hooks/useUsdcBalance";
 import { MAX_PORT_USDC } from "@/lib/constants";
 import { usd } from "@/lib/format";
+import PerpsStill from "@/components/PerpsStill";
 import type { ChartLine } from "@/components/PerpsChart";
-import { perpPrice } from "@/lib/perpMarkets";
+import type { Candle } from "@/lib/perpMarkets";
+import { useMarks } from "@/lib/perpStream";
 import { stockColors, textOn } from "@/lib/stockColors";
 import { PERPS_FEE_PCT, PERPS_TERMS, SLIPPAGE_PCT, appFee, liquidationPrice, perpTicker, pnl, triggerError, type PerpMarket, type PerpPosition, type PerpSide } from "@/lib/perps";
 
-const PerpsChart = dynamic(() => import("@/components/PerpsChart"), { ssr: false, loading: () => <div className="px-chart" /> });
+const chart = () => import("@/components/PerpsChart");
+if (typeof window !== "undefined") void chart().catch(() => {}); // asked for at once, not after the page has started up
+const PerpsChart = dynamic(chart, { ssr: false });
 
 const num = (v: string) => (v.trim() ? Number(v) : undefined);
 const clean = (v: string) => v.replace(",", ".").replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1");
@@ -32,26 +36,6 @@ const qty = (n: number) => n.toLocaleString("en-US", { maximumSignificantDigits:
 const market = (symbol: string) => `${perpTicker(symbol)}-USDC`;
 const change = (m: PerpMarket, price?: number) => (price && m.before ? ((price - m.before) / m.before) * 100 : undefined);
 const opensAt = (m: PerpMarket) => (m.nextOpen ? `Opens ${new Date(m.nextOpen * 1000).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}` : "Market closed");
-
-/** Mark prices for the markets on screen, read every few seconds while the tab is visible. */
-function useMarks(markets: PerpMarket[], symbols: string[]) {
-  const [live, setLive] = useState<Record<string, number>>({});
-  const key = [...new Set(symbols)].sort().join();
-  useEffect(() => {
-    const wanted = markets.filter((m) => key.split(",").includes(m.symbol));
-    let dead = false;
-    const read = () =>
-      document.visibilityState === "visible" &&
-      wanted.forEach((m) => perpPrice(m.pair).then((p) => p && !dead && setLive((x) => (x[m.symbol] === p ? x : { ...x, [m.symbol]: p }))));
-    read();
-    const t = setInterval(read, 4_000);
-    return () => {
-      dead = true;
-      clearInterval(t);
-    };
-  }, [markets, key]);
-  return (s: string) => live[s] ?? markets.find((m) => m.symbol === s)?.price;
-}
 
 const Field = ({ label, value, onChange, disabled, right, id }: { label: string; value: string; onChange: (v: string) => void; disabled?: boolean; right?: ReactNode; id?: string }) => (
   <label className="px-field">
@@ -70,7 +54,20 @@ const Stat = ({ label, children }: { label: string; children: ReactNode }) => (
   </div>
 );
 
-export default function PerpsDesk({ geoBlocked, initial, first }: { geoBlocked: boolean; initial?: string; first: PerpMarket[] }) {
+/** Until the chart has loaded, the same candles as a drawing that is already in the page. */
+function ChartBox({ still, children }: { still?: Candle[]; children: ReactNode }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    let dead = false;
+    void chart().then(() => !dead && setOn(true), () => !dead && setOn(true));
+    return () => {
+      dead = true;
+    };
+  }, []);
+  return on ? <>{children}</> : <PerpsStill rows={still} />;
+}
+
+export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geoBlocked: boolean; initial?: string; first: PerpMarket[]; candles?: Candle[] }) {
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
   const [markets, setMarkets] = useState(first);
@@ -210,6 +207,7 @@ export default function PerpsDesk({ geoBlocked, initial, first }: { geoBlocked: 
                   rightSub={d === undefined ? undefined : pct(d)}
                   on={x.symbol === m.symbol}
                   onClick={() => {
+                    void chart().then((c) => c.prefetchChart(x.symbol, x.feed));
                     setSym(x.symbol);
                     type_("");
                     setLimit("");
@@ -283,7 +281,9 @@ export default function PerpsDesk({ geoBlocked, initial, first }: { geoBlocked: 
       </section>
 
       <section className="card px-graph">
-        <PerpsChart symbol={m.symbol} feed={m.feed} name={name} price={mark} lines={lines} />
+        <ChartBox key="chart" still={m.symbol === (initial ?? "NVDAc") ? candles : undefined}>
+          <PerpsChart symbol={m.symbol} feed={m.feed} name={name} price={mark} lines={lines} first={m.symbol === (initial ?? "NVDAc") ? candles : undefined} />
+        </ChartBox>
       </section>
 
       <section className="card px-form">

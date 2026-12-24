@@ -39,6 +39,6 @@ export function carry(prev: ReadCard[], next: ReadCard[], now: number, has: { mo
     return !has.moves || dayOf(c.at) !== dayOf(now) || (d !== undefined && Math.abs(d) >= 0.01 && d > 0 === (c.tone === "green"));
   });
   if (!kept.length) return next;
-  const order = ["market", "why", "flow", "hint", "gap", "risk", "corp", "weekend"];
+  const order = ["premarket", "market", "why", "flow", "hint", "gap", "risk", "corp", "weekend"];
   return [...next, ...kept.map((c) => dated(c, now))].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 }

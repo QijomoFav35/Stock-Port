@@ -1,6 +1,6 @@
 /** Market read cards: shared types and the color for each signal (Base palette). Client-safe, no server imports. */
 
-export type ReadKind = "market" | "why" | "flow" | "hint" | "gap" | "risk" | "corp" | "weekend";
+export type ReadKind = "premarket" | "market" | "why" | "flow" | "hint" | "gap" | "risk" | "corp" | "weekend";
 export type ReadTone = "green" | "red" | "white" | "blue" | "yellow" | "cerulean" | "lime";
 
 export type ReadCard = {
@@ -37,6 +37,6 @@ export const TONES: Record<ReadTone, { bg: string; fg: string; chip: string; bor
 export const isReadId = (k: unknown): k is string => typeof k === "string" && /^[a-z]{2,10}(-[a-z]{1,8})?$/.test(k);
 
 /** Which cards belong on which page: insights explain the market, loan warnings live with Loan Guard. */
-export const INSIGHT_KINDS: ReadKind[] = ["market", "why", "flow", "hint"];
+export const INSIGHT_KINDS: ReadKind[] = ["premarket", "market", "why", "flow", "hint"];
 export const MORE_KINDS: ReadKind[] = [...INSIGHT_KINDS, "gap", "corp"];
 export const LOAN_KINDS: ReadKind[] = ["risk", "weekend"];

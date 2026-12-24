@@ -47,6 +47,8 @@ export type PerpMarket = {
   pair: number;
   /** Name of its price feed, for the chart. */
   feed: string;
+  /** Its number on the live price stream. */
+  live?: number;
   price?: number;
   /** Price 24 hours ago. */
   before?: number;
