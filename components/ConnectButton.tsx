@@ -29,7 +29,7 @@ export default function ConnectButton({ className = "", full = false }: { classN
     if (isConnected) setSettled(true);
   }, [isConnected]);
   const { disconnect } = useDisconnect();
-  const { authenticated, opening } = usePrivyState();
+  const { authenticated, opening, away } = usePrivyState();
 
   if (isConnected && address) {
     return (
@@ -47,7 +47,8 @@ export default function ConnectButton({ className = "", full = false }: { classN
     );
   }
 
-  if (!full && !settled && !opening && (status === "reconnecting" || status === "connecting" || hadWallet)) {
+  // A locked wallet gives no address. Then this is a plain Connect button again, and tapping it brings up the unlock.
+  if (!full && !settled && !opening && !away && (status === "reconnecting" || status === "connecting" || hadWallet)) {
     return (
       <div className={className}>
         <button className="btn btn-ghost btn-sm" style={{ whiteSpace: "nowrap" }} disabled aria-busy="true">
@@ -66,7 +67,7 @@ export default function ConnectButton({ className = "", full = false }: { classN
         style={{ width: full ? "100%" : undefined }}
       >
         <Icon name="ph-wallet" size={18} />
-        {opening ? "Opening…" : authenticated && !isConnected ? "Connecting…" : "Connect"}
+        {opening ? "Opening…" : authenticated && !settled && !away ? "Connecting…" : "Connect"}
       </button>
     </div>
   );

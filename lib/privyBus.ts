@@ -10,16 +10,16 @@ export const PRIVY_LOGIN = "sp:privy-login";
 export const PRIVY_LOGOUT = "sp:privy-logout";
 export const PRIVY_FUND = "sp:privy-fund";
 
-/** opening: someone tapped Connect and Privy is still loading. */
-type State = { ready: boolean; authenticated: boolean; opening: boolean };
-const START: State = { ready: false, authenticated: false, opening: false };
+/** opening: someone tapped Connect and Privy is still loading. away: Privy looked and no wallet answered (locked, removed or not connected). */
+type State = { ready: boolean; authenticated: boolean; opening: boolean; away: boolean };
+const START: State = { ready: false, authenticated: false, opening: false, away: false };
 let state = START;
 const subs = new Set<() => void>();
 
 export function setPrivyState(patch: Partial<State>) {
   const next = { ...state, ...patch };
   if (next.ready) next.opening = false;
-  if (next.ready === state.ready && next.authenticated === state.authenticated && next.opening === state.opening) return;
+  if (next.ready === state.ready && next.authenticated === state.authenticated && next.opening === state.opening && next.away === state.away) return;
   state = next;
   subs.forEach((f) => f());
 }
