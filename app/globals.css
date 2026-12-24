@@ -4102,6 +4102,9 @@ button {
 .ax-top {
   min-height: 20px;
 }
+.ax-top:has(.ax-quick) {
+  margin-bottom: 8px;
+}
 .ax-amt {
   flex: 1;
   min-width: 0;
@@ -4291,6 +4294,59 @@ button.ax-arrow::after {
 .ax-lines dd {
   margin: 0;
   text-align: right;
+}
+.ax-quick {
+  display: flex;
+  gap: 4px;
+}
+.ax-quick button {
+  position: relative;
+  min-height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font: 500 12px var(--font-inter), system-ui, sans-serif;
+  cursor: pointer;
+}
+.ax-quick button::after {
+  content: ""; /* a taller tap area than the pill */
+  position: absolute;
+  inset: -9px -2px;
+}
+.ax-quick button:disabled {
+  color: var(--g30);
+  cursor: default;
+}
+.ax-details {
+  margin: 14px 4px 0;
+  font-size: 14px;
+}
+.ax-details summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+  cursor: pointer;
+  list-style: none;
+}
+.ax-details summary::-webkit-details-marker {
+  display: none;
+}
+.ax-details summary > :last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  color: var(--g60);
+}
+.ax-details[open] summary svg {
+  transform: rotate(180deg);
+}
+.ax-details .ax-lines {
+  margin: 8px 0 0;
 }
 .ax-cta {
   width: 100%;

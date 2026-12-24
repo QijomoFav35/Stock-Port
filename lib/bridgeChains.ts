@@ -1,5 +1,5 @@
 /**
- * Networks people can bridge from. A fixed list on purpose: the contract a wallet may send to or approve is read from
+ * Networks people can bridge to Base from, and from Base to. A fixed list on purpose: the contract a wallet may send to or approve is read from
  * here, never from an API answer. Every `contract` matched the LiFiDiamond in LI.FI's GitHub (lifinance/contracts,
  * deployments/) on Dec 23, 2026. Each one
  * also gave a route to Base that passed checkBridgeTx that day. To add a network, check both first.
@@ -59,3 +59,16 @@ export const BRIDGE_CHAINS: BridgeChain[] = [
   {"id": 99901, "name": "Elysium", "coin": "HYPE", "coinName": "HYPE", "contract": "0x24E6dA91AA4A8FEe2447F542c92E006243bd6Dc5", "explorer": "https://elysium.kinetiq.xyz/explorer", "rpcs": ["https://rpc.elysium.kinetiq.xyz"], "logo": "/networks/99901.svg", "tokens": []},
   {"id": 42220, "name": "Celo", "coin": "CELO", "coinName": "Celo", "contract": "0x1231DEB6f5749EF6cE6943a275A1D3E7486F4EaE", "explorer": "https://celoscan.io", "rpcs": ["https://forno.celo.org"], "native": "0x471EcE3750Da237f93B8E339c536989b8978a438", "logo": "/networks/42220.svg", "tokens": [{"symbol": "USDC", "address": "0xcebA9300f2b948710d2653dD7B07f33A8B32118C", "decimals": 6}, {"symbol": "USDT", "address": "0x617f3112bf5397D0467D315cC709EF968D9ba546", "decimals": 6}]},
 ];
+
+/** Base itself: the other end of every bridge. Contract checked the same way. */
+export const BASE_CHAIN: BridgeChain = {
+  id: 8453,
+  name: "Base",
+  coin: "ETH",
+  coinName: "ETH",
+  contract: "0x1231DEB6f5749EF6cE6943a275A1D3E7486F4EaE",
+  explorer: "https://basescan.org",
+  rpcs: ["https://mainnet.base.org", "https://base-rpc.publicnode.com"],
+  logo: "/networks/base.svg",
+  tokens: [{ symbol: "USDC", address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", decimals: 6 }],
+};

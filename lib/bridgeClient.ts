@@ -15,7 +15,7 @@ const orBackup = <T,>(first: Promise<T>, body: object) => first.catch((e) => (e 
 
 export const askQuote = (ask: BridgeAsk) => orBackup<BridgeQuote>(getBridgeQuote(ask), { do: "quote", ask });
 export const askBalances = (payer: Address) => orBackup<BridgeBalances>(getBridgeBalances(payer), { do: "balances", payer });
-export const askState = (tx: Hex, chainId: number) => orBackup<BridgeState>(getBridgeState(tx, chainId), { do: "state", tx, chainId });
+export const askState = (tx: Hex, chainId: number, toChainId: number) => orBackup<BridgeState>(getBridgeState(tx, chainId, toChainId), { do: "state", tx, chainId, toChainId });
 
 /** Wallet extensions announce themselves (EIP-6963). */
 export type OtherWallet = { id: string; name: string; icon?: string; provider: EIP1193Provider };

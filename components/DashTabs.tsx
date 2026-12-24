@@ -5,9 +5,8 @@ const TABS = [
   { href: "/dashboard", label: "Positions" },
   { href: "/dashboard/activity", label: "Activity" },
   { href: "/dashboard/swap", label: "Swap" },
-  { href: "/dashboard/bridge", label: "Bridge" },
 ];
 
-export default function DashTabs({ on }: { on: "/dashboard" | "/dashboard/activity" | "/dashboard/swap" | "/dashboard/bridge" }) {
+export default function DashTabs({ on }: { on: "/dashboard" | "/dashboard/activity" | "/dashboard/swap" }) {
   return <PillTabs label="Portfolio" tabs={TABS} on={on} />;
 }

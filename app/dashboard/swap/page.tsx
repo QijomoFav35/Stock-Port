@@ -7,8 +7,8 @@ import { GEO_HEADER, isTradingBlocked } from "@/lib/geo";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Swap and add funds · Stock Port",
-  description: "Swap ETH and USDC on Base, or add USDC with a card, an exchange or another wallet. Everything stays in your own wallet.",
+  title: "Swap and bridge · Stock Port",
+  description: "Swap tokens and bridge them to Base from Ethereum, Arbitrum, BNB Chain and over 30 more networks, without leaving Stock Port.",
 };
 
 export default async function SwapPage() {
@@ -22,10 +22,10 @@ export default async function SwapPage() {
           label="Dashboard"
           title={
             <>
-              Swap and <em>add funds.</em>
+              Swap and <em>bridge.</em>
             </>
           }
-          sub="ETH to USDC, USDC to ETH, or new USDC from a card, an exchange or another wallet."
+          sub="Trade tokens and move them between networks in one place."
         />
         <DashTabs on="/dashboard/swap" />
         <SwapCard geoBlocked={geoBlocked} />

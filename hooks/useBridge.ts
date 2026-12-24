@@ -1,22 +1,24 @@
 "use client";
 /**
- * Bridge to Base (client): quote, approve the exact amount, send on the network the money is on, then wait for it on Base.
+ * Move a token to another network (client): quote, approve the exact amount, send on the network the money is on, then wait for
+ * it on the other side.
  * The rest of the app only knows Base, so the wallet is moved to the other network here and moved back after sending.
  * `from` is another wallet that pays, for people who signed in with email. Without it the connected wallet pays.
  * A bridge that is under way is kept in this browser, so closing the page never loses sight of it.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createPublicClient, createWalletClient, custom, defineChain, encodeFunctionData, erc20Abi, fallback, http, isAddressEqual, numberToHex, zeroAddress, type Address, type EIP1193Provider, type Hash } from "viem";
+import { createPublicClient, createWalletClient, custom, defineChain, encodeFunctionData, erc20Abi, fallback, http, isAddressEqual, numberToHex, zeroAddress, type Address, type EIP1193Provider, type Hash, type Hex } from "viem";
 import { base } from "viem/chains";
 import { getAccount } from "wagmi/actions";
 import { config } from "@/lib/wagmi";
 import { BridgeError, bridgeChain, checkBridgeTx, type BridgeAsk, type BridgeChain, type BridgeQuote } from "@/lib/bridge";
 import { askQuote, askState } from "@/lib/bridgeClient";
+import { withBuilderCode } from "@/lib/attribution";
 import { isUserRejection, shortError } from "@/lib/walletCaps";
 
 export type BridgeStatus = "idle" | "quoting" | "review" | "sending" | "waiting" | "success" | "error";
 export type Payer = { address: Address; provider: EIP1193Provider };
-type Pending = { tx: Hash; chainId: number; at: number };
+type Pending = { tx: Hash; chainId: number; toChainId: number; at: number };
 
 const KEY = "sp_bridge";
 const KEEP_MS = 24 * 3600_000;
@@ -30,7 +32,7 @@ function save(a: Address, p: Pending | null) {
 function load(a: Address): Pending | null {
   try {
     const p = JSON.parse(localStorage.getItem(slot(a)) ?? "null") as Pending | null;
-    return p && /^0x[0-9a-f]{64}$/i.test(p.tx) && bridgeChain(p.chainId) && Date.now() - p.at < KEEP_MS ? p : null;
+    return p && /^0x[0-9a-f]{64}$/i.test(p.tx) && bridgeChain(p.chainId) && bridgeChain(p.toChainId) && Date.now() - p.at < KEEP_MS ? p : null;
   } catch {
     return null;
   }
@@ -69,7 +71,7 @@ export function useBridge(account: Address | undefined, from?: Payer) {
   const [error, setError] = useState<string>();
   const [quote, setQuote] = useState<BridgeQuote>();
   const [pending, setPending] = useState<Pending | null>(null);
-  const [received, setReceived] = useState<{ amount?: string; symbol?: string }>();
+  const [received, setReceived] = useState<{ amount?: string; symbol?: string; toChainId: number }>();
   const running = useRef(false);
   /** Only the newest price request may answer. */
   const latest = useRef(0);
@@ -89,7 +91,7 @@ export function useBridge(account: Address | undefined, from?: Payer) {
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
     const look = async () => {
-      const s = await askState(pending.tx, pending.chainId).catch(() => null);
+      const s = await askState(pending.tx, pending.chainId, pending.toChainId).catch(() => null);
       if (!live) return;
       if (!s || s.state === "waiting") {
         // Often at first, then slowly: the slowest routes take many minutes.
@@ -99,7 +101,7 @@ export function useBridge(account: Address | undefined, from?: Payer) {
       save(account, null);
       setPending(null);
       if (s.state === "done") {
-        setReceived({ amount: s.received, symbol: s.symbol });
+        setReceived({ amount: s.received, symbol: s.symbol, toChainId: pending.toChainId });
         setStatus("success");
       } else {
         setStatus("error");
@@ -168,14 +170,20 @@ export function useBridge(account: Address | undefined, from?: Payer) {
       provider = from?.provider ?? ((await acct.connector?.getProvider()) as EIP1193Provider | undefined);
       if (!provider) throw new Error("Connect your wallet to continue.");
       setStatus("sending");
-      setStep(`Switch to ${x.name} in your wallet`);
-      moved = true;
-      await moveTo(provider, x);
+      // Already there: some wallets, email ones included, only know Base and refuse any switch.
+      const now = Number(await provider.request({ method: "eth_chainId" }).catch(() => 0));
+      if (now !== x.id) {
+        setStep(`Switch to ${x.name} in your wallet`);
+        moved = x.id !== base.id;
+        await moveTo(provider, x);
+      }
 
       const chain = defineChain({ id: x.id, name: x.name, nativeCurrency: { name: x.coinName, symbol: x.coin, decimals: 18 }, rpcUrls: { default: { http: x.rpcs } } });
       const wallet = createWalletClient({ account: payer, chain, transport: custom(provider) });
       const reader = createPublicClient({ chain, transport: fallback(x.rpcs.map((u) => http(u, { timeout: 8_000 }))) });
       const amount = BigInt(quote.amount);
+      // Every tx Stock Port sends on Base carries its Builder Code. It sits after the call data and changes nothing in it.
+      const tag = (d: Hex) => (x.id === base.id ? withBuilderCode(d) : d);
       const native = isAddressEqual(quote.token, zeroAddress);
       let use = quote;
       let approved = false;
@@ -187,7 +195,7 @@ export function useBridge(account: Address | undefined, from?: Payer) {
           const steps = have > 0n && x.id === 1 ? [0n, amount] : [amount];
           for (const v of steps) {
             setStep(v === 0n ? "Reset the old approval in your wallet" : "Approve the exact amount in your wallet");
-            const hash = await wallet.sendTransaction({ to: quote.token, data: encodeFunctionData({ ...token, functionName: "approve", args: [x.contract, v] }) });
+            const hash = await wallet.sendTransaction({ to: quote.token, data: tag(encodeFunctionData({ ...token, functionName: "approve", args: [x.contract, v] })) });
             setStep(`Waiting for ${x.name}`);
             const r = await reader.waitForTransactionReceipt({ hash, timeout: 180_000 });
             if (r.status !== "success") throw new Error("The approval didn't go through. Nothing was bridged.");
@@ -198,7 +206,7 @@ export function useBridge(account: Address | undefined, from?: Payer) {
       // Routes go stale within a minute or so. A fresh one must be as good as the one on screen.
       if (approved || Date.now() - quotedAt.current > 45_000) {
         setStep("Checking the price");
-        use = await askQuote({ payer, account, chainId: quote.chainId, token: quote.token, amount: quote.amount, receive: quote.receive });
+        use = await askQuote({ payer, account, chainId: quote.chainId, token: quote.token, amount: quote.amount, toChainId: quote.toChainId, toToken: quote.toToken });
         quotedAt.current = Date.now();
         if (BigInt(use.toAmountMin) * 1000n < BigInt(quote.toAmountMin) * 995n) {
           setQuote(use);
@@ -209,11 +217,11 @@ export function useBridge(account: Address | undefined, from?: Payer) {
         }
       }
       if (use.chainId !== x.id || use.amount !== quote.amount || !isAddressEqual(use.token, quote.token)) throw new Error("The route changed. Try again.");
-      checkBridgeTx(use.tx, { chainId: x.id, token: quote.token, amount, account });
+      checkBridgeTx(use.tx, { chainId: x.id, toChainId: quote.toChainId, token: quote.token, amount, account });
       setStep("Confirm the bridge in your wallet");
-      sent = await wallet.sendTransaction({ to: use.tx.to, data: use.tx.data, value: BigInt(use.tx.value) });
+      sent = await wallet.sendTransaction({ to: use.tx.to, data: tag(use.tx.data), value: BigInt(use.tx.value) });
       // Saved before anything else can fail: from here the money is moving.
-      const p = { tx: sent, chainId: x.id, at: Date.now() };
+      const p = { tx: sent, chainId: x.id, toChainId: quote.toChainId, at: Date.now() };
       save(account, p);
       setStep(`Waiting for ${x.name}`);
       const r = await reader.waitForTransactionReceipt({ hash: sent, timeout: 180_000 }).catch(() => null);

@@ -109,7 +109,8 @@ export default function PortCard({ geoBlocked, basket, stock }: { geoBlocked: bo
           <button type="button" className="linkish" onClick={() => privyFund({ address, amount: validAmount ? amount : "25" })}>
             Add USDC
           </button>
-          , <Link href="/dashboard/bridge">bridge</Link> or <Link href="/dashboard/swap">swap ETH</Link>
+          {" "}
+          or <Link href="/dashboard/swap">swap and bridge</Link>
         </div>
       )}
       <div style={{ display: "flex", gap: 8, marginTop: 18, flexWrap: "wrap" }}>

@@ -61,7 +61,7 @@ export function AssetButton({ symbol, sub, logo, network, onClick, disabled }: {
     </>
   );
   return onClick ? (
-    <button type="button" className="ax-pick" onClick={onClick} disabled={disabled} aria-haspopup="dialog" aria-label={`${symbol} on ${sub}. Change`}>
+    <button type="button" className="ax-pick" onClick={onClick} disabled={disabled} aria-haspopup="dialog" aria-label={`${symbol} on ${sub}. Choose another token`}>
       {inner}
     </button>
   ) : (
@@ -72,12 +72,12 @@ export function AssetButton({ symbol, sub, logo, network, onClick, disabled }: {
 /** Long numbers get smaller type, so they are never cut off. */
 const size = (v: string) => (v.length > 10 ? " ax-xs" : v.length > 6 ? " ax-s" : "");
 
-export function AssetPanel({ label, right, value, onChange, disabled, pending, foot, children }: { label: string; right?: ReactNode; value: string; onChange?: (v: string) => void; disabled?: boolean; pending?: boolean; foot?: string; children: ReactNode }) {
+export function AssetPanel({ label, quick, right, value, onChange, disabled, pending, foot, children }: { label: string; quick?: ReactNode; right?: ReactNode; value: string; onChange?: (v: string) => void; disabled?: boolean; pending?: boolean; foot?: string; children: ReactNode }) {
   return (
     <div className={`ax-panel${onChange ? " ax-edit" : ""}`}>
       <div className="ax-row ax-top">
         <span>{label}</span>
-        <span>{right}</span>
+        {quick}
       </div>
       <div className="ax-row">
         {onChange ? (
@@ -101,8 +101,24 @@ export function AssetPanel({ label, right, value, onChange, disabled, pending, f
         )}
         {children}
       </div>
-      <div className="ax-row ax-foot num">{foot ?? "\u00a0"}</div>
+      <div className="ax-row ax-foot num">
+        <span>{foot ?? "\u00a0"}</span>
+        <span>{right}</span>
+      </div>
     </div>
+  );
+}
+
+/** 25%, 50%, 75% and Max of what the wallet holds. */
+export function AssetQuick({ onPick, disabled }: { onPick: (pct: number) => void; disabled?: boolean }) {
+  return (
+    <span className="ax-quick">
+      {[25, 50, 75, 100].map((p) => (
+        <button key={p} type="button" disabled={disabled} onClick={() => onPick(p)}>
+          {p === 100 ? "Max" : `${p}%`}
+        </button>
+      ))}
+    </span>
   );
 }
 
@@ -136,6 +152,21 @@ export function AssetLines({ rows }: { rows: [string, string][] }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+/** One line that says the rate, and opens to the full cost. */
+export function AssetDetails({ line, rows }: { line: string; rows: [string, string][] }) {
+  return (
+    <details className="ax-details">
+      <summary>
+        <span className="num">{line}</span>
+        <span>
+          Details <Caret />
+        </span>
+      </summary>
+      <AssetLines rows={rows} />
+    </details>
   );
 }
 
