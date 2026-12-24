@@ -16,7 +16,7 @@ export const nativeOf = (x: BridgeChain): Address => x.native ?? zeroAddress;
 export type Receive = "USDC" | "ETH";
 export const RECEIVE_DECIMALS: Record<Receive, number> = { USDC: 6, ETH: 18 };
 
-export type BridgeBalance = { chainId: number; symbol: string; address: Address; decimals: number; amount: string; usd: number };
+export type BridgeBalance = { chainId: number; symbol: string; address: Address; decimals: number; amount: string; usd: number; logo?: string };
 /** gas: networks where the wallet holds the network's own coin. */
 export type BridgeBalances = { items: BridgeBalance[]; gas: number[] };
 /** payer signs and pays, account gets the money on Base. They are the same unless an email wallet is topped up. */
@@ -131,7 +131,7 @@ export async function getBridgeQuote(ask: BridgeAsk, key?: string): Promise<Brid
   return { ...ask, toAmount: e.toAmount, toAmountMin: e.toAmountMin, inUsd, outUsd, gasUsd, seconds: e.executionDuration, tx };
 }
 
-type LifiToken = { address: string; symbol: string; decimals: number; amount: string; priceUSD?: string; verificationStatus?: string };
+type LifiToken = { address: string; symbol: string; decimals: number; amount: string; priceUSD?: string; verificationStatus?: string; logoURI?: string };
 
 /** Every verified token worth $1 or more, on every network in the list, biggest first. */
 export async function getBridgeBalances(payer: Address, key?: string): Promise<BridgeBalances> {
@@ -145,7 +145,7 @@ export async function getBridgeBalances(payer: Address, key?: string): Promise<B
       if (native) out.gas.push(x.id);
       const usd = (Number(t.amount) / 10 ** t.decimals) * Number(t.priceUSD ?? 0);
       // Unverified tokens are mostly spam with made-up prices.
-      if (usd >= 1 && (native || t.verificationStatus === "verified")) out.items.push({ chainId: x.id, symbol: t.symbol.slice(0, 12), address, decimals: t.decimals, amount: t.amount, usd });
+      if (usd >= 1 && (native || t.verificationStatus === "verified")) out.items.push({ chainId: x.id, symbol: t.symbol.slice(0, 12), address, decimals: t.decimals, amount: t.amount, usd, logo: t.logoURI?.startsWith("https://") ? t.logoURI : undefined });
     }
   }
   out.items.sort((a, b) => b.usd - a.usd);

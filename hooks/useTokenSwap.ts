@@ -3,7 +3,7 @@
  * ETH ⇄ USDC on Base (client): quote, then send. USDC sells add one exact approval for the AllowanceHolder,
  * skipped when the allowance already covers it. EIP-5792 wallets get one confirm; others confirm each call.
  */
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { encodeFunctionData, erc20Abi, isAddressEqual, type Address, type Hash, type Hex, type WalletClient } from "viem";
 import { base } from "viem/chains";
 import { requireDataSuffix, withBuilderCode } from "@/lib/attribution";
@@ -33,10 +33,13 @@ export function useTokenSwap(signer: WalletClient | undefined, account: Address 
   const [error, setError] = useState<string>();
   const [quote, setQuote] = useState<TokenQuote & { from: SwapFrom }>();
   const [hashes, setHashes] = useState<Hash[]>([]);
+  /** Only the newest price request may answer, and none once the wallet is open. */
+  const latest = useRef(0);
 
   const getQuote = useCallback(
     async (from: SwapFrom, amount: bigint) => {
       if (!account) return;
+      const n = ++latest.current;
       setStatus("quoting");
       setError(undefined);
       try {
@@ -46,11 +49,13 @@ export function useTokenSwap(signer: WalletClient | undefined, account: Address 
           body: JSON.stringify({ taker: account, from, amount: amount.toString() }),
         });
         const j = await res.json().catch(() => ({}));
+        if (n !== latest.current) return;
         if (res.status === 451) throw new Error("Swaps are not available in your region.");
         if (!res.ok) throw new Error(j.message ?? "Couldn't get a price. Try again.");
         setQuote({ ...(j as TokenQuote), from });
         setStatus("review");
       } catch (e) {
+        if (n !== latest.current) return;
         setStatus("error");
         setError(shortError(e));
       }
@@ -59,12 +64,15 @@ export function useTokenSwap(signer: WalletClient | undefined, account: Address 
   );
 
   const cancel = useCallback(() => {
+    latest.current++;
     setQuote(undefined);
     setStatus("idle");
     setError(undefined);
   }, []);
 
   const swap = useCallback(async () => {
+    latest.current++;
+    setError(undefined);
     try {
       if (!account || !quote) throw new Error("Connect your wallet to continue.");
       const holder = KNOWN_CONTRACTS.zeroExAllowanceHolder.address;

@@ -71,6 +71,9 @@ export function useBridge(account: Address | undefined, from?: Payer) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [received, setReceived] = useState<{ amount?: string; symbol?: string }>();
   const running = useRef(false);
+  /** Only the newest price request may answer. */
+  const latest = useRef(0);
+  const quotedAt = useRef(0);
 
   // Pick up a bridge that was under way when the page was closed. Another wallet starts clean.
   useEffect(() => {
@@ -112,18 +115,33 @@ export function useBridge(account: Address | undefined, from?: Payer) {
 
   const getQuote = useCallback(
     async (ask: BridgeAsk) => {
+      if (running.current) return;
+      const n = ++latest.current;
       setStatus("quoting");
       setError(undefined);
       try {
-        setQuote(await askQuote(ask));
+        const q = await askQuote(ask);
+        if (n !== latest.current || running.current) return;
+        quotedAt.current = Date.now();
+        setQuote(q);
         setStatus("review");
       } catch (e) {
+        if (n !== latest.current || running.current) return;
+        setQuote(undefined);
         setStatus("error");
         setError(words(e));
       }
     },
     [],
   );
+
+  /** Nothing to price: back to an empty form. A bridge under way is left alone. */
+  const clear = useCallback(() => {
+    latest.current++;
+    setQuote(undefined);
+    setError(undefined);
+    setStatus((s) => (s === "quoting" || s === "review" || s === "error" ? "idle" : s));
+  }, []);
 
   const reset = useCallback(() => {
     if (account) save(account, null);
@@ -137,6 +155,7 @@ export function useBridge(account: Address | undefined, from?: Payer) {
   const send = useCallback(async () => {
     if (!account || !quote || running.current) return;
     running.current = true;
+    setError(undefined);
     const x = bridgeChain(quote.chainId);
     let provider: EIP1193Provider | undefined;
     let moved = false;
@@ -159,6 +178,7 @@ export function useBridge(account: Address | undefined, from?: Payer) {
       const amount = BigInt(quote.amount);
       const native = isAddressEqual(quote.token, zeroAddress);
       let use = quote;
+      let approved = false;
       if (!native) {
         const token = { address: quote.token, abi: erc20Abi } as const;
         const have = await reader.readContract({ ...token, functionName: "allowance", args: [payer, x.contract] });
@@ -172,16 +192,20 @@ export function useBridge(account: Address | undefined, from?: Payer) {
             const r = await reader.waitForTransactionReceipt({ hash, timeout: 180_000 });
             if (r.status !== "success") throw new Error("The approval didn't go through. Nothing was bridged.");
           }
-          // Routes go stale within a minute or so. A fresh one must be as good as the one on screen.
-          setStep("Checking the price");
-          use = await askQuote({ payer, account, chainId: quote.chainId, token: quote.token, amount: quote.amount, receive: quote.receive });
-          if (BigInt(use.toAmountMin) * 1000n < BigInt(quote.toAmountMin) * 995n) {
-            setQuote(use);
-            setStep(undefined);
-            setStatus("review");
-            setError("The price changed. Check it and confirm again.");
-            return;
-          }
+          approved = true;
+        }
+      }
+      // Routes go stale within a minute or so. A fresh one must be as good as the one on screen.
+      if (approved || Date.now() - quotedAt.current > 45_000) {
+        setStep("Checking the price");
+        use = await askQuote({ payer, account, chainId: quote.chainId, token: quote.token, amount: quote.amount, receive: quote.receive });
+        quotedAt.current = Date.now();
+        if (BigInt(use.toAmountMin) * 1000n < BigInt(quote.toAmountMin) * 995n) {
+          setQuote(use);
+          setStep(undefined);
+          setStatus("review");
+          setError("The price changed. Check it and confirm again.");
+          return;
         }
       }
       if (use.chainId !== x.id || use.amount !== quote.amount || !isAddressEqual(use.token, quote.token)) throw new Error("The route changed. Try again.");
@@ -216,5 +240,5 @@ export function useBridge(account: Address | undefined, from?: Payer) {
     }
   }, [account, quote, from]);
 
-  return { status, step, error, quote, pending, received, getQuote, send, reset };
+  return { status, step, error, quote, pending, received, getQuote, send, reset, clear };
 }
