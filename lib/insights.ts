@@ -42,6 +42,12 @@ export const COMPANY: Record<string, { name: string; news: string }> = {
   MSTRc: { name: "Strategy", news: "MicroStrategy" },
   CRCLc: { name: "Circle", news: "Circle" },
   SNDKc: { name: "Sandisk", news: "Sandisk" },
+  NFLXc: { name: "Netflix", news: "Netflix" },
+  ORCLc: { name: "Oracle", news: "Oracle" },
+  PLTRc: { name: "Palantir", news: "Palantir" },
+  AMDc: { name: "AMD", news: "AMD" },
+  NOWc: { name: "ServiceNow", news: "ServiceNow" },
+  INTCc: { name: "Intel", news: "Intel" },
 };
 export const ticker = (symbol: string) => symbol.replace(/c$/, "");
 export const companyName = (symbol: string) => COMPANY[symbol]?.name ?? ticker(symbol);

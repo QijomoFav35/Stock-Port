@@ -32,6 +32,7 @@ import {
   MIN_HEALTH,
   RAY,
   STOCK_RESERVES,
+  canLoop,
   USDC_RESERVE,
   VALUE_SCALE,
   aaveOracleAbi,
@@ -513,6 +514,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
         if (!STOCK_LOOP) throw new Error("Loop is switching on soon.");
         const row = rows.find((r) => r.reserve.symbol === p.stock);
         if (!row) throw new Error("This stock can't be used as collateral.");
+        if (!canLoop(p.stock)) throw new Error(`Loop doesn't support ${p.stock} yet.`);
         if (p.levBps !== 15_000n && p.levBps !== 20_000n) throw new Error("Pick 1.5x or 2x.");
         if (p.margin < 3_000_000n) throw new Error("Minimum is $3.");
         const debt = (p.margin * (p.levBps - 10_000n)) / 10_000n;
@@ -550,6 +552,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
       try {
         if (!attestNonUS) throw new Error("Please confirm you are not a US person");
         if (!STOCK_LOOP) throw new Error("Close is switching on soon.");
+        if (!canLoop(row.reserve.symbol)) throw new Error(`Closing with ${row.reserve.symbol} isn't available yet. Repay with USDC.`);
         if (acct.debtRaw <= 0n) throw new Error("There is no loan to close.");
         if (row.supplied <= 0n || !row.usingAsCollateral) throw new Error(`No ${row.reserve.symbol} deposited as collateral.`);
         // StockLoop only sells stock while health stays at 1.05 or above (CLOSE_HEALTH), so below that close reverts.

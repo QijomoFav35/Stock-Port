@@ -12,5 +12,11 @@ const COLORS: Record<string, [string, string]> = {
   MSTRc: ["#d9232e", "#ffa36b"],
   CRCLc: ["#8667b0", "#7fd6cf"],
   SNDKc: ["#e01e26", "#ff9d7a"],
+  NFLXc: ["#e50914", "#ff8a8f"],
+  ORCLc: ["#c74634", "#f0a595"],
+  PLTRc: ["#6b7280", "#c5cad3"],
+  AMDc: ["#7a808a", "#cdd2d9"],
+  NOWc: ["#2f8f4e", "#8fe39a"],
+  INTCc: ["#2b66b1", "#7fd0ff"],
 };
 export const stockColors = (symbol: string): [string, string] => COLORS[symbol] ?? ["#3c8aff", "#b9d2ff"];

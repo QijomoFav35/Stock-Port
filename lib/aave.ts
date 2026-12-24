@@ -16,19 +16,31 @@ export const AAVE_API = "https://api.v4.aave.com/graphql";
 
 export type AaveReserve = { reserveId: bigint; symbol: string; token: Address; decimals: number; collateralFactor: number };
 
-/** Collateral reserves on the Spoke (reserve id, collateral factor at launch; live values come from the Aave API). */
+/** Collateral reserves on the Spoke (reserve id, collateral factor on 2026-12-24; live values come from the Aave API). */
 export const STOCK_RESERVES: AaveReserve[] = (
   [
-    [0n, "AAPLc", "0xb200000000000000000000C2e324d24d7eEcd1fb", 0.78],
-    [1n, "AMZNc", "0xb200000000000000000000d9192b6B456483C2E8", 0.73],
-    [2n, "GOOGLc", "0xb2000000000000000000002D0BA3164cc74f58B7", 0.76],
+    [0n, "AAPLc", "0xb200000000000000000000C2e324d24d7eEcd1fb", 0.65],
+    [1n, "AMZNc", "0xb200000000000000000000d9192b6B456483C2E8", 0.65],
+    [2n, "GOOGLc", "0xb2000000000000000000002D0BA3164cc74f58B7", 0.65],
     [3n, "METAc", "0xb2000000000000000000008bC8786B856E61707C", 0.65],
-    [4n, "MSFTc", "0xB200000000000000000000Ab99cFa739E253872B", 0.79],
-    [5n, "NVDAc", "0xb20000000000000000000078ee7ce2fE4908108C", 0.7],
+    [4n, "MSFTc", "0xB200000000000000000000Ab99cFa739E253872B", 0.65],
+    [5n, "NVDAc", "0xb20000000000000000000078ee7ce2fE4908108C", 0.65],
     [6n, "TSLAc", "0xb2000000000000000000001e800a7f5189430cD0", 0.65],
-    [8n, "SPCXc", "0xb2000000000000000000007b9fcbd005511aCBd5", 0.55],
+    [8n, "SPCXc", "0xb2000000000000000000007b9fcbd005511aCBd5", 0.53],
+    // Added by Aave on 2026-12-16.
+    [9n, "NFLXc", "0xb20000000000000000000058B8c947e44011dFE6", 0.6],
+    [10n, "ORCLc", "0xb200000000000000000000347AFbA223D7B6b63C", 0.58],
+    [11n, "PLTRc", "0xb2000000000000000000007d16372840dF4dAbbe", 0.58],
+    [12n, "AMDc", "0xB2000000000000000000000d8Ce462E99ee7A47B", 0.49],
+    [13n, "NOWc", "0xB20000000000000000000082Cd2C7801305808Df", 0.5],
+    [14n, "MSTRc", "0xb2000000000000000000004884b426556b92883d", 0.4],
+    [15n, "ANTc", "0xb20000000000000000000016e38FD364d271Ba28", 0.45],
   ] as const
 ).map(([reserveId, symbol, token, collateralFactor]) => ({ reserveId, symbol, token: getAddress(token), decimals: 8, collateralFactor }));
+
+/** The stocks written into the StockLoop and WeekendStop contracts. The others need a new deployment of those two. */
+export const LOOP_RESERVES = STOCK_RESERVES.filter((r) => r.reserveId <= 8n);
+export const canLoop = (symbol: string) => LOOP_RESERVES.some((r) => r.symbol === symbol);
 
 export const USDC_RESERVE: AaveReserve = { reserveId: 7n, symbol: "USDC", token: getAddress(USDC_BASE), decimals: 6, collateralFactor: 0 };
 export const stockReserve = (symbol: string) => STOCK_RESERVES.find((r) => r.symbol === symbol);

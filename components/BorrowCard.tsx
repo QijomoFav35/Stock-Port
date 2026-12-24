@@ -10,7 +10,7 @@ import Eligibility, { useEligible } from "@/components/Eligibility";
 import { useUsdcBalance } from "@/hooks/useUsdcBalance";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import { useBorrow, healthAfter, liquidationPrice, safeBorrowUsd, type StockRow } from "@/hooks/useBorrow";
-import { MIN_HEALTH, minHealthNow } from "@/lib/aave";
+import { canLoop, MIN_HEALTH, minHealthNow } from "@/lib/aave";
 import { LOAN_GUARD } from "@/lib/loanGuard";
 import { STOCK_LOOP } from "@/lib/stockLoop";
 
@@ -159,7 +159,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
     );
   }
 
-  const stocks = b.rows ?? [];
+  const stocks = (b.rows ?? []).filter((r) => src !== "lev" || canLoop(r.reserve.symbol));
   const cfOf = (r: StockRow) => b.market?.factors[r.reserve.symbol] ?? r.reserve.collateralFactor;
   const ltv = `${Math.round(cf * 100)}% LTV`;
   const loading = !b.acct || !row;
@@ -478,7 +478,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
               No {sym} deposited
             </button>
           )}
-          {b.acct.debtRaw > 0n && row.supplied > 0n && row.usingAsCollateral && (
+          {b.acct.debtRaw > 0n && row.supplied > 0n && row.usingAsCollateral && canLoop(sym) && (
             <button
               type="button"
               aria-busy={busy || undefined}

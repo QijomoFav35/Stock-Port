@@ -15,7 +15,7 @@ import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCa
 import { sendCallsCapabilities } from "@/lib/paymaster";
 import { prepareSequential, stepText } from "@/lib/permit";
 import { refreshSoon } from "@/lib/refreshSoon";
-import { AAVE_SPOKE, STOCK_RESERVES } from "@/lib/aave";
+import { AAVE_SPOKE, LOOP_RESERVES } from "@/lib/aave";
 import { GIVER, hf, positionManagerAbi } from "@/lib/loanGuard";
 import { TAKER } from "@/lib/spendAgent";
 import { MIN_STOP_POOL_USDC, WEEKEND_STOP, stopPoolUsdc, takerWithdrawAbi, weekendStopAbi } from "@/lib/weekendStop";
@@ -80,7 +80,7 @@ export function useWeekendStop(signer: WalletClient | undefined, account: Addres
     (async () => {
       const supplied = await publicClient.multicall({
         allowFailure: true,
-        contracts: STOCK_RESERVES.map(
+        contracts: LOOP_RESERVES.map(
           (r) =>
             ({
               address: AAVE_SPOKE,
@@ -90,7 +90,7 @@ export function useWeekendStop(signer: WalletClient | undefined, account: Addres
             }) as const,
         ),
       });
-      const holdings: StopHolding[] = STOCK_RESERVES.map((r, i) => ({
+      const holdings: StopHolding[] = LOOP_RESERVES.map((r, i) => ({
         symbol: r.symbol,
         token: r.token,
         reserveId: r.reserveId,
@@ -108,7 +108,7 @@ export function useWeekendStop(signer: WalletClient | undefined, account: Addres
       const st = s as unknown as readonly [Address, Address, Address, number, number, bigint, bigint, number, bigint];
       const pv = p as unknown as readonly [boolean, bigint, bigint, bigint, bigint, bigint];
       const on = !isAddressEqual(st[0], zeroAddress);
-      const held = on ? STOCK_RESERVES.find((r) => isAddressEqual(r.token, st[0])) : undefined;
+      const held = on ? LOOP_RESERVES.find((r) => isAddressEqual(r.token, st[0])) : undefined;
       const allowance = held
         ? await publicClient.readContract({ address: TAKER, abi: takerWithdrawAbi, functionName: "withdrawAllowance", args: [AAVE_SPOKE, held.reserveId, account, stop] })
         : 0n;
@@ -225,7 +225,7 @@ export function useWeekendStop(signer: WalletClient | undefined, account: Addres
 
   const disarm = useCallback(async () => {
     if (!WEEKEND_STOP || !account || !state?.on) return send([]);
-    const h = STOCK_RESERVES.find((r) => r.symbol === state.symbol);
+    const h = LOOP_RESERVES.find((r) => r.symbol === state.symbol);
     const calls: SendCall[] = [{ to: WEEKEND_STOP, data: encodeFunctionData({ abi: weekendStopAbi, functionName: "clearStop" }), label: "Turn off Weekend Stop" }];
     if (h) {
       calls.push({

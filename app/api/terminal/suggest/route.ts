@@ -9,6 +9,7 @@ import { z } from "zod";
 import { localSuggestions, suggestContext } from "@/lib/terminalSuggest";
 import { complete, suggestProviders } from "@/lib/terminalLLM";
 import { SESSION_COOKIE, sessionWallet, takeAi } from "@/lib/terminalAuth";
+import { NAMES } from "@/lib/terminalTools";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,7 @@ export async function POST(req: NextRequest) {
             role: "system",
             content:
               "You autocomplete requests for Stock Port, an app to buy, sell and borrow against tokenized US stocks on Base. " +
-              "Baskets: Big 7, AI Bubble, IPO Szn, Port Elon, Crypto Port. Stocks: NVDA AAPL MSFT GOOGL AMZN META TSLA SPCX ANT MSTR CRCL SNDK. " +
+              NAMES + " " +
               'Return JSON {"s":[...]} with up to 4 short requests (max 8 words each) that complete or rephrase what the user is typing. ' +
               "Requests only (buy, sell, swap, borrow, Loan Guard, portfolio, prices, explain). No advice, no predictions, no answers.",
           },

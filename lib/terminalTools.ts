@@ -28,6 +28,9 @@ const money = (x: number) =>
   "$" + x.toLocaleString("en-US", { minimumFractionDigits: x < 1000 ? 2 : 0, maximumFractionDigits: x < 1000 ? 2 : 0 });
 const tick = (s: string) => s.replace(/c$/, "");
 
+/** What the assistant can name, for its instructions. */
+export const NAMES = `Baskets: ${BASKETS.map((b) => b.name).join(", ")}. Stocks: ${UNIVERSE.map(tick).join(" ")}.`;
+
 // ------------------------------------------------------------------ name lookup
 
 const BASKET_WORDS: [RegExp, string][] = [
@@ -36,6 +39,8 @@ const BASKET_WORDS: [RegExp, string][] = [
   [/\bipo ?szn\b|\bipo season\b/i, "ipo-szn"],
   [/\bport ?elon\b|\belon\b/i, "port-elon"],
   [/\bcrypto ?(port|bros)\b/i, "crypto-bros"],
+  [/\bchips? ?port\b/i, "chip-port"],
+  [/\bcloud ?port\b/i, "cloud-port"],
 ];
 
 /** A basket named in free text, by id, name or a common nickname. */
@@ -48,11 +53,14 @@ export function basketFromText(text: string): Basket | undefined {
 /** A stock in our universe named in free text: "nvda", "NVDAc", "nvidia" is not matched (tickers only). */
 export function symbolFromText(text: string): string | undefined {
   const words = text.toUpperCase().match(/[A-Z]{2,6}C?/g) ?? [];
+  // "now" is a word first and ServiceNow's ticker second: only NOW in capitals inside a normal sentence, NOWc or the name count.
+  const now = /\bnowc\b|\bservice ?now\b/i.test(text) || (/\bNOW\b/.test(text) && /[a-z]/.test(text));
   for (const w of words) {
+    if ((w === "NOW" || w === "NOWC") && !now) continue;
     const hit = UNIVERSE.find((u) => u.toUpperCase() === w || u.toUpperCase() === w + "C");
     if (hit) return hit;
   }
-  return undefined;
+  return /\bservice ?now\b/i.test(text) ? "NOWc" : undefined;
 }
 
 // ------------------------------------------------------------------ read tools

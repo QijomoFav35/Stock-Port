@@ -17,13 +17,14 @@ export type Basket = {
 };
 
 /**
- * The stocks the app trades: each has a Chainlink price feed (for min-out protection) and an
- * Aerodrome V3 USDC pool (scan 2026-12-05). PLTRc, AMDc and HOODc were dropped: Coinbase lists no
- * price feed for them, so a buy can't be protected. Anything outside this list is not bought.
+ * The stocks the app trades: each has a Chainlink price feed (lib/stockFeeds.ts, for min-out protection) and an
+ * Aerodrome V3 USDC pool with over $90k (scan 2026-12-24). HOODc and Coinbase's iShares ETFs are left out: no price
+ * feed found, so a buy can't be protected. Anything outside this list is not bought.
  */
 export const UNIVERSE = [
   "NVDAc", "AAPLc", "MSFTc", "GOOGLc", "AMZNc", "METAc", "TSLAc",
   "SPCXc", "ANTc", "MSTRc", "CRCLc", "SNDKc",
+  "NFLXc", "ORCLc", "PLTRc", "AMDc", "NOWc", "INTCc",
 ] as const;
 
 const even = (symbols: string[]): Leg[] => {
@@ -80,6 +81,22 @@ export const BASKETS: Basket[] = [
       { symbol: "MSTRc", weightBps: 6000 },
       { symbol: "CRCLc", weightBps: 4000 },
     ],
+  },
+  {
+    id: "chip-port",
+    name: "Chip Port",
+    thesis: "The companies that make the chips.",
+    color: "#66C800",
+    ink: "#0A0B0D",
+    legs: even(["NVDAc", "AMDc", "INTCc", "SNDKc"]),
+  },
+  {
+    id: "cloud-port",
+    name: "Cloud Port",
+    thesis: "Software, data and streaming.",
+    color: "#FEA8CD",
+    ink: "#0A0B0D",
+    legs: even(["ORCLc", "NOWc", "PLTRc", "NFLXc"]),
   },
 ];
 

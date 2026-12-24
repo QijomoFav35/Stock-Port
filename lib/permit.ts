@@ -290,7 +290,7 @@ function poolLabel(labels: string[]) {
 }
 
 function approvalTo(c: PlanCall, spender: Address) {
-  // Every tokenized stock (not only the 8 Aave reserves): ANTc, MSTRc, CRCLc, SNDKc get permits too.
+  // Every tokenized stock (not only the Aave reserves): CRCLc, SNDKc and INTCc get permits too.
   const isToken = isAddressEqual(c.to, USDC_BASE) || isTokenizedStock(c.to);
   if (!isToken) return undefined;
   try {

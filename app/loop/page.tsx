@@ -5,7 +5,7 @@ import LendTabs from "@/components/LendTabs";
 import Link from "next/link";
 import GateHead from "@/components/GateHead";
 import MarketClock from "@/components/MarketClock";
-import { STOCK_RESERVES } from "@/lib/aave";
+import { LOOP_RESERVES } from "@/lib/aave";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,7 @@ export const metadata = {
 export default async function LoopPage({ searchParams }: { searchParams: Promise<{ stock?: string | string[] }> }) {
   const raw = (await searchParams).stock;
   const want = Array.isArray(raw) ? raw[0] : raw;
-  const initial = STOCK_RESERVES.find((r) => r.symbol.toLowerCase() === want?.toLowerCase())?.symbol;
+  const initial = LOOP_RESERVES.find((r) => r.symbol.toLowerCase() === want?.toLowerCase())?.symbol;
   const geoBlocked = isTradingBlocked((await headers()).get(GEO_HEADER));
   return (
     <main className="glowbg">

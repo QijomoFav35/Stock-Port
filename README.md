@@ -179,7 +179,7 @@ what the gap means for the loan, and publishes every receipt at `GET /api/agent/
 - Loan Guard v2: when one repay uses the whole reserve, nothing is left for the keeper bounty, so that call pays the keeper $0. The repay itself still goes through.
 - The keeper runs every 5 minutes from one server. `protect()` is open to anyone, so another keeper can step in, but we run only one.
 - Stock pools on Aerodrome Slipstream V3 hold $5k to $600k of USDC each (scan Dec 5). Large buys move the price, so the app caps slippage and sizes small.
-- Only stocks with a Coinbase Chainlink NAV feed are traded (that feed sets the minimum out). PLTRc, AMDc and HOODc have none yet, so they're left out.
+- Only stocks with a Coinbase Chainlink NAV feed are traded (that feed sets the minimum out). HOODc and the iShares ETFs have none yet, so they're left out. NFLXc, ORCLc, PLTRc, AMDc and NOWc use the feeds Aave prices them with.
 - Dust Sweep needs `ZEROX_API_KEY`. Wallets without EIP-5792 batching confirm each approval and sell one by one, so a sweep is capped at 10 tokens.
 - Stocks bought through the Basket Vault sit in the vault contract under your address, not in your wallet. They show in your portfolio and you can withdraw them any time, but you can't borrow against them on Aave until you withdraw.
 - The Basket Vault records each user's stocks in token units. If a stock's own balance changes while it sits in the vault (a split or a B20 multiplier change), that change isn't shared out to vault holders. Withdraw to your wallet before a corporate action if you want it to land on you directly.

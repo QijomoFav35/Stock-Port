@@ -44,6 +44,8 @@ const BASKET_THEME: Record<string, { theme: string; sub: string }> = {
   "ipo-szn": { theme: "ipo", sub: "First in line" },
   "port-elon": { theme: "elon", sub: "Built for the frontier" },
   "crypto-bros": { theme: "crypto", sub: "Onchain and in it" },
+  "chip-port": { theme: "ai", sub: "The silicon is yours" },
+  "cloud-port": { theme: "ipo", sub: "Software in the bag" },
 };
 
 // Moments from each stock's market history: IPO prices and comebacks. Each checked against at least two sources

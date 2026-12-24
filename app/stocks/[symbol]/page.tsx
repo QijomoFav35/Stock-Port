@@ -137,7 +137,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
             <span className="muted">Borrow on Aave V4</span>
-            <span>{reserve ? `Yes, up to ${Math.round(reserve.collateralFactor * 100)}% at launch` : "Not yet"}</span>
+            <span>{reserve ? `Yes, up to ${Math.round(reserve.collateralFactor * 100)}%` : "Not yet"}</span>
           </div>
           {contract && (
             <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>

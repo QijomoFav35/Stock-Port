@@ -153,9 +153,16 @@ export default function AutoPilotCard({
   }, [address, stocks, baskets, now, mode, ap.state, byAddr]);
 
   const lastRotate = mode === "auto" ? (pilot?.lastTrade ? pilot.lastTrade * 1000 : undefined) : lastAt;
+  // The contract trades only the stocks it was deployed with. Auto skips baskets that hold any other.
+  const inContract = ap.state?.inside;
+  const field = useMemo(() => {
+    if (mode !== "auto" || !inContract) return board;
+    const ok = new Set(baskets.filter((b) => b.legs.every((l) => stocks[l.symbol]?.address && stocks[l.symbol].address!.toLowerCase() in inContract)).map((b) => b.id));
+    return board.filter((b) => ok.has(b.id));
+  }, [mode, inContract, board, baskets, stocks]);
   const decision: AutoDecision | undefined = useMemo(
-    () => (now && board.length ? decide({ rules, board, heldUsd: held, marketClosed: marketClosed(now), lastRotateAt: lastRotate, now }) : undefined),
-    [rules, board, held, lastRotate, now],
+    () => (now && field.length ? decide({ rules, board: field, heldUsd: held, marketClosed: marketClosed(now), lastRotateAt: lastRotate, now }) : undefined),
+    [rules, field, held, lastRotate, now],
   );
 
   // Tap log: a new line whenever the decision changes.

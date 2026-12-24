@@ -8,7 +8,7 @@ import DocsSearch from "@/components/DocsSearch";
 import InsightSources from "@/components/InsightSources";
 import { BASKET_VAULT } from "@/lib/basketVault";
 import { BASKET_SELL } from "@/lib/basketSell";
-import { AAVE_SPOKE, MIN_HEALTH, STOCK_RESERVES, WEEKEND_MIN_HEALTH } from "@/lib/aave";
+import { AAVE_SPOKE, MIN_HEALTH, LOOP_RESERVES, STOCK_RESERVES, WEEKEND_MIN_HEALTH } from "@/lib/aave";
 import { NAV_DRIFT_MAX_PCT } from "@/lib/peg";
 import { LOAN_GUARD } from "@/lib/loanGuard";
 import { AUTOPILOT } from "@/lib/autopilotContract";
@@ -128,7 +128,7 @@ export default async function DocsPage() {
           <Sec id="borrow" title="How borrowing works">
             <ol>
               <li>
-                Pick a stock you hold and how much to deposit. Each stock has a collateral factor set by Aave, from 55% to 79%: the loan-to-value at
+                Pick a stock you hold and how much to deposit. Each stock has a collateral factor set by Aave, from 40% to 65%: the loan-to-value at
                 which liquidation starts.
               </li>
               <li>Pick how much USDC to borrow. We show your health factor after the loan and the price at which you would be liquidated.</li>
@@ -264,8 +264,8 @@ export default async function DocsPage() {
             </p>
             <p>
               <b>Liquidation.</b> Health is the stock you have on Aave, valued at the Max LTV, divided by what you owe. Under 1, Aave liquidators can
-              sell part of your stock to repay the loan and keep a bonus. At 2x on a stock with a 70% Max LTV, health starts near 1.4, so a drop of
-              roughly 28% can trigger it. The screen shows the exact drop for your stock before you confirm. A Loop is refused onchain if health would start
+              sell part of your stock to repay the loan and keep a bonus. At 2x on a stock with a 65% Max LTV, health starts near 1.3, so a drop of
+              roughly 23% can trigger it. The screen shows the exact drop for your stock before you confirm. A Loop is refused onchain if health would start
               under {MIN_HEALTH} ({WEEKEND_MIN_HEALTH} while US markets are closed), if the stock had a split or trading halt in the last day, or
               if its price feed is stale. Loan Guard repays from its reserve when health falls toward its trigger.
             </p>
@@ -273,6 +273,9 @@ export default async function DocsPage() {
               <b>Closing.</b> Press Close position. In one transaction (after one signature for the exact withdraw allowance) it withdraws some stock, sells it for USDC, repays the loan, and repeats until
               the loan is paid off. The rest of your stock comes back to your wallet. You don&apos;t need USDC to close. You can also repay with your
               own USDC and withdraw everything.
+            </p>
+            <p>
+              <b>Stocks:</b> {LOOP_RESERVES.map((r) => r.symbol).join(", ")}. Weekend Stop covers the same ones.
             </p>
             <p>
               <b>Costs:</b> 0.3% of the position when you open, Aave borrow interest while it is open, Aerodrome pool fees and price impact on every

@@ -10,6 +10,7 @@
 import { decodeFunctionData, encodeFunctionData, getAddress, toFunctionSelector, type Address, type Hex } from "viem";
 import { publicClient } from "@/lib/publicClient";
 import { USDC_BASE } from "@/lib/constants";
+import { STOCK_FEEDS } from "@/lib/stockFeeds";
 import { getNavFeeds } from "@/lib/tokenizedStocks";
 
 /**
@@ -19,25 +20,10 @@ import { getNavFeeds } from "@/lib/tokenizedStocks";
  */
 export const AERODROME_ROUTER: Address = getAddress("0x9Ee35Bf1bd69a03c6F0393582030fCe8Bb93D418");
 /**
- * Chainlink feed per stock (docs.base.org/specifications/b20/tokenized-stocks-on-base).
  * Pools are NOT hard-coded: Aerodrome has more than one CL factory on Base and a router only
  * swaps through pools of its own factory. We ask the router for its factory, then pick the
  * USDC pool with the most USDC across that factory's tick spacings.
  */
-export const STOCK_FEEDS: Record<string, Address> = {
-  NVDAc: "0x04689a41629776563E6822F76f2e57D148d28513",
-  GOOGLc: "0x5bF49E0ffA937CE2FfF033c739aD7C634c4D34F2",
-  METAc: "0x6526aE6797A76123638b863AeE4dD27Ba4E4b27D",
-  AAPLc: "0x787f13dEa48Db0897CbCDD985de77809D837F988",
-  MSFTc: "0xeB10A6c9aa7E537aEd766C08c35Dae35B321b18c",
-  TSLAc: "0xFaf869185383a24F8cb00e27BdA6b63B9905DCb4",
-  AMZNc: "0x06A8E4b3aBB3B7543d8396FB2B763d22820cB295",
-  SPCXc: "0x6A634B235903C4ad6376892180d6fF8612e3Fa68",
-  ANTc: "0xeEDc7412E991a3F2BD693eb2aC7fB0F27d4660dA",
-  MSTRc: "0xB3cE282CD188b35DA0E38D8Bc7d58e33173D202a",
-  CRCLc: "0x0231cF2635D1E17bB5c2462cc7504Ba1fBd61f33",
-  SNDKc: "0x388b0dC46C0Fb05A74BeE0994fa5b02c6Fcca2eA",
-};
 
 /** Feed for a stock: the pinned address above, else the one the Tokenized Stocks API lists. */
 export async function feedFor(symbol: string, token: Address): Promise<Address | undefined> {
