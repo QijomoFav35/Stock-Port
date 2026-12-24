@@ -94,3 +94,7 @@ export function isTradingBlocked(country: string | null | undefined): boolean {
   if (!c) return process.env.NODE_ENV === "production";
   return BLOCKED_COUNTRIES.has(c);
 }
+
+/** Perps are also off where Veranta's own terms bar residents, on top of the countries above. */
+const PERPS_ALSO_BLOCKED = new Set(["RU", "BY"]);
+export const isPerpsBlocked = (country: string | null | undefined) => isTradingBlocked(country) || PERPS_ALSO_BLOCKED.has((process.env.GEO_OVERRIDE_COUNTRY || country || "").toUpperCase());

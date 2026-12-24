@@ -17,6 +17,7 @@ different thing you can do with your stocks.
 | **Dust Sweep** | Sweep small token balances into a basket: every dust token sold for USDC and the basket bought, in one confirm on batching wallets |
 | **Earn** | Lend USDC to stock borrowers on Aave. To earn Aave's rewards on stocks themselves, deposit them on Borrow and leave the loan at $0 |
 | **Borrow + Loan Guard** | Borrow USDC against your stocks without selling. A guard repays before a weekend gap can liquidate you |
+| **Stock perps** (/perps) | Go long or short on 18 stocks with USDC, market and limit orders, take profit and stop loss, 1x to the market's maximum (5x on Dec 24, 2026). Orders go to Veranta (formerly Avantis) on Base, signed by a browser key that can trade but not withdraw. Works for connected, email and smart wallets. 0.05% fee on open and close |
 | **Loop** (/loop) | Go long one stock with borrowed USDC in one transaction in any wallet (StockLoop contract): buy, deposit on Aave, borrow USDC, buy more, deposit. Wallets that don't bundle sign 2 permits first. Close in one transaction by selling just enough stock to repay. 0.3% fee |
 | **Spend Agent** | Give an AI agent a USDC budget backed by your stocks, inside limits set onchain |
 | **Communities** (/communities) | A memecoin community picks a basket and turns its fees into a shared stock treasury |

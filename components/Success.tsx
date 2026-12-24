@@ -18,7 +18,7 @@ export function SuccessCheck({ size = 26 }: { size?: number }) {
 
 export type ReceiptKind =
   | "buy" | "sell" | "rotate" | "swap" | "earn" | "borrow" | "send" | "sweep"
-  | "guard" | "weekend" | "autopilot" | "agent" | "crew" | "withdraw" | "bridge";
+  | "perp" | "perpClose" | "perpLimit" | "guard" | "weekend" | "autopilot" | "agent" | "crew" | "withdraw" | "bridge";
 
 const COPY: Record<ReceiptKind, { eyebrow: string; title: string; sub: string; theme: string }> = {
   buy: { eyebrow: "Based Chad", title: "You're in", sub: "Your position is live", theme: "big7" },
@@ -28,6 +28,9 @@ const COPY: Record<ReceiptKind, { eyebrow: string; title: string; sub: string; t
   bridge: { eyebrow: "Bridge", title: "Landed on Base", sub: "It's in your wallet", theme: "swap" },
   earn: { eyebrow: "Earn", title: "USDC put to work", sub: "Interest adds up from today", theme: "earn" },
   borrow: { eyebrow: "Borrow", title: "USDC unlocked", sub: "Your stocks stay in place", theme: "borrow" },
+  perp: { eyebrow: "Perps", title: "Position opened", sub: "Order filled", theme: "ai" },
+  perpClose: { eyebrow: "Perps", title: "Position closed", sub: "Your USDC is back in your wallet", theme: "sell" },
+  perpLimit: { eyebrow: "Perps", title: "Limit order placed", sub: "It fills at your price", theme: "ai" },
   send: { eyebrow: "Send", title: "Sent", sub: "On its way", theme: "swap" },
   sweep: { eyebrow: "Clean wallet", title: "Dust swept", sub: "Leftovers turned into stocks", theme: "earn" },
   guard: { eyebrow: "Loan Guard", title: "Loan Guard is on", sub: "It follows the rules you set", theme: "borrow" },

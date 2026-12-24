@@ -1,0 +1,537 @@
+"use client";
+/**
+ * Stock perps. The layout and the words are the ones perps traders know from Hyperliquid, Phantom and OpenSea:
+ * market bar, chart, order form (Market / Limit, Buy / Long, Sell / Short, Size, TP/SL), then Positions and Open Orders.
+ */
+import { useEffect, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
+import { useAccount, useWalletClient } from "wagmi";
+import { AssetLines, AssetLogo, AssetRow, AssetSheet, AssetTabs } from "@/components/AssetPanel";
+import ConnectPrompt from "@/components/ConnectPrompt";
+import Eligibility, { useEligible } from "@/components/Eligibility";
+import GeoBlocked from "@/components/GeoBlocked";
+import Success from "@/components/Success";
+import { usePerps } from "@/hooks/usePerps";
+import { useUsdcBalance } from "@/hooks/useUsdcBalance";
+import { MAX_PORT_USDC } from "@/lib/constants";
+import { usd } from "@/lib/format";
+import { perpPrice } from "@/lib/perpMarkets";
+import { PERPS_FEE_PCT, PERPS_TERMS, SLIPPAGE_PCT, appFee, liquidationPrice, perpTicker, pnl, triggerError, type PerpMarket, type PerpPosition, type PerpSide } from "@/lib/perps";
+
+const PerpsChart = dynamic(() => import("@/components/PerpsChart"), { ssr: false, loading: () => <div className="px-chart" /> });
+
+const num = (v: string) => (v.trim() ? Number(v) : undefined);
+const clean = (v: string) => v.replace(",", ".").replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1");
+const sign = (n: number) => (n < 0 ? "−" : "+");
+const signed = (n: number) => `${sign(n)}${usd(Math.abs(n))}`;
+const pct = (n: number, d = 2) => `${sign(n)}${Math.abs(n).toFixed(d)}%`;
+const tone = (n: number | undefined) => (n === undefined || n === 0 ? "" : n > 0 ? "px-up" : "px-down");
+const qty = (n: number) => n.toLocaleString("en-US", { maximumSignificantDigits: 5 });
+const market = (symbol: string) => `${perpTicker(symbol)}-USDC`;
+const change = (m: PerpMarket, price?: number) => (price && m.before ? ((price - m.before) / m.before) * 100 : undefined);
+const opensAt = (m: PerpMarket) => (m.nextOpen ? `Opens ${new Date(m.nextOpen * 1000).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}` : "Market closed");
+
+/** Mark prices for the markets on screen, read every few seconds while the tab is visible. */
+function useMarks(markets: PerpMarket[], symbols: string[]) {
+  const [live, setLive] = useState<Record<string, number>>({});
+  const key = [...new Set(symbols)].sort().join();
+  useEffect(() => {
+    const wanted = markets.filter((m) => key.split(",").includes(m.symbol));
+    let dead = false;
+    const read = () =>
+      document.visibilityState === "visible" &&
+      wanted.forEach((m) => perpPrice(m.pair).then((p) => p && !dead && setLive((x) => (x[m.symbol] === p ? x : { ...x, [m.symbol]: p }))));
+    read();
+    const t = setInterval(read, 4_000);
+    return () => {
+      dead = true;
+      clearInterval(t);
+    };
+  }, [markets, key]);
+  return (s: string) => live[s] ?? markets.find((m) => m.symbol === s)?.price;
+}
+
+const Field = ({ label, value, onChange, disabled, right, id }: { label: string; value: string; onChange: (v: string) => void; disabled?: boolean; right?: ReactNode; id?: string }) => (
+  <label className="px-field">
+    <span>{label}</span>
+    <input id={id} className="num" inputMode="decimal" autoComplete="off" placeholder="0" value={value} disabled={disabled} onChange={(e) => onChange(clean(e.target.value))} />
+    {right}
+  </label>
+);
+const Slider = ({ label, value, min = 0, max, onChange, disabled }: { label: string; value: number; min?: number; max: number; onChange: (n: number) => void; disabled?: boolean }) => (
+  <input type="range" className="px-slider" aria-label={label} min={min} max={max} step={1} value={value} disabled={disabled} style={{ ["--at" as string]: `${max > min ? ((value - min) / (max - min)) * 100 : 0}%` }} onChange={(e) => onChange(Number(e.target.value))} />
+);
+const Stat = ({ label, children, className = "" }: { label: string; children: ReactNode; className?: string }) => (
+  <div className="px-stat">
+    <span>{label}</span>
+    <b className={`num ${className}`}>{children}</b>
+  </div>
+);
+
+export default function PerpsDesk({ geoBlocked, initial, first }: { geoBlocked: boolean; initial?: string; first: PerpMarket[] }) {
+  const { address } = useAccount();
+  const { data: walletClient } = useWalletClient();
+  const [markets, setMarkets] = useState(first);
+  const p = usePerps(walletClient, address, markets);
+  const usdc = useUsdcBalance(address, p.busy);
+  const [attest, setAttest] = useEligible();
+  const [sym, setSym] = useState(initial ?? "NVDAc");
+  const [type, setType] = useState<"market" | "limit">("market");
+  const [side, setSide] = useState<PerpSide>("long");
+  const [wantLev, setLev] = useState(2);
+  const [size, setSize] = useState("");
+  const [inUsd, setInUsd] = useState(true);
+  const [part, setPart] = useState(0);
+  const [limit, setLimit] = useState("");
+  const [useTpSl, setUseTpSl] = useState(false);
+  const [tp, setTp] = useState("");
+  const [sl, setSl] = useState("");
+  const [tab, setTab] = useState<"positions" | "orders">("positions");
+  const [open, setOpen] = useState<"markets" | "leverage">();
+  const [closing, setClosing] = useState<PerpPosition>();
+  const [editing, setEditing] = useState<PerpPosition>();
+  /** Which button started the running job, so only that one shows its steps. */
+  const [job, setJob] = useState("");
+
+  useEffect(() => {
+    let dead = false;
+    const read = () =>
+      document.visibilityState === "visible" &&
+      fetch("/api/perps")
+        .then((r) => (r.ok ? r.json() : undefined))
+        .then((d) => d?.markets?.length && !dead && setMarkets(d.markets))
+        .catch(() => {});
+    if (!first.length) read();
+    const t = setInterval(read, 30_000);
+    return () => {
+      dead = true;
+      clearInterval(t);
+    };
+  }, [first.length]);
+
+  const m = markets.find((x) => x.symbol === sym) ?? markets[0];
+  const markOf = useMarks(markets, [m?.symbol ?? "", ...(p.positions ?? []).map((x) => x.symbol)]);
+  if (geoBlocked) return <GeoBlocked what="Perps trading" note="You can still see prices and insights." />;
+  if (!m) return <section className="card pad px-empty">Loading markets…</section>;
+
+  const name = perpTicker(m.symbol);
+  const mark = markOf(m.symbol);
+  const day = change(m, mark);
+  const lev = Math.min(Math.max(wantLev, m.minLev), m.maxLev);
+  const limitN = num(limit);
+  const ref = type === "limit" ? limitN : mark;
+  const typed = num(size) ?? 0;
+  const value = inUsd ? typed : typed * (ref ?? 0);
+  // Cut to USDC's six decimals, so the order never asks for more than what is checked here.
+  const margin = Math.floor((value / lev) * 1e6) / 1e6;
+  const raw = BigInt(Math.round(margin * 1e6));
+  const fee = type === "market" ? appFee(value) : 0;
+  const feeRaw = BigInt(Math.ceil(fee * 1e6));
+  const balance = usdc === undefined ? undefined : Number(usdc) / 1e6;
+  const most = Math.min(balance === undefined ? 0 : balance / (1 + (type === "market" ? appFee(lev) : 0)), MAX_PORT_USDC) * lev;
+  const mine = (p.positions ?? []).filter((x) => x.pair === m.pair);
+  const held = mine.reduce((s, x) => s + ((x.margin * x.lev) / x.entry) * (x.side === "long" ? 1 : -1), 0);
+  const [tpN, slN] = useTpSl ? [num(tp), num(sl)] : [undefined, undefined];
+  const ready = p.isReady(raw > 0n ? raw : 1n, feeRaw);
+  const problem = !m.open
+    ? opensAt(m)
+    : type === "limit" && !(limitN! > 0)
+      ? "Enter a limit price"
+      : !(value > 0)
+        ? "Enter a size"
+        : !Number.isFinite(value) || !mark
+          ? "Loading…"
+          : value < m.minSize
+            ? `Minimum order is ${usd(m.minSize)}`
+            : margin > MAX_PORT_USDC
+              ? `Maximum margin is $${MAX_PORT_USDC}`
+              : value > m.room
+                ? "Not enough liquidity"
+                : usdc !== undefined && raw + feeRaw > usdc
+                  ? "Insufficient balance"
+                  : type === "limit" && (side === "long" ? limitN! >= mark : limitN! <= mark)
+                    ? `Limit price must be ${side === "long" ? "below" : "above"} mark`
+                    : (triggerError(ref!, side, lev, tpN, slN) ?? (!attest ? "Tick the box above to continue" : ready === undefined ? "Loading…" : undefined));
+
+  /** The slider: a share of the most this wallet can open at this leverage. */
+  const pick = (n: number) => {
+    setPart(n);
+    const v = Math.floor(((most * n) / 100) * 100) / 100;
+    setSize(v > 0 ? (inUsd ? String(v) : ref ? String(Number((v / ref).toFixed(5))) : "") : "");
+  };
+  const type_ = (v: string) => {
+    setSize(v);
+    setPart(0);
+  };
+  const run = (id: string, f: () => Promise<void>) => {
+    setJob(id);
+    void f();
+  };
+  const label = (id: string, text: string) => (p.busy && job === id ? (p.step ?? "Working…") : text);
+  const positions = p.positions ?? [];
+  const orders = p.orders ?? [];
+
+  return (
+    <div className="px">
+      {open === "markets" && (
+        <AssetSheet title="Markets" onClose={() => setOpen(undefined)}>
+          <div className="ax-list">
+            {markets.map((x) => {
+              const d = change(x, x.price);
+              return (
+                <AssetRow
+                  key={x.symbol}
+                  logo={<AssetLogo symbol={x.symbol} size={36} />}
+                  title={market(x.symbol)}
+                  sub={x.open ? `${x.maxLev}x` : opensAt(x)}
+                  right={x.price ? usd(x.price) : "…"}
+                  rightSub={d === undefined ? undefined : pct(d)}
+                  on={x.symbol === m.symbol}
+                  onClick={() => {
+                    setSym(x.symbol);
+                    type_("");
+                    setLimit("");
+                    setTp("");
+                    setSl("");
+                    setOpen(undefined);
+                  }}
+                />
+              );
+            })}
+          </div>
+        </AssetSheet>
+      )}
+      {open === "leverage" && <LeverageSheet market={m} name={name} now={lev} onClose={() => setOpen(undefined)} onConfirm={(l) => (setLev(l), type_(""), setOpen(undefined))} />}
+      {editing && (
+        <TpSlSheet
+          p={editing}
+          mark={markOf(editing.symbol)}
+          onClose={() => setEditing(undefined)}
+          onConfirm={(a, b) => {
+            run(`t${editing.id}`, () => p.setTriggers(editing, a, b));
+            setEditing(undefined);
+          }}
+        />
+      )}
+      {closing && (
+        <AssetSheet title="Market Close" onClose={() => setClosing(undefined)}>
+          <AssetLines
+            rows={[
+              ["Market", market(closing.symbol)],
+              ["Size", `${qty((closing.margin * closing.lev) / closing.entry)} ${perpTicker(closing.symbol)}`],
+              ["Mark Price", usd(markOf(closing.symbol) ?? 0)],
+              ["Est. PNL", signed(pnl(closing, markOf(closing.symbol) ?? closing.entry))],
+              ...(p.feePct ? ([["Fees", usd(appFee(closing.margin * closing.lev))]] as [string, string][]) : []),
+            ]}
+          />
+          <button
+            type="button"
+            className="btn btn-blue ax-cta"
+            style={{ flex: "none" }}
+            onClick={() => {
+              run(`c${closing.id}`, () => p.close(closing));
+              setClosing(undefined);
+            }}
+          >
+            Market Close
+          </button>
+        </AssetSheet>
+      )}
+
+      <section className="card px-bar">
+        <button type="button" className="px-market" onClick={() => setOpen("markets")} aria-haspopup="dialog" aria-label={`${market(m.symbol)}. Change market`}>
+          <AssetLogo symbol={m.symbol} size={30} />
+          <b>{market(m.symbol)}</b>
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+            <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <span className="px-tag">{m.maxLev}x</span>
+        </button>
+        <div className="px-stats">
+          <Stat label="Mark">{mark ? usd(mark) : "…"}</Stat>
+          <Stat label="24h Change" className={tone(day)}>
+            {day === undefined ? "…" : pct(day)}
+          </Stat>
+          <Stat label="Open Interest">{usd(m.interest)}</Stat>
+          <Stat label="Funding / 1h" className={tone(m.hourlyLong)}>
+            {pct(m.hourlyLong, 4)}
+          </Stat>
+        </div>
+      </section>
+
+      <section className="card px-graph">
+        <PerpsChart feed={m.feed} name={name} price={mark} />
+      </section>
+
+      <section className="card px-form">
+        <div className="px-two">
+          <span className="px-pill">Isolated</span>
+          <button type="button" className="px-pill" disabled={p.busy} onClick={() => setOpen("leverage")} aria-haspopup="dialog" aria-label={`Leverage ${lev}x. Change`}>
+            {lev}x
+          </button>
+        </div>
+        <div role="tablist" aria-label="Order type" className="px-types">
+          {(["market", "limit"] as const).map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={type === k} disabled={p.busy} onClick={() => setType(k)}>
+              {k === "market" ? "Market" : "Limit"}
+            </button>
+          ))}
+        </div>
+        <div role="radiogroup" aria-label="Side" className="px-sides">
+          <button type="button" role="radio" aria-checked={side === "long"} disabled={p.busy} className="px-long" onClick={() => setSide("long")}>
+            Buy / Long
+          </button>
+          <button type="button" role="radio" aria-checked={side === "short"} disabled={p.busy} className="px-short" onClick={() => setSide("short")}>
+            Sell / Short
+          </button>
+        </div>
+        <AssetLines
+          rows={[
+            ["Available to Trade", address ? (balance === undefined ? "…" : `${balance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDC`) : "0.00 USDC"],
+            ["Current Position", `${qty(held)} ${name}`],
+          ]}
+        />
+        {type === "limit" && (
+          <Field
+            label="Price (USDC)"
+            value={limit}
+            onChange={setLimit}
+            disabled={p.busy}
+            right={
+              <button type="button" className="px-unit" disabled={!mark || p.busy} onClick={() => mark && setLimit(mark.toFixed(2))}>
+                Mark
+              </button>
+            }
+          />
+        )}
+        <Field
+          label="Size"
+          value={size}
+          onChange={type_}
+          disabled={p.busy}
+          right={
+            <button
+              type="button"
+              className="px-unit"
+              disabled={p.busy}
+              aria-label={`Size in ${inUsd ? "USDC" : name}. Change`}
+              onClick={() => {
+                if (ref && typed > 0) setSize(inUsd ? String(Number((typed / ref).toFixed(5))) : (typed * ref).toFixed(2));
+                setInUsd(!inUsd);
+              }}
+            >
+              {inUsd ? "USDC" : name}
+            </button>
+          }
+        />
+        <div className="px-slide">
+          <Slider label="Share of available balance" value={part} max={100} onChange={pick} disabled={p.busy || most <= 0} />
+          <span className="num">{part}%</span>
+        </div>
+        <label className="ax-check px-check">
+          <input type="checkbox" checked={useTpSl} disabled={p.busy} onChange={(e) => setUseTpSl(e.target.checked)} />
+          <span>Take Profit / Stop Loss</span>
+        </label>
+        {useTpSl && (
+          <div className="px-two">
+            <Field label="TP Price" value={tp} onChange={setTp} disabled={p.busy} />
+            <Field label="SL Price" value={sl} onChange={setSl} disabled={p.busy} />
+          </div>
+        )}
+        <Eligibility ok={attest} onChange={setAttest} />
+        {!address ? (
+          <div style={{ marginTop: 14 }}>
+            <ConnectPrompt />
+          </div>
+        ) : (
+          <button
+            type="button"
+            aria-busy={(p.busy && job === "order") || undefined}
+            className="btn btn-blue ax-cta"
+            disabled={p.busy || !!problem || !p.builderCodeConfigured}
+            onClick={() => run("order", () => (ready ? p.open(m, { side, margin: margin.toFixed(6), lev, limit: type === "limit" ? limitN : undefined, tp: tpN, sl: slN }) : p.setup(raw, feeRaw)))}
+          >
+            {label("order", problem ?? (ready ? "Place Order" : p.live ? "Approve USDC" : "Enable Trading"))}
+          </button>
+        )}
+        {address && !problem && ready === false && !p.live && (
+          <p className="px-note">
+            By enabling trading you accept{" "}
+            <a href={PERPS_TERMS} target="_blank" rel="noreferrer">
+              Veranta&apos;s terms
+            </a>
+          </p>
+        )}
+        {p.error && (
+          <p className="err" role="alert">
+            {p.error}
+          </p>
+        )}
+        <AssetLines
+          rows={[
+            ["Liquidation Price", value > 0 && ref ? usd(liquidationPrice(ref, lev, side)) : "N/A"],
+            ["Order Value", value > 0 ? usd(value) : "N/A"],
+            ["Margin Required", value > 0 ? usd(margin) : "N/A"],
+            ...(type === "market" ? ([["Slippage", `Est: ${m.spread}% / Max: ${SLIPPAGE_PCT}%`]] as [string, string][]) : []),
+            ...(p.feePct ? ([["Fees", type === "limit" ? "0%" : value > 0 ? `${usd(fee)} (${PERPS_FEE_PCT}%)` : `${PERPS_FEE_PCT}%`]] as [string, string][]) : []),
+          ]}
+        />
+        {p.done && <Success kind={p.done.kind} chips={[`${p.done.side === "long" ? "Long" : "Short"} ${perpTicker(p.done.symbol)}`]} />}
+      </section>
+
+      <section className="card px-book">
+        <div className="px-tabs">
+          <AssetTabs
+            label="Account"
+            tabs={[
+              ["positions", `Positions${positions.length ? ` (${positions.length})` : ""}`],
+              ["orders", `Open Orders${orders.length ? ` (${orders.length})` : ""}`],
+            ]}
+            on={tab}
+            onChange={setTab}
+          />
+          {address && p.live && (
+            <button type="button" className="linkish" disabled={p.busy} onClick={() => run("off", p.turnOff)}>
+              {label("off", "Disable Trading")}
+            </button>
+          )}
+        </div>
+        {tab === "positions" ? (
+          !positions.length ? (
+            <p className="px-empty">{address && p.positions === undefined ? "Loading…" : "No open positions yet"}</p>
+          ) : (
+            <table className="px-table">
+              <thead>
+                <tr>
+                  {["Market", "Size", "Position Value", "Entry Price", "Mark Price", "PNL (ROE %)", "Liq. Price", "Margin", "Funding", "TP/SL", "Close"].map((h) => (
+                    <th key={h}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {positions.map((x) => {
+                  const now = markOf(x.symbol);
+                  const gain = now ? pnl(x, now) : undefined;
+                  const amount = (x.margin * x.lev) / x.entry;
+                  const shut = markets.find((k) => k.pair === x.pair)?.open === false;
+                  return (
+                    <tr key={x.id}>
+                      <td data-label="Market">
+                        <span className="px-name">
+                          <AssetLogo symbol={x.symbol} size={24} />
+                          <b>{perpTicker(x.symbol)}</b>
+                          <span className={x.side === "long" ? "px-up" : "px-down"}>
+                            {x.side === "long" ? "Long" : "Short"} {Number(x.lev.toFixed(1))}x
+                          </span>
+                        </span>
+                      </td>
+                      <td data-label="Size" className={x.side === "long" ? "px-up" : "px-down"}>
+                        {qty(amount)} {perpTicker(x.symbol)}
+                      </td>
+                      <td data-label="Position Value">{now ? usd(amount * now) : "…"}</td>
+                      <td data-label="Entry Price">{usd(x.entry)}</td>
+                      <td data-label="Mark Price">{now ? usd(now) : "…"}</td>
+                      <td data-label="PNL (ROE %)" className={tone(gain)}>
+                        {gain === undefined ? "…" : `${signed(gain)} (${pct((gain / x.margin) * 100, 1)})`}
+                      </td>
+                      <td data-label="Liq. Price">{usd(x.liq)}</td>
+                      <td data-label="Margin">{usd(x.margin)} (Isolated)</td>
+                      <td data-label="Funding">{signed(-x.cost)}</td>
+                      <td data-label="TP/SL">
+                        <button type="button" className="linkish" disabled={p.busy || !p.live} onClick={() => setEditing(x)} aria-label={`Edit take profit and stop loss for ${perpTicker(x.symbol)}`}>
+                          {label(`t${x.id}`, `${x.tp ? usd(x.tp) : "--"} / ${x.sl ? usd(x.sl) : "--"}`)}
+                        </button>
+                      </td>
+                      <td data-label="Close">
+                        <button type="button" className="linkish" disabled={p.busy || shut} onClick={() => (p.live ? setClosing(x) : run(`c${x.id}`, () => p.setup(0n, 0n)))}>
+                          {label(`c${x.id}`, shut ? "Market closed" : p.live ? "Market" : "Enable Trading")}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )
+        ) : !orders.length ? (
+          <p className="px-empty">{address && p.orders === undefined ? "Loading…" : "No open orders yet"}</p>
+        ) : (
+          <table className="px-table">
+            <thead>
+              <tr>
+                {["Market", "Type", "Direction", "Size", "Order Value", "Price", "Margin", "Cancel"].map((h) => (
+                  <th key={h}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {orders.map((o) => (
+                <tr key={o.id}>
+                  <td data-label="Market">
+                    <span className="px-name">
+                      <AssetLogo symbol={o.symbol} size={24} />
+                      <b>{perpTicker(o.symbol)}</b>
+                    </span>
+                  </td>
+                  <td data-label="Type">Limit</td>
+                  <td data-label="Direction" className={o.side === "long" ? "px-up" : "px-down"}>
+                    {o.side === "long" ? "Long" : "Short"}
+                  </td>
+                  <td data-label="Size">
+                    {qty((o.margin * o.lev) / o.price)} {perpTicker(o.symbol)}
+                  </td>
+                  <td data-label="Order Value">{usd(o.margin * o.lev)}</td>
+                  <td data-label="Price">{usd(o.price)}</td>
+                  <td data-label="Margin">{usd(o.margin)}</td>
+                  <td data-label="Cancel">
+                    <button type="button" className="linkish" disabled={p.busy} onClick={() => run(`o${o.id}`, () => (p.live ? p.cancel(o) : p.setup(0n, 0n)))}>
+                      {label(`o${o.id}`, p.live ? "Cancel" : "Enable Trading")}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function LeverageSheet({ market: m, name, now, onClose, onConfirm }: { market: PerpMarket; name: string; now: number; onClose: () => void; onConfirm: (l: number) => void }) {
+  const [lev, setLev] = useState(now);
+  return (
+    <AssetSheet title="Adjust Leverage" onClose={onClose}>
+      <div className="px-lev num">{lev}x</div>
+      <Slider label="Leverage" min={m.minLev} max={m.maxLev} value={lev} onChange={setLev} />
+      <p className="px-note">
+        The maximum leverage for {name} is {m.maxLev}x. Higher leverage brings the liquidation price closer.
+      </p>
+      <button type="button" className="btn btn-blue ax-cta" style={{ flex: "none" }} onClick={() => onConfirm(lev)}>
+        Confirm
+      </button>
+    </AssetSheet>
+  );
+}
+
+function TpSlSheet({ p, mark, onClose, onConfirm }: { p: PerpPosition; mark?: number; onClose: () => void; onConfirm: (tp?: number, sl?: number) => void }) {
+  const [tp, setTp] = useState(p.tp ? p.tp.toFixed(2) : "");
+  const [sl, setSl] = useState(p.sl ? p.sl.toFixed(2) : "");
+  const bad = mark ? triggerError(mark, p.side, p.lev, num(tp), num(sl)) : "Loading…";
+  return (
+    <AssetSheet title="TP/SL for Position" onClose={onClose}>
+      <AssetLines
+        rows={[
+          ["Market", market(p.symbol)],
+          ["Entry Price", usd(p.entry)],
+          ["Mark Price", mark ? usd(mark) : "…"],
+        ]}
+      />
+      <Field label="TP Price" value={tp} onChange={setTp} />
+      <Field label="SL Price" value={sl} onChange={setSl} />
+      <button type="button" className="btn btn-blue ax-cta" style={{ flex: "none" }} disabled={!!bad} onClick={() => onConfirm(num(tp), num(sl))}>
+        {bad ?? "Confirm"}
+      </button>
+    </AssetSheet>
+  );
+}

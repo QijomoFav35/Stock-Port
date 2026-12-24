@@ -14,6 +14,7 @@ import { AUTOPILOT } from "@/lib/autopilotContract";
 import { STOCK_LOOP } from "@/lib/stockLoop";
 import { WEEKEND_STOPS } from "@/lib/weekendStop";
 import { SPEND_AGENT } from "@/lib/spendAgent";
+import { PERPS } from "@/lib/perps";
 import { CREWS } from "@/lib/crews";
 import { VAULT_FACTORY } from "@/lib/crewVault";
 import { UNIVERSE } from "@/lib/baskets";
@@ -49,7 +50,7 @@ function spenders(): Set<string> {
       ...(AGGREGATORS_ON ? [KNOWN_CONTRACTS.zeroExAllowanceHolder.address, KNOWN_CONTRACTS.permit2.address] : []),
       AAVE_SPOKE,
       // Every Stock Port contract, so gasless works for Loop, Weekend Stop, Spend Agent and Communities too.
-      ...[LOAN_GUARD, AUTOPILOT, STOCK_LOOP, ...WEEKEND_STOPS, SPEND_AGENT, CREWS, VAULT_FACTORY].filter((a): a is Address => !!a)].map(
+      ...[LOAN_GUARD, AUTOPILOT, STOCK_LOOP, ...WEEKEND_STOPS, PERPS.storage, PERPS.feeRegistry, PERPS.router, SPEND_AGENT, CREWS, VAULT_FACTORY].filter((a): a is Address => !!a)].map(
       (a) => a.toLowerCase(),
     ),
   );

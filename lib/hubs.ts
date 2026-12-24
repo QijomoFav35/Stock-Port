@@ -1,6 +1,6 @@
 /** Pages that belong together, so the bars light up the right tab wherever you are inside a hub. */
 const HUBS: Record<string, string[]> = {
-  "/baskets": ["/baskets", "/swap"],
+  "/baskets": ["/baskets", "/swap", "/perps"],
   "/borrow": ["/borrow", "/loop", "/earn", "/protect"],
   "/dashboard": ["/dashboard"],
 };

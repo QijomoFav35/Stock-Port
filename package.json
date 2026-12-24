@@ -38,10 +38,12 @@
     "@privy-io/wagmi": "^4.0.20",
     "@stripe/stripe-js": "^10.5.0",
     "@tanstack/react-query": "^5.90.0",
+    "lightweight-charts": "5.4.0",
     "next": "15.5.29",
     "ox": "^1.8.19",
     "react": "19.1.0",
     "react-dom": "19.1.0",
+    "veranta-sdk": "0.4.0",
     "viem": "^2.58.4",
     "wagmi": "^2.19.5",
     "zod": "^4.6.7"

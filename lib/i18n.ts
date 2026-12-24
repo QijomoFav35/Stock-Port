@@ -32,6 +32,7 @@ const en = {
   "nav.earn": "Earn",
   "nav.docs": "Docs",
   "nav.swap": "Swap and bridge",
+  "nav.perps": "Stock perps",
   "nav.next": "Roadmap",
   "nav.activity": "Activity",
   "nav.insights": "Insights",
@@ -167,6 +168,7 @@ const fr: Dict = {
   "menu.grow": "Emprunter et gagner",
   "nav.earn": "Gagner",
   "nav.swap": "Échanger et transférer",
+  "nav.perps": "Stock perps",
   "menu.do": "Aller plus loin",
   "menu.learn": "Apprendre et vérifier",
   "foot.disclaimer":
@@ -282,6 +284,7 @@ const es: Dict = {
   "menu.grow": "Préstamos y ganancias",
   "nav.earn": "Ganar",
   "nav.swap": "Cambiar y transferir",
+  "nav.perps": "Stock perps",
   "menu.do": "Más opciones",
   "menu.learn": "Aprende y verifica",
   "foot.disclaimer":
@@ -397,6 +400,7 @@ const pt: Dict = {
   "menu.grow": "Empréstimos e ganhos",
   "nav.earn": "Ganhar",
   "nav.swap": "Trocar e transferir",
+  "nav.perps": "Stock perps",
   "menu.do": "Mais opções",
   "menu.learn": "Aprenda e confira",
   "foot.disclaimer":
@@ -511,6 +515,7 @@ const zh: Dict = {
   "menu.grow": "借款与收益",
   "nav.earn": "赚取",
   "nav.swap": "兑换和跨链",
+  "nav.perps": "股票永续合约",
   "menu.do": "更多功能",
   "menu.learn": "学习与查证",
   "foot.disclaimer":

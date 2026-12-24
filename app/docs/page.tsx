@@ -12,6 +12,7 @@ import { AAVE_SPOKE, MIN_HEALTH, STOCK_RESERVES, WEEKEND_MIN_HEALTH } from "@/li
 import { NAV_DRIFT_MAX_PCT } from "@/lib/peg";
 import { LOAN_GUARD } from "@/lib/loanGuard";
 import { AUTOPILOT } from "@/lib/autopilotContract";
+import { PERPS_FEE_PCT, SLIPPAGE_PCT } from "@/lib/perps";
 import { OLD_WEEKEND_STOP, WEEKEND_STOP } from "@/lib/weekendStop";
 import { LOOP_RESERVES, LOOP_STEPS, STOCK_LOOP } from "@/lib/stockLoop";
 import { SPEND_AGENT } from "@/lib/spendAgent";
@@ -33,6 +34,7 @@ const SECTIONS = [
   ["weekend-stop", "Weekend Stop"],
   ["earn", "Earn (lend USDC)"],
   ["buy", "Buy and borrow"],
+  ["perps", "Stock perps"],
   ["loop", "Loop (long with borrowed USDC)"],
   ["baskets", "Baskets"],
   ["communities", "Communities"],
@@ -234,6 +236,40 @@ export default async function DocsPage() {
               Don&apos;t hold a tokenized stock yet? Spend USDC and Stock Port buys the stock (or the Big 7 basket) on Aerodrome, deposits
               it on Aave and borrows against it. Each buy is checked against the Chainlink price with at most 1% slippage, and we deposit only the
               amount the swap guarantees. Anything extra stays in your wallet.
+            </p>
+          </Sec>
+
+          <Sec id="perps" title="Stock perps">
+            <p>
+              Perpetual futures (perps) let you go long or short on a stock with leverage. You don&apos;t own the stock or its token, and there is no
+              expiry. Go long if you expect the price to rise, short if you expect it to fall. Orders are filled by Veranta (called Avantis until
+              September 2026), a perps exchange on Base, which holds your margin while a position is open. Prices are per share, so they can differ
+              from a token that stands for more than one share (SNDKc stands for 8).
+            </p>
+            <p>
+              <b>Enable Trading.</b> The first time, your wallet sets a limit of $500 for margin and $5 for fees, and enables a trading key kept in this
+              browser. After that, orders go through without a wallet prompt. The key can&apos;t withdraw or move your USDC, it expires after 30 days,
+              and you can disable it at any time.
+            </p>
+            <p>
+              <b>Order types.</b> A market order fills now, at most {SLIPPAGE_PCT}% from the mark price. A limit order waits for your price and holds its margin
+              until it fills or you cancel it. Take profit and stop loss close the position for you when the price gets there. A fast move can fill past
+              your price.
+            </p>
+            <p>
+              <b>Margin and leverage.</b> Order value is margin times leverage. $50 of margin at 4x is a $200 position: a 10% move is a gain or loss of about
+              $20. Margin is isolated, so one position can&apos;t touch the rest of your USDC. The smallest order is $100.
+            </p>
+            <p>
+              <b>Liquidation.</b> A position is liquidated when it has lost about 85% of its margin. At 4x that is a move of roughly 21% against you.
+            </p>
+            <p>
+              <b>Fees and funding.</b> Stock Port charges {PERPS_FEE_PCT}% of the order value on market orders, when you open and when you close. Limit orders have
+              no Stock Port fee. Veranta adds a spread. Funding is paid between longs and shorts every hour.
+            </p>
+            <p>
+              <b>Trading hours.</b> Large stocks trade from Sunday 8 PM to Friday 8 PM New York time, others from 9:30 AM to 4 PM on trading days. You
+              can&apos;t open or close while a market is closed, and its price can jump past your liquidation price when it reopens.
             </p>
           </Sec>
 
