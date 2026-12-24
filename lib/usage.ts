@@ -17,7 +17,7 @@ import { createPublicClient, fallback, getAddress, http, pad, parseAbiItem, toEv
 import { base } from "viem/chains";
 import { AAVE_SPOKE } from "@/lib/aave";
 import { LOAN_GUARD } from "@/lib/loanGuard";
-import { WEEKEND_STOP } from "@/lib/weekendStop";
+import { WEEKEND_STOPS } from "@/lib/weekendStop";
 import { AUTOPILOT } from "@/lib/autopilotContract";
 import { SPEND_AGENT } from "@/lib/spendAgent";
 import { CREWS } from "@/lib/crews";
@@ -151,7 +151,7 @@ async function watchList(): Promise<Address[]> {
   const stocks = all.filter((t) => (UNIVERSE as readonly string[]).includes(t.symbol)).map((t) => getAddress(t.contract_address));
   // Without the stock list we'd skip every basket buy for good, so fail and let the next request retry.
   if (stocks.length === 0) throw new Error("tokenized stock list unavailable");
-  const extra = [LOAN_GUARD, WEEKEND_STOP, AUTOPILOT, SPEND_AGENT, CREWS, VAULT_FACTORY, BASKET_VAULT, BASKET_SELL].filter((a): a is Address => !!a);
+  const extra = [LOAN_GUARD, ...WEEKEND_STOPS, AUTOPILOT, SPEND_AGENT, CREWS, VAULT_FACTORY, BASKET_VAULT, BASKET_SELL].filter((a): a is Address => !!a);
   return [...stocks, AAVE_SPOKE, ...extra];
 }
 
@@ -161,7 +161,7 @@ async function watchList(): Promise<Address[]> {
  * stock-only txs reach /stats through verifyReported() right after they confirm in the app.
  */
 function scanList(): Address[] {
-  const extra = [LOAN_GUARD, WEEKEND_STOP, AUTOPILOT, SPEND_AGENT, CREWS, VAULT_FACTORY, BASKET_VAULT, BASKET_SELL].filter((a): a is Address => !!a);
+  const extra = [LOAN_GUARD, ...WEEKEND_STOPS, AUTOPILOT, SPEND_AGENT, CREWS, VAULT_FACTORY, BASKET_VAULT, BASKET_SELL].filter((a): a is Address => !!a);
   return [AAVE_SPOKE, ...extra];
 }
 
@@ -190,7 +190,7 @@ async function inspect(hash: Hex, emitters: Set<string>, block: bigint, st: Stat
   if (!carriesCode(tx.input)) return;
   const has = (a?: Address) => !!a && emitters.has(a.toLowerCase());
   // SpendAgent pays also touch the Aave spoke, so it is checked before "borrow".
-  const kind: UsageKind = has(LOAN_GUARD) || has(WEEKEND_STOP)
+  const kind: UsageKind = has(LOAN_GUARD) || WEEKEND_STOPS.some(has)
     ? "guard"
     : has(AUTOPILOT)
       ? "autopilot"
@@ -202,7 +202,7 @@ async function inspect(hash: Hex, emitters: Set<string>, block: bigint, st: Stat
             ? "borrow"
             : "trade";
   // Loan Guard, AutoPilot and SpendAgent: every event's first indexed field is the user it acts for.
-  const agentContract = kind === "guard" ? (has(LOAN_GUARD) ? LOAN_GUARD : WEEKEND_STOP) : kind === "autopilot" ? AUTOPILOT : kind === "spend" ? SPEND_AGENT : undefined;
+  const agentContract = kind === "guard" ? (has(LOAN_GUARD) ? LOAN_GUARD : WEEKEND_STOPS.find(has)) : kind === "autopilot" ? AUTOPILOT : kind === "spend" ? SPEND_AGENT : undefined;
   let wallet: Address = tx.from;
   const viaEntryPoint = !!tx.to && ENTRYPOINTS.has(tx.to.toLowerCase());
   const rc = await logsClient.getTransactionReceipt({ hash });

@@ -1,5 +1,5 @@
 "use client";
-/** Dev only: deploy WeekendStop to Base from the connected wallet. Run `npm run stop:build` first. */
+/** Dev only: deploy WeekendStopV2 to Base from the connected wallet. Run `npm run v2:build` first. */
 import { useState } from "react";
 import { useAccount, useChainId, useConfig, useWalletClient } from "wagmi";
 import { getWalletClient } from "wagmi/actions";
@@ -48,7 +48,7 @@ export default function DeployStop() {
       const code = rec.status === "success" ? await publicClient.getCode({ address: contractAddress }) : undefined;
       if (!code || code === "0x") throw new Error(`Deploy failed in tx ${hash}`);
       setOut(
-        `Deployed.\n\nAdd these to .env.local and Render:\nNEXT_PUBLIC_WEEKEND_STOP_ADDRESS=${contractAddress}\n\nhttps://basescan.org/tx/${hash}`,
+        `Deployed.\n\nAdd this to .env.local and Render:\nNEXT_PUBLIC_WEEKEND_STOP_V2_ADDRESS=${contractAddress}\n\nhttps://basescan.org/tx/${hash}`,
       );
     } catch (e) {
       setOut((e as Error).message);
@@ -61,7 +61,7 @@ export default function DeployStop() {
     <main style={{ padding: "40px 16px", maxWidth: 640, margin: "0 auto" }}>
       <h1 className="disp" style={{ fontSize: 28 }}>Deploy Weekend Stop</h1>
       <p className="muted" style={{ marginTop: 8, fontSize: 14 }}>
-        Local dev only. Deploys contracts/WeekendStop.sol from build/ to Base mainnet with your connected wallet. The contract has no owner, so
+        Local dev only. Deploys contracts/WeekendStopV2.sol from build/ to Base mainnet with your connected wallet. The contract has no owner, so
         the deployer gets no special rights.
       </p>
       <div style={{ marginTop: 20 }}>

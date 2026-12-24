@@ -38,9 +38,8 @@ export const STOCK_RESERVES: AaveReserve[] = (
   ] as const
 ).map(([reserveId, symbol, token, collateralFactor]) => ({ reserveId, symbol, token: getAddress(token), decimals: 8, collateralFactor }));
 
-/** The stocks written into the StockLoop and WeekendStop contracts. The others need a new deployment of those two. */
-export const LOOP_RESERVES = STOCK_RESERVES.filter((r) => r.reserveId <= 8n);
-export const canLoop = (symbol: string) => LOOP_RESERVES.some((r) => r.symbol === symbol);
+/** The stocks written into the first StockLoop and WeekendStop contracts. The V2 contracts take every stock Aave lists. */
+export const V1_RESERVES = STOCK_RESERVES.filter((r) => r.reserveId <= 8n);
 
 export const USDC_RESERVE: AaveReserve = { reserveId: 7n, symbol: "USDC", token: getAddress(USDC_BASE), decimals: 6, collateralFactor: 0 };
 export const stockReserve = (symbol: string) => STOCK_RESERVES.find((r) => r.symbol === symbol);

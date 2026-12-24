@@ -32,7 +32,6 @@ import {
   MIN_HEALTH,
   RAY,
   STOCK_RESERVES,
-  canLoop,
   USDC_RESERVE,
   VALUE_SCALE,
   aaveOracleAbi,
@@ -48,7 +47,7 @@ import { resolveSigner } from "@/lib/signer";
 import { setWatchesCall } from "@/lib/guardWatches";
 import { reportTxs } from "@/lib/reportTx";
 import { compressCalls, simulatePlan } from "@/lib/permit";
-import { STOCK_LOOP, closePlan, loopPlan, signLoopPlan } from "@/lib/stockLoop";
+import { LOOP_STEPS, STOCK_LOOP, canLoop, closePlan, loopPlan, signLoopPlan } from "@/lib/stockLoop";
 import { refreshSoon } from "@/lib/refreshSoon";
 
 export type StockRow = {
@@ -502,7 +501,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
 
   /**
    * Loop: go `levBps`/10000 x long one stock with `margin` USDC, in ONE transaction through StockLoop
-   * (contracts/StockLoop.sol): fee, buy, deposit, collateral on, borrow in rounds, buy more, health check.
+   * (contracts/StockLoopV2.sol): fee, buy, deposit, collateral on, borrow in rounds, buy more, health check.
    * Batching wallets: the approvals and loop() in one confirm. Others: approvals become signatures inside loop().
    */
   const leverage = useCallback(
@@ -515,7 +514,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
         const row = rows.find((r) => r.reserve.symbol === p.stock);
         if (!row) throw new Error("This stock can't be used as collateral.");
         if (!canLoop(p.stock)) throw new Error(`Loop doesn't support ${p.stock} yet.`);
-        if (p.levBps !== 15_000n && p.levBps !== 20_000n) throw new Error("Pick 1.5x or 2x.");
+        if (!LOOP_STEPS.includes(Number(p.levBps))) throw new Error("Pick one of the sizes shown.");
         if (p.margin < 3_000_000n) throw new Error("Minimum is $3.");
         const debt = (p.margin * (p.levBps - 10_000n)) / 10_000n;
         const usdc = await publicClient.readContract({ address: USDC_BASE, abi: erc20Abi, functionName: "balanceOf", args: [account] });

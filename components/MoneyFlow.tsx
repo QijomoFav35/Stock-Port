@@ -1,6 +1,6 @@
 /**
  * /borrow: where your money goes in a Stock Port loan, one layer per part, with the contract each one runs on.
- * Every claim here matches the contracts: LoanGuardV2.sol and WeekendStop.sol headers, and the docs' borrowing section.
+ * Every claim here matches the contracts: LoanGuardV2.sol and WeekendStopV2.sol headers, and the docs' borrowing section.
  */
 import { AAVE_SPOKE } from "@/lib/aave";
 import { LOAN_GUARD } from "@/lib/loanGuard";

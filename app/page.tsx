@@ -73,7 +73,7 @@ export default async function Home() {
     </span>,
     <span key="c" className="mq-i">
       <Icon name="ph-lightning" size={20} />
-      Loop up to 2x
+      Loop a stock in one transaction
     </span>,
     <span key="e" className="mq-i">
       <Icon name="net-base" size={18} />

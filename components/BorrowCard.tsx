@@ -10,9 +10,9 @@ import Eligibility, { useEligible } from "@/components/Eligibility";
 import { useUsdcBalance } from "@/hooks/useUsdcBalance";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import { useBorrow, healthAfter, liquidationPrice, safeBorrowUsd, type StockRow } from "@/hooks/useBorrow";
-import { canLoop, MIN_HEALTH, minHealthNow } from "@/lib/aave";
+import { MIN_HEALTH, minHealthNow } from "@/lib/aave";
 import { LOAN_GUARD } from "@/lib/loanGuard";
-import { STOCK_LOOP } from "@/lib/stockLoop";
+import { STOCK_LOOP, canLoop, loopSteps } from "@/lib/stockLoop";
 
 /** Share of a new loan parked in Loan Guard when the one-click option is on. */
 const GUARD_SHARE_BPS = 1500n;
@@ -95,7 +95,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
   }, [atomic]);
   const [src, setSrc] = useState<"hold" | "buy" | "lev" | "repay">(mode ?? "hold");
   const [margin, setMargin] = useState("");
-  const [lev, setLev] = useState<15000 | 20000>(20000);
+  const [levWant, setLev] = useState(15000);
   const [basket, setBasket] = useState(false);
   const [spend, setSpend] = useState("");
 
@@ -111,6 +111,10 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
   // Which button started the running flow, so only that one shows the step text.
   const [closing, setClosing] = useState(false);
   const cf = row ? b.market?.factors[row.reserve.symbol] ?? row.reserve.collateralFactor : 0;
+
+  // Riskier stocks have lower limits, so each one shows only the sizes it can open right now.
+  const steps = useMemo(() => (row ? loopSteps(cf) : [15000]), [row, cf]);
+  const lev = steps.includes(levWant) ? levWant : (steps.filter((l) => l < levWant).pop() ?? steps[0]);
 
   const preview = useMemo(() => {
     if (!row || !b.acct || depRaw < 0n || amtRaw < 0n) return undefined;
@@ -144,7 +148,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
 
   const marginRaw = parse(margin, 6);
   const levPreview = useMemo(() => {
-    if (src !== "lev" || !b.acct || !row || marginRaw <= 0n) return undefined;
+    if (src !== "lev" || !b.acct || !row || marginRaw <= 0n || !lev) return undefined;
     const m = Number(marginRaw) / 1e6;
     const debt = (m * (lev - 10_000)) / 10_000;
     const fee = FEE_WALLET ? ((m + debt) * Number(LEVERAGE_FEE_BPS)) / 10_000 : 0;
@@ -217,16 +221,13 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
           }}
         />
       )}
-      {mode === "lev" && (
+      {mode === "lev" && steps.length > 0 && (
         <AssetTabs
           label="How much to loop"
-          tabs={[
-            ["15000", "1.5x"],
-            ["20000", "2x"],
-          ]}
-          on={String(lev) as "15000" | "20000"}
+          tabs={steps.map((l) => [String(l), `${l / 10_000}x`] as const)}
+          on={String(lev)}
           disabled={busy}
-          onChange={(x) => setLev(Number(x) as 15000 | 20000)}
+          onChange={(x) => setLev(Number(x))}
         />
       )}
       {sheet && (
@@ -353,7 +354,9 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
                 !STOCK_LOOP
                   ? "Loop is switching on soon"
                   : (wait(
-                      !levPreview
+                      !lev
+                        ? `${sym} can't be looped right now`
+                        : !levPreview
                         ? "Enter an amount"
                         : levPreview.m < 3 || !levPreview.firstOk || !levPreview.debtOk
                           ? "Amount is too small"

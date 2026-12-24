@@ -5,13 +5,13 @@ import LendTabs from "@/components/LendTabs";
 import Link from "next/link";
 import GateHead from "@/components/GateHead";
 import MarketClock from "@/components/MarketClock";
-import { LOOP_RESERVES } from "@/lib/aave";
+import { LOOP_RESERVES } from "@/lib/stockLoop";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Loop · Stock Port",
-  description: "Go 1.5x or 2x long on a tokenized stock on Base. Self-custody.",
+  description: "Go long on a tokenized stock on Base with borrowed USDC. Self-custody.",
 };
 
 export default async function LoopPage({ searchParams }: { searchParams: Promise<{ stock?: string | string[] }> }) {
@@ -29,10 +29,10 @@ export default async function LoopPage({ searchParams }: { searchParams: Promise
           label="Loop"
           title={
             <>
-              $10 in, <em>$20 of stock.</em>
+              $10 in, <em>$15 of stock.</em>
             </>
           }
-          sub="Pick a stock, pick 1.5x or 2x. Close anytime."
+          sub="Pick a stock, pick a size. Close anytime."
         />
         <div id="loop" className="sec-card">
           <BorrowCard geoBlocked={geoBlocked} initial={initial} mode="lev" />
