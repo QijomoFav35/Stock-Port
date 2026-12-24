@@ -247,8 +247,9 @@ export default async function DocsPage() {
               from a token that stands for more than one share (SNDKc stands for 8).
             </p>
             <p>
-              <b>Enable Trading.</b> The first time, your wallet sets a limit of $500 for margin and $5 for fees, and enables a trading key kept in this
-              browser. After that, orders go through without a wallet prompt. The key can&apos;t withdraw or move your USDC, it expires after 30 days,
+              <b>Enable Trading.</b> The first time, your wallet asks for up to three confirmations: a USDC limit for this order&apos;s margin, a
+              limit of $1 for fees, and a trading key kept in this browser. On most wallets they are free signatures. After that you only confirm again
+              when an order needs a higher limit. Closing doesn&apos;t need a limit. The key can&apos;t withdraw or move your USDC, it expires after 30 days,
               and you can disable it at any time.
             </p>
             <p>

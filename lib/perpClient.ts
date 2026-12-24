@@ -6,7 +6,7 @@ import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
 import { USDC_BASE } from "@/lib/constants";
 import { publicClient } from "@/lib/publicClient";
 import { assertDelegateMessage, assertOrderCall, type Wanted } from "@/lib/perpGuard";
-import { FEE_LIMIT, MARGIN_LIMIT, MAX_GAIN_PCT, PERPS, PERPS_CODE, PERPS_FEE_PCT, SESSION_SECONDS, SLIPPAGE_PCT, type PerpMarket, type PerpOrder, type PerpPosition, type PerpSide, appFee } from "@/lib/perps";
+import { MAX_GAIN_PCT, PERPS, PERPS_CODE, PERPS_FEE_PCT, SESSION_SECONDS, SLIPPAGE_PCT, type PerpMarket, type PerpOrder, type PerpPosition, type PerpSide, type SetupNeed, appFee } from "@/lib/perps";
 
 export type Session = { key: Hex; address: Address; expiry: number };
 const slot = (trader: Address) => `sp_perps_${trader.toLowerCase()}`;
@@ -132,20 +132,20 @@ const NONCES = [{ type: "function", name: "nonces", stateMutability: "view", inp
  * The same setup for a wallet that confirms one by one and may hold no ETH, like a new email wallet: up to three free
  * signatures, which Veranta sends to Base and pays for. Throws before anything is sent if a signature is refused.
  */
-export async function setupBySignature(wc: WalletClient, trader: Address, s: Session, need: { margin: boolean; fee: boolean; key: boolean }, say: (t: string) => void) {
+export async function setupBySignature(wc: WalletClient, trader: Address, s: Session, need: SetupNeed, say: (t: string) => void) {
   const v = await kit();
   const { encodeFunctionData } = await import("viem");
   const c = await client(trader, s);
   const deadline = BigInt(Math.floor(Date.now() / 1000) + 1800);
   let nonce = need.margin || need.fee ? await publicClient.readContract({ address: USDC_BASE, abi: NONCES, functionName: "nonces", args: [trader] }) : 0n;
-  const total = Number(need.margin) + Number(need.fee) + Number(need.key);
+  const total = [need.margin, need.fee, need.key].filter(Boolean).length;
   let n = 0;
   const permits: Hex[] = [];
-  for (const [on, spender, value, what] of [
-    [need.margin, PERPS.storage, MARGIN_LIMIT, "your trading limit"],
-    [need.fee, PERPS.feeRegistry, FEE_LIMIT, "your fee limit"],
+  for (const [value, spender, what] of [
+    [need.margin, PERPS.storage, "your trading limit"],
+    [need.fee, PERPS.feeRegistry, "your fee limit"],
   ] as const) {
-    if (!on) continue;
+    if (!value) continue;
     say(`Sign ${++n} of ${total}: ${what}`);
     const signature = await wc.signTypedData({
       account: trader,

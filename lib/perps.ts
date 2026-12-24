@@ -3,7 +3,7 @@
  * Stock Port draws the screen and builds the setup. Veranta holds the margin, fills the orders and closes losing trades.
  *
  * Enable Trading: the browser makes a key that Veranta accepts for orders only. It can't withdraw, approve or add other
- * keys. The user's wallet turns it on once, with an exact USDC limit. Veranta takes the app fee only on orders this key signs.
+ * keys. The user's wallet turns it on once, with a USDC limit that fits the order. Veranta takes the app fee only on orders this key signs.
  * Everything that is specific to Veranta lives in this file, lib/perpMarkets.ts and lib/perpClient.ts.
  */
 import { encodeFunctionData, erc20Abi, getAddress, isAddressEqual, type Address, type Hex } from "viem";
@@ -27,9 +27,11 @@ export const PERPS_FEE_PCT = 0.05;
 /** The most our code can ever charge, set when it is registered. */
 export const PERPS_FEE_CAP_PCT = 0.1;
 
-/** What the setup allows Veranta to pull in total before it asks again. */
-export const MARGIN_LIMIT = 500_000_000n; // $500
-export const FEE_LIMIT = 5_000_000n; // $5
+const DOLLAR = 1_000_000n;
+/** What Veranta may pull for this order's margin: the margin plus 2% for price moves while signing, up to the next whole dollar. */
+export const marginLimit = (margin: bigint) => ((margin * 102n) / 100n / DOLLAR + 1n) * DOLLAR;
+/** What Veranta may pull for app fees: $1, which lasts for $2,000 of orders, or more when one order needs it. */
+export const feeLimit = (fee: bigint) => (fee * 2n > DOLLAR ? fee * 2n : DOLLAR);
 export const SESSION_SECONDS = 30 * 86_400;
 export const SLIPPAGE_PCT = 1;
 /** Our own ceiling. Veranta allows up to 25x on some stocks in market hours and drops to 5x around weekends, holidays and big news. */
@@ -116,24 +118,24 @@ const REMOVE_DELEGATE = "0x67e7646f";
 
 const word = (v: bigint | Address) => (typeof v === "bigint" ? v.toString(16) : v.slice(2).toLowerCase()).padStart(64, "0");
 export type SetupCall = { to: Address; data: Hex; label: string };
-export type SetupNeed = { margin: boolean; fee: boolean; key: boolean };
+/** The limits to set, in raw USDC. 0 = that limit is already high enough. */
+export type SetupNeed = { margin: bigint; fee: bigint; key: boolean };
+const approve = (spender: Address, amount: bigint) => encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [spender, amount] });
 
 /** The wallet's one-time setup, as plain transactions. Only what is missing. Built here, never taken from an API. */
 export function setupCalls(need: SetupNeed, session: Address, expiry: number): SetupCall[] {
-  const approve = (spender: Address, amount: bigint) => encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [spender, amount] });
   return [
-    ...(need.margin ? [{ to: USDC_BASE as Address, data: approve(PERPS.storage, MARGIN_LIMIT), label: "Set your trading limit" }] : []),
-    ...(need.fee ? [{ to: USDC_BASE as Address, data: approve(PERPS.feeRegistry, FEE_LIMIT), label: "Set your fee limit" }] : []),
+    ...(need.margin ? [{ to: USDC_BASE as Address, data: approve(PERPS.storage, need.margin), label: "Set your trading limit" }] : []),
+    ...(need.fee ? [{ to: USDC_BASE as Address, data: approve(PERPS.feeRegistry, need.fee), label: "Set your fee limit" }] : []),
     ...(need.key ? [{ to: PERPS.router, data: `${SET_DELEGATE}${word(session)}${word(BigInt(expiry))}` as Hex, label: "Enable trading" }] : []),
   ];
 }
 export const revokeCall = (session: Address): SetupCall => ({ to: PERPS.router, data: `${REMOVE_DELEGATE}${word(session)}` as Hex, label: "Disable trading" });
 
 /** Last check before the wallet opens: only our limits to Veranta's two contracts, and only this browser's key. */
-export function assertSetup(c: SetupCall, session: Address) {
+export function assertSetup(c: SetupCall, session: Address, need: SetupNeed = { margin: 0n, fee: 0n, key: true }) {
   const ok = isAddressEqual(c.to, USDC_BASE as Address)
-    ? c.data === encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [PERPS.storage, MARGIN_LIMIT] }) ||
-      c.data === encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [PERPS.feeRegistry, FEE_LIMIT] })
+    ? (need.margin > 0n && c.data === approve(PERPS.storage, need.margin)) || (need.fee > 0n && c.data === approve(PERPS.feeRegistry, need.fee))
     : isAddressEqual(c.to, PERPS.router) && (c.data.startsWith(SET_DELEGATE) || c.data.startsWith(REMOVE_DELEGATE)) && c.data.slice(10, 74) === word(session);
   if (!ok) throw new Error("Stopped for your safety: this isn't the setup you asked for. Nothing was sent to your wallet.");
 }
