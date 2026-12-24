@@ -7,10 +7,9 @@ import { formatUnits, type Address } from "viem";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import GeoBlocked from "@/components/GeoBlocked";
 import { totalHeld } from "@/lib/basketVault";
-import { marketClosed } from "@/lib/marketClock";
-import { basescanAddress } from "@/lib/txGuard";
 import { useSell } from "@/hooks/useSell";
-import { usdText, spenderName } from "@/hooks/useRotate";
+import { usdText } from "@/hooks/useRotate";
+import ReviewSheet from "@/components/ReviewSheet";
 import { BASKETS, type Basket } from "@/lib/baskets";
 import { usd } from "@/lib/format";
 import type { StockInfo } from "@/components/BasketDesk";
@@ -47,11 +46,6 @@ export default function SellCard({
   // "" = the whole basket, otherwise one stock symbol.
   const [symbol, setSymbol] = useState(initialSymbol && basket.legs.some((l) => l.symbol === initialSymbol) ? initialSymbol : "");
   const [pctBps, setPctBps] = useState(10_000);
-  const [closed, setClosed] = useState(false);
-
-  useEffect(() => {
-    setClosed(marketClosed(Date.now()));
-  }, []);
 
   // USD value held per stock in this basket (balance × NAV).
   useEffect(() => {
@@ -115,8 +109,9 @@ export default function SellCard({
         onChange={type}
         disabled={locked || available <= 0}
         quick={available > 0 && <AssetQuick onPick={part} disabled={locked} />}
-        foot="In dollars"
-        right={address && <>Holding {usd(available)}</>}
+        unit="$"
+        foot={symbol && stocks[symbol]?.nav && estimate > 0 && !more && !none ? `${(estimate / stocks[symbol].nav!).toLocaleString("en-US", { maximumSignificantDigits: 4 })} ${symbol}` : undefined}
+        right={address && <>Balance {usd(available)}</>}
       >
         <AssetButton
           symbol={name}
@@ -127,7 +122,7 @@ export default function SellCard({
         />
       </AssetPanel>
       <AssetArrow />
-      <AssetPanel label="You receive" value={available > 0 && !none && !more ? estimate.toFixed(2) : ""} foot="About, at the reference price">
+      <AssetPanel label="You receive" value={available > 0 && !none && !more ? estimate.toFixed(2) : ""}>
         <AssetButton symbol="USDC" sub="Base" network="/networks/base.svg" />
       </AssetPanel>
       {sheet && (
@@ -153,58 +148,6 @@ export default function SellCard({
           </div>
         </AssetSheet>
       )}
-      <div>
-        {closed && (
-          <p className="ax-note">
-            US markets are closed. The reference price is frozen at the last close, and the pool price can drift from it, so a
-            sale now may get a wider spread. You can sell now or wait for the next open.
-          </p>
-        )}
-      </div>
-
-      {s.status === "review" && s.quote ? (
-        <div className="soft" style={{ padding: 18, borderRadius: 18, marginTop: 16 }}>
-          <div style={{ fontWeight: 700, fontSize: 18 }}>Review sale</div>
-          {s.quote.sells.legs.map((l) => (
-            <div key={l.token} className="rule" style={{ fontSize: 14 }}>
-              <span>
-                {qty(l.amountIn, l.decimals)} {l.symbol}
-              </span>
-              <span className="num">min {usdText(l.minUsdc)}</span>
-            </div>
-          ))}
-          <div className="rule" style={{ fontSize: 14 }}>
-            <span>Value at reference price (NAV)</span>
-            <span className="num">${s.quote.navUsd.toFixed(2)}</span>
-          </div>
-          <div className="rule" style={{ fontSize: 14, fontWeight: 600 }}>
-            <span>You get at least</span>
-            <span className="num">{usdText(s.quote.minUsdc)}</span>
-          </div>
-          <div style={{ fontSize: 13, color: "var(--g60)", marginTop: 10 }}>
-            The minimum is the reference price minus {s.quote.slippageBps / 100}%. If the pool pays less, the sale reverts and nothing
-            moves. Anything above the minimum is yours too. Approvals are exact, for the amount sold, to{" "}
-            {[...new Set(s.quote.sells.approvals.map((a) => a.spender))].map((sp, i) => (
-              <span key={sp}>
-                {i > 0 && ", "}
-                <a href={basescanAddress(sp)} target="_blank" rel="noreferrer">
-                  {spenderName(sp)}
-                </a>
-              </span>
-            ))}
-            .
-          </div>
-          <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
-            <button onClick={s.cancel} className="btn btn-ghost" style={{ flex: 1 }}>
-              Cancel
-            </button>
-            <button onClick={s.confirm} className="btn btn-blue" style={{ flex: 2 }}>
-              Confirm in wallet
-            </button>
-          </div>
-        </div>
-      ) : (
-        <>
           <Eligibility ok={attest} onChange={setAttest} />
           {!address ? (
             <div style={{ marginTop: 18 }}>
@@ -215,23 +158,33 @@ export default function SellCard({
               type="button"
               aria-busy={busy || undefined}
               onClick={() => s.sell(symbol ? { symbol } : { basket: basket.id }, pctBps, attest)}
-              disabled={!attest || busy || !s.builderCodeConfigured || available <= 0 || more || none}
+              disabled={!attest || locked || !s.builderCodeConfigured || available <= 0 || more || none}
               className="btn btn-blue ax-cta"
             >
               {busy
                 ? (s.step ?? "Working…")
                 : available <= 0
-                  ? `You don't hold any ${name}`
+                  ? `No ${name} to sell`
                   : none
                     ? "Enter an amount"
                     : more
                       ? `Not enough ${name}`
                       : !attest
                         ? "Tick the box above to continue"
-                        : `Review sale of ${usd(estimate)}`}
+                        : "Review"}
             </button>
           )}
-        </>
+      {s.status === "review" && s.quote && (
+        <ReviewSheet
+          title={`Sell ${s.quote.target.name}`}
+          payLabel="You sell"
+          pay={s.quote.sells.legs.map((l) => ({ symbol: l.symbol, amount: qty(l.amountIn, l.decimals), note: `Min ${usdText(l.minUsdc)}` }))}
+          get={[{ symbol: "USDC", amount: usd(s.quote.navUsd) }]}
+          rows={[["Minimum received", usd(Number(s.quote.minUsdc) / 1e6)]]}
+          cta="Confirm in wallet"
+          onConfirm={s.confirm}
+          onClose={s.cancel}
+        />
       )}
       {s.error && <p className="err" role="alert">{s.error}</p>}
     </section>

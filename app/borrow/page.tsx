@@ -40,13 +40,13 @@ export default async function BorrowPage({ searchParams }: { searchParams: Promi
           }
           sub={t("borrow.sub")}
         />
-        <div id="borrow" className="sec-narrow">
+        <div id="borrow" className="sec-card">
           <BorrowCard geoBlocked={geoBlocked} initial={initial} />
         </div>
-        <div className="sec-narrow" style={{ marginTop: 16 }}>
+        <div className="sec-card" style={{ marginTop: 16 }}>
           <MarketClock />
         </div>
-        <p className="next-links sec-narrow">
+        <p className="next-links sec-card">
           <Link href="/protect#guard">Protect a loan with Loan Guard</Link>
           <Link href="/risks#flow">Who holds your assets</Link>
           <Link href="/agents#x">Borrow from X</Link>

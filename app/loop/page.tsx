@@ -34,13 +34,13 @@ export default async function LoopPage({ searchParams }: { searchParams: Promise
           }
           sub="Pick a stock, pick 1.5x or 2x. Close anytime."
         />
-        <div id="loop" className="sec-narrow">
+        <div id="loop" className="sec-card">
           <BorrowCard geoBlocked={geoBlocked} initial={initial} mode="lev" />
         </div>
-        <div className="sec-narrow" style={{ marginTop: 16 }}>
+        <div className="sec-card" style={{ marginTop: 16 }}>
           <MarketClock />
         </div>
-        <p className="next-links sec-narrow">
+        <p className="next-links sec-card">
           <Link href="/protect#weekend">Close it before the weekend with Weekend Stop</Link>
         </p>
       </section>

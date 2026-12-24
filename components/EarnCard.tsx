@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { formatUnits, parseUnits } from "viem";
 import { AssetButton, AssetLines, AssetPanel, AssetQuick, AssetTabs, inputAmount } from "@/components/AssetPanel";
+import Eligibility, { useEligible } from "@/components/Eligibility";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import { useEarn } from "@/hooks/useEarn";
 import Success from "@/components/Success";
@@ -19,6 +20,7 @@ export default function EarnCard({ rates, geoBlocked }: { rates?: EarnRates; geo
   const e = useEarn(walletClient, address);
   const [mode, setMode] = useState<"in" | "out">("in");
   const [amount, setAmount] = useState("");
+  const [attest, setAttest] = useEligible();
   const busy = e.status === "confirming" || e.status === "pending";
 
   let raw = 0n;
@@ -34,38 +36,12 @@ export default function EarnCard({ rates, geoBlocked }: { rates?: EarnRates; geo
 
   return (
     <section className="card pad">
-      <div className="card-title">Earn on USDC</div>
-      <p className="muted" style={{ marginTop: 4, fontSize: 13 }}>
-        This lends USDC. To earn rewards on stocks you hold, deposit them on <a href="/borrow">Borrow</a> and leave the loan at $0.
-      </p>
-      <p className="muted" style={{ marginTop: 4, fontSize: 13 }}>
-        By lending you confirm you&apos;re 18 or older and eligible under our <a href="/terms">terms</a>.
-      </p>
-      {total !== undefined ? (
-        <div className="disp num" style={{ fontSize: "clamp(34px, 10vw, 48px)", marginTop: 8 }}>
-          {pct(total)} APY
-        </div>
-      ) : (
-        <p className="muted" style={{ marginTop: 8 }}>The rate is unavailable right now. Try again in a minute.</p>
-      )}
-      {rates && (
-        <p className="muted" style={{ marginTop: 4, fontSize: 14 }}>
-          <span className="num">{pct(rates.base)}</span> paid by stock borrowers
-          {rates.reward > 0 && (
-            <>
-              {" "}
-              + <span className="num">{pct(rates.reward)}</span> rewards{ends ? ` until ${ends}` : ""}
-            </>
-          )}
-        </p>
-      )}
-
       {geoBlocked ? (
         <p className="muted" style={{ marginTop: 14, fontSize: 14 }}>
           Not available in your region.
         </p>
       ) : (
-        <div style={{ marginTop: 16 }}>
+        <div>
           <AssetTabs
             label="Deposit or withdraw"
             tabs={[
@@ -96,21 +72,21 @@ export default function EarnCard({ rates, geoBlocked }: { rates?: EarnRates; geo
           >
             <AssetButton symbol="USDC" sub="Base" network="/networks/base.svg" />
           </AssetPanel>
-          {(total !== undefined || (e.state && e.state.supplied > 0n)) && (
-            <AssetLines
-              rows={[
-                ...(total !== undefined ? ([["APY, variable", pct(total)]] as [string, string][]) : []),
-                ...(e.state && e.state.supplied > 0n ? ([["Earning now", usd(e.state.supplied)]] as [string, string][]) : []),
-              ]}
-            />
-          )}
+          <AssetLines
+            rows={[
+              ["APY", total === undefined ? "Unavailable" : pct(total)],
+              ...(rates && rates.reward > 0 ? ([[ends ? `Rewards until ${ends}` : "Rewards", pct(rates.reward)]] as [string, string][]) : []),
+              ...(e.state && e.state.supplied > 0n ? ([["Deposited", usd(e.state.supplied)]] as [string, string][]) : []),
+            ]}
+          />
+          {mode === "in" && <Eligibility ok={attest} onChange={setAttest} />}
           {!address ? (
             <div style={{ marginTop: 18 }}>
               <ConnectPrompt text="Connect your wallet to earn." />
             </div>
           ) : (
-            <button type="button" aria-busy={busy || undefined} className="btn btn-blue ax-cta" disabled={!valid || busy || !e.builderCodeConfigured} onClick={() => (mode === "in" ? e.deposit(raw) : e.withdraw(raw))}>
-              {busy ? (e.step ?? "Working…") : raw > max ? (mode === "in" ? "Not enough USDC" : "More than you deposited") : raw <= 0n ? "Enter an amount" : mode === "in" ? "Deposit" : "Withdraw"}
+            <button type="button" aria-busy={busy || undefined} className="btn btn-blue ax-cta" disabled={!valid || (mode === "in" && !attest) || busy || !e.builderCodeConfigured} onClick={() => (mode === "in" ? e.deposit(raw) : e.withdraw(raw))}>
+              {busy ? (e.step ?? "Working…") : raw > max ? (mode === "in" ? "Not enough USDC" : "More than you deposited") : raw <= 0n ? "Enter an amount" : mode === "out" ? "Withdraw" : !attest ? "Tick the box above to continue" : "Deposit"}
             </button>
           )}
 
@@ -120,9 +96,6 @@ export default function EarnCard({ rates, geoBlocked }: { rates?: EarnRates; geo
         </div>
       )}
       {e.error && <p className="err" role="alert">{e.error}</p>}
-      <p style={{ fontSize: 12, color: "var(--g60)", marginTop: 16 }}>
-        Variable rate. Withdraw anytime the pool has free USDC. <a href="/docs#earn">How it works</a>
-      </p>
     </section>
   );
 }

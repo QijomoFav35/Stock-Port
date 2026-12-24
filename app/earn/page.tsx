@@ -33,7 +33,7 @@ export default async function EarnPage() {
           }
           sub="Your USDC earns a variable rate from borrowers who post tokenized stocks on Aave."
         />
-        <div className="sec-narrow">
+        <div className="sec-card">
           <EarnCard rates={rates} geoBlocked={geoBlocked} />
         </div>
       </section>

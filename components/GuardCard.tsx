@@ -3,10 +3,8 @@ import { useEffect, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { formatUnits, parseUnits } from "viem";
 import ConnectPrompt from "@/components/ConnectPrompt";
-import { useAtomic } from "@/components/BatchHint";
 import { useLoanGuard, type GuardState, guardStatus, GUARD_STATUS_LABEL } from "@/hooks/useLoanGuard";
-import { GUARD_PRESETS, GUARD_PREVIEW, LOAN_GUARD, type GuardPreset } from "@/lib/loanGuard";
-import { basescanAddress } from "@/lib/txGuard";
+import { GUARD_PRESETS, GUARD_PREVIEW, type GuardPreset } from "@/lib/loanGuard";
 import Success from "@/components/Success";
 
 const usd = (raw: bigint) => "$" + Number(formatUnits(raw, 6)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -33,7 +31,6 @@ export default function GuardCard() {
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
   const live = useLoanGuard(walletClient, address);
-  const atomic = useAtomic();
   const [previewNote, setPreviewNote] = useState(false);
   // Dates are formatted in the viewer's locale and time zone, so render them only after hydration.
   const [mounted, setMounted] = useState(false);
@@ -152,21 +149,13 @@ export default function GuardCard() {
               >
                 <span className="preset-name">{p.name}</span>
                 <span className="preset-body">
-                  Steps in when a {cushion(p.trigger)}% drop would liquidate you. Repays until it would take {cushion(p.target)}%.
+                  Repays at {cushion(p.trigger)}% from liquidation
                 </span>
               </button>
             ))}
           </div>
-          {Number.isFinite(t) && Number.isFinite(tg) && (
-            <p className="muted" style={{ fontSize: 13, marginTop: 10 }}>
-              {w > 0
-                ? `From Friday 20:00 UTC to Monday 01:00 UTC, and on US market holidays, it steps in earlier, at a ${cushion(w)}% cushion, because NAV can gap at the Monday open.`
-                : "No separate weekend setting."}
-            </p>
-          )}
-
           <button type="button" className="linkish" style={{ marginTop: 6, fontSize: 13 }} onClick={() => setAdvanced((a) => !a)} aria-expanded={advanced}>
-            {advanced ? "Hide advanced" : "Advanced: set health factors yourself"}
+            {advanced ? "Hide advanced" : "Advanced"}
           </button>
           {advanced && (
             <div className="grid-3" style={{ marginTop: 10 }}>
@@ -235,17 +224,6 @@ export default function GuardCard() {
               </button>
             )}
           </div>
-          {atomic === false && valid && !busy && (
-            <div className="soft" style={{ marginTop: 12, padding: 14, borderRadius: 14, fontSize: 14 }}>
-              <strong>Your wallet will ask you to confirm:</strong>
-              <ol style={{ margin: "8px 0 0", paddingLeft: 20, display: "grid", gap: 4 }}>
-                {!g.state?.giverApproved && <li>Let repayments come from your reserve. It can only repay, never withdraw.</li>}
-                <li>Save your guard settings.</li>
-                {fundRaw > 0n && <li>Allow exactly {usd(fundRaw)} USDC. Skipped if already allowed.</li>}
-                {fundRaw > 0n && <li>Move {usd(fundRaw)} into your reserve. Withdraw it anytime.</li>}
-              </ol>
-            </div>
-          )}
           {previewNote && (
             <p className="muted" style={{ fontSize: 14, marginTop: 12 }}>
               Preview mode: nothing was sent. This button opens your wallet once the contract is live.
@@ -257,19 +235,6 @@ export default function GuardCard() {
           {g.error && <p className="err" role="alert">{g.error}</p>}
         </>
       )}
-      <p style={{ fontSize: 12, color: "var(--g60)", marginTop: 16 }}>
-        It can only repay your loan or send your reserve back to you. It never touches your stocks. No owner, no admin key, not upgradeable, and
-        anyone can trigger it, so it keeps working even if Stock Port goes down.
-        {LOAN_GUARD && (
-          <>
-            {" "}
-            <a href={basescanAddress(LOAN_GUARD)} target="_blank" rel="noreferrer">
-              View the contract on Basescan
-            </a>
-            .
-          </>
-        )}
-      </p>
     </section>
   );
 }

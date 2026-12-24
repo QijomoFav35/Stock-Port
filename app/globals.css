@@ -607,6 +607,11 @@ input[type="checkbox"] {
   max-width: 680px;
   margin: 0 auto;
 }
+/* One money card on its own, as wide as people know it from swap apps. */
+.sec-card {
+  max-width: 480px;
+  margin: 0 auto;
+}
 .gate-head {
   text-align: center;
   max-width: 720px;
@@ -3517,7 +3522,8 @@ html:has(#privy-dialog-backdrop) :is(main, header, nav, footer) *::after {
   font-size: 14px;
   font-weight: 600;
 }
-.next-links.sec-narrow {
+.next-links.sec-narrow,
+.next-links.sec-card {
   margin: 20px auto 0;
 }
 .spot {
@@ -3538,6 +3544,11 @@ html:has(#privy-dialog-backdrop) :is(main, header, nav, footer) *::after {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
   gap: 24px;
   align-items: start;
+}
+@media (min-width: 1000px) {
+  .desk-two {
+    grid-template-columns: minmax(0, 1fr) 480px;
+  }
 }
 .quick {
   display: flex;
@@ -4071,8 +4082,8 @@ button {
 
 /* ---- Swap and Bridge: shared pieces (components/AssetPanel.tsx) ---- */
 .ax-panel {
-  padding: 16px;
-  border-radius: 18px;
+  padding: 12px 14px;
+  border-radius: 16px;
   background: var(--raised);
   border: 1px solid transparent;
 }
@@ -4092,22 +4103,22 @@ button {
   color: var(--g60);
 }
 .ax-top {
-  min-height: 20px;
+  min-height: 28px;
 }
 .ax-top:has(.ax-quick) {
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 .ax-amt {
   flex: 1;
   min-width: 0;
   width: 100%;
-  padding: 6px 0;
+  padding: 4px 0;
   border: 0;
   outline: none;
   background: transparent;
   color: var(--ink);
   font-family: inherit;
-  font-size: clamp(28px, 8vw, 36px);
+  font-size: 28px;
   font-weight: 600;
   line-height: 1.2;
   overflow: hidden;
@@ -4119,7 +4130,7 @@ input.ax-amt.num {
 }
 .ax-amt.ax-s,
 input.ax-amt.ax-s {
-  font-size: clamp(20px, 6vw, 28px) !important;
+  font-size: 21px !important;
 }
 .ax-amt.ax-xs,
 input.ax-amt.ax-xs {
@@ -4153,8 +4164,8 @@ input.ax-amt.ax-xs {
   gap: 8px;
   flex: none;
   max-width: 62%;
-  min-height: 48px;
-  padding: 6px 14px 6px 8px;
+  min-height: 44px;
+  padding: 4px 12px 4px 7px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: #fff;
@@ -4316,6 +4327,45 @@ button.ax-pick:hover {
   gap: 12px;
   margin-top: 16px;
 }
+.ax-unit {
+  flex: none;
+  margin-right: -10px;
+  color: var(--ink);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.ax-unit.ax-zero {
+  color: var(--g30);
+}
+.ax-unit.ax-s {
+  font-size: 21px;
+}
+.ax-unit.ax-xs {
+  font-size: 16px;
+}
+.rv {
+  display: grid;
+  gap: 10px;
+  overflow-y: auto;
+  margin: 4px 0 0;
+}
+.rv-side {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--raised);
+}
+.rv-label {
+  font-size: 13px;
+  color: var(--g60);
+}
+.rv-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
 .ax-mid {
   display: grid;
   place-items: center;
@@ -4347,10 +4397,14 @@ button.ax-arrow::after {
   width: 48px;
   height: 48px;
 }
+.ax-body .ax-lines,
+.rv .ax-lines {
+  margin: 0 4px;
+}
 .ax-lines {
   display: grid;
-  gap: 10px;
-  margin: 16px 4px 0;
+  gap: 8px;
+  margin: 14px 4px 0;
   font-size: 14px;
 }
 .ax-lines div {
@@ -4389,11 +4443,18 @@ button.ax-arrow::after {
   color: var(--g30);
   cursor: default;
 }
+/* A long amount next to a basket: two logos are enough. */
+@media (max-width: 480px) {
+  .ax-pick .ax-stack .ax-logo:nth-child(3) {
+    display: none;
+  }
+}
 /* Very small phones: 25%, 50% and Max fit, 75% doesn't. */
 @media (max-width: 359px) {
   .ax-quick button:nth-child(3):nth-last-child(2) {
     display: none;
   }
+  .ax-unit,
   .ax-amt.num,
   input.ax-amt.num {
     font-size: 21px;

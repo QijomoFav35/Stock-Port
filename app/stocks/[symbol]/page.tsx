@@ -102,7 +102,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
               <>{symbol} on Base.</>
             )
           }
-          sub={`${named ? `Tokenized ${name} stock` : "A tokenized stock"}. Buy from $1 in USDC and keep it in your own wallet.`}
+          sub={`${named ? `Tokenized ${name} stock` : "A tokenized stock"}. Buy from $1.`}
         />
 
         {basket && contract && (

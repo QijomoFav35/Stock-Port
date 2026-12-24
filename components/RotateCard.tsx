@@ -9,10 +9,11 @@ import ConnectPrompt from "@/components/ConnectPrompt";
 import GeoBlocked from "@/components/GeoBlocked";
 import ShareButtons from "@/components/ShareButtons";
 import { totalHeld } from "@/lib/basketVault";
-import { basescanAddress } from "@/lib/txGuard";
-import { useRotate, usdText, spenderName } from "@/hooks/useRotate";
+import ReviewSheet from "@/components/ReviewSheet";
+import { useRotate, usdText } from "@/hooks/useRotate";
 import { BASKETS, type Basket } from "@/lib/baskets";
 import { usd } from "@/lib/format";
+import { MAX_PORT_USDC } from "@/lib/constants";
 import type { StockInfo } from "@/components/BasketDesk";
 import Success from "@/components/Success";
 
@@ -83,8 +84,6 @@ export default function RotateCard({
       <section className="card pad" style={{ textAlign: "center" }}>
         <Success kind="rotate" basket={q.to.id} amount={Number(formatUnits(BigInt(q.usdcIn), 6))} title={`Now in ${q.to.name}`} sub={`Rotated out of ${q.from.name}`} />
         <ShareButtons hashes={r.result.txHashes} spent={Number(formatUnits(BigInt(q.usdcIn), 6))} basket={{ id: q.to.id, name: q.to.name }} from={{ id: q.from.id, name: q.from.name }} />
-        <div style={{ marginTop: 14, display: "grid", gap: 4, fontSize: 14 }}>
-        </div>
         <button onClick={r.reset} className="btn btn-ghost" style={{ marginTop: 16 }}>
           Rotate again
         </button>
@@ -94,14 +93,13 @@ export default function RotateCard({
 
   return (
     <section className="card pad" aria-label={`Rotate into ${to.name}`}>
-      <AssetPanel label="You sell" value={worth > 0 ? worth.toFixed(2) : ""} foot="All of it, in dollars" right={address && <>Holding {usd(worth)}</>}>
+      <AssetPanel label="You sell" value={worth > 0 ? worth.toFixed(2) : ""} unit="$" right={address && <>Balance {usd(worth)}</>}>
         <AssetButton symbol={from?.name ?? ""} sub={`${names(from).length} stocks`} icon={<AssetStack symbols={names(from)} />} disabled={busy || r.status === "review"} onClick={() => setSheet(true)} />
       </AssetPanel>
       <AssetArrow />
-      <AssetPanel label="You receive" value={worth > 0 ? worth.toFixed(2) : ""} foot="About, at the reference price">
+      <AssetPanel label="You receive" value={worth > 0 ? worth.toFixed(2) : ""} unit="$">
         <AssetButton symbol={to.name} sub={`${names(to).length} stocks`} icon={<AssetStack symbols={names(to)} />} disabled={busy || r.status === "review"} onClick={() => setToSheet(true)} />
       </AssetPanel>
-      <p className="ax-note">One batch when your wallet supports it. If any part fails, nothing moves.</p>
       {toSheet && <BasketSheet title="Rotate into" on={to.id} onPick={onPick} onClose={() => setToSheet(false)} />}
       {sheet && (
         <AssetSheet title="Rotate out of" onClose={() => setSheet(false)}>
@@ -124,63 +122,26 @@ export default function RotateCard({
         </AssetSheet>
       )}
 
-      {r.status === "review" && r.quote ? (
-        <div className="soft" style={{ padding: 18, borderRadius: 18, marginTop: 16 }}>
-          <div style={{ fontWeight: 700, fontSize: 18 }}>Review rotation</div>
-          <div style={{ marginTop: 10, fontWeight: 600, fontSize: 14 }}>Sell</div>
-          {r.quote.sells.legs.map((l) => (
-            <div key={l.token} className="rule" style={{ fontSize: 14 }}>
-              <span>
-                {qty(l.amountIn, l.decimals)} {l.symbol}
-              </span>
-              <span className="num">min {usdText(l.minUsdc)}</span>
-            </div>
-          ))}
-          <div style={{ marginTop: 12, fontWeight: 600, fontSize: 14 }}>Buy {r.quote.to.name}</div>
-          {r.quote.buy.legs.map((l) => (
-            <div key={l.token} className="rule" style={{ fontSize: 14 }}>
-              <span>
-                {l.symbol}
-              </span>
-              <span className="num">{usdText(l.sellAmount)}</span>
-            </div>
-          ))}
-          <div style={{ fontSize: 13, color: "var(--g60)", marginTop: 10 }}>
-            Approvals are exact: each stock for the amount sold, USDC for {usdText(r.quote.usdcIn)}. Spenders:{" "}
-            {[...new Set([...r.quote.sells.approvals.map((a) => a.spender), ...(r.quote.buy.approval ? [r.quote.buy.approval.spender] : [])])].map(
-              (s, i) => (
-                <span key={s}>
-                  {i > 0 && ", "}
-                  <a href={basescanAddress(s)} target="_blank" rel="noreferrer">
-                    {spenderName(s)}
-                  </a>
-                </span>
-              ),
-            )}
-            . USDC above the minimum stays in your wallet.
-          </div>
-          <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
-            <button onClick={r.cancel} className="btn btn-ghost" style={{ flex: 1 }}>
-              Cancel
-            </button>
-            <button onClick={r.confirm} className="btn btn-blue" style={{ flex: 2 }}>
-              Confirm in wallet
-            </button>
-          </div>
-        </div>
-      ) : (
-        <>
           <Eligibility ok={attest} onChange={setAttest} />
           {!address ? (
             <div style={{ marginTop: 18 }}>
               <ConnectPrompt text="Connect your wallet to rotate." />
             </div>
           ) : (
-            <button type="button" aria-busy={busy || undefined} onClick={() => from && r.rotate(from.id, to.id, attest)} disabled={!attest || busy || !from || !r.builderCodeConfigured || worth <= 0} className="btn btn-blue ax-cta">
-              {busy ? (r.step ?? "Working…") : worth <= 0 ? `You don't hold any ${from?.name ?? "basket"}` : !attest ? "Tick the box above to continue" : `Review rotation into ${to.name}`}
+            <button type="button" aria-busy={busy || undefined} onClick={() => from && r.rotate(from.id, to.id, attest)} disabled={!attest || busy || r.status === "review" || !from || !r.builderCodeConfigured || worth <= 0 || worth > MAX_PORT_USDC} className="btn btn-blue ax-cta">
+              {busy ? (r.step ?? "Working…") : worth <= 0 ? `No ${from?.name ?? "basket"} to rotate` : worth > MAX_PORT_USDC ? `Maximum is $${MAX_PORT_USDC}` : !attest ? "Tick the box above to continue" : "Review"}
             </button>
           )}
-        </>
+      {r.status === "review" && r.quote && (
+        <ReviewSheet
+          title={`Rotate into ${r.quote.to.name}`}
+          payLabel="You sell"
+          pay={r.quote.sells.legs.map((l) => ({ symbol: l.symbol, amount: qty(l.amountIn, l.decimals), note: `Min ${usdText(l.minUsdc)}` }))}
+          get={r.quote.buy.legs.map((l) => ({ symbol: l.symbol, amount: usdText(l.sellAmount) }))}
+          cta="Confirm in wallet"
+          onConfirm={r.confirm}
+          onClose={r.cancel}
+        />
       )}
       {r.error && <p className="err" role="alert">{r.error}</p>}
     </section>

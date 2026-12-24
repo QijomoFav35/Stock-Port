@@ -1,17 +1,16 @@
 "use client";
-import { marketClosed } from "@/lib/marketClock";
+import { useAtomic } from "@/hooks/useAtomic";
 import GeoBlocked from "@/components/GeoBlocked";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import VaultBorrowNote from "@/components/VaultBorrowNote";
 import { useAccount, useWalletClient } from "wagmi";
-import BatchHint, { useAtomic } from "@/components/BatchHint";
 import { formatUnits, parseUnits } from "viem";
 import { AssetArrow, AssetButton, AssetLines, AssetLogo, AssetPanel, AssetQuick, AssetRow, AssetSheet, AssetStack, AssetTabs, inputAmount } from "@/components/AssetPanel";
 import Eligibility, { useEligible } from "@/components/Eligibility";
 import { useUsdcBalance } from "@/hooks/useUsdcBalance";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import { useBorrow, healthAfter, liquidationPrice, safeBorrowUsd, type StockRow } from "@/hooks/useBorrow";
-import { MIN_HEALTH, WEEKEND_MIN_HEALTH, minHealthNow } from "@/lib/aave";
+import { MIN_HEALTH, minHealthNow } from "@/lib/aave";
 import { LOAN_GUARD } from "@/lib/loanGuard";
 import { STOCK_LOOP } from "@/lib/stockLoop";
 
@@ -22,7 +21,6 @@ import { useT } from "@/components/LangProvider";
 import { usd as usdN } from "@/lib/format";
 import Success from "@/components/Success";
 
-const big = (n: number) => "$" + (n >= 1e6 ? (n / 1e6).toFixed(2) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : n.toFixed(0));
 const qty = (raw: bigint) => Number(formatUnits(raw, 8)).toLocaleString("en-US", { maximumSignificantDigits: 5 });
 const pct = (x?: number) => (x !== undefined && Number.isFinite(x) ? (x * 100).toFixed(2) + "%" : "n/a");
 const parse = (v: string, d: number) => {
@@ -76,26 +74,6 @@ function HealthBar({ h }: { h: number }) {
   );
 }
 
-/** Worst case first: how far the stock can fall before Aave liquidates, shown big before you borrow. */
-function WorstCase({ dropPct, line }: { dropPct: number; line: ReactNode }) {
-  const t = useT();
-  const tone = dropPct >= 30 ? "var(--lime)" : dropPct >= 20 ? "var(--yellow)" : "var(--red)";
-  return (
-    <div style={{ border: "1px solid var(--line)", borderLeft: `4px solid ${tone}`, borderRadius: 14, padding: "14px 16px" }}>
-      <div className="eyebrow">{t("worst.title")}</div>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap", marginTop: 6 }}>
-        <span className="num disp" style={{ fontSize: "clamp(24px, 7vw, 32px)", lineHeight: 1 }}>
-          −{dropPct.toFixed(1)}%
-        </span>
-        <span style={{ fontSize: 14, color: "var(--g60)" }}>{t("worst.drop")}</span>
-      </div>
-      <p style={{ fontSize: 13, color: "var(--g60)", margin: "8px 0 0" }}>
-        {line} {t("worst.tail")} <a href="/protect#guard">{t("worst.guard")}</a>
-      </p>
-    </div>
-  );
-}
-
 /** Borrow USDC against a tokenized stock on Aave V4, without selling it. */
 export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { geoBlocked: boolean; initial?: string; mode?: "lev" }) {
   const { address } = useAccount();
@@ -109,9 +87,9 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
   const [sheet, setSheet] = useState(false);
   const usdc = useUsdcBalance(address, b.status);
   // One-click Loan Guard: park this share of the loan in your own Loan Guard reserve, in the same confirmation.
+  const atomic = useAtomic();
   const [guardOn, setGuardOn] = useState(true);
   // Wallets that confirm one by one: Loan Guard is opt-in, so the loan itself stays a short flow.
-  const atomic = useAtomic();
   useEffect(() => {
     if (atomic === false) setGuardOn(false);
   }, [atomic]);
@@ -297,13 +275,12 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
             onChange={setSpend}
             disabled={busy}
             quick={usdcMax > 0n && <AssetQuick onPick={(p) => setSpend(partOf(usdcMax, p, 6))} disabled={busy} />}
-            foot={`From $${MIN_PORT_USDC} to $${MAX_PORT_USDC}`}
             right={balance}
           >
             {usdcButton}
           </AssetPanel>
           <AssetArrow />
-          <AssetPanel label="Deposit" value={spendN > 0 ? usdN(spendN) : ""}>
+          <AssetPanel label="Deposit" unit="$" value={spendN > 0 ? spendN.toFixed(2) : ""}>
             {stockButton}
           </AssetPanel>
           <AssetArrow />
@@ -320,7 +297,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
           {buyPreview && amtRaw > 0n && (
             <div className="ax-body">
               <HealthBar h={buyPreview.h} />
-              {buyPreview.debtAfter > 0 && Number.isFinite(buyPreview.h) && buyPreview.h > 1 && <WorstCase dropPct={(1 - 1 / buyPreview.h) * 100} line={t("worst.basket")} />}
+              {buyPreview.debtAfter > 0 && Number.isFinite(buyPreview.h) && buyPreview.h > 1 && <AssetLines rows={[["Liquidation at", `−${((1 - 1 / buyPreview.h) * 100).toFixed(1)}%`]]} />}
             </div>
           )}
           <Eligibility ok={attest} onChange={setAttest} />
@@ -333,7 +310,6 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
                 spendRaw < 0n || amtRaw < 0n || spendN < MIN_PORT_USDC || spendN > MAX_PORT_USDC || (usdc !== undefined && spendRaw > usdc) || (amtRaw > 0n && !!buyPreview && buyPreview.h < minHealthNow()) || !b.builderCodeConfigured,
                 () => b.buyAndBorrow({ stock: basket ? undefined : sym, basketId: basket ? "big7" : undefined, spend: spendRaw, amount: amtRaw, slippageBps: BUY_SLIPPAGE_BPS, attestNonUS: attest }),
               )}
-          <BatchHint />
         </>
       )}
 
@@ -345,7 +321,6 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
             onChange={setMargin}
             disabled={busy}
             quick={usdcMax > 0n && <AssetQuick onPick={(p) => setMargin(partOf(usdcMax, p, 6))} disabled={busy} />}
-            foot={`From $3 to $${MAX_PORT_USDC}`}
             right={balance}
           >
             {usdcButton}
@@ -354,7 +329,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
           <AssetPanel
             label="Your position"
             value={levPreview && row && row.price > 0 ? (levPreview.size / row.price).toLocaleString("en-US", { maximumSignificantDigits: 4 }) : ""}
-            foot={levPreview ? `About ${usdN(levPreview.size)}` : undefined}
+            foot={levPreview ? usdN(levPreview.size) : undefined}
           >
             {stockButton}
           </AssetPanel>
@@ -368,14 +343,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
           {levPreview && (
             <div className="ax-body">
               <HealthBar h={levPreview.h} />
-              {levPreview.h < minHealthNow() && (
-                <p className="err" role="alert" style={{ margin: 0, fontSize: 13 }}>
-                  {minHealthNow() === WEEKEND_MIN_HEALTH
-                    ? `Market closed: health must stay at ${WEEKEND_MIN_HEALTH} or more. Try 1.5x or a smaller size.`
-                    : `Health must stay at ${MIN_HEALTH} or more. Try 1.5x or a smaller size.`}
-                </p>
-              )}
-              {Number.isFinite(levPreview.h) && levPreview.h > 1 && <WorstCase dropPct={(1 - 1 / levPreview.h) * 100} line={`If ${sym} falls this much, your position can be liquidated.`} />}
+              {row && Number.isFinite(levPreview.h) && levPreview.h > 1 && <AssetLines rows={[["Liquidation price", usdN(row.price / levPreview.h)]]} />}
             </div>
           )}
           <Eligibility ok={attest} onChange={setAttest} />
@@ -411,14 +379,8 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
           {address && b.acct && row && b.acct.debtRaw > 0n && row.supplied > 0n && row.usingAsCollateral && (
             <div className="soft" style={{ padding: 16, borderRadius: 18, marginTop: 14, display: "grid", gap: 8 }}>
               <div style={{ fontSize: 14 }}>
-                <strong>Close position.</strong> Repays your {usdN(b.acct.debtUsd)} loan with {sym}. The rest comes back to you.
+                Loan <b className="num">{usdN(b.acct.debtUsd)}</b>
               </div>
-              {marketClosed(Date.now()) && (
-                <div className="muted" style={{ fontSize: 13 }}>
-                  US markets are closed. If {sym}&apos;s Base pool is more than 3% below the last close, closing here can fail until they
-                  open. You can still repay the loan any time with your own USDC under Repay on <a href="/borrow">Borrow</a>.
-                </div>
-              )}
               <button
                 type="button"
                 aria-busy={busy || undefined}
@@ -462,34 +424,21 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
           </AssetPanel>
           <AssetLines
             rows={[
-              ["Borrow APY, variable", b.market ? pct(b.market.borrowApy) : "…"],
-              ["Ready to borrow", b.market ? `${big(b.market.usdcAvailable)} USDC` : "…"],
-              [`${sym} price`, row ? usdN(row.price) : "…"],
+              ["Borrow APY", b.market ? pct(b.market.borrowApy) : "…"],
+              ...(row && preview && preview.debtAfter > 0 && preview.liq > 0 ? ([["Liquidation price", usdN(preview.liq)]] as [string, string][]) : []),
             ]}
           />
           <VaultBorrowNote address={address} />
-          {row && preview && (depRaw > 0n || preview.debtAfter > 0 || cf <= 0) && (
+          {row && preview && preview.debtAfter > 0 && (
             <div className="ax-body">
               <HealthBar h={preview.h} />
-              {cf <= 0 ? (
-                <p className="err" role="alert">
-                  {sym} isn&apos;t accepted as collateral right now. You can still repay and withdraw.
-                </p>
-              ) : preview.debtAfter > 0 && preview.liq > 0 ? (
-                <WorstCase
-                  dropPct={Math.max(0, (1 - preview.liq / row.price) * 100)}
-                  line={t("worst.single", { sym, liq: usdN(preview.liq), price: usdN(row.price), min: MIN_HEALTH })}
-                />
-              ) : (
-                <div style={{ fontSize: 13, color: "var(--g60)" }}>{preview.debtAfter > 0 ? t("borrow.covered") : t("borrow.noRisk")}</div>
-              )}
             </div>
           )}
           {LOAN_GUARD && amtRaw > 0n && (
             <label className="ax-check">
               <input type="checkbox" checked={guardOn} onChange={(e) => setGuardOn(e.target.checked)} disabled={busy} />
               <span>
-                Keep {usdN(Number((amtRaw * GUARD_SHARE_BPS) / 10_000n) / 1e6)} (15%) in Loan Guard. It repays your loan if health drops. {atomic === false ? "Adds a few confirms." : "Same confirmation."}
+                Keep {usdN(Number((amtRaw * GUARD_SHARE_BPS) / 10_000n) / 1e6)} in Loan Guard
               </span>
             </label>
           )}
@@ -497,28 +446,26 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
           {!address
             ? connect
             : cta(
-                wait(depRaw < 0n || amtRaw < 0n || (depRaw === 0n && amtRaw === 0n) ? "Enter an amount" : row && depRaw > row.wallet ? `Not enough ${sym}` : amtRaw > 0n && !!preview && preview.h < minHealthNow() ? "Health is too low" : undefined) ??
+                wait(cf <= 0 && row ? `${sym} isn't accepted right now` : depRaw < 0n || amtRaw < 0n || (depRaw === 0n && amtRaw === 0n) ? "Enter an amount" : row && depRaw > row.wallet ? `Not enough ${sym}` : amtRaw > 0n && !!preview && preview.h < minHealthNow() ? "Health is too low" : undefined) ??
                   (amtRaw > 0n ? `${depRaw > 0n ? "Deposit and borrow" : "Borrow"} ${usdN(Number(amtRaw) / 1e6)}` : "Deposit"),
                 depRaw < 0n || amtRaw < 0n || (depRaw === 0n && amtRaw === 0n) || (!!row && depRaw > row.wallet) || (cf <= 0 && depRaw > 0n) || (amtRaw > 0n && !!preview && preview.h < minHealthNow()) || !b.builderCodeConfigured,
                 () => {
                   if (row) b.borrow(row, depRaw, amtRaw, attest, LOAN_GUARD && guardOn ? (amtRaw * GUARD_SHARE_BPS) / 10_000n : 0n);
                 },
               )}
-          <BatchHint />
-          <p className="ax-note">Loans can be liquidated if the stock falls.</p>
         </>
       )}
 
       {src === "repay" && row && b.acct && address && (
         <>
-          <AssetPanel label="You repay" value={b.acct.debtRaw > 0n ? (Number(b.acct.debtRaw) / 1e6).toFixed(2) : ""} foot="The full loan" right={balance}>
+          <AssetPanel label="You repay" value={b.acct.debtRaw > 0n ? (Number(b.acct.debtRaw) / 1e6).toFixed(2) : ""} right={balance}>
             {usdcButton}
           </AssetPanel>
           <AssetArrow />
           <AssetPanel label="You get back" value={row.supplied > 0n ? qty(row.supplied) : ""} foot={row.supplied > 0n ? usdN((Number(row.supplied) / 1e8) * row.price) : undefined}>
             {stockButton}
           </AssetPanel>
-          <AssetLines rows={[["Health factor now", Number.isFinite(b.acct.health) ? b.acct.health.toFixed(2) : "∞"]]} />
+          <AssetLines rows={[["Health factor", Number.isFinite(b.acct.health) ? b.acct.health.toFixed(2) : "∞"]]} />
           <Eligibility ok={attest} onChange={setAttest} />
           {b.acct.debtRaw > 0n || row.supplied > 0n ? (
             cta(
@@ -527,7 +474,9 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
               () => b.repayAndWithdraw(row, attest),
             )
           ) : (
-            <p className="ax-note">No {sym} deposited. Pick another stock above.</p>
+            <button type="button" className="btn btn-blue ax-cta" disabled>
+              No {sym} deposited
+            </button>
           )}
           {b.acct.debtRaw > 0n && row.supplied > 0n && row.usingAsCollateral && (
             <button
@@ -544,7 +493,6 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
               {busy && closing ? (b.step ?? "Working…") : `No USDC? Repay with ${sym}`}
             </button>
           )}
-          <BatchHint />
         </>
       )}
 

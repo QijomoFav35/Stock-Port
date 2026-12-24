@@ -23,7 +23,7 @@ export default function SendPage() {
           }
           sub="To a wallet or an exchange, on Base."
         />
-        <div className="sec-narrow">
+        <div className="sec-card">
           <SendUsdc />
         </div>
       </section>

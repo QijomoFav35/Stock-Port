@@ -16,7 +16,8 @@ import { isUserRejection, shortError } from "@/lib/walletCaps";
 import { reportTxs } from "@/lib/reportTx";
 import { usd } from "@/lib/format";
 import Success from "@/components/Success";
-import { AssetButton, AssetField, AssetLines, AssetPanel, AssetQuick, inputAmount } from "@/components/AssetPanel";
+import { AssetButton, AssetField, AssetPanel, AssetQuick, inputAmount } from "@/components/AssetPanel";
+import ReviewSheet from "@/components/ReviewSheet";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import { useUsdcBalance } from "@/hooks/useUsdcBalance";
 
@@ -107,46 +108,51 @@ export default function SendUsdc() {
         onChange={setAmt}
         disabled={!!review}
         quick={!!held && <AssetQuick onPick={(p) => setAmt(inputAmount((held * BigInt(p)) / 100n, 6))} disabled={!!review} />}
-        foot={n > 0 ? usd(n) : undefined}
         right={address && <>Balance {held === undefined ? "…" : usd(Number(held) / 1e6)}</>}
       >
         <AssetButton symbol="USDC" sub="Base" network="/networks/base.svg" />
       </AssetPanel>
       <div style={{ height: 6 }} />
-      <AssetField label="To, a Base address" placeholder="0x…" value={to} onChange={setTo} disabled={!!review} />
-      <p className="ax-note">
-        A wallet, or your exchange&apos;s USDC deposit address <b>on the Base network</b>. The wrong network can lose the funds.
-      </p>
-      {review ? (
-        <>
-          <AssetLines
-            rows={[
-              ["Send", `${usd(Number(review.raw) / 1e6)} USDC`],
-              ["Network", "Base"],
-            ]}
-          />
-          <p className="num" style={{ margin: "12px 4px 0", fontSize: 14, wordBreak: "break-all" }}>
-            To {review.to}
-          </p>
-          {review.contract && <p className="err">This address is a contract, not a regular wallet. Only send if you know it accepts USDC on Base.</p>}
-          <p className="ax-note">Check the address character by character. A transfer can&apos;t be undone.</p>
-          <button type="button" className="btn btn-blue ax-cta" onClick={send} disabled={!!step} aria-busy={!!step || undefined}>
-            {step ?? "Send in wallet"}
-          </button>
-          <button type="button" className="btn btn-ghost ax-cta" style={{ marginTop: 8 }} onClick={() => setReview(undefined)} disabled={!!step}>
-            Edit
-          </button>
-        </>
-      ) : !address ? (
+      <AssetField label="To" placeholder="Base address" value={to} onChange={setTo} disabled={!!review} />
+      {!address ? (
         <div style={{ marginTop: 18 }}>
           <ConnectPrompt text="Connect your wallet to send." />
         </div>
       ) : (
-        <button type="button" className="btn btn-blue ax-cta" onClick={check} disabled={!(n > 0) || short || !to.trim()}>
+        <button type="button" className="btn btn-blue ax-cta" onClick={check} disabled={!(n > 0) || short || !to.trim() || !!review}>
           {!(n > 0) ? "Enter an amount" : short ? "Not enough USDC" : !to.trim() ? "Enter an address" : "Review"}
         </button>
       )}
-      {error && (
+      {review && (
+        <ReviewSheet
+          title="Send"
+          payLabel="You send"
+          pay={[{ symbol: "USDC", amount: usd(Number(review.raw) / 1e6) }]}
+          rows={[["Network", "Base"]]}
+          cta={step ?? "Confirm in wallet"}
+          busy={!!step}
+          onConfirm={send}
+          onClose={() => !step && setReview(undefined)}
+        >
+          <div className="rv-side">
+            <span className="rv-label">To</span>
+            <span className="num" style={{ wordBreak: "break-all" }}>
+              {review.to}
+            </span>
+          </div>
+          {review.contract && (
+            <p className="err" style={{ margin: 0 }}>
+              This address is a contract, not a wallet.
+            </p>
+          )}
+          {error && (
+            <p className="err" role="alert" style={{ margin: 0 }}>
+              {error}
+            </p>
+          )}
+        </ReviewSheet>
+      )}
+      {error && !review && (
         <p className="err" role="alert">
           {error}
         </p>

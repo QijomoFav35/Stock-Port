@@ -177,7 +177,7 @@ export default function Portfolio({ stocks, pricesDown, viewAs }: { stocks: Reco
         )}
         {wallet.eth === 0n && (
           <p className="soft" style={{ fontSize: 13, margin: "8px 0 0", padding: 12, borderRadius: 12 }}>
-            This wallet has no ETH on Base. Wallets without sponsored gas need a little ETH to send any transaction, selling included.
+            No ETH on Base for gas. <Link href="/swap">Swap for ETH</Link>
           </p>
         )}
       </div>
@@ -185,9 +185,6 @@ export default function Portfolio({ stocks, pricesDown, viewAs }: { stocks: Reco
 
       <div id="working" className="card pad">
         <p style={h}>Working for you</p>
-        <p className="muted" style={{ fontSize: 13, margin: "0 0 4px" }}>
-          Money you put to work and what can act for you. Each one can be stopped or withdrawn any time.
-        </p>
         {working.map((w) => (
           <div key={w.name} style={row}>
             <div style={{ minWidth: 0 }}>

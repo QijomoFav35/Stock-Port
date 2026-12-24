@@ -2,11 +2,10 @@
 import { useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import ConnectPrompt from "@/components/ConnectPrompt";
-import ReviewPanel from "@/components/ReviewPanel";
-import BatchHint from "@/components/BatchHint";
-import SafetyNote from "@/components/SafetyNote";
+import ReviewSheet from "@/components/ReviewSheet";
+import PegChip from "@/components/PegChip";
 import ShareButtons from "@/components/ShareButtons";
-import { AssetArrow, AssetButton, AssetLines, AssetPanel, AssetQuick, AssetStack } from "@/components/AssetPanel";
+import { AssetArrow, AssetButton, AssetPanel, AssetQuick, AssetStack } from "@/components/AssetPanel";
 import BasketSheet from "@/components/BasketSheet";
 import Eligibility, { useEligible } from "@/components/Eligibility";
 import GeoBlocked from "@/components/GeoBlocked";
@@ -16,7 +15,6 @@ import { useUsdcBalance } from "@/hooks/useUsdcBalance";
 import { findBasket } from "@/lib/baskets";
 import { usd } from "@/lib/format";
 import { MAX_PORT_USDC, MIN_PORT_USDC } from "@/lib/constants";
-import { privyFund } from "@/lib/privyBus";
 import Success from "@/components/Success";
 
 const PRESETS = [5, 25, 100];
@@ -52,12 +50,11 @@ export default function PortCard({ geoBlocked, basket, stock, price, onPick }: {
         {stock ? <Success kind="buy" amount={spent} chips={[stock.replace(/c$/, "")]} /> : <Success kind="buy" basket={basket.id} amount={spent} />}
         <ShareButtons hashes={result.txHashes} spent={spent} basket={stock ? undefined : basket} />
         <Link href="/borrow" className="btn btn-ghost" style={{ marginTop: 14, width: "100%" }}>
-          Borrow USDC against it, keep the stock →
+          Borrow against it
         </Link>
-        <p className="muted" style={{ marginTop: 10, fontSize: 14 }}>
-          It&apos;s in your wallet. <Link href="/dashboard">View your portfolio</Link> or{" "}
-          <a href={stock ? `/stocks/${stock.toLowerCase()}?side=sell#trade` : `/baskets?basket=${basket.id}&mode=sell#trade`}>sell back to USDC</a> any time.
-        </p>
+        <Link href="/dashboard" className="btn btn-ghost" style={{ marginTop: 8, width: "100%" }}>
+          View portfolio
+        </Link>
       </section>
     );
   }
@@ -71,7 +68,6 @@ export default function PortCard({ geoBlocked, basket, stock, price, onPick }: {
         onChange={setAmount}
         disabled={locked}
         quick={<AssetQuick dollars={PRESETS} onPick={(p) => setAmount(String(p))} disabled={locked} />}
-        foot={n > 0 ? usd(n) : undefined}
         right={address && <>Balance {wallet === undefined ? "…" : usd(Number(wallet) / 1e6)}</>}
       >
         <AssetButton symbol="USDC" sub="Base" network="/networks/base.svg" />
@@ -79,28 +75,13 @@ export default function PortCard({ geoBlocked, basket, stock, price, onPick }: {
       <AssetArrow />
       <AssetPanel
         label="You receive"
-        value={!validAmount ? "" : stock && price ? (n / price).toLocaleString("en-US", { maximumSignificantDigits: 4 }) : usd(n)}
-        foot={validAmount && stock && price ? `About ${usd(n)}` : undefined}
+        unit={stock && price ? undefined : "$"}
+        value={!validAmount ? "" : stock && price ? (n / price).toLocaleString("en-US", { maximumSignificantDigits: 4 }) : n.toFixed(2)}
+        foot={validAmount && stock && price ? usd(n) : undefined}
       >
         {stock ? <AssetButton symbol={stock} sub="Base" /> : <AssetButton symbol={name} sub={`${legs.length} stocks`} icon={<AssetStack symbols={legs} />} disabled={locked} onClick={onPick && (() => setSheet(true))} />}
       </AssetPanel>
       {sheet && onPick && <BasketSheet title="Buy" on={basket.id} onPick={onPick} onClose={() => setSheet(false)} />}
-      <AssetLines
-        rows={[
-          ["Gas", "About $0.02"],
-          ["Custody", "Your own wallet"],
-        ]}
-      />
-      {address && (
-        <p className="ax-note">
-          No USDC on Base?{" "}
-          <button type="button" className="linkish" onClick={() => privyFund({ address, amount: validAmount ? amount : "25" })}>
-            Add USDC
-          </button>{" "}
-          or <Link href="/swap">swap and bridge</Link>
-        </p>
-      )}
-
       <Eligibility ok={attest} onChange={setAttest} />
       {!builderCodeConfigured && (
         <p className="err" role="alert">
@@ -112,17 +93,12 @@ export default function PortCard({ geoBlocked, basket, stock, price, onPick }: {
         <div style={{ marginTop: 18 }}>
           <ConnectPrompt text="Connect your wallet to buy." />
         </div>
-      ) : status === "review" && plan ? (
-        <div style={{ marginTop: 16 }}>
-          <ReviewPanel plan={plan} onConfirm={confirm} onCancel={cancel} />
-          <BatchHint />
-        </div>
       ) : (
         <button
           type="button"
           aria-busy={busy || undefined}
           onClick={() => port(amount, { attestNonUS: attest, review: true, ...(stock ? { stock } : { basketId: basket.id }) }).catch(() => {})}
-          disabled={!attest || !validAmount || short || busy || !builderCodeConfigured}
+          disabled={!attest || !validAmount || short || locked || !builderCodeConfigured}
           className="btn btn-blue ax-cta"
         >
           {busy
@@ -137,7 +113,7 @@ export default function PortCard({ geoBlocked, basket, stock, price, onPick }: {
                     ? "Not enough USDC"
                     : !attest
                       ? "Tick the box above to continue"
-                      : `Review buy of ${usd(n)}`}
+                      : "Review"}
         </button>
       )}
 
@@ -146,7 +122,25 @@ export default function PortCard({ geoBlocked, basket, stock, price, onPick }: {
           {error}
         </p>
       )}
-      <SafetyNote />
+      {status === "review" && plan && (
+        <ReviewSheet
+          title={`Buy ${name}`}
+          pay={[{ symbol: "USDC", amount: usd(Number(plan.totalUsdc)) }]}
+          get={plan.buys.map((b) => ({ symbol: b.symbol, amount: usd(Number(b.usdc)), note: b.minOut ? `Min ${Number(b.minOut).toLocaleString("en-US", { maximumSignificantDigits: 4 })}` : undefined }))}
+          cta="Confirm in wallet"
+          onConfirm={confirm}
+          onClose={cancel}
+        >
+          {plan.buys
+            .filter((b) => b.peg && b.peg.status !== "healthy" && b.peg.status !== "unknown")
+            .map((b) => (
+              <div key={b.token} className="ax-row" style={{ fontSize: 14 }}>
+                <span>{b.symbol}</span>
+                <PegChip peg={b.peg} compact />
+              </div>
+            ))}
+        </ReviewSheet>
+      )}
     </section>
   );
 }

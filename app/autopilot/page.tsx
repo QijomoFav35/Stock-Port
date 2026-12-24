@@ -26,7 +26,6 @@ export default async function AutoPilotPage() {
               Rotate <em>by your rules.</em>
             </>
           }
-          sub="Set the rules. Approve each move, or let AutoPilot trade inside them."
         />
         <AutoPilotDesk stocks={stocks} geoBlocked={geoBlocked} />
       </section>

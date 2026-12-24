@@ -385,14 +385,14 @@ export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
           value={amount}
           onChange={edit}
           disabled={sending}
-          foot={price ? usd(price.inUsd) : undefined}
+          foot={usd(price?.inUsd ?? 0)}
           quick={have > 0n && <AssetQuick onPick={part} disabled={sending} />}
           right={payer && <>Balance {known ? nice(num(have, sell.decimals)) : "…"}</>}
         >
           <TokenButton t={sell} disabled={sending} onClick={() => setSheet("sell")} />
         </AssetPanel>
         <AssetArrow onClick={flip} disabled={sending || !canFlip} />
-        <AssetPanel label="Buy" value={price ? show(num(price.out, buy.decimals), buy.symbol) : ""} pending={pricing} foot={price ? usd(price.outUsd) : undefined}>
+        <AssetPanel label="Buy" value={price ? show(num(price.out, buy.decimals), buy.symbol) : ""} pending={pricing} foot={usd(price?.outUsd ?? 0)}>
           <TokenButton t={buy} disabled={sending} onClick={() => setSheet("buy")} />
         </AssetPanel>
         {price && (
@@ -403,7 +403,6 @@ export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
               ...(cross && bq
                 ? ([
                     ["Bridge fee", usd(Math.max(0, bq.inUsd - bq.outUsd))],
-                    [`Gas on ${from.name}`, bq.gasUsd < 0.01 ? "Under $0.01" : `About ${usd(bq.gasUsd)}`],
                     ["Estimated time", time(bq.seconds)],
                   ] as [string, string][])
                 : []),
@@ -420,12 +419,12 @@ export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
         )}
         {noGas && (
           <p className="ax-note">
-            You need a little {from.coin} on {from.name} for the network fee.
+            No {from.coin} on {from.name} for the network fee.
           </p>
         )}
         {lowEth && (
           <p className="ax-note">
-            You have no ETH on Base for gas.{" "}
+            No ETH on Base for gas.{" "}
             <button type="button" className="linkish" disabled={sending} onClick={() => setBuyPick(BASE_ETH)}>
               Buy ETH
             </button>
@@ -439,23 +438,11 @@ export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
         )}
       </section>
 
-      <section className="card pad">
-        <div className="disp card-title" style={{ marginTop: 0 }}>
+      {address && (
+        <button type="button" className="btn btn-ghost" onClick={() => privyFund({ address, amount: "25" })}>
           Add funds
-        </div>
-        <p className="muted" style={{ fontSize: 14, marginTop: 8 }}>
-          Pay with a card or move USDC from an exchange. It lands in your own wallet on Base.
-        </p>
-        {address ? (
-          <button className="btn btn-ghost" style={{ marginTop: 14 }} onClick={() => privyFund({ address, amount: "25" })}>
-            Add USDC
-          </button>
-        ) : (
-          <div style={{ marginTop: 14 }}>
-            <ConnectPrompt text="Connect your wallet to add funds." />
-          </div>
-        )}
-      </section>
+        </button>
+      )}
 
       {sheet === "sell" && <TokenSheet title="Sell" tokens={all} now={sell} onPick={(t) => choose("sell", t)} onClose={() => setSheet(undefined)} />}
       {sheet === "buy" && (

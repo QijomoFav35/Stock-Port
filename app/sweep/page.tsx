@@ -26,7 +26,6 @@ export default async function SweepPage({ searchParams }: { searchParams: Promis
               Leftovers <em>into stocks.</em>
             </>
           }
-          sub="Turn small token balances into a stock basket."
         />
         <SweepDesk geoBlocked={geoBlocked} initialId={getBasket(typeof want === "string" ? want : undefined).id} />
       </section>

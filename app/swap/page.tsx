@@ -28,7 +28,7 @@ export default async function SwapPage() {
           }
           sub="Trade tokens and move them between networks in one place."
         />
-        <div id="trade" className="sec-narrow">
+        <div id="trade" className="sec-card">
           <SwapCard geoBlocked={geoBlocked} />
         </div>
       </section>

@@ -87,7 +87,7 @@ export function AssetButton({ symbol, sub, icon, logo, network, onClick, disable
 /** Long numbers get smaller type, so they are never cut off. */
 const size = (v: string) => (v.length > 10 ? " ax-xs" : v.length > 6 ? " ax-s" : "");
 
-export function AssetPanel({ label, quick, right, value, onChange, disabled, pending, foot, children }: { label: string; quick?: ReactNode; right?: ReactNode; value: string; onChange?: (v: string) => void; disabled?: boolean; pending?: boolean; foot?: string; children: ReactNode }) {
+export function AssetPanel({ label, quick, right, value, onChange, disabled, pending, foot, unit, children }: { label: string; unit?: string; quick?: ReactNode; right?: ReactNode; value: string; onChange?: (v: string) => void; disabled?: boolean; pending?: boolean; foot?: string; children: ReactNode }) {
   return (
     <div className={`ax-panel${onChange ? " ax-edit" : ""}`}>
       <div className="ax-row ax-top">
@@ -95,9 +95,10 @@ export function AssetPanel({ label, quick, right, value, onChange, disabled, pen
         {quick}
       </div>
       <div className="ax-row">
+        {unit && <span className={`ax-unit num${size(unit + value)}${value ? "" : " ax-zero"}`}>{unit}</span>}
         {onChange ? (
           <input
-            className={`ax-amt num${size(value)}`}
+            className={`ax-amt num${size((unit ?? "") + value)}`}
             inputMode="decimal"
             autoComplete="off"
             placeholder="0"
@@ -110,16 +111,18 @@ export function AssetPanel({ label, quick, right, value, onChange, disabled, pen
             }}
           />
         ) : (
-          <output className={`ax-amt num${size(value)}${pending ? " ax-wait" : ""}${value ? "" : " ax-zero"}`} aria-label={label} aria-busy={pending || undefined}>
+          <output className={`ax-amt num${size((unit ?? "") + value)}${pending ? " ax-wait" : ""}${value ? "" : " ax-zero"}`} aria-label={label} aria-busy={pending || undefined}>
             {value || "0"}
           </output>
         )}
         {children}
       </div>
-      <div className="ax-row ax-foot num">
-        <span>{foot ?? "\u00a0"}</span>
-        <span>{right}</span>
-      </div>
+      {(foot || right) && (
+        <div className="ax-row ax-foot num">
+          <span>{foot}</span>
+          <span>{right}</span>
+        </div>
+      )}
     </div>
   );
 }

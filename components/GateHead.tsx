@@ -4,6 +4,9 @@ import type { ReactNode } from "react";
 /** Where "How it works" points for each page header. Pages not listed get the docs home. */
 const HELP: Record<string, string> = {
   "Buy and rotate": "/docs#baskets",
+  Trade: "/docs#baskets",
+  Sweep: "/docs#baskets",
+  AutoPilot: "/docs#baskets",
   "Loan Guard": "/docs#guard",
   Dashboard: "/docs#borrow",
   Lending: "/docs#earn",
@@ -48,7 +51,7 @@ export default function GateHead({
       {tabs}
       <div className={`gate-head${page ? " gate-head-page" : ""}${tabs ? " gate-hub" : ""}`}>
         <Title className="disp gate-title">{title}</Title>
-        {sub && <p className="gate-sub">{sub}</p>}
+        {sub && !tabs && <p className="gate-sub">{sub}</p>}
         {href && (
           <Link href={href} className="gate-help">
             How it works
