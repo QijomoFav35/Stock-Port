@@ -14,6 +14,11 @@ export async function register() {
   // Pool vs reference price history, every 5 minutes (needs Upstash).
   const { startGapRecorder } = await import("@/lib/gapHistory");
   startGapRecorder();
+  // Every stock's perps chart, so nobody waits for the first one.
+  const { warmCharts } = await import("@/lib/perpMarkets");
+  const charts = () => void warmCharts().catch(() => undefined);
+  setTimeout(charts, 4_000);
+  setInterval(charts, 5 * 60_000).unref?.();
   if (process.env.MARKET_READ_WARM === "off") return;
   const g = globalThis as unknown as { __readWarm?: boolean };
   if (g.__readWarm) return;

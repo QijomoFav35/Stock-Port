@@ -8,6 +8,8 @@
  */
 import { note } from "@/lib/insightLog";
 import { carry, CARRY_MS } from "@/lib/carryCards";
+import { sessionAt } from "@/lib/marketSession";
+import { preMarketCard, preMarketMoves } from "@/lib/preMarket";
 import { recall, remember } from "@/lib/keep";
 import { UNIVERSE } from "@/lib/baskets";
 import { readPoolFlow, stockFlow, type PoolRef } from "@/lib/poolFlow";
@@ -146,6 +148,9 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
   const scan = slowCache.get("agent");
   if (agent && !agent.scanReady && scan) scan.at = Math.min(scan.at, Date.now() - SLOW_MS);
   const cards: ReadCard[] = [];
+  // 0 · The morning's moves, until the US market opens.
+  const early = sessionAt(now) === "pre-market" ? await slow("premarket", () => preMarketMoves()) : undefined;
+  if (early) cards.push(preMarketCard(early, now));
   const p1 = (x: number) => `${(Math.abs(x) * 100).toFixed(1)}%`;
 
   // Stories wait for the first full day of Base trades (about 2 minutes after a start), so they can include them.
@@ -235,7 +240,7 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
   // pools keep trading.
   const closedNow = marketClosed(now);
   const gapTop = agent?.drift?.[0];
-  if (closedNow && gapTop && Math.abs(gapTop.pct) >= 0.5) {
+  if (closedNow && !early && gapTop && Math.abs(gapTop.pct) >= 0.5) {
     const sym = tick(gapTop.symbol);
     const above = gapTop.pct > 0;
     const others = (agent?.drift ?? []).slice(1).filter((d) => Math.abs(d.pct) >= 0.5).slice(0, 2).map((d) => `${tick(d.symbol)} ${d.pct > 0 ? "+" : "-"}${Math.abs(d.pct).toFixed(1)}%`);

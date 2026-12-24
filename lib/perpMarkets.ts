@@ -19,6 +19,7 @@ type RawPair = {
   fundingRate?: { long?: number; short?: number };
   additionalPairParams2?: { closeOnlyMode?: boolean };
   spreadP?: number;
+  storagePairParams?: { lazerFeedId?: number };
   feed?: { attributes?: { symbol?: string; isOpen?: boolean; nextOpen?: number } };
 };
 type Cache = { at: number; list: PerpMarket[]; running?: Promise<PerpMarket[]> };
@@ -76,6 +77,7 @@ async function load(): Promise<PerpMarket[]> {
         symbol,
         pair: p.index,
         feed,
+        live: p.storagePairParams?.lazerFeedId,
         price: price ?? last.get(symbol),
         before,
         interest: p.pairOI ?? 0,
@@ -119,22 +121,37 @@ export async function getPerpMarkets(): Promise<PerpMarket[]> {
   return c.running;
 }
 
-const charts = ((globalThis as unknown as { __perpCharts?: Map<string, { at: number; rows: Candle[] }> }).__perpCharts ??= new Map());
+type Kept = { at: number; rows: Candle[]; running?: Promise<Candle[]> };
+const charts = ((globalThis as unknown as { __perpCharts?: Map<string, Kept> }).__perpCharts ??= new Map());
 
-/** Server only: one stock's candles, kept for 20 seconds. If Veranta stops answering, the last good set is used. */
+/**
+ * Server only: one stock's candles, kept in memory. Younger than 20 seconds they are used as they are. Older ones are
+ * renewed, but nobody waits longer than a moment for that: the kept ones go out and the live stream adds the newest price.
+ */
 export async function chartCandles(symbol: string, interval: Interval): Promise<Candle[]> {
   const feed = (await getPerpMarkets()).find((m) => m.symbol === symbol)?.feed;
   if (!feed) return [];
   const key = `${symbol}:${interval}`;
-  const hit = charts.get(key);
-  if (hit && Date.now() - hit.at < 20_000) return hit.rows;
+  const hit: Kept = charts.get(key) ?? { at: 0, rows: [] };
+  charts.set(key, hit);
+  if (Date.now() - hit.at < 20_000) return hit.rows;
   const get = () => perpCandles(feed, interval, Math.floor(Date.now() / 1000) - REACH[interval]);
-  try {
-    const rows = await get().catch(get);
-    if (rows.length) charts.set(key, { at: Date.now(), rows });
-    return rows.length ? rows : (hit?.rows ?? []);
-  } catch (e) {
-    if (hit) return hit.rows;
-    throw e;
-  }
+  hit.running ??= get()
+    .catch(get)
+    .then((rows) => {
+      if (rows.length) {
+        hit.rows = rows;
+        hit.at = Date.now();
+      }
+      return hit.rows;
+    })
+    .finally(() => (hit.running = undefined));
+  if (!hit.rows.length || Date.now() - hit.at > 15 * 60_000) return hit.running;
+  hit.running.catch(() => {});
+  return Promise.race([hit.running, new Promise<Candle[]>((r) => setTimeout(() => r(hit.rows), 700))]).catch(() => hit.rows);
+}
+
+/** Every stock's one hour chart, so the first visitor finds it ready. Run every few minutes by instrumentation.ts. */
+export async function warmCharts() {
+  for (const m of await getPerpMarkets()) await chartCandles(m.symbol, "60").catch(() => []);
 }

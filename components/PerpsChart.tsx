@@ -2,6 +2,7 @@
 /** The candlestick chart, drawn with TradingView's open source library. The last candle follows the mark price. */
 import { useEffect, useRef, useState } from "react";
 import type { CandlestickData, IChartApi, IPriceLine, ISeriesApi, UTCTimestamp } from "lightweight-charts";
+import { StillCandles } from "@/components/PerpsStill";
 import { REACH, perpCandles, type Candle, type Interval } from "@/lib/perpMarkets";
 
 const TIMES: [Interval, string][] = [
@@ -14,6 +15,9 @@ const TIMES: [Interval, string][] = [
 const STEP: Record<Interval, number> = { "5": 300, "15": 900, "60": 3_600, "240": 14_400, D: 86_400 };
 export type ChartLine = { label: string; price: number; color: string };
 
+const library = () => import("lightweight-charts");
+if (typeof window !== "undefined") void library().catch(() => {}); // while the page is still starting up
+
 /** Through our server, which keeps a copy. If that fails, straight from Veranta. */
 async function load(symbol: string, feed: string, span: Interval): Promise<Candle[]> {
   try {
@@ -24,7 +28,28 @@ async function load(symbol: string, feed: string, span: Interval): Promise<Candl
   return perpCandles(feed, span, Math.floor(Date.now() / 1000) - REACH[span]);
 }
 
-export default function PerpsChart({ symbol, feed, name, price, lines }: { symbol: string; feed: string; name: string; price?: number; lines?: ChartLine[] }) {
+/** Charts this visitor has already seen, or will likely open next, are kept so they show at once. */
+const kept = new Map<string, { at: number; rows: Candle[] }>();
+const running = new Map<string, Promise<Candle[]>>();
+function candles(symbol: string, feed: string, span: Interval): Promise<Candle[]> {
+  const key = `${symbol}:${span}`;
+  const hit = kept.get(key);
+  if (hit && Date.now() - hit.at < 15_000) return Promise.resolve(hit.rows);
+  let job = running.get(key);
+  if (!job) {
+    job = load(symbol, feed, span)
+      .then((rows) => {
+        if (rows.length) kept.set(key, { at: Date.now(), rows });
+        return rows;
+      })
+      .finally(() => running.delete(key));
+    running.set(key, job);
+  }
+  return job;
+}
+export const prefetchChart = (symbol: string, feed: string) => void candles(symbol, feed, "60").catch(() => {});
+
+export default function PerpsChart({ symbol, feed, name, price, lines, first }: { symbol: string; feed: string; name: string; price?: number; lines?: ChartLine[]; /** One hour candles that came with the page. */ first?: Candle[] }) {
   const box = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi>(null);
   const series = useRef<ISeriesApi<"Candlestick">>(null);
@@ -36,7 +61,7 @@ export default function PerpsChart({ symbol, feed, name, price, lines }: { symbo
 
   useEffect(() => {
     let dead = false;
-    void import("lightweight-charts").then((k) => {
+    void library().then((k) => {
       if (dead || !box.current) return;
       const c = k.createChart(box.current, {
         autoSize: true,
@@ -63,21 +88,34 @@ export default function PerpsChart({ symbol, feed, name, price, lines }: { symbo
     if (!made || !feed) return;
     let dead = false;
     last.current = null;
-    setState("wait");
-    series.current?.setData([]);
-    load(symbol, feed, span).then(
-      (rows) => {
-        if (dead || !series.current) return;
-        series.current.setData(rows as unknown as CandlestickData<UTCTimestamp>[]);
-        chart.current?.timeScale().setVisibleLogicalRange({ from: rows.length - 70, to: rows.length + 3 });
-        last.current = rows[rows.length - 1] ?? null;
-        setState(rows.length ? "ok" : "none");
-      },
-      () => !dead && setState("none"),
+    const draw = (rows: Candle[], place: boolean) => {
+      if (dead || !series.current || !rows.length) return;
+      series.current.setData(rows as unknown as CandlestickData<UTCTimestamp>[]);
+      if (place) chart.current?.timeScale().setVisibleLogicalRange({ from: rows.length - 70, to: rows.length + 3 });
+      last.current = rows[rows.length - 1];
+      setState("ok");
+    };
+    // What is already here goes up at once, and the newest set follows without moving the view.
+    const now = kept.get(`${symbol}:${span}`)?.rows ?? (span === "60" ? first : undefined);
+    if (now?.length) draw(now, true);
+    else {
+      setState("wait");
+      series.current?.setData([]);
+    }
+    candles(symbol, feed, span).then(
+      (rows) => (rows.length || now?.length ? draw(rows, !now?.length || rows.length !== now.length) : !dead && setState("none")),
+      () => !dead && !now?.length && setState("none"),
     );
+    // The stream moves the last candle. Once a minute the finished ones are read again.
+    const again = setInterval(() => document.visibilityState === "visible" && candles(symbol, feed, span).then((rows) => draw(rows, false), () => {}), 60_000);
+    // The other intervals, ready before someone taps them.
+    const ahead = setTimeout(() => TIMES.forEach(([k]) => k !== span && void candles(symbol, feed, k).catch(() => {})), 1_500);
     return () => {
       dead = true;
+      clearInterval(again);
+      clearTimeout(ahead);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [made, symbol, feed, span, again]);
 
   // Entry, liquidation and TP/SL of the open position, as on other trading screens.
@@ -110,15 +148,17 @@ export default function PerpsChart({ symbol, feed, name, price, lines }: { symbo
           </button>
         ))}
       </div>
-      <div ref={box} className="px-canvas" role="img" aria-label={`${name} price chart`} />
-      {state === "none" && 
+      <div ref={box} className="px-canvas" role="img" aria-label={`${name} price chart`}>
+        {!made && <StillCandles rows={first} />}
+      </div>
+      {state === "none" && (
         <p className="px-empty">
           The chart didn&apos;t load.{" "}
           <button type="button" className="linkish" onClick={() => setAgain((n) => n + 1)}>
             Try again
           </button>
         </p>
-      }
+      )}
     </div>
   );
 }
