@@ -19,7 +19,7 @@ export default async function PerpsPage({ searchParams }: { searchParams: Promis
   const geoBlocked = isPerpsBlocked((await headers()).get(GEO_HEADER));
   return (
     <main className="glowbg px-page">
-      <section className="wrap" style={{ paddingTop: 16, paddingBottom: 64 }}>
+      <section className="wrap sec-page" style={{ paddingBottom: 64 }}>
         <TradeTabs />
         <h1 className="sr-only">Stock perps</h1>
         <PerpsDesk geoBlocked={geoBlocked} initial={first.find((m) => m.symbol.toLowerCase() === want)?.symbol} first={first} />

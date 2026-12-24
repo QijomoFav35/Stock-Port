@@ -805,7 +805,8 @@ input[type="checkbox"] {
   .sec-page {
     padding-top: 24px;
   }
-  .sec-page:has(> .gate-hub) {
+  .sec-page:has(> .gate-hub),
+  .px-page > .sec-page {
     padding-top: 12px;
   }
   /* Hubs on phones: the tab names the page, so the card comes first. The title stays for screen readers. */

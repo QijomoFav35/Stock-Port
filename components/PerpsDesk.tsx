@@ -257,6 +257,7 @@ export default function PerpsDesk({ geoBlocked, initial, first }: { geoBlocked: 
             <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           <span className="px-tag">{m.maxLev}x</span>
+          {!m.open && <span className="px-tag">Closed</span>}
         </button>
         <div className="px-stats">
           <Stat label="Mark">{mark ? usd(mark) : "…"}</Stat>

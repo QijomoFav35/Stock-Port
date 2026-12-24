@@ -221,7 +221,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
           }}
         />
       )}
-      {mode === "lev" && steps.length > 0 && (
+      {mode === "lev" && steps.length > 1 && (
         <AssetTabs
           label="How much to loop"
           tabs={steps.map((l) => [String(l), `${l / 10_000}x`] as const)}
@@ -336,6 +336,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
           </AssetPanel>
           <AssetLines
             rows={[
+              ...(steps.length === 1 ? ([["Leverage", `${lev / 10_000}x`]] as [string, string][]) : []),
               ["USDC borrowed", levPreview ? usdN(levPreview.debt) : "$0.00"],
               ["Borrow APY", b.market ? pct(b.market.borrowApy) : "…"],
               ...(FEE_WALLET ? ([[`Fee, ${Number(LEVERAGE_FEE_BPS) / 100}% of the position`, levPreview ? usdN(levPreview.fee) : "$0.00"]] as [string, string][]) : []),
