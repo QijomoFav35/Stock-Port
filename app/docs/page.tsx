@@ -415,6 +415,10 @@ export default async function DocsPage() {
                 <b>Stock Port fee:</b> none on borrowing, baskets and swaps. Loop charges 0.3% of the position size when you open it.
               </li>
               <li>
+                <b>Stock perps:</b> 0.05% of the position size to Stock Port when a market order opens or closes. Opening with a limit order has no Stock
+                Port fee. Veranta&apos;s spread is part of your price, and funding is paid or received while the position is open.
+              </li>
+              <li>
                 <b>Interest:</b> Aave&apos;s variable USDC borrow rate, paid to Aave lenders. It changes with demand. The base rate is on the{" "}
                 <Link href="/markets">Markets page</Link>. Aave V4 can add a risk premium per position, so your rate can be higher than the base.
               </li>

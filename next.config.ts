@@ -77,6 +77,14 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Pages you just visited open instantly when you come back to them (live data pages for 30s, fixed pages for 3 min).
   experimental: { staleTimes: { dynamic: 30, static: 180 } },
+  // Addresses people try first.
+  async redirects() {
+    return [
+      { source: "/about", destination: "/docs#what", permanent: false },
+      { source: "/fees", destination: "/docs#fees", permanent: false },
+      { source: "/security", destination: "/risks", permanent: false },
+    ];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },
