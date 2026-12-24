@@ -8,6 +8,7 @@ import { getAddress, type Address, type Hex } from "viem";
 import { GEO_HEADER, isTradingBlocked } from "@/lib/geo";
 import { BridgeError, LifiError, bridgeChain, getBridgeBalances, getBridgeQuote, getBridgeState } from "@/lib/bridge";
 import { logAndMask } from "@/lib/safeError";
+import { readJson } from "@/lib/readJson";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ const Body = z.discriminatedUnion("do", [
 
 export async function POST(req: NextRequest) {
   if (isTradingBlocked(req.headers.get(GEO_HEADER))) return NextResponse.json({ error: "geo_blocked", message: "The bridge isn't available in your region." }, { status: 451 });
-  const p = Body.safeParse(await req.json().catch(() => null));
+  const p = Body.safeParse(await readJson(req).catch(() => null));
   if (!p.success) return NextResponse.json({ error: "bad_request" }, { status: 400 });
   const b = p.data;
   const key = process.env.LIFI_API_KEY?.trim() || undefined;

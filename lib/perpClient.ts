@@ -5,6 +5,7 @@ import { base } from "viem/chains";
 import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
 import { USDC_BASE } from "@/lib/constants";
 import { publicClient } from "@/lib/publicClient";
+import { assertDelegateMessage, assertOrderCall, type Wanted } from "@/lib/perpGuard";
 import { FEE_LIMIT, MARGIN_LIMIT, MAX_GAIN_PCT, PERPS, PERPS_CODE, PERPS_FEE_PCT, SESSION_SECONDS, SLIPPAGE_PCT, type PerpMarket, type PerpOrder, type PerpPosition, type PerpSide, appFee } from "@/lib/perps";
 
 export type Session = { key: Hex; address: Address; expiry: number };
@@ -35,6 +36,18 @@ async function client(trader: Address, s?: Session) {
   const { Veranta } = await kit();
   return new Veranta({ trader, env: {}, ...(s ? { privateKey: s.key, ...(PERPS_CODE ? { builderCode: PERPS_CODE, builderFeePercent: PERPS_FEE_PCT } : {}) } : {}) });
 }
+
+/** The same kit, but every order it builds is read before the trading key signs it. */
+async function guarded(trader: Address, s: Session, want: Wanted) {
+  const c = await client(trader, s);
+  const send = c.engine.submitPassthrough.bind(c.engine);
+  c.engine.submitPassthrough = async (call, options) => {
+    assertOrderCall(call, trader, want);
+    return send(call, options);
+  };
+  return c.trade;
+}
+const raw = (usd: number | string) => BigInt(Math.round(Number(usd) * 1e6));
 
 /** Raw USDC Veranta may still pull for margin and for the app fee. */
 export async function allowances(trader: Address) {
@@ -91,11 +104,11 @@ export type Ticket = { pair: number; side: PerpSide; margin: string; lev: number
 /** Limit orders carry no app fee: Veranta doesn't collect one on them. */
 export async function openOrder(trader: Address, s: Session, o: Ticket) {
   const args = { collateral: o.margin, leverage: o.lev, slippagePercent: SLIPPAGE_PCT, takeProfit: o.tp, stopLoss: o.sl };
-  const { trade } = await client(trader, s);
+  const trade = await guarded(trader, s, { kind: "open", pair: o.pair, side: o.side, margin: raw(o.margin), lev: o.lev, limit: o.limit, tp: o.tp, sl: o.sl });
   return o.limit ? trade.limitOpen(o.pair, o.side, { ...args, price: o.limit }) : trade.marketOpen(o.pair, o.side, args);
 }
 export async function cancelOrder(trader: Address, s: Session, o: PerpOrder) {
-  return (await client(trader, s)).trade.cancelLimitOrder(o.pair, o.index);
+  return (await guarded(trader, s, { kind: "cancel", pair: o.pair, index: o.index })).cancelLimitOrder(o.pair, o.index);
 }
 export async function setTriggers(trader: Address, s: Session, p: PerpPosition, tp?: number, sl?: number) {
   return (await client(trader, s)).trade.updateTpSl(p.pair, p.index, { takeProfit: tp ?? 0, stopLoss: sl ?? 0 });
@@ -109,7 +122,7 @@ export async function closeOrder(trader: Address, s: Session, p: PerpPosition) {
       ([a, bal]) => a.fee < fee || bal < fee,
       () => true,
     ));
-  return (await client(trader, s)).trade.marketClose(p.pair, p.index, { collateralToClose: p.margin, openTimestamp: p.openedAt, ...(free ? { builderFeePercent: 0 } : {}) });
+  return (await guarded(trader, s, { kind: "close", pair: p.pair, index: p.index, margin: raw(p.margin) })).marketClose(p.pair, p.index, { collateralToClose: p.margin, openTimestamp: p.openedAt, ...(free ? { builderFeePercent: 0 } : {}) });
 }
 
 const PERMIT = [{ type: "function", name: "permit", stateMutability: "nonpayable", inputs: ["address", "address", "uint256", "uint256", "bytes"].map((type) => ({ type })), outputs: [] }] as const;
@@ -153,10 +166,21 @@ export async function setupBySignature(wc: WalletClient, trader: Address, s: Ses
   }
   if (need.key) {
     say(`Sign ${++n} of ${total}: enable trading`);
-    await c.account.registerDelegate(s.address, s.expiry, v.toSigner(wc));
+    const wallet = v.toSigner(wc);
+    // The message comes from Veranta's server, so it is read before the wallet is asked to sign it.
+    const careful = {
+      address: wallet.address,
+      signTypedData: (td: Parameters<typeof wallet.signTypedData>[0]) => {
+        assertDelegateMessage(td as never, trader, s);
+        return wallet.signTypedData(td);
+      },
+    } as typeof wallet;
+    await c.account.registerDelegate(s.address, s.expiry, careful);
   }
   say("Setting up");
   for (const data of permits) await c.engine.submitPassthrough({ to: USDC_BASE as Address, from: s.address, data, value: "0x0", chainId: base.id, description: "USDC limit" });
 }
 
 export { perpPrice } from "@/lib/perpMarkets";
+
+export { GuardError } from "@/lib/perpGuard";

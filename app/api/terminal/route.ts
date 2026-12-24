@@ -20,6 +20,7 @@ import { spend } from "@/lib/dailyCap";
 import { followUps, walletSummary } from "@/lib/terminalSuggest";
 import { DAILY_AI, TOTAL_AI, SESSION_COOKIE, cached, questionKey, remember, sessionWallet, takeAi } from "@/lib/terminalAuth";
 import { NAMES } from "@/lib/terminalTools";
+import { readJson } from "@/lib/readJson";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +53,7 @@ async function reply(blocks: TerminalBlock[], source: string, question: string, 
 }
 
 export async function POST(req: NextRequest) {
-  const parsed = Body.safeParse(await req.json().catch(() => null));
+  const parsed = Body.safeParse(await readJson(req).catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad_request" }, { status: 400 });
   const wallet = sessionWallet(req.cookies.get(SESSION_COOKIE)?.value);
   if (!wallet) return NextResponse.json({ error: "sign_in", message: "Connect your wallet and sign in to use the terminal." }, { status: 401 });

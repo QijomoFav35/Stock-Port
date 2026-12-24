@@ -13,6 +13,7 @@ import { USDC_BASE } from "@/lib/constants";
 import { getZeroExQuote } from "@/lib/zeroEx";
 import { KNOWN_CONTRACTS } from "@/lib/txGuard";
 import { logAndMask } from "@/lib/safeError";
+import { readJson } from "@/lib/readJson";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,7 @@ const Body = z.object({
 export async function POST(req: NextRequest) {
   if (isTradingBlocked(req.headers.get(GEO_HEADER))) return NextResponse.json({ error: "geo_blocked" }, { status: 451 });
   if (!process.env.ZEROX_API_KEY) return NextResponse.json({ error: "swap_off", message: "Swaps aren't switched on yet." }, { status: 503 });
-  const parsed = Body.safeParse(await req.json().catch(() => null));
+  const parsed = Body.safeParse(await readJson(req).catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad_request" }, { status: 400 });
   const { from } = parsed.data;
   const taker = getAddress(parsed.data.taker);

@@ -6,6 +6,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { logAndMask } from "@/lib/safeError";
+import { readJson } from "@/lib/readJson";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,7 @@ const defang = (s: string) => s.replace(/@(everyone|here)/gi, "@​$1").replace(
 export async function POST(req: NextRequest) {
   const url = process.env.FEEDBACK_WEBHOOK_URL;
   if (!url) return NextResponse.json({ error: "feedback_off" }, { status: 404 });
-  const parsed = Body.safeParse(await req.json().catch(() => null));
+  const parsed = Body.safeParse(await readJson(req).catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad_request", message: "Write between 3 and 1000 characters." }, { status: 400 });
   const { message, page } = parsed.data;
   try {

@@ -12,7 +12,7 @@ import { AAVE_SPOKE, MIN_HEALTH, STOCK_RESERVES, WEEKEND_MIN_HEALTH } from "@/li
 import { NAV_DRIFT_MAX_PCT } from "@/lib/peg";
 import { LOAN_GUARD } from "@/lib/loanGuard";
 import { AUTOPILOT } from "@/lib/autopilotContract";
-import { PERPS_FEE_PCT, SLIPPAGE_PCT } from "@/lib/perps";
+import { MAX_LEVERAGE, PERPS_FEE_PCT, SLIPPAGE_PCT } from "@/lib/perps";
 import { OLD_WEEKEND_STOP, WEEKEND_STOP } from "@/lib/weekendStop";
 import { LOOP_RESERVES, LOOP_STEPS, STOCK_LOOP } from "@/lib/stockLoop";
 import { SPEND_AGENT } from "@/lib/spendAgent";
@@ -258,7 +258,7 @@ export default async function DocsPage() {
             </p>
             <p>
               <b>Margin and leverage.</b> Order value is margin times leverage. $50 of margin at 4x is a $200 position: a 10% move is a gain or loss of about
-              $20. Margin is isolated, so one position can&apos;t touch the rest of your USDC. The smallest order is $100.
+              $20. Margin is isolated, so one position can&apos;t touch the rest of your USDC. The smallest order is $10 or $100, depending on the stock, and leverage goes up to {MAX_LEVERAGE}x.
             </p>
             <p>
               <b>Liquidation.</b> A position is liquidated when it has lost about 85% of its margin. At 4x that is a move of roughly 21% against you.

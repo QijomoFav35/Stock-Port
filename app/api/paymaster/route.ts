@@ -8,6 +8,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { GEO_HEADER, isTradingBlocked } from "@/lib/geo";
 import { BASE_CHAIN_ID } from "@/lib/constants";
 import { sponsorRefusal } from "@/lib/sponsorPolicy";
+import { readText } from "@/lib/readJson";
 
 export const dynamic = "force-dynamic";
 
@@ -32,8 +33,8 @@ export async function POST(req: NextRequest) {
   if (isTradingBlocked(req.headers.get(GEO_HEADER))) {
     return NextResponse.json({ error: "geo_blocked" }, { status: 451, headers: CORS });
   }
-  const raw = await req.text();
-  if (raw.length > 64_000) return NextResponse.json({ error: "too_large" }, { status: 413, headers: CORS });
+  const raw = await readText(req, 64_000).catch(() => undefined);
+  if (raw === undefined) return NextResponse.json({ error: "too_large" }, { status: 413, headers: CORS });
   let body: { jsonrpc?: string; id?: unknown; method?: string; params?: unknown[] };
   try {
     body = JSON.parse(raw);

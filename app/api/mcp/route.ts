@@ -30,6 +30,7 @@ import { withBuilderCode } from "@/lib/attribution";
 import { publicClient } from "@/lib/publicClient";
 import { MAX_PORT_USDC, MIN_PORT_USDC, USDC_BASE } from "@/lib/constants";
 import { logAndMask } from "@/lib/safeError";
+import { readJson } from "@/lib/readJson";
 
 export const dynamic = "force-dynamic";
 
@@ -196,6 +197,7 @@ class McpError extends Error {
 type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
 
 async function handle(m: Rpc, blocked = false) {
+  if (!m || typeof m !== "object" || Array.isArray(m)) return { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid request" } };
   const ok = (result: unknown) => ({ jsonrpc: "2.0", id: m.id ?? null, result });
   const fail = (code: number, message: string) => ({ jsonrpc: "2.0", id: m.id ?? null, error: { code, message } });
   if (m.id === undefined) return undefined; // notification (e.g. notifications/initialized): no reply
@@ -252,7 +254,7 @@ export async function POST(req: NextRequest) {
   const blocked = blockedBrowser(req.headers);
   let body: unknown;
   try {
-    body = await req.json();
+    body = await readJson(req);
   } catch {
     return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, { status: 400, headers: CORS });
   }

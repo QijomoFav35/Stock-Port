@@ -6,6 +6,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import GateHead from "@/components/GateHead";
+import JsonLd from "@/components/JsonLd";
 import StockThesis from "@/components/StockThesis";
 import StockTrade from "@/components/StockTrade";
 import { MIN_HEALTH, STOCK_RESERVES } from "@/lib/aave";
@@ -187,7 +188,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
           Not investment advice. Check the contract address against <a href="https://www.base.org/assets">base.org/assets</a> before you buy.
         </p>
       </section>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <JsonLd data={jsonLd} />
     </main>
   );
 }

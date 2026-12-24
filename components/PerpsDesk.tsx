@@ -104,12 +104,19 @@ export default function PerpsDesk({ geoBlocked, initial, first }: { geoBlocked: 
         .then((d) => d?.markets?.length && !dead && setMarkets(d.markets))
         .catch(() => {});
     if (!first.length) read();
-    const t = setInterval(read, 30_000);
+    const t = setInterval(read, markets.length ? 30_000 : 5_000);
     return () => {
       dead = true;
       clearInterval(t);
     };
-  }, [first.length]);
+  }, [first.length, markets.length]);
+  // A filled order empties the form, so a second tap can't place it again.
+  const { done } = p;
+  useEffect(() => {
+    if (!done) return;
+    setSize("");
+    setPart(0);
+  }, [done]);
 
   const m = markets.find((x) => x.symbol === sym) ?? markets[0];
   const markOf = useMarks(markets, [m?.symbol ?? "", ...(p.positions ?? []).map((x) => x.symbol)]);
@@ -143,6 +150,10 @@ export default function PerpsDesk({ geoBlocked, initial, first }: { geoBlocked: 
   const ready = p.isReady(raw > 0n ? raw : 1n, feeRaw);
   const problem = !m.open
     ? opensAt(m)
+    : m.closeOnly
+    ? "New positions are paused"
+    : mine.length >= m.maxTrades
+    ? "Close a position in this market first"
     : type === "limit" && !(limitN! > 0)
       ? "Enter a limit price"
       : !(value > 0)

@@ -7,13 +7,14 @@ import { NextResponse, type NextRequest } from "next/server";
 import { type Hex } from "viem";
 import { verifyReported } from "@/lib/usage";
 import { logAndMask } from "@/lib/safeError";
+import { readJson } from "@/lib/readJson";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   let hashes: Hex[] = [];
   try {
-    const body = (await req.json()) as { hashes?: unknown };
+    const body = (await readJson(req)) as { hashes?: unknown };
     if (Array.isArray(body.hashes)) {
       hashes = body.hashes.filter((h): h is Hex => typeof h === "string" && /^0x[0-9a-fA-F]{64}$/.test(h)).slice(0, 10);
     }

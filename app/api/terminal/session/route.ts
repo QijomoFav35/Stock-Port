@@ -7,6 +7,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { SESSION_COOKIE, sessionWallet, startSession } from "@/lib/terminalAuth";
+import { readJson } from "@/lib/readJson";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const parsed = Body.safeParse(await req.json().catch(() => null));
+  const parsed = Body.safeParse(await readJson(req).catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Bad sign-in request." }, { status: 400 });
   const r = await startSession(parsed.data);
   if ("error" in r) return NextResponse.json({ error: r.error }, { status: 403 });

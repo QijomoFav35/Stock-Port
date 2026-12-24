@@ -4609,12 +4609,17 @@ button.ax-arrow::after {
    fades over and the lights drift very slowly. Nothing here blinks or jumps. */
 .px-page {
   position: relative;
-  isolation: isolate;
   overflow: clip;
+}
+/* Above the glow. The page itself must not become its own layer: its sheets have to open over the phone's bottom menu. */
+.px-page .pilltabs,
+.px > .card {
+  position: relative;
+  z-index: 1;
 }
 .px-glow {
   position: absolute;
-  z-index: -1;
+  z-index: 0;
   inset: 40px 0 0;
   height: 1100px;
   pointer-events: none;

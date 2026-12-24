@@ -13,6 +13,7 @@ import { MAX_PORT_USDC, MIN_DUST_PORT_USDC, MIN_PORT_USDC, USDC_DECIMALS } from 
 import { BASKET_IDS, UNIVERSE, getBasket } from "@/lib/baskets";
 import { RouteError, quoteBasketBuy } from "@/lib/basketQuote";
 import { logAndMask } from "@/lib/safeError";
+import { readJson } from "@/lib/readJson";
 
 export type { PortCall, PortQuote } from "@/lib/basketQuote";
 
@@ -34,7 +35,7 @@ export async function POST(req: NextRequest) {
   if (isTradingBlocked(req.headers.get(GEO_HEADER))) {
     return NextResponse.json({ error: "geo_blocked" }, { status: 451 });
   }
-  const parsed = Body.safeParse(await req.json().catch(() => null));
+  const parsed = Body.safeParse(await readJson(req).catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "bad_request", issues: parsed.error.issues }, { status: 400 });
   }

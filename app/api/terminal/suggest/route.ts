@@ -10,6 +10,7 @@ import { localSuggestions, suggestContext } from "@/lib/terminalSuggest";
 import { complete, suggestProviders } from "@/lib/terminalLLM";
 import { SESSION_COOKIE, sessionWallet, takeAi } from "@/lib/terminalAuth";
 import { NAMES } from "@/lib/terminalTools";
+import { readJson } from "@/lib/readJson";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ const clean = (s: unknown) =>
   typeof s === "string" ? s.replace(/[\r\n\t]+/g, " ").replace(/["<>]/g, "").trim().slice(0, 64) : "";
 
 export async function POST(req: NextRequest) {
-  const parsed = Body.safeParse(await req.json().catch(() => null));
+  const parsed = Body.safeParse(await readJson(req).catch(() => null));
   if (!parsed.success) return NextResponse.json({ suggestions: [] }, { status: 400 });
   const { q, path } = parsed.data;
   // Wallet context and AI completions only for signed-in users; visitors get the built-in list.

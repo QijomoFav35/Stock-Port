@@ -1,5 +1,5 @@
 /** The 18 stocks on Veranta: prices, hours, leverage and funding. Read on the server, shared by every visitor. */
-import { PERP_SYMBOLS, perpTicker, type PerpMarket } from "@/lib/perps";
+import { MAX_LEVERAGE, PERP_SYMBOLS, perpTicker, type PerpMarket } from "@/lib/perps";
 
 const CATALOG = "https://prod-api.veranta.xyz/data/v2/trading";
 const PRICE = (pair: number) => `https://feed-v3.veranta.xyz/v2/pairs/${pair}/price-update-data`;
@@ -81,9 +81,11 @@ async function load(): Promise<PerpMarket[]> {
         interest: p.pairOI ?? 0,
         spread: p.spreadP ?? 0,
         minLev: p.leverages.minLeverage ?? 1,
-        maxLev: p.leverages.maxLeverage,
+        maxLev: Math.min(p.leverages.maxLeverage, MAX_LEVERAGE),
         minSize: p.minLevPosUSDC ?? 100,
-        open: p.feed?.attributes?.isOpen === true && !p.additionalPairParams2?.closeOnlyMode,
+        open: p.feed?.attributes?.isOpen === true,
+        closeOnly: p.additionalPairParams2?.closeOnlyMode === true,
+        maxTrades: Number((raw?.data ?? raw)?.maxTradesPerPair) || 40,
         nextOpen: p.feed?.attributes?.nextOpen,
         hourlyLong: cost("long"),
         hourlyShort: cost("short"),

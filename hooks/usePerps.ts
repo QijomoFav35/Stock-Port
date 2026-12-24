@@ -39,7 +39,7 @@ async function settle(order: Promise<unknown>, shown: () => Promise<boolean>, se
     await wait(1_500);
     if (await shown().catch(() => false)) return;
     if (refused) throw refused.why;
-    if (sentAt ? Date.now() - sentAt > 30_000 : Date.now() - start > 120_000) throw new Error(late);
+    if (sentAt ? Date.now() - sentAt > 30_000 : Date.now() - start > 60_000) throw new Error(late);
   }
 }
 
@@ -92,10 +92,16 @@ export function usePerps(signer: WalletClient | undefined, account: Address | un
     setDone(undefined);
     setError(undefined);
     if (!account || !known) return;
-    check(account).catch(() => {});
     loadPositions(account).catch(() => {});
     const t = setInterval(() => document.visibilityState === "visible" && loadPositions(account).catch(() => {}), 15_000);
-    return () => clearInterval(t);
+    // Without this answer the button can't know what to offer, so it is asked again until it comes.
+    let again: ReturnType<typeof setTimeout> | undefined;
+    const ask = () => void check(account).catch(() => (again = setTimeout(ask, 4_000)));
+    ask();
+    return () => {
+      clearInterval(t);
+      clearTimeout(again);
+    };
   }, [account, known, check, loadPositions]);
 
   const run = useCallback(async (job: (a: Address) => Promise<void>) => {
@@ -159,7 +165,9 @@ export function usePerps(signer: WalletClient | undefined, account: Address | un
         if (!need.margin && !need.fee && !need.key) return;
         const wc = await resolveSigner(signer);
         if ((await wc.getChainId()) !== base.id) await wc.switchChain({ id: base.id });
-        const session = need.key ? desk.newSession() : desk.readSession(a);
+        const kept = desk.readSession(a);
+        // A key from a try that seemed to fail may still arrive on Base, so it is used again instead of being replaced.
+        const session = need.key && !(kept && kept.expiry > Date.now() / 1000 + 7 * 86_400) ? desk.newSession() : kept;
         if (!session) throw new Error("This browser lost its trading key. Reload the page and try again.");
         // Kept before the wallet is asked, so a key that got turned on can always be used or turned off.
         if (need.key) desk.saveSession(a, session);
@@ -171,7 +179,7 @@ export function usePerps(signer: WalletClient | undefined, account: Address | un
             await desk.setupBySignature(wc, a, session, need, setStep);
             signed = true;
           } catch (e) {
-            if (isUserRejection(e)) throw e;
+            if (isUserRejection(e) || e instanceof desk.GuardError) throw e;
             console.warn("[perps] free setup didn't work, using plain transactions", e);
           }
         }
@@ -201,14 +209,17 @@ export function usePerps(signer: WalletClient | undefined, account: Address | un
         const s = key(a);
         setStep("Placing order");
         const b = await loadPositions(a);
-        const before = new Set((t.limit ? b.orders : b.positions).map((p) => p.id));
+        // Filled = more margin in this market on this side. Veranta can add an order to a position you already have, so
+        // waiting for a new one could miss a fill, and someone might order twice.
+        const inMarket = (l: { pair: number; side: PerpSide; margin: number }[]) => l.reduce((s, x) => s + (x.pair === m.pair && x.side === t.side ? x.margin : 0), 0);
+        const grown = (now: number, was: number) => now - was > Number(t.margin) * 0.5;
         await settle(
           desk.openOrder(a, s, { ...t, pair: m.pair }),
           async () => {
             const now = await loadPositions(a);
+            const filled = grown(inMarket(now.positions), inMarket(b.positions));
             // A limit order at a good price can fill before it ever rests.
-            const fresh = (l: { id: string; pair: number }[]) => l.some((p) => !before.has(p.id) && p.pair === m.pair);
-            return t.limit ? fresh(now.orders) || now.positions.length > b.positions.length : fresh(now.positions);
+            return t.limit ? filled || grown(inMarket(now.orders), inMarket(b.orders)) : filled;
           },
           () => setStep(t.limit ? "Placing order" : "Filling order"),
           "The order wasn't filled in time. If it doesn't show up below in a minute, your USDC comes back.",
@@ -243,9 +254,13 @@ export function usePerps(signer: WalletClient | undefined, account: Address | un
       run(async (a) => {
         const s = key(a);
         setStep("Closing");
+        const same = (x: PerpPosition) => x.id === p.id && x.openedAt === p.openedAt;
+        // The size as it is now, not as it was when the sheet opened.
+        const now = (await loadPositions(a)).positions.find(same);
+        if (!now) throw new Error("This position is already closed.");
         await settle(
-          desk.closeOrder(a, s, p),
-          async () => !(await loadPositions(a)).positions.some((x) => x.id === p.id && x.openedAt === p.openedAt),
+          desk.closeOrder(a, s, now),
+          async () => !(await loadPositions(a)).positions.some(same),
           () => {},
           "The close wasn't filled in time. The position stays open until it is.",
         );

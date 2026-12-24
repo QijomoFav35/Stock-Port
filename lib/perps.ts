@@ -32,6 +32,8 @@ export const MARGIN_LIMIT = 500_000_000n; // $500
 export const FEE_LIMIT = 5_000_000n; // $5
 export const SESSION_SECONDS = 30 * 86_400;
 export const SLIPPAGE_PCT = 1;
+/** Our own ceiling. Veranta allows up to 25x on some stocks in market hours and drops to 5x around weekends, holidays and big news. */
+export const MAX_LEVERAGE = 5;
 /** Veranta closes a position once it has lost this share of its margin. */
 const LIQUIDATED_AT = 0.85;
 
@@ -57,11 +59,15 @@ export type PerpMarket = {
   /** Smallest position, in dollars. */
   minSize: number;
   open: boolean;
+  /** Veranta takes no new positions here right now. Closing still works. */
+  closeOnly?: boolean;
   /** Unix seconds. */
   nextOpen?: number;
   /** Percent of the position per hour. Positive: you pay it. Negative: you receive it. */
   hourlyLong: number;
   hourlyShort: number;
+  /** Open positions one wallet may have in this market. */
+  maxTrades: number;
   /** Dollars of new positions the market still takes. */
   room: number;
 };
@@ -100,6 +106,8 @@ export const appFee = (size: number) => (PERPS_CODE ? (size * PERPS_FEE_PCT) / 1
 /** Profit or loss before closing, after the cost so far. */
 export const pnl = (p: PerpPosition, price: number) => p.margin * p.lev * (price / p.entry - 1) * (p.side === "long" ? 1 : -1) - p.cost;
 
+/** The only router calls Stock Port ever builds, and so the only ones it pays gas for. */
+export const isPerpsSetup = (data: string) => [SET_DELEGATE, REMOVE_DELEGATE].includes(data.slice(0, 10).toLowerCase());
 /** The two selectors on the live router. Checked against Veranta's own transaction builder on 2026-12-24. */
 const SET_DELEGATE = "0xd6a510d9";
 const REMOVE_DELEGATE = "0x67e7646f";
