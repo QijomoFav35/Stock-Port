@@ -11,7 +11,7 @@ import { sendCallsCapabilities } from "@/lib/paymaster";
 import { prepareSequential, stepText } from "@/lib/permit";
 import { resolveSigner } from "@/lib/signer";
 import { reportTxs } from "@/lib/reportTx";
-import { PERPS_CODE, PERPS_FEE_PCT, assertSetup, revokeCall, setupCalls, type PerpMarket, type PerpOrder, type PerpPosition, type PerpSide, type SetupCall, type SetupNeed } from "@/lib/perps";
+import { PERPS_CODE, PERPS_FEE_PCT, assertSetup, feeLimit, marginLimit, revokeCall, setupCalls, type PerpMarket, type PerpOrder, type PerpPosition, type PerpSide, type SetupCall, type SetupNeed } from "@/lib/perps";
 import * as desk from "@/lib/perpClient";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -122,9 +122,9 @@ export function usePerps(signer: WalletClient | undefined, account: Address | un
   }, []);
 
   /** Plain transactions from the user's wallet: one confirm when it bundles, one by one when it doesn't. */
-  const sendCalls = useCallback(async (wc: WalletClient, a: Address, calls: SetupCall[], session: Address) => {
+  const sendCalls = useCallback(async (wc: WalletClient, a: Address, calls: SetupCall[], session: Address, need?: SetupNeed) => {
     const suffix = requireDataSuffix();
-    for (const c of calls) assertSetup(c, session);
+    for (const c of calls) assertSetup(c, session, need);
     const caps = await getBaseCapabilities(wc, a);
     if (caps.atomic && calls.length > 1) {
       setStep("Confirm in your wallet");
@@ -154,7 +154,7 @@ export function usePerps(signer: WalletClient | undefined, account: Address | un
     }
   }, []);
 
-  const needFor = useCallback((r: Ready, margin: bigint, fee: bigint): SetupNeed => ({ margin: r.margin < margin, fee: !!PERPS_CODE && r.fee < fee, key: !r.live }), []);
+  const needFor = useCallback((r: Ready, margin: bigint, fee: bigint): SetupNeed => ({ margin: r.margin < margin ? marginLimit(margin) : 0n, fee: PERPS_CODE && r.fee < fee ? feeLimit(fee) : 0n, key: !r.live }), []);
 
   /** Enable Trading: limits for margin and fee, and this browser's key. Only what is missing. */
   const setup = useCallback(
@@ -172,7 +172,9 @@ export function usePerps(signer: WalletClient | undefined, account: Address | un
         // Kept before the wallet is asked, so a key that got turned on can always be used or turned off.
         if (need.key) desk.saveSession(a, session);
         const { atomic } = await getBaseCapabilities(wc, a);
-        const contract = ((await publicClient.getCode({ address: a })) ?? "0x").length > 2;
+        // 0xef0100 = an ordinary wallet with a smart feature switched on (EIP-7702). Its signatures still work.
+        const code = (await publicClient.getCode({ address: a })) ?? "0x";
+        const contract = code.length > 2 && !code.toLowerCase().startsWith("0xef0100");
         let signed = false;
         if (!atomic && !contract) {
           try {
@@ -183,7 +185,10 @@ export function usePerps(signer: WalletClient | undefined, account: Address | un
             console.warn("[perps] free setup didn't work, using plain transactions", e);
           }
         }
-        if (!signed) await sendCalls(wc, a, setupCalls(needFor(await check(a), margin, fee), session.address, session.expiry), session.address);
+        if (!signed) {
+          const left = needFor(await check(a), margin, fee);
+          await sendCalls(wc, a, setupCalls(left, session.address, session.expiry), session.address, left);
+        }
         // Veranta's own copy of the chain can be a few seconds behind.
         for (let i = 0; i < 15; i++) {
           setStep("Enabling trading");
