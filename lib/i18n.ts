@@ -37,6 +37,9 @@ const en = {
   "nav.insights": "Insights",
   "nav.protect": "Loan Guard",
   "menu.grow": "Borrow and earn",
+  "menu.auto": "Automations",
+  "nav.autopilot": "AutoPilot",
+  "nav.sweep": "Sweep",
   "menu.do": "Explore",
   "menu.learn": "Resources",
 

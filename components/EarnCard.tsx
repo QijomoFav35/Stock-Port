@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { formatUnits, parseUnits } from "viem";
+import { AssetButton, AssetLines, AssetPanel, AssetQuick, AssetTabs, inputAmount } from "@/components/AssetPanel";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import { useEarn } from "@/hooks/useEarn";
 import Success from "@/components/Success";
@@ -63,67 +64,60 @@ export default function EarnCard({ rates, geoBlocked }: { rates?: EarnRates; geo
         <p className="muted" style={{ marginTop: 14, fontSize: 14 }}>
           Not available in your region.
         </p>
-      ) : !address ? (
-        <div style={{ marginTop: 14 }}>
-          <ConnectPrompt />
-        </div>
       ) : (
-        <>
-          {e.state && e.state.supplied > 0n && (
-            <div className="soft" style={{ padding: 18, borderRadius: 18, marginTop: 14, fontSize: 14 }}>
-              <div className="rule">
-                <span>Earning</span>
-                <span className="num" style={{ fontWeight: 600 }}>
-                  {usd(e.state.supplied)}
-                </span>
-              </div>
-            </div>
-          )}
-
-          <div className="presets" role="tablist" aria-label="Deposit or withdraw" style={{ marginTop: 14 }}>
-            {(["in", "out"] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                role="tab"
-                aria-selected={mode === m}
-                className={`preset${mode === m ? " on" : ""}`}
-                disabled={busy}
-                onClick={() => {
-                  setMode(m);
-                  setAmount("");
-                }}
-              >
-                <span className="preset-name">{m === "in" ? "Deposit" : "Withdraw"}</span>
-              </button>
-            ))}
-          </div>
-
-          <label className="field" style={{ display: "block", marginTop: 14 }}>
-            <span style={{ display: "flex", justifyContent: "space-between" }}>
-              <span>USDC</span>
-              <button type="button" className="linkish num" disabled={busy || max === 0n} onClick={() => setAmount(formatUnits(max, 6))}>
-                Max {usd(max)}
-              </button>
-            </span>
-            <input className="input num" inputMode="decimal" placeholder="0" value={amount} onChange={(x) => setAmount(x.target.value)} disabled={busy} />
-          </label>
-          {raw > max && <p className="err" role="alert">More than you have.</p>}
-
-          <button
-            aria-busy={Boolean(busy) || undefined}
-            className="btn btn-blue"
-            style={{ width: "100%", height: 54, fontSize: 16, marginTop: 14 }}
-            disabled={!valid || busy || !e.builderCodeConfigured}
-            onClick={() => (mode === "in" ? e.deposit(raw) : e.withdraw(raw))}
+        <div style={{ marginTop: 16 }}>
+          <AssetTabs
+            label="Deposit or withdraw"
+            tabs={[
+              ["in", "Deposit"],
+              ["out", "Withdraw"],
+            ]}
+            on={mode}
+            disabled={busy}
+            onChange={(m) => {
+              setMode(m);
+              setAmount("");
+            }}
+          />
+          <AssetPanel
+            label={mode === "in" ? "Deposit" : "Withdraw"}
+            value={amount}
+            onChange={setAmount}
+            disabled={busy}
+            quick={max > 0n && <AssetQuick onPick={(p) => setAmount(inputAmount((max * BigInt(p)) / 100n, 6))} disabled={busy} />}
+            foot={raw > 0n ? usd(raw) : undefined}
+            right={
+              address && (
+                <>
+                  {mode === "in" ? "Balance" : "Deposited"} {e.state ? usd(max) : "…"}
+                </>
+              )
+            }
           >
-            {busy ? e.step ?? "Working…" : mode === "in" ? "Deposit" : "Withdraw"}
-          </button>
+            <AssetButton symbol="USDC" sub="Base" network="/networks/base.svg" />
+          </AssetPanel>
+          {(total !== undefined || (e.state && e.state.supplied > 0n)) && (
+            <AssetLines
+              rows={[
+                ...(total !== undefined ? ([["APY, variable", pct(total)]] as [string, string][]) : []),
+                ...(e.state && e.state.supplied > 0n ? ([["Earning now", usd(e.state.supplied)]] as [string, string][]) : []),
+              ]}
+            />
+          )}
+          {!address ? (
+            <div style={{ marginTop: 18 }}>
+              <ConnectPrompt text="Connect your wallet to earn." />
+            </div>
+          ) : (
+            <button type="button" aria-busy={busy || undefined} className="btn btn-blue ax-cta" disabled={!valid || busy || !e.builderCodeConfigured} onClick={() => (mode === "in" ? e.deposit(raw) : e.withdraw(raw))}>
+              {busy ? (e.step ?? "Working…") : raw > max ? (mode === "in" ? "Not enough USDC" : "More than you deposited") : raw <= 0n ? "Enter an amount" : mode === "in" ? "Deposit" : "Withdraw"}
+            </button>
+          )}
 
           {e.status === "success" && (
             <Success kind="earn" />
           )}
-        </>
+        </div>
       )}
       {e.error && <p className="err" role="alert">{e.error}</p>}
       <p style={{ fontSize: 12, color: "var(--g60)", marginTop: 16 }}>

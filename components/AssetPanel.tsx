@@ -1,15 +1,18 @@
 "use client";
 /**
- * The pieces every "from one asset to another" card is made of (Swap, Bridge): the You pay and You receive panels, the
- * arrow between them, the token button, the cost lines and the sheet that lists choices. One look, one place to change it.
+ * The pieces every money card is made of (Buy, Sell, Swap, Rotate, Borrow, Loop, Earn, Send): the two panels, the arrow
+ * between them, the asset button, the cost lines and the sheet that lists choices. One look, one place to change it.
  */
 import { useEffect, useRef, type ReactNode } from "react";
 import { formatUnits } from "viem";
 import Icon from "@/components/Icon";
 import EthLogo from "@/components/EthLogo";
+import { stockIcon } from "@/lib/stockIcons";
 
 /** A token's logo with its network in the corner. Tokens without a logo show their first letter. */
 export function AssetLogo({ symbol, logo, network, size = 32 }: { symbol: string; logo?: string; network?: string; size?: number }) {
+  // NVDAc and the other Stock Port stocks use the logos stored in this site.
+  const own = /[A-Z]c$/.test(symbol) ? stockIcon(symbol) : symbol === "USDT" ? "/tokens/usdt.png" : undefined;
   return (
     <span className="ax-logo" style={{ width: size, height: size }}>
       <span className="ax-letter" aria-hidden="true">
@@ -23,9 +26,9 @@ export function AssetLogo({ symbol, logo, network, size = 32 }: { symbol: string
         <span className="ax-img">
           <EthLogo size={size} />
         </span>
-      ) : logo || symbol === "USDT" ? (
+      ) : (own ?? logo) ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img className="ax-img" src={symbol === "USDT" ? "/tokens/usdt.png" : logo} alt="" width={size} height={size} loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} />
+        <img className="ax-img" src={own ?? logo} alt="" width={size} height={size} loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} />
       ) : null}
       {network && (
         // eslint-disable-next-line @next/next/no-img-element
@@ -42,6 +45,18 @@ export const inputAmount = (raw: bigint, decimals: number) => {
   return cut ? `${whole}.${cut}` : whole;
 };
 
+/** A basket: its first three stocks, overlapping. */
+export function AssetStack({ symbols, size = 32 }: { symbols: string[]; size?: number }) {
+  const one = Math.round(size * 0.72);
+  return (
+    <span className="ax-stack" style={{ height: size }}>
+      {symbols.slice(0, 3).map((s) => (
+        <AssetLogo key={s} symbol={s} size={one} />
+      ))}
+    </span>
+  );
+}
+
 const Caret = () => (
   <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
     <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
@@ -49,10 +64,10 @@ const Caret = () => (
 );
 
 /** The token pill. Without onClick it only names the token. */
-export function AssetButton({ symbol, sub, logo, network, onClick, disabled }: { symbol: string; sub: string; logo?: string; network?: string; onClick?: () => void; disabled?: boolean }) {
+export function AssetButton({ symbol, sub, icon, logo, network, onClick, disabled }: { symbol: string; sub: string; icon?: ReactNode; logo?: string; network?: string; onClick?: () => void; disabled?: boolean }) {
   const inner = (
     <>
-      <AssetLogo symbol={symbol} logo={logo} network={network} />
+      {icon ?? <AssetLogo symbol={symbol} logo={logo} network={network} />}
       <span className="ax-name">
         <b>{symbol}</b>
         <small>{sub}</small>
@@ -61,7 +76,7 @@ export function AssetButton({ symbol, sub, logo, network, onClick, disabled }: {
     </>
   );
   return onClick ? (
-    <button type="button" className="ax-pick" onClick={onClick} disabled={disabled} aria-haspopup="dialog" aria-label={`${symbol} on ${sub}. Choose another token`}>
+    <button type="button" className="ax-pick" onClick={onClick} disabled={disabled} aria-haspopup="dialog" aria-label={`${symbol}, ${sub}. Change`}>
       {inner}
     </button>
   ) : (
@@ -109,13 +124,14 @@ export function AssetPanel({ label, quick, right, value, onChange, disabled, pen
   );
 }
 
-/** 25%, 50%, 75% and Max of what the wallet holds. */
-export function AssetQuick({ onPick, disabled }: { onPick: (pct: number) => void; disabled?: boolean }) {
+const PARTS = [25, 50, 75, 100];
+/** 25%, 50%, 75% and Max of what the wallet holds. With `dollars`, those amounts instead. */
+export function AssetQuick({ onPick, disabled, dollars }: { onPick: (n: number) => void; disabled?: boolean; dollars?: number[] }) {
   return (
     <span className="ax-quick">
-      {[25, 50, 75, 100].map((p) => (
+      {(dollars ?? PARTS).map((p) => (
         <button key={p} type="button" disabled={disabled} onClick={() => onPick(p)}>
-          {p === 100 ? "Max" : `${p}%`}
+          {dollars ? `$${p}` : p === 100 ? "Max" : `${p}%`}
         </button>
       ))}
     </span>
@@ -139,6 +155,29 @@ export function AssetArrow({ onClick, disabled }: { onClick?: () => void; disabl
         <span className="ax-arrow">{down}</span>
       )}
     </div>
+  );
+}
+
+/** A choice between two or three ways to use a card. */
+export function AssetTabs<T extends string>({ label, tabs, on, onChange, disabled }: { label: string; tabs: readonly (readonly [T, string])[]; on: T; onChange: (v: T) => void; disabled?: boolean }) {
+  return (
+    <div role="tablist" aria-label={label} className="ax-tabs">
+      {tabs.map(([k, name]) => (
+        <button key={k} type="button" role="tab" aria-selected={on === k} disabled={disabled} onClick={() => onChange(k)}>
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A panel for text, like an address. */
+export function AssetField({ label, value, onChange, placeholder, disabled }: { label: string; value: string; onChange: (v: string) => void; placeholder: string; disabled?: boolean }) {
+  return (
+    <label className="ax-panel ax-edit ax-field">
+      <span className="ax-top">{label}</span>
+      <input className="num" placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} spellCheck={false} autoComplete="off" autoCapitalize="off" />
+    </label>
   );
 }
 

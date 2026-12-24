@@ -21,6 +21,7 @@ export default async function EarnPage() {
       <section className="wrap sec-page" style={{ paddingBottom: 64 }}>
         <GateHead
           page
+          tabs={<LendTabs on="/earn" />}
           gate="A1"
           label="Lending"
           title={
@@ -32,7 +33,6 @@ export default async function EarnPage() {
           }
           sub="Your USDC earns a variable rate from borrowers who post tokenized stocks on Aave."
         />
-        <LendTabs on="/earn" />
         <div className="sec-narrow">
           <EarnCard rates={rates} geoBlocked={geoBlocked} />
         </div>

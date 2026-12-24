@@ -181,6 +181,12 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
   const [tick, setTick] = useState(0);
   const refresh = useCallback(() => setTick((t) => t + 1), []);
 
+  // Another wallet: drop the old numbers, so nobody reads a balance that isn't theirs while the new one loads.
+  useEffect(() => {
+    setRows(undefined);
+    setAcct(undefined);
+  }, [account]);
+
   useEffect(() => {
     let dead = false;
     (async () => {
@@ -204,9 +210,6 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
             { address: AAVE_SPOKE, abi: spokeAbi, functionName: "getReserveTotalDebt", args: [USDC_RESERVE.reserveId] },
           ],
         });
-        const api = await fetch("/api/aave/markets")
-          .then((r) => (r.ok ? r.json() : undefined))
-          .catch(() => undefined);
         if (dead) return;
         const at = (i: number) => per[i] as unknown;
         setRows(
@@ -230,6 +233,10 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
           debtRaw: account ? debtRaw : 0n,
           health: debtUsd > 0 ? Number(a[2]) / 1e18 : Infinity,
         });
+        const api = await fetch("/api/aave/markets")
+          .then((r) => (r.ok ? r.json() : undefined))
+          .catch(() => undefined);
+        if (dead) return;
         const apiRows = (api?.reserves ?? []) as { symbol: string; collateralFactor: number; borrowApy: number; borrowable: number }[];
         const usdc = apiRows.find((r) => r.symbol === "USDC");
         setMarket({

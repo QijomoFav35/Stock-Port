@@ -13,6 +13,7 @@ export default function ActivityPage() {
       <section className="wrap sec-page" style={{ paddingBottom: 64, maxWidth: 880 }}>
         <GateHead
           page
+          tabs={<DashTabs on="/dashboard/activity" />}
           gate="A3"
           label="Dashboard"
           title={
@@ -22,7 +23,6 @@ export default function ActivityPage() {
           }
           sub="Every Stock Port tx your wallet made on Base, found by our Builder Code. Nothing self-reported."
         />
-        <DashTabs on="/dashboard/activity" />
         <MyActivity />
       </section>
     </main>

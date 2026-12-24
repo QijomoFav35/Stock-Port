@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { GEO_HEADER, isTradingBlocked } from "@/lib/geo";
 import { BASKETS, getBasket } from "@/lib/baskets";
 import { loadStockData } from "@/lib/stockData";
 import BasketDesk from "@/components/BasketDesk";
 import GateHead from "@/components/GateHead";
+import TradeTabs from "@/components/TradeTabs";
 
 export const dynamic = "force-dynamic";
 
@@ -17,12 +19,16 @@ export default async function BasketsPage({ searchParams }: { searchParams: Prom
   const geoBlocked = isTradingBlocked((await headers()).get(GEO_HEADER));
   const sp = await searchParams;
   const initial = getBasket(typeof sp.basket === "string" ? sp.basket : undefined);
+  // These two have pages of their own now. Old links keep working.
+  if (sp.mode === "autopilot") redirect(sp.pilot === "auto" ? "/autopilot?pilot=auto" : "/autopilot");
+  if (sp.mode === "sweep") redirect(`/sweep?basket=${initial.id}`);
   const { stocks, pegBy, error } = await loadStockData();
   return (
     <main className="glowbg">
       <section className="wrap sec-page" style={{ paddingBottom: 64 }}>
         <GateHead
           page
+          tabs={<TradeTabs />}
           gate="B1 · B2"
           label="Buy and rotate"
           title={
@@ -36,8 +42,6 @@ export default async function BasketsPage({ searchParams }: { searchParams: Prom
         />
         {error && <p className="err" role="alert">Prices are unavailable right now. Try again in a minute.</p>}
         <BasketDesk
-          key={`${initial.id}-${typeof sp.mode === "string" ? sp.mode : ""}-${typeof sp.from === "string" ? sp.from : ""}-${typeof sp.symbol === "string" ? sp.symbol : ""}`}
-          baskets={BASKETS}
           initialId={initial.id}
           stocks={stocks}
           peg={pegBy}

@@ -24,6 +24,7 @@ export default async function LoopPage({ searchParams }: { searchParams: Promise
       <section className="wrap sec-page" style={{ paddingBottom: 64 }}>
         <GateHead
           page
+          tabs={<LendTabs on="/loop" />}
           gate="B2"
           label="Loop"
           title={
@@ -33,12 +34,11 @@ export default async function LoopPage({ searchParams }: { searchParams: Promise
           }
           sub="Pick a stock, pick 1.5x or 2x. Close anytime."
         />
-        <LendTabs on="/loop" />
-        <div className="sec-narrow" style={{ marginBottom: 16 }}>
-          <MarketClock />
-        </div>
         <div id="loop" className="sec-narrow">
           <BorrowCard geoBlocked={geoBlocked} initial={initial} mode="lev" />
+        </div>
+        <div className="sec-narrow" style={{ marginTop: 16 }}>
+          <MarketClock />
         </div>
         <p className="next-links sec-narrow">
           <Link href="/protect#weekend">Close it before the weekend with Weekend Stop</Link>

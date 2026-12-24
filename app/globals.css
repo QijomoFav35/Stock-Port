@@ -793,9 +793,28 @@ input[type="checkbox"] {
   font-size: clamp(38px, 5.6vw, 64px);
   line-height: 1.03;
 }
+.gate-hub.gate-head-page .gate-title {
+  font-size: clamp(32px, 4vw, 48px);
+}
 @media (max-width: 720px) {
   .sec-page {
     padding-top: 24px;
+  }
+  .sec-page:has(> .gate-hub) {
+    padding-top: 12px;
+  }
+  /* Hubs on phones: the tab names the page, so the card comes first. The title stays for screen readers. */
+  .gate-hub {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .gate-hub .gate-help {
+    display: none;
   }
 }
 
@@ -1966,31 +1985,18 @@ html {
 }
 
 /* ==== Baskets desk: everything sits inside its box ==== */
-/* Basket picker is the header row of the basket card */
-/* Basket pills: one swipeable row. While more pills sit off to the right, the edge fades out (so the cut-off pill reads
-   as "more this way"), and on first view the row nudges left and back once to show it swipes. */
-.desk-chips,
-.chiprow.desk-chips {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
+/* Basket pills above the desk. Phones choose from the card's own list instead. */
+.desk-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
-  margin: 0 0 20px;
-  padding: 0 0 16px;
-  border-bottom: 1px solid var(--line);
-  scroll-behavior: smooth;
-  -webkit-overflow-scrolling: touch;
+  margin: 0 0 24px;
 }
-.desk-chips::-webkit-scrollbar {
-  display: none;
-}
-.desk-chips::after {
-  content: "";
-  flex: 0 0 24px; /* room after the last pill so it can scroll fully clear of the fade */
-}
-.desk-chips.more {
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
-  mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
+@media (max-width: 720px) {
+  .desk-chips {
+    display: none;
+  }
 }
 .desk-chips > .btn {
   flex: none; /* never squeeze a pill: the row scrolls instead (Crypto Port clipped at 1280px) */
@@ -2077,20 +2083,6 @@ html {
 }
 @media (prefers-reduced-motion: reduce) {
   .skel { animation: none; }
-}
-/* Basket pills on desktop: all five fit the card, sharing the width (no clipped "Crypto Port"). */
-@media (min-width: 721px) {
-  .chiprow.desk-chips {
-    gap: 6px;
-  }
-  .desk-chips::after {
-    display: none;
-  }
-  .desk-chips > .btn {
-    flex: 1 0 auto;
-    padding: 0 10px;
-    font-size: 13px;
-  }
 }
 /* Markets sits in the desktop top bar only when there is room for it. */
 @media (max-width: 1000px) {
@@ -2904,7 +2896,7 @@ ol.steps {
 }
 .desk-more-cols {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px 24px;
   max-width: 1120px;
   margin: 0 auto;
@@ -4160,7 +4152,7 @@ input.ax-amt.ax-xs {
   align-items: center;
   gap: 8px;
   flex: none;
-  max-width: 56%;
+  max-width: 62%;
   min-height: 48px;
   padding: 6px 14px 6px 8px;
   border: 1px solid var(--line);
@@ -4246,6 +4238,84 @@ button.ax-pick:hover {
   background: #fff;
   box-shadow: 0 0 0 2px #fff;
 }
+.ax-stack {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.ax-stack .ax-logo + .ax-logo {
+  margin-left: -9px;
+}
+.ax-stack .ax-img {
+  box-shadow: 0 0 0 1.5px #fff;
+}
+.ax-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 14px;
+  border-radius: 999px;
+  background: var(--raised);
+}
+.ax-tabs button {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--g60);
+  font: 600 14px var(--font-inter), system-ui, sans-serif;
+  cursor: pointer;
+}
+.ax-tabs button[aria-selected="true"] {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(10, 11, 13, 0.08);
+}
+.ax-field {
+  display: grid;
+  gap: 4px;
+}
+.ax-field input {
+  width: 100%;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 16px;
+}
+.ax-check {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin: 16px 4px 0;
+  font-size: 14px;
+  color: var(--g80);
+  cursor: pointer;
+}
+.ax-check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+.ax-into {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 4px 12px;
+  font-weight: 600;
+}
+.ax-body {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
 .ax-mid {
   display: grid;
   place-items: center;
@@ -4318,6 +4388,16 @@ button.ax-arrow::after {
 .ax-quick button:disabled {
   color: var(--g30);
   cursor: default;
+}
+/* Very small phones: 25%, 50% and Max fit, 75% doesn't. */
+@media (max-width: 359px) {
+  .ax-quick button:nth-child(3):nth-last-child(2) {
+    display: none;
+  }
+  .ax-amt.num,
+  input.ax-amt.num {
+    font-size: 21px;
+  }
 }
 .ax-details {
   margin: 14px 4px 0;

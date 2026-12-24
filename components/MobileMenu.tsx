@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Icon from "@/components/Icon";
 import { useT } from "@/components/LangProvider";
+import { hubOf } from "@/lib/hubs";
 import { MENU, menuHref } from "@/lib/menu";
 
 export default function MobileMenu({ path }: { path: string }) {
@@ -29,7 +30,7 @@ export default function MobileMenu({ path }: { path: string }) {
   }, [open]);
 
   return (
-    <div className={`menu-tab${on || open ? " on" : ""}${open ? " open" : ""}`}>
+    <div className={`menu-tab${(on && !hubOf(path)) || open ? " on" : ""}${open ? " open" : ""}`}>
       {open && <div className="menu-scrim" role="presentation" onClick={() => setOpen(false)} />}
       <div className="menu-card">
         <nav id="phone-menu" className="menu-body" aria-label={t("nav.more")}>

@@ -1,49 +1,46 @@
 "use client";
-import EligibilityText from "@/components/EligibilityText";
+import { AssetArrow, AssetButton, AssetPanel, AssetRow, AssetSheet, AssetStack } from "@/components/AssetPanel";
+import BasketSheet from "@/components/BasketSheet";
+import Eligibility, { useEligible } from "@/components/Eligibility";
 import { useEffect, useMemo, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { formatUnits, type Address } from "viem";
 import ConnectPrompt from "@/components/ConnectPrompt";
-import Icon from "@/components/Icon";
 import GeoBlocked from "@/components/GeoBlocked";
 import ShareButtons from "@/components/ShareButtons";
 import { totalHeld } from "@/lib/basketVault";
 import { basescanAddress } from "@/lib/txGuard";
 import { useRotate, usdText, spenderName } from "@/hooks/useRotate";
-import type { Basket } from "@/lib/baskets";
+import { BASKETS, type Basket } from "@/lib/baskets";
+import { usd } from "@/lib/format";
 import type { StockInfo } from "@/components/BasketDesk";
 import Success from "@/components/Success";
 
-const ATTEST_KEY = "sp_attest_non_us";
 const qty = (raw: string, dec: number) => Number(formatUnits(BigInt(raw), dec)).toLocaleString("en-US", { maximumSignificantDigits: 4 });
 
 /** Rotate out of one basket into the selected one, in one batch. */
 export default function RotateCard({
-  baskets,
   to,
   stocks,
   geoBlocked,
   initialFrom,
+  onPick,
 }: {
   initialFrom?: string;
-  baskets: Basket[];
   to: Basket;
   stocks: Record<string, StockInfo>;
   geoBlocked: boolean;
+  onPick: (id: string) => void;
 }) {
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
   const r = useRotate(walletClient, address);
-  const [attest, setAttest] = useState(false);
+  const [attest, setAttest] = useEligible();
+  const [sheet, setSheet] = useState(false);
+  const [toSheet, setToSheet] = useState(false);
   const [held, setHeld] = useState<Record<string, number>>({});
-  const others = baskets.filter((b) => b.id !== to.id);
+  const others = BASKETS.filter((b) => b.id !== to.id);
   const [fromId, setFromId] = useState(initialFrom && others.some((o) => o.id === initialFrom) ? initialFrom : (others[0]?.id ?? ""));
-
-  useEffect(() => {
-    try {
-      setAttest(localStorage.getItem(ATTEST_KEY) === "1");
-    } catch {}
-  }, []);
 
   // USD value of what the wallet holds per stock (balance × NAV), to show which baskets you can rotate out of.
   useEffect(() => {
@@ -59,16 +56,19 @@ export default function RotateCard({
   }, [address, stocks, r.result]);
 
   const value = useMemo(
-    () => Object.fromEntries(baskets.map((b) => [b.id, b.legs.reduce((s, l) => s + (held[l.symbol] ?? 0), 0)])),
-    [baskets, held],
+    () => Object.fromEntries(BASKETS.map((b) => [b.id, b.legs.reduce((s, l) => s + (held[l.symbol] ?? 0), 0)])),
+    [held],
   );
   // Default the source to the basket you hold the most of.
   useEffect(() => {
+    if (initialFrom) return;
     const best = [...others].sort((a, b) => (value[b.id] ?? 0) - (value[a.id] ?? 0))[0];
     if (best && (value[best.id] ?? 0) > 0) setFromId(best.id);
   }, [value, to.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const from = baskets.find((b) => b.id === fromId) ?? others[0];
+  const from = BASKETS.find((b) => b.id === fromId) ?? others[0];
+  const worth = from ? (value[from.id] ?? 0) : 0;
+  const names = (b?: Basket) => b?.legs.map((l) => l.symbol) ?? [];
   const busy = r.status === "quoting" || r.status === "confirming" || r.status === "pending";
 
   if (geoBlocked) {
@@ -93,43 +93,36 @@ export default function RotateCard({
   }
 
   return (
-    <section className="card pad">
-      <div className="eyebrow">Rotate into {to.name}</div>
-      <div style={{ display: "grid", gap: 10, marginTop: 16 }}>
-        <label style={{ fontSize: 13, color: "var(--g60)" }}>Out of</label>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {others.map((b) => {
-            const on = b.id === from?.id;
-            const v = value[b.id] ?? 0;
-            return (
-              <button aria-busy={Boolean(busy) || undefined}
+    <section className="card pad" aria-label={`Rotate into ${to.name}`}>
+      <AssetPanel label="You sell" value={worth > 0 ? worth.toFixed(2) : ""} foot="All of it, in dollars" right={address && <>Holding {usd(worth)}</>}>
+        <AssetButton symbol={from?.name ?? ""} sub={`${names(from).length} stocks`} icon={<AssetStack symbols={names(from)} />} disabled={busy || r.status === "review"} onClick={() => setSheet(true)} />
+      </AssetPanel>
+      <AssetArrow />
+      <AssetPanel label="You receive" value={worth > 0 ? worth.toFixed(2) : ""} foot="About, at the reference price">
+        <AssetButton symbol={to.name} sub={`${names(to).length} stocks`} icon={<AssetStack symbols={names(to)} />} disabled={busy || r.status === "review"} onClick={() => setToSheet(true)} />
+      </AssetPanel>
+      <p className="ax-note">One batch when your wallet supports it. If any part fails, nothing moves.</p>
+      {toSheet && <BasketSheet title="Rotate into" on={to.id} onPick={onPick} onClose={() => setToSheet(false)} />}
+      {sheet && (
+        <AssetSheet title="Rotate out of" onClose={() => setSheet(false)}>
+          <div className="ax-list" style={{ height: "auto" }}>
+            {others.map((b) => (
+              <AssetRow
                 key={b.id}
-                onClick={() => setFromId(b.id)}
-                disabled={busy || r.status === "review"}
-                className="btn btn-sm"
-                style={{
-                  background: on ? "var(--ink)" : "#fff",
-                  color: on ? "#fff" : "var(--ink)",
-                  border: "1px solid var(--line-hi)",
-                  boxShadow: "none",
+                logo={<AssetStack symbols={names(b)} size={36} />}
+                title={b.name}
+                sub={`${b.legs.length} stocks`}
+                right={address ? usd(value[b.id] ?? 0) : undefined}
+                on={b.id === from?.id}
+                onClick={() => {
+                  setFromId(b.id);
+                  setSheet(false);
                 }}
-              >
-                {b.name}
-                {address && <span className="num" style={{ opacity: 0.7, marginLeft: 6 }}>{v > 0 ? "$" + v.toFixed(2) : "$0"}</span>}
-              </button>
-            );
-          })}
-        </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, justifyContent: "center", color: "var(--g60)", fontSize: 14, marginTop: 6 }}>
-          <span style={{ fontWeight: 600, color: "var(--ink)" }}>{from?.name}</span>
-          <Icon name="ph-arrow-right" size={16} />
-          <span style={{ fontWeight: 600, color: "var(--blue)" }}>{to.name}</span>
-        </div>
-        <p style={{ fontSize: 13, color: "var(--g60)", margin: 0 }}>
-          Sells all your {from?.legs.map((l) => l.symbol).join(", ")} and buys {to.name} with the USDC, in one batch when your wallet
-          supports it. If any leg fails, nothing moves.
-        </p>
-      </div>
+              />
+            ))}
+          </div>
+        </AssetSheet>
+      )}
 
       {r.status === "review" && r.quote ? (
         <div className="soft" style={{ padding: 18, borderRadius: 18, marginTop: 16 }}>
@@ -177,39 +170,16 @@ export default function RotateCard({
         </div>
       ) : (
         <>
-          <label style={{ display: "flex", gap: 10, alignItems: "flex-start", marginTop: 16, fontSize: 14, cursor: "pointer" }}>
-            <input
-              type="checkbox"
-              checked={attest}
-              onChange={(e) => {
-                setAttest(e.target.checked);
-                try {
-                  localStorage.setItem(ATTEST_KEY, e.target.checked ? "1" : "0");
-                } catch {}
-              }}
-              style={{ marginTop: 3 }}
-            />
-            <EligibilityText />
-          </label>
-          <div style={{ marginTop: 14 }}>
-            {!address ? (
-              <ConnectPrompt />
-            ) : (
-              <button aria-busy={Boolean(busy) || undefined}
-                onClick={() => from && r.rotate(from.id, to.id, attest)}
-                disabled={!attest || busy || !from || !r.builderCodeConfigured || (value[from.id] ?? 0) <= 0}
-                className="btn btn-blue"
-                style={{ width: "100%", minHeight: 54, fontSize: 16, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
-              >
-                {busy ? r.step ?? "Working…" : `Rotate ${from?.name ?? ""} → ${to.name}`}
-              </button>
-            )}
-            {address && from && (value[from.id] ?? 0) <= 0 && (
-              <div style={{ textAlign: "center", fontSize: 13, color: "var(--g60)", marginTop: 8 }}>
-                You don&apos;t hold any {from.name} yet. Buy a basket first, then rotate.
-              </div>
-            )}
-          </div>
+          <Eligibility ok={attest} onChange={setAttest} />
+          {!address ? (
+            <div style={{ marginTop: 18 }}>
+              <ConnectPrompt text="Connect your wallet to rotate." />
+            </div>
+          ) : (
+            <button type="button" aria-busy={busy || undefined} onClick={() => from && r.rotate(from.id, to.id, attest)} disabled={!attest || busy || !from || !r.builderCodeConfigured || worth <= 0} className="btn btn-blue ax-cta">
+              {busy ? (r.step ?? "Working…") : worth <= 0 ? `You don't hold any ${from?.name ?? "basket"}` : !attest ? "Tick the box above to continue" : `Review rotation into ${to.name}`}
+            </button>
+          )}
         </>
       )}
       {r.error && <p className="err" role="alert">{r.error}</p>}

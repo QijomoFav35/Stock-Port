@@ -27,6 +27,7 @@ export default function GateHead({
   sub,
   page = false,
   help,
+  tabs,
 }: {
   /** Route code, no longer shown. */
   gate?: string;
@@ -36,13 +37,16 @@ export default function GateHead({
   page?: boolean;
   /** Docs link for "How it works". Defaults by label; pass "" to hide it. */
   help?: string;
+  /** A hub's tabs. They sit above the title, so they stay in one place from page to page. On phones the card comes right after them. */
+  tabs?: ReactNode;
 }) {
   const Title = page ? "h1" : "h2";
   // "How it works" sits under page headings only, not under every section on a page.
   const href = help ?? (!page || NO_HELP.has(label) ? "" : HELP[label] ?? "/docs#borrow");
   return (
     <>
-      <div className={`gate-head${page ? " gate-head-page" : ""}`}>
+      {tabs}
+      <div className={`gate-head${page ? " gate-head-page" : ""}${tabs ? " gate-hub" : ""}`}>
         <Title className="disp gate-title">{title}</Title>
         {sub && <p className="gate-sub">{sub}</p>}
         {href && (

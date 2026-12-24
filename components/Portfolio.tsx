@@ -18,7 +18,6 @@ import { useLoanGuard, guardStatus, GUARD_STATUS_LABEL } from "@/hooks/useLoanGu
 import { useAutoPilot } from "@/hooks/useAutoPilot";
 import { useWeekendStop } from "@/hooks/useWeekendStop";
 import type { StockInfo } from "@/components/BasketDesk";
-import SendUsdc from "@/components/SendUsdc";
 import VaultCard from "@/components/VaultCard";
 
 type Wallet = { rows: { s: StockInfo; amount: number; value: number }[]; usdc: number; eth: bigint };
@@ -39,7 +38,6 @@ export default function Portfolio({ stocks, pricesDown, viewAs }: { stocks: Reco
   const stop = useWeekendStop(walletClient, address);
   const [wallet, setWallet] = useState<Wallet>();
   const [err, setErr] = useState<string>();
-  const [sendOpen, setSendOpen] = useState(false);
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
@@ -94,7 +92,7 @@ export default function Portfolio({ stocks, pricesDown, viewAs }: { stocks: Reco
     { name: "Earn", state: earn.state ? `${usd(earnUsd)} lent on Aave` : "…", href: "/earn", has: earnUsd > 0 },
     { name: "Loan Guard", state: !guard.deployed ? "Not available" : guard.state ? `${GUARD_STATUS_LABEL[gs]}, ${usd(reserveUsd)} in reserve` : "…", href: "/protect#guard", has: reserveUsd > 0 },
     { name: "Weekend Stop", state: !stop.deployed ? "Not available" : stop.state ? (stop.state.on ? "On" : "Off") : "…", href: "/protect#weekend", has: Boolean(stop.state?.on) },
-    { name: "AutoPilot", state: !pilot.deployed ? "Not available" : pilot.state ? `${pilot.state.pilot.on ? "On" : "Off"}, ${pilotUsd}` : "…", href: "/baskets?mode=autopilot#trade", has: pilotUsdc > 0 || pilotStocks > 0 || Boolean(pilot.state?.pilot.on) },
+    { name: "AutoPilot", state: !pilot.deployed ? "Not available" : pilot.state ? `${pilot.state.pilot.on ? "On" : "Off"}, ${pilotUsd}` : "…", href: "/autopilot", has: pilotUsdc > 0 || pilotStocks > 0 || Boolean(pilot.state?.pilot.on) },
     { name: "Spend Agent", state: "Pays from borrowed USDC, inside your limits", href: "/agent", has: false },
     { name: "Communities", state: "Held by each community, shown on its page", href: "/communities", has: false },
   ];
@@ -140,17 +138,16 @@ export default function Portfolio({ stocks, pricesDown, viewAs }: { stocks: Reco
             <Link href="/baskets#trade" className="btn btn-sm btn-blue">
               Buy
             </Link>
-            <Link href="/dashboard/swap" className="btn btn-sm btn-ghost">
+            <Link href="/swap" className="btn btn-sm btn-ghost">
               Swap and bridge
             </Link>
             {wallet.usdc > 0 && (
-              <button className="btn btn-sm btn-ghost" onClick={() => setSendOpen((o) => !o)} aria-expanded={sendOpen}>
-                Send USDC
-              </button>
+              <Link href="/dashboard/send" className="btn btn-sm btn-ghost">
+                Send
+              </Link>
             )}
           </div>
         )}
-        {sendOpen && <SendUsdc balance={wallet.usdc} onDone={() => setTick((t) => t + 1)} />}
         {wallet.rows.length === 0 && <p className="muted" style={{ margin: "0 0 10px" }}>No stocks in this wallet yet.</p>}
         {main.map(stockRow)}
         <div style={row}>
@@ -173,7 +170,7 @@ export default function Portfolio({ stocks, pricesDown, viewAs }: { stocks: Reco
             {small.map(stockRow)}
             {!readOnly && (
               <p style={{ margin: "8px 0 0", fontSize: 13 }}>
-                <Link href="/baskets?mode=sweep#trade">Sweep them into a basket</Link>
+                <Link href="/sweep">Sweep them into a basket</Link>
               </p>
             )}
           </details>

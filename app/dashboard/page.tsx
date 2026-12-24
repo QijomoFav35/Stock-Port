@@ -17,6 +17,7 @@ export default async function DashboardPage() {
       <section className="wrap sec-page" style={{ paddingBottom: 64, maxWidth: 880 }}>
         <GateHead
           page
+          tabs={<DashTabs on="/dashboard" />}
           gate="A3"
           label="Dashboard"
           title={
@@ -26,7 +27,6 @@ export default async function DashboardPage() {
           }
           sub="What you hold, where your money sits, and how to take it out."
         />
-        <DashTabs on="/dashboard" />
         <DashboardView stocks={stocks} pricesDown={Boolean(error)} />
       </section>
     </main>
