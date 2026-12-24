@@ -20,7 +20,12 @@ const RISKS: { h: string; p: string; link?: [string, string] }[] = [
     p: "If you borrow and your stock falls, your Aave health drops. At 1.00 Aave can sell part of your collateral, with a penalty. Loan Guard only repays from the reserve you funded, so a big gap can still liquidate you.",
     link: ["/protect#guard", "Set up Loan Guard"],
   },
-  { h: "Thin pools", p: "Stock pools on Base hold tens of thousands of USDC, not millions. Big trades move the price. We cap slippage against the Chainlink price and pause buys when a pool drifts too far, so a trade can be refused." },
+  {
+    h: "Stock perps",
+    p: "Leverage multiplies losses as well as gains. At 5x, a move of less than 20% against you can take your whole margin, and prices can jump past a stop loss. Funding is charged while a position is open. Trades run on Veranta's contracts, and winners are paid from its USDC pool, so you also depend on both.",
+    link: ["/docs#perps", "How stock perps work"],
+  },
+  { h: "Thin pools", p: "Stock pools on Base are small next to the real stock market. Big trades move the price. We cap slippage against the Chainlink price and pause buys when a pool drifts too far, so a trade can be refused." },
   { h: "Reference price", p: "Contracts price stocks from Chainlink NAV feeds. If a feed is late or wrong, trades can be refused or loans priced off." },
   { h: "Smart contracts", p: "Stock Port contracts are verified on Basescan and have had internal reviews, not a third-party audit. Aave, Aerodrome and the token contracts carry their own risks." },
   { h: "Bridges", p: "Bridging to Base goes through LI.FI and the bridge it picks, not Stock Port contracts. A bridge can be slow, send your money back or fail. Try a small amount first." },
