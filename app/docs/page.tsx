@@ -12,8 +12,9 @@ import { AAVE_SPOKE, MIN_HEALTH, STOCK_RESERVES, WEEKEND_MIN_HEALTH } from "@/li
 import { NAV_DRIFT_MAX_PCT } from "@/lib/peg";
 import { LOAN_GUARD } from "@/lib/loanGuard";
 import { AUTOPILOT } from "@/lib/autopilotContract";
-import { WEEKEND_STOP } from "@/lib/weekendStop";
-import { STOCK_LOOP } from "@/lib/stockLoop";
+import { MAX_LEVERAGE, PERPS_FEE_PCT, SLIPPAGE_PCT } from "@/lib/perps";
+import { OLD_WEEKEND_STOP, WEEKEND_STOP } from "@/lib/weekendStop";
+import { LOOP_RESERVES, LOOP_STEPS, STOCK_LOOP } from "@/lib/stockLoop";
 import { SPEND_AGENT } from "@/lib/spendAgent";
 import { CREWS } from "@/lib/crews";
 import { VAULT_FACTORY } from "@/lib/crewVault";
@@ -33,7 +34,8 @@ const SECTIONS = [
   ["weekend-stop", "Weekend Stop"],
   ["earn", "Earn (lend USDC)"],
   ["buy", "Buy and borrow"],
-  ["loop", "Loop (1.5x or 2x long)"],
+  ["perps", "Stock perps"],
+  ["loop", "Loop (long with borrowed USDC)"],
   ["baskets", "Baskets"],
   ["communities", "Communities"],
   ["insights", "Market insights"],
@@ -128,7 +130,7 @@ export default async function DocsPage() {
           <Sec id="borrow" title="How borrowing works">
             <ol>
               <li>
-                Pick a stock you hold and how much to deposit. Each stock has a collateral factor set by Aave, from 55% to 79%: the loan-to-value at
+                Pick a stock you hold and how much to deposit. Each stock has a collateral factor set by Aave, from 40% to 65%: the loan-to-value at
                 which liquidation starts.
               </li>
               <li>Pick how much USDC to borrow. We show your health factor after the loan and the price at which you would be liquidated.</li>
@@ -237,7 +239,41 @@ export default async function DocsPage() {
             </p>
           </Sec>
 
-          <Sec id="loop" title="Loop (1.5x or 2x long)">
+          <Sec id="perps" title="Stock perps">
+            <p>
+              Perpetual futures (perps) let you go long or short on a stock with leverage. You don&apos;t own the stock or its token, and there is no
+              expiry. Go long if you expect the price to rise, short if you expect it to fall. Orders are filled by Veranta (called Avantis until
+              September 2026), a perps exchange on Base, which holds your margin while a position is open. Prices are per share, so they can differ
+              from a token that stands for more than one share (SNDKc stands for 8).
+            </p>
+            <p>
+              <b>Enable Trading.</b> The first time, your wallet sets a limit of $500 for margin and $5 for fees, and enables a trading key kept in this
+              browser. After that, orders go through without a wallet prompt. The key can&apos;t withdraw or move your USDC, it expires after 30 days,
+              and you can disable it at any time.
+            </p>
+            <p>
+              <b>Order types.</b> A market order fills now, at most {SLIPPAGE_PCT}% from the mark price. A limit order waits for your price and holds its margin
+              until it fills or you cancel it. Take profit and stop loss close the position for you when the price gets there. A fast move can fill past
+              your price.
+            </p>
+            <p>
+              <b>Margin and leverage.</b> Order value is margin times leverage. $50 of margin at 4x is a $200 position: a 10% move is a gain or loss of about
+              $20. Margin is isolated, so one position can&apos;t touch the rest of your USDC. The smallest order is $10 or $100, depending on the stock, and leverage goes up to {MAX_LEVERAGE}x.
+            </p>
+            <p>
+              <b>Liquidation.</b> A position is liquidated when it has lost about 85% of its margin. At 4x that is a move of roughly 21% against you.
+            </p>
+            <p>
+              <b>Fees and funding.</b> Stock Port charges {PERPS_FEE_PCT}% of the order value on market orders, when you open and when you close. Limit orders have
+              no Stock Port fee. Veranta adds a spread. Funding is paid between longs and shorts every hour.
+            </p>
+            <p>
+              <b>Trading hours.</b> Large stocks trade from Sunday 8 PM to Friday 8 PM New York time, others from 9:30 AM to 4 PM on trading days. You
+              can&apos;t open or close while a market is closed, and its price can jump past your liquidation price when it reopens.
+            </p>
+          </Sec>
+
+          <Sec id="loop" title="Loop (long with borrowed USDC)">
             <p>
               Loop gives you more exposure to one stock than the USDC you put in. It is the same looping that lending apps on other chains call
               Multiply or one-click leverage, built on Aave V4 and Aerodrome. It is one transaction through the StockLoop contract, in any wallet: wallets that bundle calls
@@ -246,26 +282,26 @@ export default async function DocsPage() {
               only act for the wallet that sends the transaction.
             </p>
             <p>
-              <b>Opening, step by step</b> (example: $10 at 2x on NVDAc):
+              <b>Opening, step by step</b> (example: $10 at 1.5x on NVDAc):
             </p>
             <ol>
-              <li>The 0.3% Stock Port fee is taken from your USDC ($0.06 on a $20 position).</li>
+              <li>The 0.3% Stock Port fee is taken from your USDC ($0.045 on a $15 position).</li>
               <li>The rest of your USDC buys NVDAc on Aerodrome, and the NVDAc is deposited on Aave as collateral.</li>
               <li>
                 You borrow USDC against it. Aave checks your loan on every borrow, so this happens in small rounds: borrow, buy more NVDAc, deposit
-                it, borrow again, until you owe $10.
+                it, borrow again, until you owe $5.
               </li>
             </ol>
-            <p>You end with about $20 of NVDAc on Aave and about $10 of debt. Every buy is checked against the Chainlink price, max 1% slippage.</p>
+            <p>You end with about $15 of NVDAc on Aave and about $5 of debt. Every buy is checked against the Chainlink price, max 1% slippage.</p>
             <p>
-              <b>What to expect.</b> Leverage works both ways. At 2x, if NVDAc rises 10% your $10 becomes about $12. If it falls 10%, it becomes about
-              $8. Your debt grows with Aave&apos;s variable USDC borrow rate, so the position slowly costs money while it is open. There is no
+              <b>What to expect.</b> Leverage works both ways. At 1.5x, if NVDAc rises 10% your $10 becomes about $11.50. If it falls 10%, it becomes about
+              $8.50. Your debt grows with Aave&apos;s variable USDC borrow rate, so the position slowly costs money while it is open. There is no
               funding rate and no expiry. Loop is long only: Aave doesn&apos;t lend tokenized stocks, so you can&apos;t short with it.
             </p>
             <p>
               <b>Liquidation.</b> Health is the stock you have on Aave, valued at the Max LTV, divided by what you owe. Under 1, Aave liquidators can
-              sell part of your stock to repay the loan and keep a bonus. At 2x on a stock with a 70% Max LTV, health starts near 1.4, so a drop of
-              roughly 28% can trigger it. The screen shows the exact drop for your stock before you confirm. A Loop is refused onchain if health would start
+              sell part of your stock to repay the loan and keep a bonus. At 1.5x on a stock with a 65% Max LTV, health starts near 1.94, so a drop of
+              roughly 48% can trigger it. The screen shows the exact drop for your stock before you confirm. A Loop is refused onchain if health would start
               under {MIN_HEALTH} ({WEEKEND_MIN_HEALTH} while US markets are closed), if the stock had a split or trading halt in the last day, or
               if its price feed is stale. Loan Guard repays from its reserve when health falls toward its trigger.
             </p>
@@ -273,6 +309,13 @@ export default async function DocsPage() {
               <b>Closing.</b> Press Close position. In one transaction (after one signature for the exact withdraw allowance) it withdraws some stock, sells it for USDC, repays the loan, and repeats until
               the loan is paid off. The rest of your stock comes back to your wallet. You don&apos;t need USDC to close. You can also repay with your
               own USDC and withdraw everything.
+            </p>
+            <p>
+              <b>Stocks:</b> {LOOP_RESERVES.map((r) => r.symbol).join(", ")}. Weekend Stop covers the same ones.
+            </p>
+            <p>
+              <b>Sizes:</b> {LOOP_STEPS.map((l) => `${l / 10_000}x`).join(", ")}. A stock with a lower Max LTV shows fewer of them, and fewer show while US
+              markets are closed.
             </p>
             <p>
               <b>Costs:</b> 0.3% of the position when you open, Aave borrow interest while it is open, Aerodrome pool fees and price impact on every
@@ -374,6 +417,10 @@ export default async function DocsPage() {
                 <b>Swaps (Buy and borrow, Loop, Close position):</b> the Aerodrome pool fee and any price impact, capped by the 1% slippage limit.
               </li>
               <li>
+                <b>Bridge:</b> LI.FI takes 0.25%, plus what the bridge itself charges. The full cost is shown before you confirm. Stock Port adds
+                nothing.
+              </li>
+              <li>
                 <b>Liquidation:</b> if it happens, Aave gives liquidators a bonus paid from your collateral.
               </li>
               <li>
@@ -393,7 +440,7 @@ export default async function DocsPage() {
                 borrowed.
               </li>
               <li>
-                <b>Leverage.</b> A Loop gains and loses about 1.5x or 2x what the stock does, and the borrow rate adds a cost every day it is open.
+                <b>Leverage.</b> A Loop gains and loses more than the stock does (about 1.5x at 1.5x), and the borrow rate adds a cost every day it is open.
                 Liquidation comes sooner than on a plain loan.
               </li>
               <li>
@@ -428,6 +475,7 @@ export default async function DocsPage() {
               <Addr label="Aave V4 Spoke (Coinbase Stocks)" a={AAVE_SPOKE} />
               {LOAN_GUARD && <Addr label="Loan Guard" a={LOAN_GUARD} />}
               {WEEKEND_STOP && <Addr label="Weekend Stop" a={WEEKEND_STOP} />}
+              {OLD_WEEKEND_STOP && <Addr label="Weekend Stop (first version)" a={OLD_WEEKEND_STOP} />}
               {STOCK_LOOP && <Addr label="StockLoop (Loop and Close)" a={STOCK_LOOP} />}
               {SPEND_AGENT && <Addr label="Spend Agent" a={SPEND_AGENT} />}
               {CREWS && <Addr label="Communities" a={CREWS} />}

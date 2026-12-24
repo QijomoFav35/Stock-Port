@@ -153,9 +153,16 @@ export default function AutoPilotCard({
   }, [address, stocks, baskets, now, mode, ap.state, byAddr]);
 
   const lastRotate = mode === "auto" ? (pilot?.lastTrade ? pilot.lastTrade * 1000 : undefined) : lastAt;
+  // The contract trades only the stocks it was deployed with. Auto skips baskets that hold any other.
+  const inContract = ap.state?.inside;
+  const field = useMemo(() => {
+    if (mode !== "auto" || !inContract) return board;
+    const ok = new Set(baskets.filter((b) => b.legs.every((l) => stocks[l.symbol]?.address && stocks[l.symbol].address!.toLowerCase() in inContract)).map((b) => b.id));
+    return board.filter((b) => ok.has(b.id));
+  }, [mode, inContract, board, baskets, stocks]);
   const decision: AutoDecision | undefined = useMemo(
-    () => (now && board.length ? decide({ rules, board, heldUsd: held, marketClosed: marketClosed(now), lastRotateAt: lastRotate, now }) : undefined),
-    [rules, board, held, lastRotate, now],
+    () => (now && field.length ? decide({ rules, board: field, heldUsd: held, marketClosed: marketClosed(now), lastRotateAt: lastRotate, now }) : undefined),
+    [rules, field, held, lastRotate, now],
   );
 
   // Tap log: a new line whenever the decision changes.
@@ -200,8 +207,6 @@ export default function AutoPilotCard({
 
   return (
     <div className="card pad ap">
-      <div className="eyebrow">AutoPilot · program your bag</div>
-
       <div role="tablist" aria-label="AutoPilot mode" className="ap-modes">
         {(["tap", "auto"] as const).map((m) => (
           <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? "on" : ""} onClick={() => setMode(m)}>
@@ -209,12 +214,6 @@ export default function AutoPilotCard({
           </button>
         ))}
       </div>
-      <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>
-        {mode === "tap"
-          ? "Your rules propose each move. You approve with one tap."
-          : "The agent trades for you inside your rules. Withdraw anytime."}
-      </p>
-
       <div className="ap-rules">
         <label className="ap-rule">
           <input type="checkbox" checked={rules.autoRotate} onChange={(e) => update({ autoRotate: e.target.checked })} />
@@ -238,7 +237,7 @@ export default function AutoPilotCard({
             disabled={mode === "auto"}
             onChange={(e) => update({ weekendPause: e.target.checked })}
           />
-          <span>Pause while markets are closed and NAV is frozen{mode === "auto" ? " (always on in Auto)" : ""}</span>
+          <span>Pause while markets are closed </span>
         </label>
         <label className="ap-rule">
           <span style={{ marginLeft: 26 }}>
@@ -251,7 +250,7 @@ export default function AutoPilotCard({
           <label className="ap-rule">
             <span style={{ marginLeft: 26 }}>
               <Term label="Max slippage">Max slippage vs NAV</Term>
-              <input className="input num ap-num" inputMode="decimal" value={slippage} onChange={(e) => setSlippage(e.target.value)} />% per swap (up to {AP_MAX_SLIPPAGE_PCT}%). A rotation is a sell then a buy, so the worst case is about twice this.
+              <input className="input num ap-num" inputMode="decimal" value={slippage} onChange={(e) => setSlippage(e.target.value)} />%
             </span>
           </label>
         )}
@@ -409,9 +408,6 @@ export default function AutoPilotCard({
           )}
         </div>
       )}
-      <p className="muted" style={{ fontSize: 12, marginTop: 12 }}>
-        AutoPilot follows the rules you set.
-      </p>
     </div>
   );
 }

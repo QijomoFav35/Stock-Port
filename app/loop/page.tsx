@@ -5,42 +5,42 @@ import LendTabs from "@/components/LendTabs";
 import Link from "next/link";
 import GateHead from "@/components/GateHead";
 import MarketClock from "@/components/MarketClock";
-import { STOCK_RESERVES } from "@/lib/aave";
+import { LOOP_RESERVES } from "@/lib/stockLoop";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Loop · Stock Port",
-  description: "Go 1.5x or 2x long on a tokenized stock on Base. Self-custody.",
+  description: "Go long on a tokenized stock on Base with borrowed USDC. Self-custody.",
 };
 
 export default async function LoopPage({ searchParams }: { searchParams: Promise<{ stock?: string | string[] }> }) {
   const raw = (await searchParams).stock;
   const want = Array.isArray(raw) ? raw[0] : raw;
-  const initial = STOCK_RESERVES.find((r) => r.symbol.toLowerCase() === want?.toLowerCase())?.symbol;
+  const initial = LOOP_RESERVES.find((r) => r.symbol.toLowerCase() === want?.toLowerCase())?.symbol;
   const geoBlocked = isTradingBlocked((await headers()).get(GEO_HEADER));
   return (
     <main className="glowbg">
       <section className="wrap sec-page" style={{ paddingBottom: 64 }}>
         <GateHead
           page
+          tabs={<LendTabs on="/loop" />}
           gate="B2"
           label="Loop"
           title={
             <>
-              $10 in, <em>$20 of stock.</em>
+              $10 in, <em>$15 of stock.</em>
             </>
           }
-          sub="Pick a stock, pick 1.5x or 2x. Close anytime."
+          sub="Pick a stock, pick a size. Close anytime."
         />
-        <LendTabs on="/loop" />
-        <div className="sec-narrow" style={{ marginBottom: 16 }}>
-          <MarketClock />
-        </div>
-        <div id="loop" className="sec-narrow">
+        <div id="loop" className="sec-card">
           <BorrowCard geoBlocked={geoBlocked} initial={initial} mode="lev" />
         </div>
-        <p className="next-links sec-narrow">
+        <div className="sec-card" style={{ marginTop: 16 }}>
+          <MarketClock />
+        </div>
+        <p className="next-links sec-card">
           <Link href="/protect#weekend">Close it before the weekend with Weekend Stop</Link>
         </p>
       </section>

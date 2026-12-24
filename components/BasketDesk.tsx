@@ -1,14 +1,13 @@
 "use client";
-import type { ReactNode } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import PortCard from "@/components/PortCard";
 import RotateCard from "@/components/RotateCard";
-import AutoPilotCard from "@/components/AutoPilotCard";
-import SweepCard from "@/components/SweepCard";
 import SellCard from "@/components/SellCard";
 import PegChip from "@/components/PegChip";
 import BasketPulse from "@/components/BasketPulse";
-import type { Basket } from "@/lib/baskets";
+import { tradeMode } from "@/components/TradeTabs";
+import { BASKETS } from "@/lib/baskets";
 import type { PegHealth } from "@/lib/peg";
 import { usd } from "@/lib/format";
 import { stockIcon } from "@/lib/stockIcons";
@@ -38,96 +37,47 @@ function Logo({ s, size = 40, color = "#0000FF" }: { s?: StockInfo; size?: numbe
   );
 }
 
-/** Pick a themed basket, see what's in it (with peg health), and buy it. */
+const known = (id: string | null | undefined) => (id && BASKETS.some((b) => b.id === id) ? id : undefined);
+
+/** Pick a themed basket, see what's in it (with peg health), and buy, sell or rotate it. The address says which. */
 export default function BasketDesk({
-  baskets,
   initialId,
   stocks,
   peg,
   geoBlocked,
-  side,
 }: {
-  side?: ReactNode;
-  baskets: Basket[];
   initialId: string;
   stocks: Record<string, StockInfo>;
   peg: Record<string, PegHealth>;
   geoBlocked: boolean;
 }) {
-  const [id, setId] = useState(initialId);
-  // Basket pills scroll sideways on phones: fade the right edge while more pills are hidden, and nudge once on first view.
-  const chipsRef = useRef<HTMLDivElement>(null);
-  const [moreChips, setMoreChips] = useState(false);
-  const checkChips = useCallback(() => {
-    const el = chipsRef.current;
-    if (el) setMoreChips(el.scrollLeft + el.clientWidth < el.scrollWidth - 8);
-  }, []);
+  const params = useSearchParams();
+  const mode = tradeMode(params.get("mode"));
+  const from = known(params.get("from"));
+  const symbol = params.get("symbol") ?? undefined;
+  // No basket in the link: open the one you looked at last time.
+  const [last, setLast] = useState<string>();
   useEffect(() => {
-    const el = chipsRef.current;
-    if (!el) return;
-    checkChips();
-    // Re-check once fonts and layout settle, so the right-edge fade shows when a basket is off screen.
-    document.fonts?.ready.then(checkChips).catch(() => undefined);
-    const late = window.setTimeout(checkChips, 600);
-    window.addEventListener("resize", checkChips);
-    let seen = false;
     try {
-      seen = sessionStorage.getItem("sp_chips_nudge") === "1";
-      sessionStorage.setItem("sp_chips_nudge", "1");
+      setLast(known(localStorage.getItem("sp-last-basket")));
     } catch {}
-    const timers: number[] = [];
-    if (!seen && el.scrollWidth > el.clientWidth + 8 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      timers.push(window.setTimeout(() => el.scrollTo({ left: 72, behavior: "smooth" }), 700));
-      timers.push(window.setTimeout(() => el.scrollTo({ left: 0, behavior: "smooth" }), 1400));
-    }
-    return () => {
-      window.removeEventListener("resize", checkChips);
-      window.clearTimeout(late);
-      timers.forEach((t) => window.clearTimeout(t));
-    };
-  }, [checkChips]);
-  const [mode, setMode] = useState<"buy" | "sell" | "rotate" | "sweep" | "auto">("buy");
-  const [rotateFrom, setRotateFrom] = useState<string>();
-  const [sellSymbol, setSellSymbol] = useState<string>();
-  // Routes link to /baskets?mode=rotate and /baskets?mode=autopilot.
-  useEffect(() => {
-    const m = new URLSearchParams(window.location.search).get("mode");
-    if (m === "rotate") setMode("rotate");
-    const f = new URLSearchParams(window.location.search).get("from");
-    if (m === "rotate" && f) setRotateFrom(f);
-    if (m === "autopilot") setMode("auto");
-    if (m === "sweep") setMode("sweep");
-    if (m === "sell") {
-      setMode("sell");
-      const sym = new URLSearchParams(window.location.search).get("symbol");
-      if (sym) setSellSymbol(sym);
-    }
-    // No basket in the link: open the one you looked at last time.
-    if (!new URLSearchParams(window.location.search).get("basket")) {
-      try {
-        const last = localStorage.getItem("sp-last-basket");
-        if (last && baskets.some((b) => b.id === last)) setId(last);
-      } catch {}
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const basket = baskets.find((b) => b.id === id) ?? baskets[0];
+  const id = known(params.get("basket")) ?? last ?? initialId;
+  const basket = BASKETS.find((b) => b.id === id) ?? BASKETS[0];
   const pick = (next: string) => {
-    setId(next);
     try {
       localStorage.setItem("sp-last-basket", next);
     } catch {}
-    try {
-      const u = new URL(window.location.href);
-      u.searchParams.set("basket", next);
-      window.history.replaceState(null, "", u);
-    } catch {}
+    const u = new URL(window.location.href);
+    u.searchParams.set("basket", next);
+    u.searchParams.delete("symbol");
+    window.history.replaceState(null, "", u);
   };
 
   return (
     <div id="desk" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 0 }}>
-      <div ref={chipsRef} onScroll={checkChips} role="tablist" aria-label="Baskets" className={`chiprow desk-chips${moreChips ? " more" : ""}`}>
-        {baskets.map((b) => {
+      <div role="tablist" aria-label="Baskets" className="desk-chips">
+        {BASKETS.map((b) => {
           const on = b.id === basket.id;
           return (
             <button
@@ -152,8 +102,7 @@ export default function BasketDesk({
       <div
         className="desk-two"
       >
-        <div style={{ display: "flex", flexDirection: "column", gap: 24, minWidth: 0 }}>
-        <div className="card pad" style={{ flex: 1 }}>
+        <div className="card pad">
           <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
             <span style={{ width: 14, height: 14, borderRadius: 7, background: basket.color, flex: "none" }} />
             <span className="muted" style={{ fontSize: 14 }}>{basket.legs.length} stocks</span>
@@ -189,43 +138,16 @@ export default function BasketDesk({
           </div>
           <BasketPulse id={basket.id} />
         </div>
-        {side}
-        </div>
 
         <div id="trade" className="card desk-trade">
-          <div role="tablist" aria-label="Buy, sell or rotate" className="desk-tabs">
-            {(["buy", "sell", "rotate", "sweep", "auto"] as const).map((m) => (
-              <button
-                key={m}
-                role="tab"
-                aria-selected={mode === m}
-                onClick={() => setMode(m)}
-              >
-                {m === "buy" ? "Buy" : m === "sell" ? "Sell" : m === "rotate" ? "Rotate" : m === "sweep" ? "Sweep" : "AutoPilot"}
-              </button>
-            ))}
-          </div>
           <div className="desk-body">
-          {mode === "buy" ? (
-            <PortCard key={basket.id} geoBlocked={geoBlocked} basket={{ id: basket.id, name: basket.name }} />
-          ) : mode === "sell" ? (
-            <SellCard key={basket.id} basket={basket} stocks={stocks} geoBlocked={geoBlocked} initialSymbol={sellSymbol} />
-          ) : mode === "sweep" ? (
-            <SweepCard key={basket.id} geoBlocked={geoBlocked} basket={{ id: basket.id, name: basket.name }} />
-          ) : mode === "rotate" ? (
-            <RotateCard key={basket.id + (rotateFrom ?? "")} baskets={baskets} to={basket} stocks={stocks} geoBlocked={geoBlocked} initialFrom={rotateFrom} />
-          ) : (
-            <AutoPilotCard
-              baskets={baskets}
-              stocks={stocks}
-              geoBlocked={geoBlocked}
-              onApprove={(from, to) => {
-                pick(to);
-                setRotateFrom(from || undefined);
-                setMode(from ? "rotate" : "buy");
-              }}
-            />
-          )}
+            {mode === "buy" ? (
+              <PortCard key={id} geoBlocked={geoBlocked} basket={basket} onPick={pick} />
+            ) : mode === "sell" ? (
+              <SellCard key={id + (symbol ?? "")} basket={basket} stocks={stocks} geoBlocked={geoBlocked} initialSymbol={symbol} onPick={pick} />
+            ) : (
+              <RotateCard key={id + (from ?? "")} to={basket} stocks={stocks} geoBlocked={geoBlocked} initialFrom={from} onPick={pick} />
+            )}
           </div>
         </div>
       </div>

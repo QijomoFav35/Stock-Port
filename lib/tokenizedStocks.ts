@@ -5,6 +5,8 @@
  */
 import { z } from "zod";
 import { formatUnits, type Address, type PublicClient } from "viem";
+import { publicClient } from "@/lib/publicClient";
+import { STOCK_FEEDS } from "@/lib/stockFeeds";
 
 export const TS_API = "https://api.coinbase.com/v1/tokenized-stocks";
 
@@ -71,13 +73,40 @@ const lastGood = globalThis as unknown as { __tsList?: TokenizedStock[] };
 /** All listed tokens (follows pagination). Cached 5 min. If Coinbase can't be reached, the last list that loaded is used. */
 export async function listTokenizedStocks(): Promise<TokenizedStock[]> {
   try {
-    const list = await fetchAllTokens();
+    const list = await withPrices(await fetchAllTokens());
     lastGood.__tsList = list;
     return list;
   } catch (e) {
     if (lastGood.__tsList?.length) return lastGood.__tsList;
     throw e;
   }
+}
+
+const priceAbi = [
+  { type: "function", name: "latestRoundData", stateMutability: "view", inputs: [], outputs: [{ type: "uint80" }, { type: "int256" }, { type: "uint256" }, { type: "uint256" }, { type: "uint80" }] },
+] as const;
+type FeedPrice = { price: number; at: number };
+const filled = globalThis as unknown as { __tsPrices?: { at: number; by: Map<string, FeedPrice> } };
+
+/** Coinbase lists some stocks without a price. Those we have a Chainlink feed for get it from there (all feeds use 8 decimals). */
+async function withPrices(list: TokenizedStock[]): Promise<TokenizedStock[]> {
+  const bare = list.filter((t) => !t.nav_price && STOCK_FEEDS[t.symbol]);
+  if (!bare.length) return list;
+  if (!filled.__tsPrices || Date.now() - filled.__tsPrices.at > 60_000) {
+    const by = new Map(filled.__tsPrices?.by);
+    const rounds = await publicClient
+      .multicall({ allowFailure: true, contracts: bare.map((t) => ({ address: STOCK_FEEDS[t.symbol], abi: priceAbi, functionName: "latestRoundData" }) as const) })
+      .catch(() => []);
+    rounds.forEach((r, i) => {
+      if (r.status === "success" && r.result[1] > 0n) by.set(bare[i].symbol, { price: Number(r.result[1]) / 1e8, at: Number(r.result[3]) * 1000 });
+    });
+    filled.__tsPrices = { at: Date.now(), by };
+  }
+  const by = filled.__tsPrices.by;
+  return list.map((t) => {
+    const p = t.nav_price ? undefined : by.get(t.symbol);
+    return p ? { ...t, nav_price: p.price, nav_price_updated_at: new Date(p.at).toISOString() } : t;
+  });
 }
 
 async function fetchAllTokens(): Promise<TokenizedStock[]> {

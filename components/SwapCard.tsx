@@ -1,271 +1,487 @@
 "use client";
 /**
- * Swap ETH and USDC on Base, and add funds from a card, an exchange or another wallet (Privy).
- * Everything happens on Stock Port: the wallet signs, nothing leaves the page.
+ * Swap and Bridge in one card. Sell on top, Buy below, one button. Two tokens on Base is a swap (0x). Two different
+ * networks is a bridge (LI.FI). Nobody has to know which: the tokens decide. Layout follows OpenSea's swap page and
+ * Base's OnchainKit. Pieces come from components/AssetPanel.tsx.
  */
-import { useEffect, useState } from "react";
-import {
-  erc20Abi,
-  formatEther,
-  formatUnits,
-  parseEther,
-  parseUnits,
-} from "viem";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { erc20Abi, formatUnits, getAddress, isAddressEqual, parseEther, parseUnits, type Address } from "viem";
 import { useAccount, useWalletClient } from "wagmi";
+import { AssetArrow, AssetButton, AssetDetails, AssetLogo, AssetPanel, AssetQuick, AssetRow, AssetSheet, inputAmount } from "@/components/AssetPanel";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import GeoBlocked from "@/components/GeoBlocked";
-import { useTokenSwap, type SwapFrom } from "@/hooks/useTokenSwap";
-import { publicClient } from "@/lib/publicClient";
+import Icon from "@/components/Icon";
+import Success, { SuccessCheck } from "@/components/Success";
+import { useBridge, type Payer } from "@/hooks/useBridge";
+import { useTokenSwap } from "@/hooks/useTokenSwap";
+import { ALL_CHAINS, BASE_CHAIN, bridgeChain, nativeOf, type BridgeAsk, type BridgeBalance, type BridgeBalances } from "@/lib/bridge";
+import { askBalances, useOtherWallets, type OtherWallet } from "@/lib/bridgeClient";
 import { USDC_BASE } from "@/lib/constants";
+import { usd } from "@/lib/format";
 import { privyFund } from "@/lib/privyBus";
-import Success from "@/components/Success";
+import { publicClient } from "@/lib/publicClient";
+import { isUserRejection } from "@/lib/walletCaps";
 
-/** Left in the wallet when swapping all ETH, so the next tx can still pay gas. */
-const GAS_RESERVE = parseEther("0.0003");
+type Token = BridgeBalance;
 
-const fmt = (n: number, d: number) =>
-  n.toLocaleString("en-US", { maximumFractionDigits: d });
+/** Less ETH than this on Base won't pay for a handful of trades. */
+const LOW_ETH = parseEther("0.00002");
+/** Kept back by Max when selling a network's own coin, so the network fee can still be paid. */
+const KEEP_ETH = parseEther("0.0003");
+const KEEP_USD: Record<number, number> = { 1: 2 };
+
+const same = (a: Token, b: Token) => a.chainId === b.chainId && isAddressEqual(a.address, b.address);
+const onBase = (t: Token) => t.chainId === BASE_CHAIN.id;
+const isNative = (t: Token) => {
+  const x = bridgeChain(t.chainId);
+  return !!x && isAddressEqual(t.address, nativeOf(x));
+};
+const num = (raw: bigint | string, d: number) => Number(formatUnits(BigInt(raw), d));
+const nice = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: n >= 1000 ? 2 : n >= 1 ? 4 : 6 });
+const show = (n: number, symbol: string) => (/^USD/.test(symbol) ? n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : nice(n));
+const time = (s: number) => (s < 60 ? "Under a minute" : `About ${Math.ceil(s / 60)} min`);
+
+/** What every wallet can pick: each network's stablecoins and its own coin. */
+const LISTED: Token[] = ALL_CHAINS.flatMap((x) => [
+  ...x.tokens.map((t) => ({ chainId: x.id, symbol: t.symbol, address: t.address, decimals: t.decimals, amount: "0", usd: 0 })),
+  { chainId: x.id, symbol: x.coin, address: nativeOf(x), decimals: 18, amount: "0", usd: 0 },
+]);
+const BASE_USDC = LISTED.find((t) => onBase(t) && t.symbol === "USDC")!;
+const BASE_ETH = LISTED.find((t) => onBase(t) && t.symbol === "ETH")!;
+const listed = (t: Token) => LISTED.some((l) => same(l, t));
+
+function useDebounced<T>(v: T, ms: number): T {
+  const [d, setD] = useState(v);
+  useEffect(() => {
+    const t = setTimeout(() => setD(v), ms);
+    return () => clearTimeout(t);
+  }, [v, ms]);
+  return d;
+}
+
+const TokenLogo = ({ t, size }: { t: Token; size?: number }) => {
+  const x = bridgeChain(t.chainId);
+  return <AssetLogo symbol={t.symbol} logo={t.logo ?? (isNative(t) ? x?.logo : undefined)} network={x?.logo} size={size} />;
+};
+const TokenButton = ({ t, disabled, onClick }: { t: Token; disabled: boolean; onClick: () => void }) => {
+  const x = bridgeChain(t.chainId);
+  return <AssetButton symbol={t.symbol} sub={x?.name ?? ""} logo={t.logo ?? (isNative(t) ? x?.logo : undefined)} network={x?.logo} disabled={disabled} onClick={onClick} />;
+};
+
+function TokenSheet({ title, tokens, now, note, onPick, onClose }: { title: string; tokens: Token[]; now: Token; note?: string; onPick: (t: Token) => void; onClose: () => void }) {
+  const [q, setQ] = useState("");
+  const [net, setNet] = useState<number>();
+  const find = q.trim().toLowerCase();
+  const nets = ALL_CHAINS.filter((x) => tokens.some((t) => t.chainId === x.id));
+  const list = tokens.filter((t) => (!net || t.chainId === net) && (!find || t.symbol.toLowerCase().includes(find) || bridgeChain(t.chainId)?.name.toLowerCase().includes(find) || t.address.toLowerCase() === find));
+  return (
+    <AssetSheet title={title} onClose={onClose}>
+      {nets.length > 1 && (
+        <>
+          <input className="input" style={{ marginTop: 0, flex: "none" }} placeholder="Search token or network" aria-label="Search token or network" value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="ax-nets" role="group" aria-label="Network">
+            <button type="button" className={net ? "" : "on"} aria-pressed={!net} onClick={() => setNet(undefined)}>
+              All networks
+            </button>
+            {nets.map((x) => (
+              <button key={x.id} type="button" className={net === x.id ? "on" : ""} aria-pressed={net === x.id} onClick={() => setNet(x.id)}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={x.logo} alt="" width={20} height={20} loading="lazy" />
+                {x.name}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <div className="ax-list" style={nets.length > 1 ? undefined : { height: "auto" }}>
+        {list.map((t) => {
+          const n = num(t.amount, t.decimals);
+          return (
+            <AssetRow
+              key={`${t.chainId}:${t.address}`}
+              logo={<TokenLogo t={t} size={36} />}
+              title={t.symbol}
+              sub={bridgeChain(t.chainId)?.name}
+              right={n ? (t.usd ? usd(t.usd) : nice(n)) : undefined}
+              rightSub={n && t.usd ? nice(n) : undefined}
+              on={same(t, now)}
+              onClick={() => onPick(t)}
+            />
+          );
+        })}
+        {!list.length && <p className="ax-note">No match</p>}
+      </div>
+      {note && <p className="ax-note" style={{ margin: 0 }}>{note}</p>}
+    </AssetSheet>
+  );
+}
 
 export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
-  const { address } = useAccount();
+  const { address, connector } = useAccount();
   const { data: walletClient } = useWalletClient();
-  const { status, step, error, quote, getQuote, swap, cancel } =
-    useTokenSwap(walletClient, address);
-  const [from, setFrom] = useState<SwapFrom>("ETH");
-  const [amount, setAmount] = useState("");
-  const [bal, setBal] = useState<{ eth: bigint; usdc: bigint }>();
-  const to: SwapFrom = from === "ETH" ? "USDC" : "ETH";
+  // Email wallets live on Base only. Another wallet in this browser can pay from other networks for them.
+  const embedded = !!connector?.id.startsWith("io.privy.wallet");
+  const others = useOtherWallets();
+  const [other, setOther] = useState<Payer & { name: string }>();
+  const [otherError, setOtherError] = useState<string>();
 
+  const [sellPick, setSellPick] = useState<Token>();
+  const [buyPick, setBuyPick] = useState<Token>();
+  const [amount, setAmount] = useState("");
+  const [sheet, setSheet] = useState<"sell" | "buy" | "payer">();
+  const [tick, setTick] = useState(0);
+  const [mine, setMine] = useState<BridgeBalances | null>();
+  const [theirs, setTheirs] = useState<BridgeBalances | null>();
+  const [base, setBase] = useState<{ ETH: bigint; USDC: bigint }>();
+  const [contract, setContract] = useState(false);
+
+  // ---- What the wallet holds: Base from Base itself, the other networks from LI.FI.
   useEffect(() => {
-    if (!address) return setBal(undefined);
+    setMine(undefined);
+    setBase(undefined);
+    if (!address || geoBlocked) return;
     let live = true;
-    Promise.all([
-      publicClient.getBalance({ address }),
-      publicClient.readContract({
-        address: USDC_BASE,
-        abi: erc20Abi,
-        functionName: "balanceOf",
-        args: [address],
-      }),
-    ])
-      .then(([eth, usdc]) => live && setBal({ eth, usdc }))
-      .catch(() => live && setBal(undefined));
+    askBalances(address).then(
+      (b) => live && setMine(b),
+      () => live && setMine(null),
+    );
+    Promise.all([publicClient.getBalance({ address }), publicClient.readContract({ address: USDC_BASE, abi: erc20Abi, functionName: "balanceOf", args: [address] })]).then(
+      ([ETH, USDC]) => live && setBase({ ETH, USDC }),
+      () => {},
+    );
     return () => {
       live = false;
     };
-  }, [address, status === "success"]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [address, geoBlocked, tick]);
+  useEffect(() => {
+    setTheirs(undefined);
+    if (!other) return;
+    let live = true;
+    askBalances(other.address).then(
+      (b) => live && setTheirs(b),
+      () => live && setTheirs(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [other, tick]);
+  useEffect(() => {
+    setOther(undefined);
+    setSellPick(undefined);
+    setBuyPick(undefined);
+    setAmount("");
+    setContract(false);
+    // A contract wallet has its address on Base, but not always on other networks, so nothing is sent out to it there.
+    // 0xef0100 marks a normal wallet with smart features (EIP-7702).
+    if (address) publicClient.getCode({ address }).then((c) => setContract(!!c && c !== "0x" && !c.startsWith("0xef0100")), () => {});
+  }, [address]);
+  const canLeave = !embedded && !contract;
 
-  const parse = (): bigint | undefined => {
+  const away = embedded ? theirs : mine;
+  const held = useMemo<Token[]>(() => {
+    const eth = [...(mine?.items ?? []), ...(theirs?.items ?? [])].find((t) => t.symbol === "ETH" && isNative(t) && t.amount !== "0");
+    const price = eth ? eth.usd / num(eth.amount, 18) : 0;
+    const here: Token[] = base
+      ? [
+          { ...BASE_USDC, amount: base.USDC.toString(), usd: num(base.USDC, 6) },
+          { ...BASE_ETH, amount: base.ETH.toString(), usd: num(base.ETH, 18) * price },
+        ].filter((t) => t.amount !== "0")
+      : [];
+    return [...here, ...(away?.items ?? []).filter((t) => !onBase(t))].sort((a, b) => b.usd - a.usd);
+  }, [mine, theirs, away, base]);
+
+  // Start with the most valuable thing that isn't already USDC on Base, going to USDC on Base.
+  const first = held.find((t) => t.usd >= 1 && !same(t, BASE_USDC)) ?? BASE_ETH;
+  const pickedSell = sellPick ?? first;
+  const sell = held.find((t) => same(t, pickedSell)) ?? pickedSell;
+  const buy = buyPick ?? BASE_USDC;
+  const from = bridgeChain(sell.chainId)!;
+  const to = bridgeChain(buy.chainId)!;
+  const cross = sell.chainId !== buy.chainId;
+
+  // ---- Prices follow what is typed. One of the two price sources is active, chosen by the tokens.
+  const payer = onBase(sell) || !embedded ? address : other?.address;
+  const bridge = useBridge(address, embedded && !onBase(sell) ? other : undefined);
+  const swap = useTokenSwap(walletClient, address);
+  const have = BigInt(sell.amount);
+  let want = 0n;
+  try {
+    want = parseUnits(amount || "0", sell.decimals);
+  } catch {}
+  const known = onBase(sell) ? !!base : !!away;
+  const short = known && want > have;
+
+  const ask = useMemo<BridgeAsk | undefined>(
+    () => (cross && payer && address && want > 0n ? { payer, account: address, chainId: sell.chainId, token: sell.address, amount: want.toString(), toChainId: buy.chainId, toToken: buy.address } : undefined),
+    [cross, payer, address, want, sell.chainId, sell.address, buy.chainId, buy.address],
+  );
+  const asked = useDebounced(ask, 500);
+  const { getQuote: bridgePrice, clear: bridgeClear } = bridge;
+  useEffect(() => {
+    if (geoBlocked) return;
+    if (asked) void bridgePrice(asked);
+    else bridgeClear();
+  }, [asked, bridgePrice, bridgeClear, geoBlocked]);
+
+  const { getQuote: swapPrice, cancel: swapClear } = swap;
+  const swapFrom = sell.symbol === "ETH" ? "ETH" : "USDC";
+  const swapAsk = !cross && address && want > 0n && !short ? `${swapFrom}:${want}` : "";
+  useEffect(() => {
+    if (geoBlocked) return;
+    swapClear();
+    if (!swapAsk) return;
+    const [f, w] = swapAsk.split(":");
+    const t = setTimeout(() => void swapPrice(f as "ETH" | "USDC", BigInt(w)), 500);
+    return () => clearTimeout(t);
+  }, [swapAsk, swapPrice, swapClear, geoBlocked]);
+
+  if (geoBlocked) return <GeoBlocked what="Swapping" note="You can still view your portfolio." />;
+
+  const bq = bridge.quote;
+  const sq = swap.quote;
+  const price =
+    cross && bq && ask && bq.amount === ask.amount && bq.chainId === ask.chainId && bq.toChainId === ask.toChainId && bq.payer === ask.payer && isAddressEqual(bq.token, ask.token) && isAddressEqual(bq.toToken, ask.toToken)
+      ? { out: bq.toAmount, min: bq.toAmountMin, inUsd: bq.inUsd, outUsd: bq.outUsd }
+      : !cross && sq && sq.from === swapFrom && sq.sellAmount === want.toString()
+        ? { out: sq.buyAmount, min: sq.minBuyAmount, inUsd: num(swapFrom === "USDC" ? sq.sellAmount : sq.buyAmount, 6), outUsd: num(swapFrom === "USDC" ? sq.sellAmount : sq.buyAmount, 6) }
+        : undefined;
+  const sending = bridge.status === "sending" || swap.status === "confirming" || swap.status === "pending";
+  const step = cross ? bridge.step : swap.step;
+  const error = cross ? bridge.error : swap.error;
+  const pricing = (cross ? !!ask : !!swapAsk) && !price && !error;
+
+  /** The suggested token stays put from the first key press on, even when more balances arrive after it. */
+  const edit = (v: string) => {
+    if (!sellPick) setSellPick(sell);
+    setAmount(v);
+  };
+  const again = () => {
+    bridge.reset();
+    swap.cancel();
+    setAmount("");
+    setSellPick(undefined);
+    setBuyPick(undefined);
+    setTick((t) => t + 1);
+  };
+  /** Same network on both sides only works on Base. Otherwise the side that wasn't touched goes to USDC on Base. */
+  const choose = (side: "sell" | "buy", t: Token) => {
+    setSheet(undefined);
+    if (same(t, side === "sell" ? sell : buy)) return;
+    let a = side === "sell" ? t : sell;
+    let b = side === "buy" ? t : buy;
+    if (same(a, b)) [a, b] = side === "sell" ? [t, onBase(t) && !same(sell, t) && onBase(sell) ? sell : same(t, BASE_USDC) ? BASE_ETH : BASE_USDC] : [onBase(t) && onBase(buy) ? buy : same(t, BASE_USDC) ? BASE_ETH : BASE_USDC, t];
+    else if (a.chainId === b.chainId && !onBase(a)) side === "sell" ? (b = BASE_USDC) : (a = BASE_USDC);
+    if (!same(a, sell)) setAmount("");
+    setSellPick(a);
+    setBuyPick(b);
+  };
+  const canFlip = canLeave || onBase(sell);
+  const flip = () => {
+    // A token we don't list can be sold but not bought: come back to that network's own coin instead.
+    const back = listed(sell) ? sell : (LISTED.find((l) => l.chainId === sell.chainId && isNative(l)) ?? BASE_USDC);
+    setSellPick(buy);
+    setBuyPick({ ...back, amount: "0", usd: 0 });
+    setAmount("");
+  };
+  const part = (pct: number) => {
+    if (pct < 100) return edit(inputAmount((have * BigInt(pct)) / 100n, sell.decimals));
+    if (!isNative(sell)) return edit(inputAmount(have, sell.decimals));
+    if (onBase(sell)) return edit(have > KEEP_ETH ? inputAmount(have - KEEP_ETH, 18) : "0");
+    const share = sell.usd > 0 ? Math.min(1, (KEEP_USD[sell.chainId] ?? 0.3) / sell.usd) : 0;
+    edit(inputAmount(have - (have * BigInt(Math.ceil(share * 1e6))) / 1_000_000n, sell.decimals));
+  };
+  const payWith = async (w: OtherWallet) => {
+    setOtherError(undefined);
     try {
-      const v =
-        from === "ETH"
-          ? parseEther(amount || "0")
-          : parseUnits(amount || "0", 6);
-      return v > 0n ? v : undefined;
-    } catch {
-      return undefined;
+      const [a] = (await w.provider.request({ method: "eth_requestAccounts" })) as Address[];
+      if (a) setOther({ address: getAddress(a), provider: w.provider, name: w.name });
+      setSheet(undefined);
+    } catch (e) {
+      if (!isUserRejection(e)) setOtherError(`${w.name} didn't answer. Unlock it and try again.`);
     }
   };
-  const want = parse();
-  const have = bal ? (from === "ETH" ? bal.eth : bal.usdc) : undefined;
-  const tooMuch = want !== undefined && have !== undefined && want > have;
-  const busy =
-    status === "quoting" || status === "confirming" || status === "pending";
-  const max = () => {
-    if (!bal) return;
-    if (from === "ETH")
-      setAmount(
-        bal.eth > GAS_RESERVE ? formatEther(bal.eth - GAS_RESERVE) : "0",
-      );
-    else setAmount(formatUnits(bal.usdc, 6));
-  };
-  const flip = () => {
-    cancel();
-    setAmount("");
-    setFrom(to);
-  };
-  const out = (raw: string) =>
-    to === "USDC"
-      ? fmt(Number(formatUnits(BigInt(raw), 6)), 2)
-      : fmt(Number(formatEther(BigInt(raw))), 6);
+
+  // ---- On its way, or done.
+  if (address && bridge.status === "waiting" && bridge.pending) {
+    const x = bridgeChain(bridge.pending.chainId)!;
+    const y = bridgeChain(bridge.pending.toChainId)!;
+    return (
+      <section className="card pad" aria-label="Swap and bridge">
+        <ol className="ax-steps" role="status">
+          <li>
+            <AssetLogo symbol={x.name} logo={x.logo} />
+            <span className="ax-name">
+              <b>Sent on {x.name}</b>
+              <a style={{ fontSize: 13 }} href={`${x.explorer}/tx/${bridge.pending.tx}`} target="_blank" rel="noopener noreferrer">
+                View transaction
+              </a>
+            </span>
+            <span className="ax-state">
+              <SuccessCheck size={22} />
+            </span>
+          </li>
+          <li>
+            <AssetLogo symbol={y.name} logo={y.logo} />
+            <span className="ax-name">
+              <b>Arriving on {y.name}</b>
+              <small>You can leave this page</small>
+            </span>
+            <span className="ax-state">Pending</span>
+          </li>
+        </ol>
+        <button type="button" className="btn btn-ghost ax-cta" onClick={again}>
+          New swap
+        </button>
+      </section>
+    );
+  }
+  if (address && (bridge.status === "success" || swap.status === "success")) {
+    const r = bridge.status === "success" ? bridge.received : undefined;
+    return (
+      <section className="card pad" aria-label="Swap and bridge">
+        {r ? <Success kind="bridge" title={`Landed on ${bridgeChain(r.toChainId)?.name}`} line={r.amount && r.symbol ? `${show(Number(r.amount), r.symbol)} ${r.symbol}` : undefined} /> : <Success kind="swap" />}
+        <Link href="/baskets" className="btn btn-blue ax-cta">
+          Buy stocks
+        </Link>
+        <button type="button" className="btn btn-ghost ax-cta" style={{ marginTop: 8 }} onClick={again}>
+          New swap
+        </button>
+      </section>
+    );
+  }
+
+  // ---- The form. Always there, with or without a wallet or funds.
+  const noGas = known && have > 0n && !isNative(sell) && (onBase(sell) ? base?.ETH === 0n : !away?.gas.includes(sell.chainId));
+  const lowEth = !!price && !onBase(sell) && same(buy, BASE_USDC) && base !== undefined && base.ETH < LOW_ETH;
+  const rate = price && want > 0n ? num(price.out, buy.decimals) / num(want, sell.decimals) : 0;
+  const all = [...held, ...LISTED.filter((l) => !held.some((h) => same(h, l)))];
+
+  let cta: React.ReactNode;
+  if (!address)
+    cta = (
+      <div style={{ marginTop: 18 }}>
+        <ConnectPrompt text="Connect your wallet to swap." />
+      </div>
+    );
+  else if (!payer)
+    cta = (
+      <button type="button" className="btn btn-blue ax-cta" onClick={() => setSheet("payer")}>
+        Choose a wallet to pay from
+      </button>
+    );
+  else
+    cta = (
+      <button type="button" className="btn btn-blue ax-cta" disabled={!price || short || sending} aria-busy={sending || pricing || undefined} onClick={() => void (cross ? bridge.send() : swap.swap())}>
+        {sending ? (step ?? "Confirm in your wallet") : !want ? "Enter an amount" : short ? `Not enough ${sell.symbol}` : pricing ? "Getting a price…" : cross && sell.symbol === buy.symbol ? `Bridge to ${to.name}` : "Swap"}
+      </button>
+    );
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
-      {geoBlocked ? (
-        <GeoBlocked
-          what="Swapping"
-          note="You can still add funds to your wallet below."
-        />
-      ) : (
-        <section className="card pad">
-          <div className="disp card-title" style={{ marginTop: 0 }}>
-            Swap on Base
-          </div>
-
-          {!address ? (
-            <div style={{ marginTop: 16 }}>
-              <ConnectPrompt text="Connect your wallet to swap." />
-            </div>
-          ) : (
-            <>
-              <label style={{ display: "block", marginTop: 18 }}>
-                <span
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    fontSize: 13,
-                    color: "var(--g60)",
-                  }}
-                >
-                  <span>You pay ({from})</span>
-                  <span>
-                    Balance{" "}
-                    {have === undefined
-                      ? "…"
-                      : from === "ETH"
-                        ? fmt(Number(formatEther(have)), 6)
-                        : fmt(Number(formatUnits(have, 6)), 2)}{" "}
-                    <button
-                      type="button"
-                      className="linkish"
-                      onClick={max}
-                      disabled={busy || !bal}
-                    >
-                      Max
-                    </button>
-                  </span>
-                </span>
-                <input
-                  inputMode="decimal"
-                  placeholder="0.00"
-                  value={amount}
-                  disabled={busy || status === "review"}
-                  onChange={(e) =>
-                    setAmount(e.target.value.replace(/[^0-9.]/g, ""))
-                  }
-                  aria-label={`Amount in ${from}`}
-                  style={{
-                    width: "100%",
-                    marginTop: 6,
-                    height: 52,
-                    fontSize: 20,
-                    padding: "0 14px",
-                    borderRadius: 12,
-                    border: "1px solid var(--line)",
-                  }}
-                />
-              </label>
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "center",
-                  margin: "10px 0",
-                }}
-              >
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={flip}
-                  disabled={busy}
-                  aria-label="Switch direction"
-                >
-                  {from} → {to} ⇅
-                </button>
-              </div>
-
-              {status === "review" && quote ? (
-                <div style={{ display: "grid", gap: 8, fontSize: 15 }}>
-                  <div
-                    style={{ display: "flex", justifyContent: "space-between" }}
-                  >
-                    <span className="muted">You get about</span>
-                    <span className="num">
-                      {out(quote.buyAmount)} {to}
-                    </span>
-                  </div>
-                  <div
-                    style={{ display: "flex", justifyContent: "space-between" }}
-                  >
-                    <span className="muted">At least</span>
-                    <span className="num">
-                      {out(quote.minBuyAmount)} {to}
-                    </span>
-                  </div>
-                  <div style={{ display: "flex", gap: 10, marginTop: 8 }}>
-                    <button
-                      className="btn btn-blue"
-                      style={{ flex: 1, height: 52 }}
-                      onClick={() => void swap()}
-                    >
-                      Swap
-                    </button>
-                    <button
-                      className="btn btn-ghost"
-                      style={{ height: 52 }}
-                      onClick={cancel}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <button
-                  className="btn btn-blue"
-                  style={{ width: "100%", height: 52 }}
-                  aria-busy={busy || undefined}
-                  disabled={!want || tooMuch || busy}
-                  onClick={() => want && void getQuote(from, want)}
-                >
-                  {busy
-                    ? (step ?? "Getting a price…")
-                    : tooMuch
-                      ? `Not enough ${from}`
-                      : "Get a price"}
-                </button>
-              )}
-              {busy && status !== "quoting" && step && (
-                <p
-                  className="muted"
-                  style={{ fontSize: 13, textAlign: "center", marginTop: 8 }}
-                >
-                  {step}
-                </p>
-              )}
-              {status === "success" && (
-                <Success kind="swap" />
-              )}
-              {error && (
-                <p className="err" role="alert">
-                  {error}
-                </p>
-              )}
-            </>
-          )}
-        </section>
-      )}
-
-      <section className="card pad">
-        <div className="disp card-title" style={{ marginTop: 0 }}>
-          Add funds
-        </div>
-        <p className="muted" style={{ fontSize: 14, marginTop: 8 }}>
-          Pay with a card, move USDC from an exchange, or send it from another
-          wallet. It lands in your own wallet on Base.
-        </p>
-        {address ? (
-          <button
-            className="btn btn-blue"
-            style={{ marginTop: 14, height: 48 }}
-            onClick={() => privyFund({ address, amount: "25" })}
-          >
-            Add USDC
-          </button>
-        ) : (
-          <div style={{ marginTop: 14 }}>
-            <ConnectPrompt text="Connect your wallet to add funds." />
-          </div>
+      <section className="card pad" aria-label="Swap and bridge">
+        <AssetPanel
+          label="Sell"
+          value={amount}
+          onChange={edit}
+          disabled={sending}
+          foot={usd(price?.inUsd ?? 0)}
+          quick={have > 0n && <AssetQuick onPick={part} disabled={sending} />}
+          right={payer && <>Balance {known ? nice(num(have, sell.decimals)) : "…"}</>}
+        >
+          <TokenButton t={sell} disabled={sending} onClick={() => setSheet("sell")} />
+        </AssetPanel>
+        <AssetArrow onClick={flip} disabled={sending || !canFlip} />
+        <AssetPanel label="Buy" value={price ? show(num(price.out, buy.decimals), buy.symbol) : ""} pending={pricing} foot={usd(price?.outUsd ?? 0)}>
+          <TokenButton t={buy} disabled={sending} onClick={() => setSheet("buy")} />
+        </AssetPanel>
+        {price && (
+          <AssetDetails
+            line={`1 ${sell.symbol} = ${rate >= 1 ? nice(rate) : rate.toLocaleString("en-US", { maximumSignificantDigits: 4 })} ${buy.symbol}`}
+            rows={[
+              ["Minimum received", `${show(num(price.min, buy.decimals), buy.symbol)} ${buy.symbol}`],
+              ...(cross && bq
+                ? ([
+                    ["Bridge fee", usd(Math.max(0, bq.inUsd - bq.outUsd))],
+                    ["Estimated time", time(bq.seconds)],
+                  ] as [string, string][])
+                : []),
+            ]}
+          />
+        )}
+        {embedded && other && !onBase(sell) && (
+          <p className="ax-note">
+            Paying from {other.name}.{" "}
+            <button type="button" className="linkish" disabled={sending} onClick={() => setSheet("payer")}>
+              Change
+            </button>
+          </p>
+        )}
+        {noGas && (
+          <p className="ax-note">
+            No {from.coin} on {from.name} for the network fee.
+          </p>
+        )}
+        {lowEth && (
+          <p className="ax-note">
+            No ETH on Base for gas.{" "}
+            <button type="button" className="linkish" disabled={sending} onClick={() => setBuyPick(BASE_ETH)}>
+              Buy ETH
+            </button>
+          </p>
+        )}
+        {cta}
+        {error && (
+          <p className="err" role="alert">
+            {error}
+          </p>
         )}
       </section>
+
+      {address && (
+        <button type="button" className="btn btn-ghost" onClick={() => privyFund({ address, amount: "25" })}>
+          Add funds
+        </button>
+      )}
+
+      {sheet === "sell" && <TokenSheet title="Sell" tokens={all} now={sell} onPick={(t) => choose("sell", t)} onClose={() => setSheet(undefined)} />}
+      {sheet === "buy" && (
+        <TokenSheet
+          title="Buy"
+          tokens={all.filter((t) => listed(t) && (canLeave || onBase(t)))}
+          now={buy}
+          note={address && !canLeave ? `Your ${embedded ? "email" : "smart"} wallet receives on Base.` : undefined}
+          onPick={(t) => choose("buy", t)}
+          onClose={() => setSheet(undefined)}
+        />
+      )}
+      {sheet === "payer" && address && (
+        <AssetSheet title="Pay from" onClose={() => setSheet(undefined)}>
+          <div className="ax-list" style={{ height: "auto" }}>
+            {others.map((w) => (
+              <AssetRow key={w.id} logo={<AssetLogo symbol={w.name} logo={w.icon} size={36} />} title={w.name} sub="Wallet in this browser" on={other?.name === w.name} onClick={() => void payWith(w)} />
+            ))}
+            <AssetRow
+              logo={
+                <span className="logo" style={{ width: 36, height: 36 }}>
+                  <Icon name="ph-wallet" size={20} />
+                </span>
+              }
+              title="Card, exchange or phone wallet"
+              sub="Adds USDC on Base"
+              onClick={() => {
+                setSheet(undefined);
+                privyFund({ address, amount: "25" });
+              }}
+            />
+          </div>
+          {otherError && (
+            <p className="err" role="alert">
+              {otherError}
+            </p>
+          )}
+        </AssetSheet>
+      )}
     </div>
   );
 }

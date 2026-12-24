@@ -30,6 +30,7 @@ export default async function BorrowPage({ searchParams }: { searchParams: Promi
       <section className="wrap sec-page" style={{ paddingBottom: 64 }}>
         <GateHead
           page
+          tabs={<LendTabs on="/borrow" />}
           gate="A1"
           label={t("borrow.label")}
           title={
@@ -39,14 +40,13 @@ export default async function BorrowPage({ searchParams }: { searchParams: Promi
           }
           sub={t("borrow.sub")}
         />
-        <LendTabs on="/borrow" />
-        <div className="sec-narrow" style={{ marginBottom: 16 }}>
-          <MarketClock />
-        </div>
-        <div id="borrow" className="sec-narrow">
+        <div id="borrow" className="sec-card">
           <BorrowCard geoBlocked={geoBlocked} initial={initial} />
         </div>
-        <p className="next-links sec-narrow">
+        <div className="sec-card" style={{ marginTop: 16 }}>
+          <MarketClock />
+        </div>
+        <p className="next-links sec-card">
           <Link href="/protect#guard">Protect a loan with Loan Guard</Link>
           <Link href="/risks#flow">Who holds your assets</Link>
           <Link href="/agents#x">Borrow from X</Link>

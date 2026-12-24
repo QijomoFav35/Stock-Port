@@ -23,6 +23,7 @@ const RISKS: { h: string; p: string; link?: [string, string] }[] = [
   { h: "Thin pools", p: "Stock pools on Base hold tens of thousands of USDC, not millions. Big trades move the price. We cap slippage against the Chainlink price and pause buys when a pool drifts too far, so a trade can be refused." },
   { h: "Reference price", p: "Contracts price stocks from Chainlink NAV feeds. If a feed is late or wrong, trades can be refused or loans priced off." },
   { h: "Smart contracts", p: "Stock Port contracts are verified on Basescan and have had internal reviews, not a third-party audit. Aave, Aerodrome and the token contracts carry their own risks." },
+  { h: "Bridges", p: "Bridging to Base goes through LI.FI and the bridge it picks, not Stock Port contracts. A bridge can be slow, send your money back or fail. Try a small amount first." },
   { h: "Agents", p: "An agent you connect can only do what its onchain limits allow (Spend Agent caps, AutoPilot rules), but within those limits it acts without asking each time. Set small limits first." },
   { h: "Not shares", p: "Tokenized stocks track a reference price. They give no voting rights, and they are not available to persons in the US, UK or other restricted regions." },
 ];

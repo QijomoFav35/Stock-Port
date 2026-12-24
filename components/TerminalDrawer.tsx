@@ -309,7 +309,6 @@ export default function TerminalDrawer({ openWith }: { openWith?: string }) {
         </form>
         </>
         )}
-        <div className="term-foot">Self-custody · Preview before signing</div>
       </div>
     </>
   );

@@ -15,10 +15,10 @@ import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCa
 import { sendCallsCapabilities } from "@/lib/paymaster";
 import { prepareSequential, stepText } from "@/lib/permit";
 import { refreshSoon } from "@/lib/refreshSoon";
-import { AAVE_SPOKE, STOCK_RESERVES } from "@/lib/aave";
+import { AAVE_SPOKE } from "@/lib/aave";
 import { GIVER, hf, positionManagerAbi } from "@/lib/loanGuard";
 import { TAKER } from "@/lib/spendAgent";
-import { MIN_STOP_POOL_USDC, WEEKEND_STOP, stopPoolUsdc, takerWithdrawAbi, weekendStopAbi } from "@/lib/weekendStop";
+import { MIN_STOP_POOL_USDC, OLD_WEEKEND_STOP, STOP_RESERVES, WEEKEND_STOP, WEEKEND_STOPS, stopPoolUsdc, takerWithdrawAbi, weekendStopAbi } from "@/lib/weekendStop";
 import { resolveSigner } from "@/lib/signer";
 import { corpActionBlock } from "@/lib/corporateActions";
 import { reportTxs } from "@/lib/reportTx";
@@ -28,6 +28,10 @@ type SendCall = { to: Address; data: Hex; label: string };
 export type StopHolding = { symbol: string; token: Address; reserveId: bigint; supplied: bigint };
 export type StopState = {
   on: boolean;
+  /** The contract this stop lives on: the current one, or the first one until the user moves or turns it off. */
+  at: Address;
+  /** The stock of a stop still set on the first contract, also when a newer one is on (a move that stopped halfway). */
+  oldSymbol?: string;
   symbol?: string;
   floor: number;
   target: number;
@@ -42,7 +46,8 @@ export type StopState = {
   holdings: StopHolding[];
 };
 
-function assertSafe(c: SendCall, stop: Address) {
+function assertSafe(c: SendCall) {
+  const ours = (a: Address) => WEEKEND_STOPS.some((s) => isAddressEqual(s, a));
   const fail = (why: string): never => {
     throw new Error(`Stopped for your safety: ${why}. Nothing was sent to your wallet.`);
   };
@@ -55,14 +60,28 @@ function assertSafe(c: SendCall, stop: Address) {
   if (isAddressEqual(c.to, TAKER)) {
     const d = decodeFunctionData({ abi: takerWithdrawAbi, data: c.data });
     const args = d.args as readonly unknown[];
-    if (d.functionName !== "approveWithdraw" || !isAddressEqual(args[0] as Address, AAVE_SPOKE) || !isAddressEqual(args[2] as Address, stop)) {
+    if (d.functionName !== "approveWithdraw" || !isAddressEqual(args[0] as Address, AAVE_SPOKE) || !ours(args[2] as Address)) {
       fail("withdraw allowance to someone other than Weekend Stop");
     }
     return;
   }
-  if (!isAddressEqual(c.to, stop)) fail("call to an unknown contract");
+  if (!ours(c.to)) fail("call to an unknown contract");
   const d = decodeFunctionData({ abi: weekendStopAbi, data: c.data });
   if (!["setStop", "clearStop"].includes(d.functionName)) fail("unexpected Weekend Stop function");
+}
+
+/** Clear a stop on the contract it lives on, and take back that contract's withdraw limit. */
+function offCalls(at: Address, symbol?: string): SendCall[] {
+  const calls: SendCall[] = [{ to: at, data: encodeFunctionData({ abi: weekendStopAbi, functionName: "clearStop" }), label: "Turn off Weekend Stop" }];
+  const h = STOP_RESERVES.find((r) => r.symbol === symbol);
+  if (h) {
+    calls.push({
+      to: TAKER,
+      data: encodeFunctionData({ abi: takerWithdrawAbi, functionName: "approveWithdraw", args: [AAVE_SPOKE, h.reserveId, at, 0n] }),
+      label: "Remove the withdraw limit",
+    });
+  }
+  return calls;
 }
 
 export function useWeekendStop(signer: WalletClient | undefined, account: Address | undefined) {
@@ -75,12 +94,12 @@ export function useWeekendStop(signer: WalletClient | undefined, account: Addres
 
   useEffect(() => {
     if (!WEEKEND_STOP || !account) return setState(undefined);
-    const stop = WEEKEND_STOP;
+    const current = WEEKEND_STOP;
     let dead = false;
     (async () => {
       const supplied = await publicClient.multicall({
         allowFailure: true,
-        contracts: STOCK_RESERVES.map(
+        contracts: STOP_RESERVES.map(
           (r) =>
             ({
               address: AAVE_SPOKE,
@@ -90,12 +109,17 @@ export function useWeekendStop(signer: WalletClient | undefined, account: Addres
             }) as const,
         ),
       });
-      const holdings: StopHolding[] = STOCK_RESERVES.map((r, i) => ({
+      const holdings: StopHolding[] = STOP_RESERVES.map((r, i) => ({
         symbol: r.symbol,
         token: r.token,
         reserveId: r.reserveId,
         supplied: supplied[i].status === "success" ? (supplied[i].result as bigint) : 0n,
       })).filter((h) => h.supplied > 0n);
+      // A stop made on the first contract still works there, so show that one until the user has a new one.
+      const stockAt = (a: Address) => publicClient.readContract({ address: a, abi: weekendStopAbi, functionName: "stops", args: [account] }).then((x) => x[0]);
+      const [now, before] = OLD_WEEKEND_STOP ? await Promise.all([stockAt(current), stockAt(OLD_WEEKEND_STOP)]) : [zeroAddress, zeroAddress];
+      const oldSymbol = isAddressEqual(before, zeroAddress) ? undefined : STOP_RESERVES.find((r) => isAddressEqual(r.token, before))?.symbol;
+      const stop = OLD_WEEKEND_STOP && oldSymbol && isAddressEqual(now, zeroAddress) ? OLD_WEEKEND_STOP : current;
       const [s, p, takerOk, giverOk] = await publicClient.multicall({
         allowFailure: false,
         contracts: [
@@ -108,13 +132,15 @@ export function useWeekendStop(signer: WalletClient | undefined, account: Addres
       const st = s as unknown as readonly [Address, Address, Address, number, number, bigint, bigint, number, bigint];
       const pv = p as unknown as readonly [boolean, bigint, bigint, bigint, bigint, bigint];
       const on = !isAddressEqual(st[0], zeroAddress);
-      const held = on ? STOCK_RESERVES.find((r) => isAddressEqual(r.token, st[0])) : undefined;
+      const held = on ? STOP_RESERVES.find((r) => isAddressEqual(r.token, st[0])) : undefined;
       const allowance = held
         ? await publicClient.readContract({ address: TAKER, abi: takerWithdrawAbi, functionName: "withdrawAllowance", args: [AAVE_SPOKE, held.reserveId, account, stop] })
         : 0n;
       if (dead) return;
       setState({
         on,
+        at: stop,
+        oldSymbol,
         symbol: held?.symbol,
         floor: Number(st[5]) / 1e18,
         target: Number(st[6]) / 1e18,
@@ -142,7 +168,7 @@ export function useWeekendStop(signer: WalletClient | undefined, account: Addres
         if (!account) throw new Error("Connect your wallet to continue.");
         const walletClient = await resolveSigner(signer);
         const suffix = requireDataSuffix();
-        for (const c of calls) assertSafe(c, WEEKEND_STOP);
+        for (const c of calls) assertSafe(c);
         if ((await walletClient.getChainId()) !== base.id) await walletClient.switchChain({ id: base.id });
         const caps = await getBaseCapabilities(walletClient, account);
         const out: Hash[] = [];
@@ -218,6 +244,8 @@ export function useWeekendStop(signer: WalletClient | undefined, account: Addres
         data: encodeFunctionData({ abi: weekendStopAbi, functionName: "setStop", args: [h.token, hf(floor), hf(target), BigInt(slippageBps)] }),
         label: "Set your Weekend Stop",
       });
+      // Moving from the first contract: turn that stop off last, so the loan is never left without one.
+      if (OLD_WEEKEND_STOP && state.oldSymbol) calls.push(...offCalls(OLD_WEEKEND_STOP, state.oldSymbol));
       return send(calls);
     },
     [account, state, send],
@@ -225,15 +253,8 @@ export function useWeekendStop(signer: WalletClient | undefined, account: Addres
 
   const disarm = useCallback(async () => {
     if (!WEEKEND_STOP || !account || !state?.on) return send([]);
-    const h = STOCK_RESERVES.find((r) => r.symbol === state.symbol);
-    const calls: SendCall[] = [{ to: WEEKEND_STOP, data: encodeFunctionData({ abi: weekendStopAbi, functionName: "clearStop" }), label: "Turn off Weekend Stop" }];
-    if (h) {
-      calls.push({
-        to: TAKER,
-        data: encodeFunctionData({ abi: takerWithdrawAbi, functionName: "approveWithdraw", args: [AAVE_SPOKE, h.reserveId, WEEKEND_STOP, 0n] }),
-        label: "Remove the withdraw limit",
-      });
-    }
+    const calls = offCalls(state.at, state.symbol);
+    if (OLD_WEEKEND_STOP && state.oldSymbol && !isAddressEqual(state.at, OLD_WEEKEND_STOP)) calls.push(...offCalls(OLD_WEEKEND_STOP, state.oldSymbol));
     return send(calls);
   }, [account, state, send]);
 

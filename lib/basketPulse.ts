@@ -49,8 +49,16 @@ const VIEWS: Record<string, { bull: string; bear: string }> = {
     bear: "Everything rides on one person and one narrative. Concentration cuts both ways.",
   },
   "crypto-bros": {
-    bull: "Moves with bitcoin, with stock market rails. A rebound in crypto lifts all three.",
+    bull: "Moves with bitcoin, with stock market rails. A rebound in crypto lifts both.",
     bear: "Leveraged to crypto sentiment, which is in fear right now. It falls faster than BTC.",
+  },
+  "chip-port": {
+    bull: "AI data centers need the chips and memory these four sell.",
+    bear: "Chips run in cycles. When orders slow, all four can fall together.",
+  },
+  "cloud-port": {
+    bull: "Mostly paid by subscription, so the revenue tends to repeat.",
+    bear: "Priced for steady growth. A slow quarter or cheaper AI tools can hit them hard.",
   },
 };
 

@@ -8,6 +8,7 @@ import Icon from "./Icon";
 import type { IconName } from "@/lib/icons";
 import { useT } from "./LangProvider";
 import type { Key } from "@/lib/i18n";
+import { hubOf } from "@/lib/hubs";
 import { MENU, menuHref } from "@/lib/menu";
 import { ahead, useReadyTabs } from "@/lib/useReadyTabs";
 
@@ -50,7 +51,7 @@ const DESK: { href: string; label: Key }[] = [
   { href: "/baskets", label: "nav.baskets" },
   { href: "/borrow", label: "nav.borrowShort" },
 ];
-const deskOn = (path: string, href: string) => path === href || path.startsWith(href + "/");
+const isOn = (path: string, href: string) => hubOf(path) === href || path === href || path.startsWith(href + "/");
 
 /**
  * Desktop More menu. A mouse opens it by hovering and closes it a moment after leaving, so crossing the gap or a corner
@@ -106,7 +107,7 @@ function DeskMore({ path }: { path: string }) {
       <button
         ref={btn}
         type="button"
-        className={on && on !== "/insights" ? "on" : undefined}
+        className={on && on !== "/insights" && !hubOf(path) ? "on" : undefined}
         aria-expanded={open}
         aria-controls={open ? "desk-menu" : undefined}
         onClick={() => {
@@ -142,9 +143,6 @@ function DeskMore({ path }: { path: string }) {
   );
 }
 
-/** On phones, Earn, Loop and Loan Guard live under Borrow (components/LendTabs.tsx). */
-const isOn = (path: string, href: string) => (href === "/borrow" ? ["/borrow", "/earn", "/loop", "/protect"].includes(path) : href === "/dashboard" ? path === href : deskOn(path, href));
-
 export default function Navbar() {
   const path = usePathname();
   const t = useT();
@@ -169,12 +167,12 @@ export default function Navbar() {
         </Link>
         <div className="navlinks" style={{ display: "flex", alignItems: "center", gap: 30, fontSize: 15, fontWeight: 600 }}>
           {DESK.map((l) => (
-            <Link key={l.href} href={l.href} prefetch={ahead(ready, l.href)} className={deskOn(path, l.href) ? "on" : undefined} aria-current={deskOn(path, l.href) ? "page" : undefined}>
+            <Link key={l.href} href={l.href} prefetch={ahead(ready, l.href)} className={isOn(path, l.href) ? "on" : undefined} aria-current={isOn(path, l.href) ? "page" : undefined}>
               {t(l.label)}
             </Link>
           ))}
           <DeskMore path={path} />
-          <Link href="/dashboard" prefetch={ahead(ready, "/dashboard")} className={`desk-dash${deskOn(path, "/dashboard") ? " on" : ""}`} aria-current={deskOn(path, "/dashboard") ? "page" : undefined}>
+          <Link href="/dashboard" prefetch={ahead(ready, "/dashboard")} className={`desk-dash${isOn(path, "/dashboard") ? " on" : ""}`} aria-current={isOn(path, "/dashboard") ? "page" : undefined}>
             {t("nav.loan")}
           </Link>
           {/* Tablets: Markets as an icon when its text link is hidden. */}

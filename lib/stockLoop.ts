@@ -1,5 +1,5 @@
 /**
- * StockLoop (contracts/StockLoop.sol): Loop and Close in one transaction, in any wallet.
+ * StockLoop (contracts/StockLoopV2.sol, or StockLoop.sol while the V2 address is not set): Loop and Close in one transaction, in any wallet.
  *
  * The app builds the plain plan: the approvals StockLoop needs (Aave position managers, a collateral permission,
  * an exact borrow or withdraw allowance on Aave's Taker, an exact USDC approval), then the loop()/close() call.
@@ -20,13 +20,25 @@ import {
 } from "viem";
 import { base } from "viem/chains";
 import { publicClient } from "@/lib/publicClient";
-import { AAVE_SPOKE, USDC_RESERVE } from "@/lib/aave";
+import { AAVE_SPOKE, STOCK_RESERVES, USDC_RESERVE, V1_RESERVES, minHealthNow } from "@/lib/aave";
 import { USDC_BASE } from "@/lib/constants";
 import { GIVER } from "@/lib/loanGuard";
 import type { PlanCall } from "@/lib/permit";
 
-const raw = process.env.NEXT_PUBLIC_STOCK_LOOP_ADDRESS ?? "";
-export const STOCK_LOOP: Address | undefined = isAddress(raw) ? getAddress(raw) : undefined;
+const rawV1 = process.env.NEXT_PUBLIC_STOCK_LOOP_ADDRESS ?? "";
+const rawV2 = process.env.NEXT_PUBLIC_STOCK_LOOP_V2_ADDRESS ?? "";
+const V2: Address | undefined = isAddress(rawV2) ? getAddress(rawV2) : undefined;
+/** The contract the app sends to. Positions sit on Aave, so V2 can close a Loop that V1 opened. */
+export const STOCK_LOOP: Address | undefined = V2 ?? (isAddress(rawV1) ? getAddress(rawV1) : undefined);
+
+/** Stocks the Loop contract takes. */
+export const LOOP_RESERVES = V2 ? STOCK_RESERVES : V1_RESERVES;
+export const canLoop = (symbol: string) => LOOP_RESERVES.some((r) => r.symbol === symbol);
+
+/** Leverage on offer, in basis points. V1 also takes 2x, but at Aave's 65% limit it always fails the health floor. */
+export const LOOP_STEPS: readonly number[] = V2 ? [12_000, 15_000, 17_000, 19_000] : [15_000];
+/** The steps a stock with this collateral factor can open right now. 0.987 = the 0.3% fee and 1% slippage, worst case. */
+export const loopSteps = (cf: number) => LOOP_STEPS.filter((l) => (cf * l * 0.987) / (l - 10_000) >= minHealthNow());
 
 /** Aave V4 position managers on Base (aave-dao/aave-address-book AaveV4Base.sol). */
 export const TAKER = getAddress("0x8481204E528735aF2F3391AD98f36E757A56D695");
@@ -175,6 +187,8 @@ async function setupCalls(
   return calls;
 }
 
+const BORROW_ROUNDING = 10n; // $0.00001
+
 /** Plain plan for a Loop: missing approvals, then loop(). */
 export async function loopPlan(
   account: Address,
@@ -184,7 +198,8 @@ export async function loopPlan(
   const calls = await setupCalls(account, {
     pms: p.collateralOn ? [GIVER, TAKER] : [GIVER, TAKER, CONFIG_PM],
     collateral: !p.collateralOn,
-    borrow: debt,
+    // Aave takes one extra unit of allowance per borrow round (rounding), and a Loop borrows in up to 8 rounds.
+    borrow: debt + BORROW_ROUNDING,
     usdc: p.margin,
   });
   calls.push({

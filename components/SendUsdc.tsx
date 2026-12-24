@@ -16,8 +16,12 @@ import { isUserRejection, shortError } from "@/lib/walletCaps";
 import { reportTxs } from "@/lib/reportTx";
 import { usd } from "@/lib/format";
 import Success from "@/components/Success";
+import { AssetButton, AssetField, AssetPanel, AssetQuick, inputAmount } from "@/components/AssetPanel";
+import ReviewSheet from "@/components/ReviewSheet";
+import ConnectPrompt from "@/components/ConnectPrompt";
+import { useUsdcBalance } from "@/hooks/useUsdcBalance";
 
-export default function SendUsdc({ balance, onDone }: { balance: number; onDone?: () => void }) {
+export default function SendUsdc() {
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
   const [to, setTo] = useState("");
@@ -26,6 +30,7 @@ export default function SendUsdc({ balance, onDone }: { balance: number; onDone?
   const [step, setStep] = useState<string>();
   const [error, setError] = useState<string>();
   const [hash, setHash] = useState<Hash>();
+  const held = useUsdcBalance(address, hash);
 
   const check = async () => {
     setError(undefined);
@@ -43,8 +48,8 @@ export default function SendUsdc({ balance, onDone }: { balance: number; onDone?
         throw new Error("Enter an amount, like 25 or 25.50.");
       }
       if (raw <= 0n) throw new Error("Enter an amount above $0.");
-      const held = await publicClient.readContract({ address: USDC_BASE, abi: erc20Abi, functionName: "balanceOf", args: [address] });
-      if (raw > held) throw new Error("That's more USDC than this wallet holds.");
+      const now = await publicClient.readContract({ address: USDC_BASE, abi: erc20Abi, functionName: "balanceOf", args: [address] });
+      if (raw > now) throw new Error("That's more USDC than this wallet holds.");
       const code = await publicClient.getCode({ address: dest });
       setReview({ to: dest, raw, contract: Boolean(code && code !== "0x") });
     } catch (e) {
@@ -66,7 +71,6 @@ export default function SendUsdc({ balance, onDone }: { balance: number; onDone?
       if (r.status !== "success") throw new Error(`The transfer reverted (${h}). Your USDC didn't move.`);
       setHash(h);
       reportTxs([h]);
-      onDone?.();
     } catch (e) {
       if (!isUserRejection(e)) setError(shortError(e));
     } finally {
@@ -76,59 +80,83 @@ export default function SendUsdc({ balance, onDone }: { balance: number; onDone?
 
   if (hash && review) {
     return (
-      <Success kind="send" amount={Number(review.raw) / 1e6} line={`To ${review.to}`} />
+      <section className="card pad" aria-label="Send">
+        <Success kind="send" amount={Number(review.raw) / 1e6} line={`To ${review.to}`} />
+        <button
+          type="button"
+          className="btn btn-ghost ax-cta"
+          onClick={() => {
+            setHash(undefined);
+            setReview(undefined);
+            setAmt("");
+            setTo("");
+          }}
+        >
+          Send more
+        </button>
+      </section>
     );
   }
 
+  const n = Number(amt);
+  const short = held !== undefined && n > Number(held) / 1e6;
   return (
-    <div className="soft" style={{ padding: 14, borderRadius: 14, display: "grid", gap: 10, fontSize: 14 }}>
-      <p style={{ margin: 0, color: "var(--g60)", fontSize: 13 }}>
-        Send USDC to another wallet, or to your exchange&apos;s USDC deposit address <b>on the Base network</b> to cash out there.
-        Sending on the wrong network can lose the funds.
-      </p>
-      {review ? (
-        <>
-          <div className="rule">
-            <span>Send</span>
-            <span className="num">{usd(Number(review.raw) / 1e6)} USDC</span>
-          </div>
-          <div style={{ wordBreak: "break-all" }}>
-            To <span className="num">{review.to}</span>
+    <section className="card pad" aria-label="Send">
+      <AssetPanel
+        label="You send"
+        value={amt}
+        onChange={setAmt}
+        disabled={!!review}
+        quick={!!held && <AssetQuick onPick={(p) => setAmt(inputAmount((held * BigInt(p)) / 100n, 6))} disabled={!!review} />}
+        right={address && <>Balance {held === undefined ? "…" : usd(Number(held) / 1e6)}</>}
+      >
+        <AssetButton symbol="USDC" sub="Base" network="/networks/base.svg" />
+      </AssetPanel>
+      <div style={{ height: 6 }} />
+      <AssetField label="To" placeholder="Base address" value={to} onChange={setTo} disabled={!!review} />
+      {!address ? (
+        <div style={{ marginTop: 18 }}>
+          <ConnectPrompt text="Connect your wallet to send." />
+        </div>
+      ) : (
+        <button type="button" className="btn btn-blue ax-cta" onClick={check} disabled={!(n > 0) || short || !to.trim() || !!review}>
+          {!(n > 0) ? "Enter an amount" : short ? "Not enough USDC" : !to.trim() ? "Enter an address" : "Review"}
+        </button>
+      )}
+      {review && (
+        <ReviewSheet
+          title="Send"
+          payLabel="You send"
+          pay={[{ symbol: "USDC", amount: usd(Number(review.raw) / 1e6) }]}
+          rows={[["Network", "Base"]]}
+          cta={step ?? "Confirm in wallet"}
+          busy={!!step}
+          onConfirm={send}
+          onClose={() => !step && setReview(undefined)}
+        >
+          <div className="rv-side">
+            <span className="rv-label">To</span>
+            <span className="num" style={{ wordBreak: "break-all" }}>
+              {review.to}
+            </span>
           </div>
           {review.contract && (
             <p className="err" style={{ margin: 0 }}>
-              This address is a contract, not a regular wallet. Only send if you know it accepts USDC on Base.
+              This address is a contract, not a wallet.
             </p>
           )}
-          <p style={{ margin: 0, fontSize: 13, color: "var(--g60)" }}>Check the address character by character. A transfer can&apos;t be undone.</p>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button className="btn btn-ghost" style={{ flex: 1 }} onClick={() => setReview(undefined)} disabled={!!step}>
-              Edit
-            </button>
-            <button className="btn btn-blue" style={{ flex: 2 }} onClick={send} disabled={!!step} aria-busy={Boolean(step) || undefined}>
-              {step ?? "Send in wallet"}
-            </button>
-          </div>
-        </>
-      ) : (
-        <>
-          <label style={{ fontSize: 13, color: "var(--g60)" }}>
-            To (Base address)
-            <input className="input num" placeholder="0x…" value={to} onChange={(e) => setTo(e.target.value)} spellCheck={false} autoComplete="off" />
-          </label>
-          <label style={{ fontSize: 13, color: "var(--g60)" }}>
-            Amount (USDC)
-            <button className="linkish" style={{ marginLeft: 8 }} onClick={() => setAmt((Math.floor(balance * 1e6) / 1e6).toFixed(6))}>
-              Max {usd(balance)}
-            </button>
-            <input className="input num" inputMode="decimal" placeholder="0" value={amt} onChange={(e) => setAmt(e.target.value)} />
-          </label>
-          <button className="btn btn-blue" onClick={check}>
-            Review
-          </button>
-        </>
+          {error && (
+            <p className="err" role="alert" style={{ margin: 0 }}>
+              {error}
+            </p>
+          )}
+        </ReviewSheet>
       )}
-      {error && <p className="err" role="alert" style={{ margin: 0 }}>{error}</p>}
-    </div>
+      {error && !review && (
+        <p className="err" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
   );
 }

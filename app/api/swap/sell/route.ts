@@ -12,6 +12,7 @@ import { BASKET_IDS } from "@/lib/baskets";
 import { RouteError, errText } from "@/lib/basketQuote";
 import { quoteSell } from "@/lib/sellQuote";
 import { logAndMask } from "@/lib/safeError";
+import { readJson } from "@/lib/readJson";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,7 @@ export async function POST(req: NextRequest) {
   if (isTradingBlocked(req.headers.get(GEO_HEADER))) {
     return NextResponse.json({ error: "geo_blocked" }, { status: 451 });
   }
-  const parsed = Body.safeParse(await req.json().catch(() => null));
+  const parsed = Body.safeParse(await readJson(req).catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "bad_request", issues: parsed.error.issues }, { status: 400 });
   }

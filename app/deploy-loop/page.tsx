@@ -1,5 +1,5 @@
 "use client";
-/** Dev only: deploy StockLoop to Base from the connected wallet. Run `npm run loop:build` first. */
+/** Dev only: deploy StockLoopV2 to Base from the connected wallet. Run `npm run v2:build` first. */
 import { useState } from "react";
 import { useAccount, useChainId, useConfig, useWalletClient } from "wagmi";
 import { getWalletClient } from "wagmi/actions";
@@ -51,7 +51,7 @@ export default function DeployLoop() {
       const code = rec.status === "success" ? await publicClient.getCode({ address: contractAddress }) : undefined;
       if (!code || code === "0x") throw new Error(`Deploy failed in tx ${hash}`);
       setOut(
-        `Deployed.\n\nAdd this to .env.local and Render:\nNEXT_PUBLIC_STOCK_LOOP_ADDRESS=${contractAddress}\n\nFee wallet: ${FEE_WALLET ?? "none (no fee)"}\nBasescan constructor arguments (ABI-encoded):\n${args.slice(2)}\n\nhttps://basescan.org/tx/${hash}`,
+        `Deployed.\n\nAdd this to .env.local and Render:\nNEXT_PUBLIC_STOCK_LOOP_V2_ADDRESS=${contractAddress}\n\nFee wallet: ${FEE_WALLET ?? "none (no fee)"}\nBasescan constructor arguments (ABI-encoded):\n${args.slice(2)}\n\nhttps://basescan.org/tx/${hash}`,
       );
     } catch (e) {
       setOut((e as Error).message);
@@ -64,8 +64,8 @@ export default function DeployLoop() {
     <main style={{ padding: "40px 16px", maxWidth: 640, margin: "0 auto" }}>
       <h1 className="disp" style={{ fontSize: 28 }}>Deploy Loop</h1>
       <p className="muted" style={{ marginTop: 8, fontSize: 14 }}>
-        Local dev only. Deploys contracts/StockLoop.sol from build/ to Base mainnet with your connected wallet. The contract has no owner, so
-        the deployer gets no special rights. Its fee wallet is NEXT_PUBLIC_FEE_WALLET from your .env.local.
+        Local dev only. Deploys contracts/StockLoopV2.sol from build/ to Base mainnet with your connected wallet. The contract has no owner, so
+        the deployer gets no special rights. The 0.3% fee goes to: {FEE_WALLET ?? "not set. Add NEXT_PUBLIC_FEE_WALLET to .env.local first; it can't be changed after deploying."}
       </p>
       <div style={{ marginTop: 20 }}>
         {!address ? (
@@ -73,7 +73,7 @@ export default function DeployLoop() {
         ) : chainId !== base.id ? (
           <p className="err" role="alert">Switch your wallet to Base.</p>
         ) : (
-          <button aria-busy={Boolean(busy) || undefined} className="btn btn-blue" style={{ width: "100%", height: 54 }} disabled={busy} onClick={deploy}>
+          <button aria-busy={Boolean(busy) || undefined} className="btn btn-blue" style={{ width: "100%", height: 54 }} disabled={busy || !FEE_WALLET} onClick={deploy}>
             {busy ? "Working…" : "Deploy to Base"}
           </button>
         )}

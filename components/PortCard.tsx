@@ -1,47 +1,41 @@
 "use client";
-import EligibilityText from "@/components/EligibilityText";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import ConnectPrompt from "@/components/ConnectPrompt";
-import ReviewPanel from "@/components/ReviewPanel";
-import BatchHint from "@/components/BatchHint";
-import SafetyNote from "@/components/SafetyNote";
+import ReviewSheet from "@/components/ReviewSheet";
+import PegChip from "@/components/PegChip";
 import ShareButtons from "@/components/ShareButtons";
-import Icon from "@/components/Icon";
+import { AssetArrow, AssetButton, AssetPanel, AssetQuick, AssetStack } from "@/components/AssetPanel";
+import BasketSheet from "@/components/BasketSheet";
+import Eligibility, { useEligible } from "@/components/Eligibility";
 import GeoBlocked from "@/components/GeoBlocked";
 import Link from "next/link";
 import { usePortBundle } from "@/hooks/usePortBundle";
+import { useUsdcBalance } from "@/hooks/useUsdcBalance";
+import { findBasket } from "@/lib/baskets";
+import { usd } from "@/lib/format";
 import { MAX_PORT_USDC, MIN_PORT_USDC } from "@/lib/constants";
-import { privyFund } from "@/lib/privyBus";
 import Success from "@/components/Success";
 
-const ATTEST_KEY = "sp_attest_non_us";
-const PRESETS = [1, 5, 25, 100];
+const PRESETS = [5, 25, 100];
 
-/** Buy a basket, or one stock when `stock` is set. */
-export default function PortCard({ geoBlocked, basket, stock }: { geoBlocked: boolean; basket: { id: string; name: string }; stock?: string }) {
+/** Buy a basket, or one stock when `stock` is set. `price` is that stock's reference price. */
+export default function PortCard({ geoBlocked, basket, stock, price, onPick }: { geoBlocked: boolean; basket: { id: string; name: string }; stock?: string; price?: number; onPick?: (id: string) => void }) {
   const name = stock ?? basket.name;
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
   const { port, confirm, cancel, plan, status, step, error, result, builderCodeConfigured } = usePortBundle(walletClient, address);
   const [amount, setAmount] = useState("25");
-  const [attest, setAttest] = useState(false);
-
-  useEffect(() => {
-    try {
-      setAttest(localStorage.getItem(ATTEST_KEY) === "1");
-    } catch {}
-  }, []);
-  const onAttest = (v: boolean) => {
-    setAttest(v);
-    try {
-      localStorage.setItem(ATTEST_KEY, v ? "1" : "0");
-    } catch {}
-  };
+  const [attest, setAttest] = useEligible();
+  const [sheet, setSheet] = useState(false);
+  const wallet = useUsdcBalance(address, result);
 
   const n = Number(amount);
   const validAmount = n >= MIN_PORT_USDC && n <= MAX_PORT_USDC;
   const busy = status === "quoting" || status === "signing" || status === "confirming" || status === "pending";
+
+  const legs = findBasket(basket.id)?.legs.map((l) => l.symbol) ?? [];
+  const short = wallet !== undefined && n > Number(wallet) / 1e6;
 
   if (geoBlocked) {
     return (
@@ -56,125 +50,97 @@ export default function PortCard({ geoBlocked, basket, stock }: { geoBlocked: bo
         {stock ? <Success kind="buy" amount={spent} chips={[stock.replace(/c$/, "")]} /> : <Success kind="buy" basket={basket.id} amount={spent} />}
         <ShareButtons hashes={result.txHashes} spent={spent} basket={stock ? undefined : basket} />
         <Link href="/borrow" className="btn btn-ghost" style={{ marginTop: 14, width: "100%" }}>
-          Borrow USDC against it, keep the stock →
+          Borrow against it
         </Link>
-        <p className="muted" style={{ marginTop: 10, fontSize: 14 }}>
-          It&apos;s in your wallet. <Link href="/dashboard">View your portfolio</Link> or{" "}
-          <a href={stock ? `/stocks/${stock.toLowerCase()}?side=sell#trade` : `/baskets?basket=${basket.id}&mode=sell#trade`}>sell back to USDC</a> any time.
-        </p>
+        <Link href="/dashboard" className="btn btn-ghost" style={{ marginTop: 8, width: "100%" }}>
+          View portfolio
+        </Link>
       </section>
     );
   }
 
+  const locked = busy || status === "review";
   return (
-    <section id="port" className="card pad">
-      <div className="eyebrow">Buy {name}</div>
-      <label
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 10,
-          marginTop: 16,
-          paddingBottom: 12,
-          borderBottom: "2px solid var(--blue)",
-          cursor: "text",
-        }}
+    <section id="port" className="card pad" aria-label={`Buy ${name}`}>
+      <AssetPanel
+        label="You pay"
+        value={amount}
+        onChange={setAmount}
+        disabled={locked}
+        quick={<AssetQuick dollars={PRESETS} onPick={(p) => setAmount(String(p))} disabled={locked} />}
+        right={address && <>Balance {wallet === undefined ? "…" : usd(Number(wallet) / 1e6)}</>}
       >
-        <span className="num" style={{ fontSize: "clamp(40px, 13vw, 56px)", lineHeight: 1 }}>
-          $
-        </span>
-        <input
-          inputMode="decimal"
-          aria-label="Amount in USDC"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))}
-          disabled={busy || status === "review"}
-          className="num"
-          style={{ fontSize: "clamp(40px, 13vw, 56px)", lineHeight: 1, border: 0, outline: "none", background: "transparent", width: "100%", minWidth: 0, color: "var(--ink)", padding: 0 }}
-        />
-        <span
-          className="nowrap"
-          style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "8px 14px", borderRadius: 999, background: "var(--raised)", fontWeight: 600, fontSize: 15 }}
-        >
-          <Icon name="tok-usdc" size={20} />
-          USDC
-        </span>
-      </label>
-      <div style={{ fontSize: 13, color: "var(--g60)", marginTop: 8 }}>
-        Min ${MIN_PORT_USDC}, max ${MAX_PORT_USDC}. Type an amount or tap one.
-      </div>
-      {address && (
-        <div style={{ fontSize: 13, color: "var(--g60)", marginTop: 4 }}>
-          No USDC on Base?{" "}
-          <button type="button" className="linkish" onClick={() => privyFund({ address, amount: validAmount ? amount : "25" })}>
-            Add USDC
-          </button>{" "}
-          or <a href="/dashboard/swap">swap ETH</a>
-        </div>
-      )}
-      <div style={{ display: "flex", gap: 8, marginTop: 18, flexWrap: "wrap" }}>
-        {PRESETS.filter((p) => p <= MAX_PORT_USDC).map((p) => (
-          <button key={p} className={`amt ${Number(amount) === p ? "on" : ""}`} onClick={() => setAmount(String(p))} disabled={busy || status === "review"}>
-            ${p}
-          </button>
-        ))}
-      </div>
-
-      <div style={{ marginTop: 24, display: "grid", gap: 10, fontSize: 15, color: "var(--g60)" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-          <span>You get</span>
-          <span className="num" style={{ color: "var(--ink)" }}>
-            {stock ?? "the basket's tokenized stock mix"}
-          </span>
-        </div>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-          <span>Gas</span>
-          <span className="num" style={{ color: "var(--ink)" }}>
-            ~$0.02
-          </span>
-        </div>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-          <span>Custody</span>
-          <span style={{ color: "var(--ink)" }}>Your wallet (self-custody)</span>
-        </div>
-      </div>
-
-      <label style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 22, minHeight: 44, fontSize: 14, color: "var(--g80)", cursor: "pointer" }}>
-        <input type="checkbox" checked={attest} onChange={(e) => onAttest(e.target.checked)} style={{ width: 22, height: 22, flex: "none" }} />
-        <EligibilityText />
-      </label>
-
+        <AssetButton symbol="USDC" sub="Base" network="/networks/base.svg" />
+      </AssetPanel>
+      <AssetArrow />
+      <AssetPanel
+        label="You receive"
+        unit={stock && price ? undefined : "$"}
+        value={!validAmount ? "" : stock && price ? (n / price).toLocaleString("en-US", { maximumSignificantDigits: 4 }) : n.toFixed(2)}
+        foot={validAmount && stock && price ? usd(n) : undefined}
+      >
+        {stock ? <AssetButton symbol={stock} sub="Base" /> : <AssetButton symbol={name} sub={`${legs.length} stocks`} icon={<AssetStack symbols={legs} />} disabled={locked} onClick={onPick && (() => setSheet(true))} />}
+      </AssetPanel>
+      {sheet && onPick && <BasketSheet title="Buy" on={basket.id} onPick={onPick} onClose={() => setSheet(false)} />}
+      <Eligibility ok={attest} onChange={setAttest} />
       {!builderCodeConfigured && (
-        <p className="err" role="alert">Buying is paused right now.</p>
+        <p className="err" role="alert">
+          Buying is paused right now.
+        </p>
       )}
 
-      <div style={{ marginTop: 12 }}>
-        {!address ? (
-          <ConnectPrompt />
-        ) : status === "review" && plan ? (
-          <>
-            <ReviewPanel plan={plan} onConfirm={confirm} onCancel={cancel} />
-            <BatchHint />
-          </>
-        ) : (
-          <>
-            <button aria-busy={Boolean(busy) || undefined}
-              onClick={() => port(amount, { attestNonUS: attest, review: true, ...(stock ? { stock } : { basketId: basket.id }) }).catch(() => {})}
-              disabled={!attest || !validAmount || busy || !builderCodeConfigured}
-              className="btn btn-blue"
-              style={{ width: "100%", minHeight: 58, fontSize: 17, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
-            >
-              {busy ? step ?? "Working…" : `Review tx · $${amount || 0}`}
-            </button>
-            {!attest && (
-              <div style={{ textAlign: "center", fontSize: 13, color: "var(--g60)", marginTop: 8 }}>Tick the box above to continue</div>
-            )}
-          </>
-        )}
-      </div>
+      {!address ? (
+        <div style={{ marginTop: 18 }}>
+          <ConnectPrompt text="Connect your wallet to buy." />
+        </div>
+      ) : (
+        <button
+          type="button"
+          aria-busy={busy || undefined}
+          onClick={() => port(amount, { attestNonUS: attest, review: true, ...(stock ? { stock } : { basketId: basket.id }) }).catch(() => {})}
+          disabled={!attest || !validAmount || short || locked || !builderCodeConfigured}
+          className="btn btn-blue ax-cta"
+        >
+          {busy
+            ? (step ?? "Working…")
+            : !(n > 0)
+              ? "Enter an amount"
+              : n < MIN_PORT_USDC
+                ? `Minimum is $${MIN_PORT_USDC}`
+                : n > MAX_PORT_USDC
+                  ? `Maximum is $${MAX_PORT_USDC}`
+                  : short
+                    ? "Not enough USDC"
+                    : !attest
+                      ? "Tick the box above to continue"
+                      : "Review"}
+        </button>
+      )}
 
-      {error && <p className="err" role="alert">{error}</p>}
-      <SafetyNote />
+      {error && (
+        <p className="err" role="alert">
+          {error}
+        </p>
+      )}
+      {status === "review" && plan && (
+        <ReviewSheet
+          title={`Buy ${name}`}
+          pay={[{ symbol: "USDC", amount: usd(Number(plan.totalUsdc)) }]}
+          get={plan.buys.map((b) => ({ symbol: b.symbol, amount: usd(Number(b.usdc)), note: b.minOut ? `Min ${Number(b.minOut).toLocaleString("en-US", { maximumSignificantDigits: 4 })}` : undefined }))}
+          cta="Confirm in wallet"
+          onConfirm={confirm}
+          onClose={cancel}
+        >
+          {plan.buys
+            .filter((b) => b.peg && b.peg.status !== "healthy" && b.peg.status !== "unknown")
+            .map((b) => (
+              <div key={b.token} className="ax-row" style={{ fontSize: 14 }}>
+                <span>{b.symbol}</span>
+                <PegChip peg={b.peg} compact />
+              </div>
+            ))}
+        </ReviewSheet>
+      )}
     </section>
   );
 }

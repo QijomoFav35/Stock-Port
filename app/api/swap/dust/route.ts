@@ -13,6 +13,7 @@ import { BASKET_IDS } from "@/lib/baskets";
 import { RouteError } from "@/lib/basketQuote";
 import { DustError, MAX_DUST_TOKENS, dustEnabled, quoteDust, scanDust } from "@/lib/dust";
 import { logAndMask } from "@/lib/safeError";
+import { readJson } from "@/lib/readJson";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +53,7 @@ export async function POST(req: NextRequest) {
   if (!dustEnabled()) {
     return NextResponse.json({ error: "dust_off", message: "Dust Sweep isn't switched on yet." }, { status: 503 });
   }
-  const parsed = Body.safeParse(await req.json().catch(() => null));
+  const parsed = Body.safeParse(await readJson(req).catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad_request", issues: parsed.error.issues }, { status: 400 });
   const { taker, basketId, slippageBps, items } = parsed.data;
   try {

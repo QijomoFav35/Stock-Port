@@ -1,14 +1,26 @@
 /**
- * WeekendStop (contracts/WeekendStop.sol): over the weekend, sells just enough of your stock collateral to repay
+ * WeekendStop (contracts/WeekendStopV2.sol, or WeekendStop.sol while the V2 address is not set): over the weekend, sells just enough of your stock collateral to repay
  * part of your loan when the onchain price says Monday's open would put it in danger. No USDC reserve needed.
- * Set NEXT_PUBLIC_WEEKEND_STOP_ADDRESS after deploying. Health values use 1e18 = 1.00.
+ * NEXT_PUBLIC_WEEKEND_STOP_V2_ADDRESS is the current contract. Keep NEXT_PUBLIC_WEEKEND_STOP_ADDRESS set too: stops
+ * made on the first contract stay there, and the keeper keeps watching them until their owner moves or turns them off. Health values use 1e18 = 1.00.
  */
 import { erc20Abi, getAddress, isAddress, zeroAddress, type Address } from "viem";
 import { publicClient } from "@/lib/publicClient";
 import { USDC_BASE } from "@/lib/constants";
+import { STOCK_RESERVES, V1_RESERVES } from "@/lib/aave";
 
-const raw = process.env.NEXT_PUBLIC_WEEKEND_STOP_ADDRESS ?? "";
-export const WEEKEND_STOP: Address | undefined = isAddress(raw) ? getAddress(raw) : undefined;
+const rawV1 = process.env.NEXT_PUBLIC_WEEKEND_STOP_ADDRESS ?? "";
+const rawV2 = process.env.NEXT_PUBLIC_WEEKEND_STOP_V2_ADDRESS ?? "";
+const V1: Address | undefined = isAddress(rawV1) ? getAddress(rawV1) : undefined;
+const V2: Address | undefined = isAddress(rawV2) ? getAddress(rawV2) : undefined;
+/** Where new stops go. */
+export const WEEKEND_STOP: Address | undefined = V2 ?? V1;
+/** The first contract, only while a newer one is in use. */
+export const OLD_WEEKEND_STOP: Address | undefined = V2 && V1 !== V2 ? V1 : undefined;
+/** Every Weekend Stop contract that can still hold someone's stop, newest first. */
+export const WEEKEND_STOPS: Address[] = [WEEKEND_STOP, OLD_WEEKEND_STOP].filter((a): a is Address => !!a);
+/** Stocks Weekend Stop takes. */
+export const STOP_RESERVES = V2 ? STOCK_RESERVES : V1_RESERVES;
 
 /** Defaults: fire when health at the pool price drops under 1.4, restore 1.8, sell within 2% of the pool price. */
 export const STOP_DEFAULTS = { floor: 1.4, target: 1.8, slippageBps: 200 } as const;

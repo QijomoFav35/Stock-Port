@@ -6,11 +6,15 @@ import { config } from "@/lib/wagmi";
 import WalletContext from "@/components/WalletContext";
 
 const PrivyLayer = dynamic(() => import("@/components/PrivyLayer"), { ssr: false });
+const WalletFallback = dynamic(() => import("@/components/WalletFallback"), { ssr: false });
 
 export default function WalletRuntime({ privy }: { privy: boolean }) {
   return (
     <WagmiProvider config={config}>
-      <WalletContext>{privy && <PrivyLayer />}</WalletContext>
+      <WalletContext>
+        {privy && <PrivyLayer />}
+        <WalletFallback />
+      </WalletContext>
     </WagmiProvider>
   );
 }

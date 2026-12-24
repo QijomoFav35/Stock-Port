@@ -5,6 +5,7 @@
  */
 import { NextResponse, type NextRequest } from "next/server";
 import { PUBLIC_RPCS } from "@/lib/rpc";
+import { readText } from "@/lib/readJson";
 
 export const dynamic = "force-dynamic";
 
@@ -66,8 +67,8 @@ function providerError(text: string): boolean {
 export async function POST(req: NextRequest) {
   if (!fromOurSite(req)) return NextResponse.json(rpcError(null, -32600, "Not allowed"), { status: 403 });
   const upstreams = [process.env.BASE_RPC_URL, ...PUBLIC_RPCS].filter((u): u is string => !!u);
-  const raw = await req.text();
-  if (raw.length > MAX_BODY) return NextResponse.json(rpcError(null, -32600, "Request too large"), { status: 413 });
+  const raw = await readText(req, MAX_BODY).catch(() => undefined);
+  if (raw === undefined) return NextResponse.json(rpcError(null, -32600, "Request too large"), { status: 413 });
   let body: RpcReq | RpcReq[];
   try {
     body = JSON.parse(raw);

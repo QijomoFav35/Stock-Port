@@ -12,8 +12,9 @@ import { AAVE_SPOKE } from "@/lib/aave";
 import { LOAN_GUARD } from "@/lib/loanGuard";
 import { AUTOPILOT } from "@/lib/autopilotContract";
 import { STOCK_LOOP } from "@/lib/stockLoop";
-import { WEEKEND_STOP } from "@/lib/weekendStop";
+import { WEEKEND_STOPS } from "@/lib/weekendStop";
 import { SPEND_AGENT } from "@/lib/spendAgent";
+import { PERPS, isPerpsSetup } from "@/lib/perps";
 import { CREWS } from "@/lib/crews";
 import { VAULT_FACTORY } from "@/lib/crewVault";
 import { UNIVERSE } from "@/lib/baskets";
@@ -49,7 +50,7 @@ function spenders(): Set<string> {
       ...(AGGREGATORS_ON ? [KNOWN_CONTRACTS.zeroExAllowanceHolder.address, KNOWN_CONTRACTS.permit2.address] : []),
       AAVE_SPOKE,
       // Every Stock Port contract, so gasless works for Loop, Weekend Stop, Spend Agent and Communities too.
-      ...[LOAN_GUARD, AUTOPILOT, STOCK_LOOP, WEEKEND_STOP, SPEND_AGENT, CREWS, VAULT_FACTORY].filter((a): a is Address => !!a)].map(
+      ...[LOAN_GUARD, AUTOPILOT, STOCK_LOOP, ...WEEKEND_STOPS, SPEND_AGENT, CREWS, VAULT_FACTORY].filter((a): a is Address => !!a)].map(
       (a) => a.toLowerCase(),
     ),
   );
@@ -95,6 +96,7 @@ export async function sponsorRefusal(userOp: unknown): Promise<string | undefine
   const tokens = await stockTokens();
   const usdc = KNOWN_CONTRACTS.usdc.address.toLowerCase();
   const ok = spenders();
+  const perpSpenders = [PERPS.storage.toLowerCase(), PERPS.feeRegistry.toLowerCase()];
   for (const c of calls) {
     const to = getAddress(c.target).toLowerCase();
     if (c.value !== 0n) return "sends ETH";
@@ -106,10 +108,15 @@ export async function sponsorRefusal(userOp: unknown): Promise<string | undefine
       if (c.data.length !== 138) return "malformed approval";
       if (to !== usdc && !tokens.has(to)) return "approval on unknown token";
       const spender = `0x${c.data.slice(34, 74)}`.toLowerCase();
-      if (!ok.has(spender)) return "approval to unknown spender";
+      if (!ok.has(spender) && !(to === usdc && perpSpenders.includes(spender))) return "approval to unknown spender";
       continue;
     }
     if (to === usdc || tokens.has(to)) return "unexpected token call";
+    // Turning the trading key on or off, never someone's trades.
+    if (to === PERPS.router.toLowerCase()) {
+      if (!isPerpsSetup(c.data)) return "unknown perps call";
+      continue;
+    }
     if (!ok.has(to)) return "unknown contract";
   }
   return undefined;

@@ -3,26 +3,60 @@
  * Privy, loaded on its own after the page is up. It syncs the signed-in wallet into the app's wagmi config
  * (the same config object, so every wagmi hook in the app sees it) and answers login/logout events from lib/privyBus.
  */
-import { useEffect } from "react";
-import { PrivyProvider, useFundWallet, useLogin, useLogout, usePrivy } from "@privy-io/react-auth";
+import { useEffect, useRef } from "react";
+import { useReconnect } from "wagmi";
+import { PrivyProvider, useConnectWallet, useFundWallet, useLogin, useLogout, usePrivy, useWallets } from "@privy-io/react-auth";
 import { WagmiProvider } from "@privy-io/wagmi";
 import { base } from "viem/chains";
 import { config, PRIVY_APP_ID, WC_PROJECT_ID } from "@/lib/wagmi";
 import { PRIVY_FUND, PRIVY_LOGIN, PRIVY_LOGOUT, setPrivyState, type FundRequest } from "@/lib/privyBus";
 
+/** Privy only signs people in on stockport.pro. On a developer's localhost, wallets connect without the sign-in. */
+const LOCAL = process.env.NODE_ENV === "development";
+/** A sign-in left over on localhost is always refused, and Privy then never finishes loading. */
+if (LOCAL && typeof window !== "undefined") {
+  try {
+    for (const k of ["privy:token", "privy:pat", "privy:refresh_token", "privy:id_token"]) localStorage.removeItem(k);
+    document.cookie = "privy-session=; path=/; max-age=0";
+  } catch {}
+}
+
 function Bridge() {
-  const { ready, authenticated } = usePrivy();
+  const { ready, authenticated, user } = usePrivy();
+  const { wallets, ready: walletsReady } = useWallets();
+  const { connectWallet } = useConnectWallet();
+  const { reconnect } = useReconnect();
   const { login } = useLogin();
   const { logout } = useLogout();
   const { fundWallet } = useFundWallet();
   const fund = (r: FundRequest) => void fundWallet({ address: r.address, options: { chain: base, asset: "USDC", amount: r.amount } }).catch(() => {});
+  const emailWallet = !!user?.linkedAccounts.some((a) => a.type === "wallet" && a.walletClientType === "privy");
+  /** Privy ignores login() for someone already signed in, so a signed-in person whose wallet is locked needs connectWallet(). */
+  const open = () => {
+    (window as { __spLoginQueued?: boolean }).__spLoginQueued = false;
+    setPrivyState({ opening: false });
+    if (ready && authenticated && emailWallet) reconnect();
+    else if (LOCAL || authenticated) connectWallet();
+    else login();
+  };
+  const latest = useRef(open);
   useEffect(() => {
-    setPrivyState({ ready, authenticated });
-    const w = window as { __spLoginQueued?: boolean };
-    if (ready && w.__spLoginQueued) {
-      w.__spLoginQueued = false;
-      login();
-    }
+    latest.current = open;
+  });
+  // A tap that came before Privy was ready opens as soon as it is.
+  useEffect(() => {
+    if (ready && (window as { __spLoginQueued?: boolean }).__spLoginQueued) latest.current();
+  }, [ready]);
+  // Privy never reports its wallets as ready on localhost, so nothing would reconnect there after a refresh.
+  const found = wallets.length;
+  useEffect(() => {
+    if (!LOCAL || !found) return;
+    const timer = setTimeout(() => reconnect(), 300);
+    return () => clearTimeout(timer);
+  }, [found, reconnect]);
+  const away = LOCAL ? !found : ready && walletsReady && !found && !emailWallet;
+  useEffect(() => {
+    setPrivyState({ ready, authenticated, away });
     const f = window as { __spFundQueued?: FundRequest };
     if (ready && f.__spFundQueued) {
       const r = f.__spFundQueued;
@@ -30,9 +64,9 @@ function Bridge() {
       fund(r);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, authenticated, login]);
+  }, [ready, authenticated, away]);
   useEffect(() => {
-    const onLogin = () => login();
+    const onLogin = () => latest.current();
     const onLogout = () => void logout();
     const onFund = (e: Event) => fund((e as CustomEvent<FundRequest>).detail);
     window.addEventListener(PRIVY_LOGIN, onLogin);
@@ -44,7 +78,7 @@ function Bridge() {
       window.removeEventListener(PRIVY_FUND, onFund);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [login, logout, fundWallet]);
+  }, [logout, fundWallet]);
   return null;
 }
 

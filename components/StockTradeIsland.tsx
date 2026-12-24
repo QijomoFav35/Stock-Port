@@ -10,7 +10,7 @@ export default function StockTradeIsland({ side, stock, basket, geoBlocked }: { 
   return (
     <WalletContext>
       {side === "buy" ? (
-        <PortCard geoBlocked={geoBlocked} basket={basket} stock={stock.symbol} />
+        <PortCard geoBlocked={geoBlocked} basket={basket} stock={stock.symbol} price={stock.nav} />
       ) : (
         <SellCard geoBlocked={geoBlocked} basket={basket} stocks={{ [stock.symbol]: stock }} initialSymbol={stock.symbol} only />
       )}

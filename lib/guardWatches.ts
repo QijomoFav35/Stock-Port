@@ -6,7 +6,8 @@
 import { encodeFunctionData, type Address } from "viem";
 import { publicClient } from "@/lib/publicClient";
 import { AAVE_SPOKE, STOCK_RESERVES, spokeAbi } from "@/lib/aave";
-import { STOCK_FEEDS, findDeepestPool } from "@/lib/aerodrome";
+import { findDeepestPool } from "@/lib/aerodrome";
+import { STOCK_FEEDS } from "@/lib/stockFeeds";
 import { LOAN_GUARD, loanGuardAbi } from "@/lib/loanGuard";
 
 export type GuardWatch = { pool: Address; feed: Address };

@@ -19,6 +19,8 @@ import { SESSION_LABEL, marketNow } from "@/lib/marketSession";
 import { spend } from "@/lib/dailyCap";
 import { followUps, walletSummary } from "@/lib/terminalSuggest";
 import { DAILY_AI, TOTAL_AI, SESSION_COOKIE, cached, questionKey, remember, sessionWallet, takeAi } from "@/lib/terminalAuth";
+import { NAMES } from "@/lib/terminalTools";
+import { readJson } from "@/lib/readJson";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +35,7 @@ const Body = z.object({
 const SYSTEM = (m: ReturnType<typeof marketNow>, hasWallet: boolean) =>
   [
     "You are the assistant inside Stock Port, a self-custody app on Base to buy baskets of tokenized US stocks, sell them for USDC, swap ETH and USDC, borrow USDC against stocks on Aave without selling, and protect loans with Loan Guard.",
-    "Baskets: Big 7, AI Bubble, IPO Szn, Port Elon, Crypto Port. Stocks: NVDA AAPL MSFT GOOGL AMZN META TSLA SPCX ANT MSTR CRCL SNDK.",
+    NAMES,
     `US stock market right now: ${SESSION_LABEL[m.session]}. Regular hours are 9:30 to 16:00 New York time. ${m.navFrozen ? "Reference prices are frozen until it reopens. " : ""}The tokens trade on Base at any hour. ${hasWallet ? "The user's wallet is connected." : "No wallet is connected."}`,
     "Rules:",
     "- Answer in 1 to 3 short plain sentences. No markdown, no lists, no emojis.",
@@ -51,7 +53,7 @@ async function reply(blocks: TerminalBlock[], source: string, question: string, 
 }
 
 export async function POST(req: NextRequest) {
-  const parsed = Body.safeParse(await req.json().catch(() => null));
+  const parsed = Body.safeParse(await readJson(req).catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad_request" }, { status: 400 });
   const wallet = sessionWallet(req.cookies.get(SESSION_COOKIE)?.value);
   if (!wallet) return NextResponse.json({ error: "sign_in", message: "Connect your wallet and sign in to use the terminal." }, { status: 401 });

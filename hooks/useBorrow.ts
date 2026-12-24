@@ -47,7 +47,7 @@ import { resolveSigner } from "@/lib/signer";
 import { setWatchesCall } from "@/lib/guardWatches";
 import { reportTxs } from "@/lib/reportTx";
 import { compressCalls, simulatePlan } from "@/lib/permit";
-import { STOCK_LOOP, closePlan, loopPlan, signLoopPlan } from "@/lib/stockLoop";
+import { LOOP_STEPS, STOCK_LOOP, canLoop, closePlan, loopPlan, signLoopPlan } from "@/lib/stockLoop";
 import { refreshSoon } from "@/lib/refreshSoon";
 
 export type StockRow = {
@@ -181,6 +181,12 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
   const [tick, setTick] = useState(0);
   const refresh = useCallback(() => setTick((t) => t + 1), []);
 
+  // Another wallet: drop the old numbers, so nobody reads a balance that isn't theirs while the new one loads.
+  useEffect(() => {
+    setRows(undefined);
+    setAcct(undefined);
+  }, [account]);
+
   useEffect(() => {
     let dead = false;
     (async () => {
@@ -204,9 +210,6 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
             { address: AAVE_SPOKE, abi: spokeAbi, functionName: "getReserveTotalDebt", args: [USDC_RESERVE.reserveId] },
           ],
         });
-        const api = await fetch("/api/aave/markets")
-          .then((r) => (r.ok ? r.json() : undefined))
-          .catch(() => undefined);
         if (dead) return;
         const at = (i: number) => per[i] as unknown;
         setRows(
@@ -230,6 +233,10 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
           debtRaw: account ? debtRaw : 0n,
           health: debtUsd > 0 ? Number(a[2]) / 1e18 : Infinity,
         });
+        const api = await fetch("/api/aave/markets")
+          .then((r) => (r.ok ? r.json() : undefined))
+          .catch(() => undefined);
+        if (dead) return;
         const apiRows = (api?.reserves ?? []) as { symbol: string; collateralFactor: number; borrowApy: number; borrowable: number }[];
         const usdc = apiRows.find((r) => r.symbol === "USDC");
         setMarket({
@@ -494,7 +501,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
 
   /**
    * Loop: go `levBps`/10000 x long one stock with `margin` USDC, in ONE transaction through StockLoop
-   * (contracts/StockLoop.sol): fee, buy, deposit, collateral on, borrow in rounds, buy more, health check.
+   * (contracts/StockLoopV2.sol): fee, buy, deposit, collateral on, borrow in rounds, buy more, health check.
    * Batching wallets: the approvals and loop() in one confirm. Others: approvals become signatures inside loop().
    */
   const leverage = useCallback(
@@ -506,7 +513,8 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
         if (!STOCK_LOOP) throw new Error("Loop is switching on soon.");
         const row = rows.find((r) => r.reserve.symbol === p.stock);
         if (!row) throw new Error("This stock can't be used as collateral.");
-        if (p.levBps !== 15_000n && p.levBps !== 20_000n) throw new Error("Pick 1.5x or 2x.");
+        if (!canLoop(p.stock)) throw new Error(`Loop doesn't support ${p.stock} yet.`);
+        if (!LOOP_STEPS.includes(Number(p.levBps))) throw new Error("Pick one of the sizes shown.");
         if (p.margin < 3_000_000n) throw new Error("Minimum is $3.");
         const debt = (p.margin * (p.levBps - 10_000n)) / 10_000n;
         const usdc = await publicClient.readContract({ address: USDC_BASE, abi: erc20Abi, functionName: "balanceOf", args: [account] });
@@ -543,6 +551,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
       try {
         if (!attestNonUS) throw new Error("Please confirm you are not a US person");
         if (!STOCK_LOOP) throw new Error("Close is switching on soon.");
+        if (!canLoop(row.reserve.symbol)) throw new Error(`Closing with ${row.reserve.symbol} isn't available yet. Repay with USDC.`);
         if (acct.debtRaw <= 0n) throw new Error("There is no loan to close.");
         if (row.supplied <= 0n || !row.usingAsCollateral) throw new Error(`No ${row.reserve.symbol} deposited as collateral.`);
         // StockLoop only sells stock while health stays at 1.05 or above (CLOSE_HEALTH), so below that close reverts.

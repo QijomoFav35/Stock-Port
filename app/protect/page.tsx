@@ -21,6 +21,7 @@ export default function ProtectPage() {
       <section className="wrap sec-page" style={{ paddingBottom: 64 }}>
         <GateHead
           page
+          tabs={<LendTabs on="/protect" />}
           label="Loan Guard"
           title={
             <>
@@ -29,7 +30,6 @@ export default function ProtectPage() {
           }
           sub="From your own USDC reserve. A higher trigger applies on weekends."
         />
-        <LendTabs on="/protect" />
         <div className="sec-narrow" style={{ display: "grid", gap: 16 }}>
           <Suspense>
             <MarketRead kinds={LOAN_KINDS} quiet />

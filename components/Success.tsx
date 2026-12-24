@@ -18,15 +18,19 @@ export function SuccessCheck({ size = 26 }: { size?: number }) {
 
 export type ReceiptKind =
   | "buy" | "sell" | "rotate" | "swap" | "earn" | "borrow" | "send" | "sweep"
-  | "guard" | "weekend" | "autopilot" | "agent" | "crew" | "withdraw";
+  | "perp" | "perpClose" | "perpLimit" | "guard" | "weekend" | "autopilot" | "agent" | "crew" | "withdraw" | "bridge";
 
 const COPY: Record<ReceiptKind, { eyebrow: string; title: string; sub: string; theme: string }> = {
   buy: { eyebrow: "Based Chad", title: "You're in", sub: "Your position is live", theme: "big7" },
   sell: { eyebrow: "Top Chad move", title: "Cashed out", sub: "At least this much is in your wallet", theme: "sell" },
   rotate: { eyebrow: "Fresh lineup", title: "Rotation complete", sub: "Your bag has new names", theme: "rotate" },
   swap: { eyebrow: "Swap", title: "Swap complete", sub: "It's in your wallet", theme: "swap" },
+  bridge: { eyebrow: "Bridge", title: "Landed on Base", sub: "It's in your wallet", theme: "swap" },
   earn: { eyebrow: "Earn", title: "USDC put to work", sub: "Interest adds up from today", theme: "earn" },
   borrow: { eyebrow: "Borrow", title: "USDC unlocked", sub: "Your stocks stay in place", theme: "borrow" },
+  perp: { eyebrow: "Perps", title: "Position opened", sub: "Order filled", theme: "ai" },
+  perpClose: { eyebrow: "Perps", title: "Position closed", sub: "Your USDC is back in your wallet", theme: "sell" },
+  perpLimit: { eyebrow: "Perps", title: "Limit order placed", sub: "It fills at your price", theme: "ai" },
   send: { eyebrow: "Send", title: "Sent", sub: "On its way", theme: "swap" },
   sweep: { eyebrow: "Clean wallet", title: "Dust swept", sub: "Leftovers turned into stocks", theme: "earn" },
   guard: { eyebrow: "Loan Guard", title: "Loan Guard is on", sub: "It follows the rules you set", theme: "borrow" },
@@ -43,6 +47,8 @@ const BASKET_THEME: Record<string, { theme: string; sub: string }> = {
   "ipo-szn": { theme: "ipo", sub: "First in line" },
   "port-elon": { theme: "elon", sub: "Built for the frontier" },
   "crypto-bros": { theme: "crypto", sub: "Onchain and in it" },
+  "chip-port": { theme: "ai", sub: "The silicon is yours" },
+  "cloud-port": { theme: "ipo", sub: "Software in the bag" },
 };
 
 // Moments from each stock's market history: IPO prices and comebacks. Each checked against at least two sources

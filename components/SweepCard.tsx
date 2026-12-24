@@ -1,6 +1,6 @@
 "use client";
 /** Dust Sweep: pick small balances, sell them for USDC and buy the basket in one bundle. */
-import EligibilityText from "@/components/EligibilityText";
+import Eligibility, { useEligible } from "@/components/Eligibility";
 import { useEffect, useMemo, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import ConnectPrompt from "@/components/ConnectPrompt";
@@ -10,7 +10,6 @@ import { useDustSweep } from "@/hooks/useDustSweep";
 import type { DustToken } from "@/lib/dust";
 import Success from "@/components/Success";
 
-const ATTEST_KEY = "sp_attest_non_us";
 const LIMITS = [1, 10, 100, 1000];
 const MAX_TOKENS = 10;
 const usd = (n: number) => (n < 0.01 ? "<$0.01" : `$${n.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`);
@@ -34,13 +33,8 @@ export default function SweepCard({ geoBlocked, basket }: { geoBlocked: boolean;
   const { scan, review, sweep, cancel, status, step, error, tokens, hidden, enabled, legs, quote, result } = useDustSweep(walletClient, address);
   const [limit, setLimit] = useState(10);
   const [off, setOff] = useState<Set<string>>(new Set());
-  const [attest, setAttest] = useState(false);
+  const [attest, setAttest] = useEligible();
 
-  useEffect(() => {
-    try {
-      setAttest(localStorage.getItem(ATTEST_KEY) === "1");
-    } catch {}
-  }, []);
   useEffect(() => {
     if (address && !geoBlocked) scan();
   }, [address, geoBlocked, scan]);
@@ -70,18 +64,13 @@ export default function SweepCard({ geoBlocked, basket }: { geoBlocked: boolean;
 
   return (
     <section className="card pad">
-      <div className="eyebrow">Dust Sweep into {basket.name}</div>
-      <p className="muted" style={{ fontSize: 14, marginTop: 8 }}>
-        Sweep small balances into the basket. Each token is sold for USDC, then the USDC buys {basket.name}.
-      </p>
-
       {!address ? (
-        <div style={{ marginTop: 16 }}>
+        <div>
           <ConnectPrompt />
         </div>
       ) : (
         <>
-          <div role="radiogroup" aria-label="Dust under" style={{ display: "flex", gap: 8, marginTop: 16, flexWrap: "wrap" }}>
+          <div role="radiogroup" aria-label="Dust under" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {LIMITS.map((l) => (
               <button key={l} role="radio" aria-checked={limit === l} className={`amt ${limit === l ? "on" : ""}`} onClick={() => { setLimit(l); cancel(); }} disabled={busy}>
                 Under ${l.toLocaleString("en-US")}
@@ -139,30 +128,9 @@ export default function SweepCard({ geoBlocked, basket }: { geoBlocked: boolean;
                 <span className="num" style={{ color: "var(--ink)" }}>{usd(Number(quote.totalUsdc) / 1e6)}</span>
               </div>
             )}
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-              <span>Max slippage</span>
-              <span className="num" style={{ color: "var(--ink)" }}>3%</span>
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-              <span>Approvals</span>
-              <span style={{ color: "var(--ink)" }}>Exact amounts, no infinite approval</span>
-            </div>
           </div>
 
-          <label style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 18, minHeight: 44, fontSize: 14, color: "var(--g80)", cursor: "pointer" }}>
-            <input
-              type="checkbox"
-              checked={attest}
-              onChange={(e) => {
-                setAttest(e.target.checked);
-                try {
-                  localStorage.setItem(ATTEST_KEY, e.target.checked ? "1" : "0");
-                } catch {}
-              }}
-              style={{ width: 22, height: 22, flex: "none" }}
-            />
-            <EligibilityText />
-          </label>
+          <Eligibility ok={attest} onChange={setAttest} />
 
           <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
             {!enabled ? (
@@ -170,7 +138,7 @@ export default function SweepCard({ geoBlocked, basket }: { geoBlocked: boolean;
             ) : status === "review" && quote ? (
               <>
                 <button className="btn btn-blue" style={{ width: "100%", minHeight: 58, fontSize: 17, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} onClick={() => sweep()}>
-                  Sweep {quote.legs.filter((l) => l.status === "ok").length} tokens · one confirm
+                  Sweep {quote.legs.filter((l) => l.status === "ok").length} tokens
                 </button>
                 <button className="btn btn-ghost" style={{ width: "100%", height: 48 }} onClick={cancel}>
                   Change
@@ -184,10 +152,9 @@ export default function SweepCard({ geoBlocked, basket }: { geoBlocked: boolean;
                 disabled={!attest || picked.length === 0 || busy}
                 onClick={() => review(picked, basket.id)}
               >
-                {busy ? step ?? "Working…" : `Review sweep · ${usd(pickedUsd)}`}
+                {busy ? step ?? "Working…" : !attest ? "Tick the box above to continue" : `Review ${usd(pickedUsd)}`}
               </button>
             )}
-            {!attest && enabled && <div style={{ textAlign: "center", fontSize: 13, color: "var(--g60)" }}>Tick the box above to continue</div>}
           </div>
         </>
       )}

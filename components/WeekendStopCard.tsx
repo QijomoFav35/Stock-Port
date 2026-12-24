@@ -2,8 +2,7 @@
 import { useEffect, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { useWeekendStop } from "@/hooks/useWeekendStop";
-import { STOP_DEFAULTS, STOP_FLOORS, WEEKEND_STOP } from "@/lib/weekendStop";
-import { basescanAddress } from "@/lib/txGuard";
+import { STOP_DEFAULTS, STOP_FLOORS } from "@/lib/weekendStop";
 import Success from "@/components/Success";
 
 /** How far collateral can fall before liquidation at a given health factor. */
@@ -48,13 +47,10 @@ export default function WeekendStopCard() {
         </p>
       ) : !st.holdings.length ? (
         <p className="muted" style={{ marginTop: 10, fontSize: 14 }}>
-          Borrow or Loop first. Weekend Stop protects stock you hold as collateral.
+          No loan yet.
         </p>
       ) : (
         <>
-          <p className="muted" style={{ marginTop: 8, fontSize: 14 }}>
-            Sells just enough stock over the weekend to keep your loan safe at Monday&apos;s open. No reserve needed.
-          </p>
           {st.on && (
             <div className="soft" style={{ padding: 18, borderRadius: 18, marginTop: 12, display: "grid", gap: 8, fontSize: 14 }}>
               <div className="rule">
@@ -137,17 +133,6 @@ export default function WeekendStopCard() {
         </>
       )}
       {s.error && <p className="err" role="alert">{s.error}</p>}
-      <p style={{ fontSize: 12, color: "var(--g60)", marginTop: 16 }}>
-        Weekends and market holidays only. <a href="/docs#weekend-stop">How it works</a>
-        {WEEKEND_STOP && (
-          <>
-            {" · "}
-            <a href={basescanAddress(WEEKEND_STOP)} target="_blank" rel="noreferrer">
-              Contract
-            </a>
-          </>
-        )}
-      </p>
     </section>
   );
 }

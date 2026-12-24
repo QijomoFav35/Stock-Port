@@ -59,8 +59,9 @@ Contracts have no owner, no admin key and no upgrade path. They have had interna
 | Vault handed to a fake Safe | `upgradeToSafe` checks threshold and owners, one way only | `CrewVault` | `vault:sim` (NotASafe) |
 | Spend Agent overspends | Per-payment and daily caps, payee allowlist, health floor above the guard trigger | `contracts/SpendAgent` | Audit 7 (fixed) |
 | StockLoop acts for someone else | `loop()` and `close()` only touch `msg.sender`'s position; Aave allowances are exact and per spender; forwarded signatures are limited to 5 (target, selector) pairs and a front-run of them can't block the call | `contracts/StockLoop.sol` `_authorize` | `npm run loop:sim` cases B, C |
-| Loop opens too much leverage | 1.5x or 2x only; borrow in rounds inside 90% of room; final health must be 1.3+ (1.5+ market closed); corporate-action and stale-feed checks onchain | `StockLoop._borrowRounds`, `_checkHealth` | `loop:sim` cases A1, D |
+| Loop opens too much leverage | 1.1x to 2x in V2 (the app offers up to 1.9x, fewer on low-limit stocks); borrow in rounds inside 90% of room; final health must be 1.3+ (1.5+ market closed); corporate-action and stale-feed checks onchain | `StockLoop._borrowRounds`, `_checkHealth` | `loop:sim` cases A1, D |
 | Loop or Close sandwiched | Every swap min-out = Chainlink NAV minus slippage (max 3%); pool must hold 1,000+ USDC | `StockLoop._buyAndSupply`, `close` | `loop:sim` case A2 |
+| Wrong stock, reserve or feed in V2 | Not written in the contract: matched against Aave's own reserve list and price oracle; USDC and unlisted tokens revert | `stockInfo` in `StockLoopV2`, `WeekendStopV2` | `v2:sim` refusals |
 | Funds left in StockLoop | Every call ends by sweeping USDC and stock back to the user; nothing held between transactions; no owner | `StockLoop._sweep` | `loop:sim` (0 left) |
 | Agent trades while the market is closed | `AutoPilot` reverts in the weekend window and NYSE holidays (to end of 2027) | `contracts/AutoPilot.sol` | `autopilot:sim` |
 

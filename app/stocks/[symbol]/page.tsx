@@ -6,6 +6,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import GateHead from "@/components/GateHead";
+import JsonLd from "@/components/JsonLd";
 import StockThesis from "@/components/StockThesis";
 import StockTrade from "@/components/StockTrade";
 import { MIN_HEALTH, STOCK_RESERVES } from "@/lib/aave";
@@ -102,7 +103,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
               <>{symbol} on Base.</>
             )
           }
-          sub={`${named ? `Tokenized ${name} stock` : "A tokenized stock"}. Buy from $1 in USDC and keep it in your own wallet.`}
+          sub={`${named ? `Tokenized ${name} stock` : "A tokenized stock"}. Buy from $1.`}
         />
 
         {basket && contract && (
@@ -137,7 +138,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
             <span className="muted">Borrow on Aave V4</span>
-            <span>{reserve ? `Yes, up to ${Math.round(reserve.collateralFactor * 100)}% at launch` : "Not yet"}</span>
+            <span>{reserve ? `Yes, up to ${Math.round(reserve.collateralFactor * 100)}%` : "Not yet"}</span>
           </div>
           {contract && (
             <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
@@ -187,7 +188,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
           Not investment advice. Check the contract address against <a href="https://www.base.org/assets">base.org/assets</a> before you buy.
         </p>
       </section>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <JsonLd data={jsonLd} />
     </main>
   );
 }

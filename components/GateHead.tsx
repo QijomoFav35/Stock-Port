@@ -4,6 +4,9 @@ import type { ReactNode } from "react";
 /** Where "How it works" points for each page header. Pages not listed get the docs home. */
 const HELP: Record<string, string> = {
   "Buy and rotate": "/docs#baskets",
+  Trade: "/docs#baskets",
+  Sweep: "/docs#baskets",
+  AutoPilot: "/docs#baskets",
   "Loan Guard": "/docs#guard",
   Dashboard: "/docs#borrow",
   Lending: "/docs#earn",
@@ -27,6 +30,7 @@ export default function GateHead({
   sub,
   page = false,
   help,
+  tabs,
 }: {
   /** Route code, no longer shown. */
   gate?: string;
@@ -36,15 +40,18 @@ export default function GateHead({
   page?: boolean;
   /** Docs link for "How it works". Defaults by label; pass "" to hide it. */
   help?: string;
+  /** A hub's tabs. They sit above the title, so they stay in one place from page to page. On phones the card comes right after them. */
+  tabs?: ReactNode;
 }) {
   const Title = page ? "h1" : "h2";
   // "How it works" sits under page headings only, not under every section on a page.
   const href = help ?? (!page || NO_HELP.has(label) ? "" : HELP[label] ?? "/docs#borrow");
   return (
     <>
-      <div className={`gate-head${page ? " gate-head-page" : ""}`}>
+      {tabs}
+      <div className={`gate-head${page ? " gate-head-page" : ""}${tabs ? " gate-hub" : ""}`}>
         <Title className="disp gate-title">{title}</Title>
-        {sub && <p className="gate-sub">{sub}</p>}
+        {sub && !tabs && <p className="gate-sub">{sub}</p>}
         {href && (
           <Link href={href} className="gate-help">
             How it works

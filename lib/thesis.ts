@@ -8,7 +8,7 @@
  *
  * Visitors never trigger or wait for this. The warm loop writes one stock at a time: once a trading day, every two days
  * while markets are closed, sooner when the price moved 5% since. Saved in Upstash. Its daily allowances are its own:
- * THESIS_NEWS_MAX searches (12) and THESIS_LLM_MAX model calls (24), so it can't use up what the insights need.
+ * THESIS_NEWS_MAX searches (18) and THESIS_LLM_MAX model calls (36), so it can't use up what the insights need.
  */
 import { checkCases, type Evidence, type Point } from "@/lib/answerCheck";
 import { UNIVERSE } from "@/lib/baskets";
@@ -30,8 +30,8 @@ const HOUR = 3600_000;
 const DAY = 24 * HOUR;
 /** Older than this isn't shown. */
 const MAX_AGE = 5 * DAY;
-const NEWS_MAX = Number(process.env.THESIS_NEWS_MAX ?? 12);
-const LLM_MAX = Number(process.env.THESIS_LLM_MAX ?? 24);
+const NEWS_MAX = Number(process.env.THESIS_NEWS_MAX ?? 18);
+const LLM_MAX = Number(process.env.THESIS_LLM_MAX ?? 36);
 const keyOf = (symbol: string) => `stockport:thesis:v1:${ticker(symbol)}`;
 
 const g = globalThis as unknown as { __theses?: Map<string, Thesis>; __thesisTried?: Map<string, number>; __thesisBoot?: Promise<void>; __thesisBusy?: boolean };

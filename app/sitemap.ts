@@ -3,7 +3,7 @@ import { GUIDES } from "@/lib/learn";
 import { UNIVERSE } from "@/lib/baskets";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://www.stockport.pro";
-const PAGES = ["", "/markets", "/insights", "/earn", "/borrow", "/protect", "/loop", "/dashboard", "/agent", "/communities", "/docs", "/learn", "/baskets", "/stats", "/agents", "/risks", "/privacy", "/terms", "/next"];
+const PAGES = ["", "/markets", "/insights", "/earn", "/borrow", "/protect", "/loop", "/dashboard", "/agent", "/communities", "/docs", "/learn", "/baskets", "/swap", "/perps", "/autopilot", "/sweep", "/stats", "/agents", "/risks", "/privacy", "/terms", "/next"];
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();

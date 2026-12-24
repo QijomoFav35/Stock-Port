@@ -1,28 +1,26 @@
 "use client";
-import { marketClosed } from "@/lib/marketClock";
-import Link from "next/link";
+import { useAtomic } from "@/hooks/useAtomic";
 import GeoBlocked from "@/components/GeoBlocked";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import VaultBorrowNote from "@/components/VaultBorrowNote";
 import { useAccount, useWalletClient } from "wagmi";
-import BatchHint, { useAtomic } from "@/components/BatchHint";
 import { formatUnits, parseUnits } from "viem";
+import { AssetArrow, AssetButton, AssetLines, AssetLogo, AssetPanel, AssetQuick, AssetRow, AssetSheet, AssetStack, AssetTabs, inputAmount } from "@/components/AssetPanel";
+import Eligibility, { useEligible } from "@/components/Eligibility";
+import { useUsdcBalance } from "@/hooks/useUsdcBalance";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import { useBorrow, healthAfter, liquidationPrice, safeBorrowUsd, type StockRow } from "@/hooks/useBorrow";
-import { MIN_HEALTH, WEEKEND_MIN_HEALTH, minHealthNow } from "@/lib/aave";
+import { MIN_HEALTH, minHealthNow } from "@/lib/aave";
 import { LOAN_GUARD } from "@/lib/loanGuard";
-import { STOCK_LOOP } from "@/lib/stockLoop";
+import { STOCK_LOOP, canLoop, loopSteps } from "@/lib/stockLoop";
 
 /** Share of a new loan parked in Loan Guard when the one-click option is on. */
 const GUARD_SHARE_BPS = 1500n;
 import { FEE_WALLET, LEVERAGE_FEE_BPS, MAX_PORT_USDC, MIN_PORT_USDC } from "@/lib/constants";
 import { useT } from "@/components/LangProvider";
-import Term from "@/components/Term";
 import { usd as usdN } from "@/lib/format";
 import Success from "@/components/Success";
 
-const ATTEST_KEY = "sp_attest_non_us";
-const big = (n: number) => "$" + (n >= 1e6 ? (n / 1e6).toFixed(2) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : n.toFixed(0));
 const qty = (raw: bigint) => Number(formatUnits(raw, 8)).toLocaleString("en-US", { maximumSignificantDigits: 5 });
 const pct = (x?: number) => (x !== undefined && Number.isFinite(x) ? (x * 100).toFixed(2) + "%" : "n/a");
 const parse = (v: string, d: number) => {
@@ -35,31 +33,6 @@ const parse = (v: string, d: number) => {
 
 const BUY_SLIPPAGE_BPS = 100;
 const BIG7 = ["AAPLc", "MSFTc", "GOOGLc", "AMZNc", "METAc", "NVDAc", "TSLAc"];
-
-function AttestBox({ attest, setAttest }: { attest: boolean; setAttest: (v: boolean) => void }) {
-  const t = useT();
-  return (
-    <label style={{ display: "flex", gap: 10, alignItems: "flex-start", marginTop: 16, fontSize: 14, cursor: "pointer" }}>
-      <input
-        type="checkbox"
-        checked={attest}
-        onChange={(e) => {
-          setAttest(e.target.checked);
-          try {
-            localStorage.setItem(ATTEST_KEY, e.target.checked ? "1" : "0");
-          } catch {}
-        }}
-        style={{ marginTop: 3 }}
-      />
-      <span>
-        {t("borrow.attest")}{" "}
-        <Link href="/terms" target="_blank" onClick={(e) => e.stopPropagation()}>
-          Terms
-        </Link>
-      </span>
-    </label>
-  );
-}
 
 function Result({ b }: { b: { status: string; hashes: string[]; error?: string } }) {
   return (
@@ -101,26 +74,6 @@ function HealthBar({ h }: { h: number }) {
   );
 }
 
-/** Worst case first: how far the stock can fall before Aave liquidates, shown big before you borrow. */
-function WorstCase({ dropPct, line }: { dropPct: number; line: ReactNode }) {
-  const t = useT();
-  const tone = dropPct >= 30 ? "var(--lime)" : dropPct >= 20 ? "var(--yellow)" : "var(--red)";
-  return (
-    <div style={{ border: "1px solid var(--line)", borderLeft: `4px solid ${tone}`, borderRadius: 14, padding: "14px 16px" }}>
-      <div className="eyebrow">{t("worst.title")}</div>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap", marginTop: 6 }}>
-        <span className="num disp" style={{ fontSize: "clamp(24px, 7vw, 32px)", lineHeight: 1 }}>
-          −{dropPct.toFixed(1)}%
-        </span>
-        <span style={{ fontSize: 14, color: "var(--g60)" }}>{t("worst.drop")}</span>
-      </div>
-      <p style={{ fontSize: 13, color: "var(--g60)", margin: "8px 0 0" }}>
-        {line} {t("worst.tail")} <a href="/protect#guard">{t("worst.guard")}</a>
-      </p>
-    </div>
-  );
-}
-
 /** Borrow USDC against a tokenized stock on Aave V4, without selling it. */
 export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { geoBlocked: boolean; initial?: string; mode?: "lev" }) {
   const { address } = useAccount();
@@ -130,25 +83,21 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
   const [sym, setSym] = useState(initial);
   const [dep, setDep] = useState("");
   const [amt, setAmt] = useState("");
-  const [attest, setAttest] = useState(false);
+  const [attest, setAttest] = useEligible();
+  const [sheet, setSheet] = useState(false);
+  const usdc = useUsdcBalance(address, b.status);
   // One-click Loan Guard: park this share of the loan in your own Loan Guard reserve, in the same confirmation.
+  const atomic = useAtomic();
   const [guardOn, setGuardOn] = useState(true);
   // Wallets that confirm one by one: Loan Guard is opt-in, so the loan itself stays a short flow.
-  const atomic = useAtomic();
   useEffect(() => {
     if (atomic === false) setGuardOn(false);
   }, [atomic]);
   const [src, setSrc] = useState<"hold" | "buy" | "lev" | "repay">(mode ?? "hold");
   const [margin, setMargin] = useState("");
-  const [lev, setLev] = useState<15000 | 20000>(20000);
+  const [levWant, setLev] = useState(15000);
   const [basket, setBasket] = useState(false);
   const [spend, setSpend] = useState("");
-
-  useEffect(() => {
-    try {
-      setAttest(localStorage.getItem(ATTEST_KEY) === "1");
-    } catch {}
-  }, []);
 
   const row: StockRow | undefined = b.rows?.find((r) => r.reserve.symbol === sym);
   const depRaw = parse(dep, 8);
@@ -162,6 +111,10 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
   // Which button started the running flow, so only that one shows the step text.
   const [closing, setClosing] = useState(false);
   const cf = row ? b.market?.factors[row.reserve.symbol] ?? row.reserve.collateralFactor : 0;
+
+  // Riskier stocks have lower limits, so each one shows only the sizes it can open right now.
+  const steps = useMemo(() => (row ? loopSteps(cf) : [15000]), [row, cf]);
+  const lev = steps.includes(levWant) ? levWant : (steps.filter((l) => l < levWant).pop() ?? steps[0]);
 
   const preview = useMemo(() => {
     if (!row || !b.acct || depRaw < 0n || amtRaw < 0n) return undefined;
@@ -195,7 +148,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
 
   const marginRaw = parse(margin, 6);
   const levPreview = useMemo(() => {
-    if (src !== "lev" || !b.acct || !row || marginRaw <= 0n) return undefined;
+    if (src !== "lev" || !b.acct || !row || marginRaw <= 0n || !lev) return undefined;
     const m = Number(marginRaw) / 1e6;
     const debt = (m * (lev - 10_000)) / 10_000;
     const fee = FEE_WALLET ? ((m + debt) * Number(LEVERAGE_FEE_BPS)) / 10_000 : 0;
@@ -210,370 +163,349 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
     );
   }
 
+  const stocks = (b.rows ?? []).filter((r) => src !== "lev" || canLoop(r.reserve.symbol));
+  const cfOf = (r: StockRow) => b.market?.factors[r.reserve.symbol] ?? r.reserve.collateralFactor;
+  const ltv = `${Math.round(cf * 100)}% LTV`;
+  const loading = !b.acct || !row;
+  const usdcMax = usdc === undefined ? 0n : usdc < parseUnits(String(MAX_PORT_USDC), 6) ? usdc : parseUnits(String(MAX_PORT_USDC), 6);
+  const spendN = Number(spendRaw) / 1e6;
+  const bought = basket ? "Big 7" : sym;
+  const usdcButton = <AssetButton symbol="USDC" sub="Base" network="/networks/base.svg" />;
+  const stockButton = basket ? (
+    <AssetButton symbol="Big 7" sub="7 stocks" icon={<AssetStack symbols={BIG7} />} disabled={busy} onClick={() => setSheet(true)} />
+  ) : (
+    <AssetButton symbol={sym} sub={row ? ltv : "Base"} disabled={busy} onClick={() => setSheet(true)} />
+  );
+  const balance = address && <>Balance {usdc === undefined ? "…" : usdN(Number(usdc) / 1e6)}</>;
+  const partOf = (raw: bigint, p: number, d: number) => inputAmount((raw * BigInt(p)) / 100n, d);
+  const safeMax = (room: number) => (
+    <button type="button" className="linkish" disabled={busy || room <= 0} onClick={() => setAmt((Math.floor(room * 100) / 100).toFixed(2))}>
+      {t("borrow.safeMax", { amount: usdN(room) })}
+    </button>
+  );
+  /** What the main button says while something is missing. */
+  const wait = (missing?: string) => (busy && !closing ? (b.step ?? "Working…") : loading ? (b.loadError ? "Try again in a minute" : "Loading…") : (missing ?? (!attest ? "Tick the box above to continue" : undefined)));
+  const cta = (label: string, disabled: boolean, run: () => void) => (
+    <button
+      type="button"
+      aria-busy={busy || undefined}
+      className="btn btn-blue ax-cta"
+      disabled={loading || !attest || busy || disabled}
+      onClick={() => {
+        setClosing(false);
+        run();
+      }}
+    >
+      {label}
+    </button>
+  );
+  const connect = (
+    <div style={{ marginTop: 18 }}>
+      <ConnectPrompt />
+    </div>
+  );
+
   return (
     <section className="card pad">
-      {/* On /borrow the page heading already says "without selling", so only the Loop card has its own title */}
-      {mode === "lev" && (
-        <div className="disp card-title" style={{ marginTop: 0 }}>
-          Loop a stock.
-        </div>
+      {mode !== "lev" && (
+        <AssetTabs
+          label="Where the collateral comes from"
+          tabs={[["hold", t("borrow.hold")], ["buy", t("borrow.buy")], ...(address && hasPosition ? ([["repay", t("borrow.repayTab")]] as const) : [])]}
+          on={src as "hold" | "buy" | "repay"}
+          disabled={busy}
+          onChange={(k) => {
+            setSrc(k);
+            setAmt("");
+            if (k !== "buy") setBasket(false);
+            b.reset();
+          }}
+        />
       )}
-      <p className="muted" style={{ fontSize: 14, marginTop: mode === "lev" ? 8 : 0 }}>
-        {b.market ? (
-          t("borrow.ready", { amount: big(b.market.usdcAvailable), apy: pct(b.market.borrowApy) })
-        ) : (
-          t("borrow.reading")
-        )}
-      </p>
-      {mode !== "lev" && <VaultBorrowNote address={address} />}
-
-      {mode !== "lev" && <div role="tablist" aria-label="Where the collateral comes from" style={{ display: "flex", gap: 4, padding: 4, borderRadius: 999, background: "var(--raised)", marginTop: 16 }}>
-        {(
-          [
-            ["hold", t("borrow.hold")],
-            ["buy", t("borrow.buy")],
-            ...(address && hasPosition ? ([["repay", t("borrow.repayTab")]] as const) : []),
-          ] as const
-        ).map(([k, label]) => (
-          <button aria-busy={Boolean(busy) || undefined}
-            key={k}
-            role="tab"
-            aria-selected={src === k}
-            disabled={busy}
-            onClick={() => {
-              setSrc(k);
-              if (k !== "buy") setBasket(false);
-              b.reset();
-            }}
-            className="btn btn-sm"
-            style={{ flex: 1, minWidth: 0, padding: "0 8px", whiteSpace: "normal", lineHeight: 1.15, boxShadow: "none", background: src === k ? "#fff" : "transparent", color: "var(--ink)" }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>}
-
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
-        {src === "buy" && (
-          <button aria-busy={Boolean(busy) || undefined}
-            onClick={() => setBasket(true)}
-            disabled={busy}
-            className="btn btn-sm"
-            style={{ background: basket ? "var(--blue)" : "#fff", color: basket ? "#fff" : "var(--ink)", border: "1px solid var(--line-hi)", boxShadow: "none" }}
-          >
-            Big 7 basket
-          </button>
-        )}
-        {(b.rows ?? []).map((r) => {
-          const on = !basket && r.reserve.symbol === sym;
-          const f = b.market?.factors[r.reserve.symbol] ?? r.reserve.collateralFactor;
-          return (
-            <button aria-busy={Boolean(busy) || undefined}
-              key={r.reserve.symbol}
-              onClick={() => {
-                setSym(r.reserve.symbol);
-                setBasket(false);
-              }}
-              disabled={busy}
-              className="btn btn-sm"
-              style={{ background: on ? "var(--ink)" : "#fff", color: on ? "#fff" : "var(--ink)", border: "1px solid var(--line-hi)", boxShadow: "none" }}
-            >
-              {r.reserve.symbol}
-              <span className="num" style={{ opacity: 0.7, marginLeft: 6 }} title="Max LTV: the most you can borrow against this stock, as a share of its value">
-                {Math.round(f * 100)}% max LTV
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      {b.loadError && <p className="err" role="alert" style={{ marginTop: 16 }}>Couldn&apos;t load the market: {b.loadError}</p>}
-
-      {src === "buy" && b.acct && buyPreview && (
-        <>
-          <div style={{ display: "grid", gap: 12, marginTop: 14 }}>
-            <label style={{ fontSize: 13, color: "var(--g60)" }}>
-              {t("borrow.spend", { min: MIN_PORT_USDC, max: MAX_PORT_USDC })}
-              <input className="input num" inputMode="decimal" placeholder="0" value={spend} onChange={(e) => setSpend(e.target.value)} disabled={busy} />
-            </label>
-            <label style={{ fontSize: 13, color: "var(--g60)" }}>
-              {t("borrow.borrowUsdc")}
-              <button className="linkish" onClick={() => setAmt((Math.floor(buyPreview.room * 100) / 100).toFixed(2))} style={{ marginLeft: 8 }}>
-                {t("borrow.safeMax", { amount: usdN(buyPreview.room) })}
-              </button>
-              <input className="input num" inputMode="decimal" placeholder="0" value={amt} onChange={(e) => setAmt(e.target.value)} disabled={busy} />
-            </label>
-            <HealthBar h={buyPreview.h} />
-            {buyPreview.debtAfter > 0 && Number.isFinite(buyPreview.h) && buyPreview.h > 1 && (
-              <WorstCase
-                dropPct={(1 - 1 / buyPreview.h) * 100}
-                line={t("worst.basket")}
+      {mode === "lev" && steps.length > 1 && (
+        <AssetTabs
+          label="How much to loop"
+          tabs={steps.map((l) => [String(l), `${l / 10_000}x`] as const)}
+          on={String(lev)}
+          disabled={busy}
+          onChange={(x) => setLev(Number(x))}
+        />
+      )}
+      {sheet && (
+        <AssetSheet title="Choose a stock" onClose={() => setSheet(false)}>
+          <div className="ax-list">
+            {src === "buy" && (
+              <AssetRow
+                logo={<AssetStack symbols={BIG7} size={36} />}
+                title="Big 7 basket"
+                sub="7 stocks"
+                on={basket}
+                onClick={() => {
+                  setBasket(true);
+                  setAmt("");
+                  setSheet(false);
+                }}
               />
             )}
-          </div>
-          <AttestBox attest={attest} setAttest={setAttest} />
-          <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
-            {!address ? (
-              <ConnectPrompt />
-            ) : (
-              <button aria-busy={Boolean(busy) || undefined}
-                className="btn btn-blue"
-                style={{ width: "100%", minHeight: 54, fontSize: 16, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
-                disabled={
-                  !attest ||
-                  busy ||
-                  spendRaw < 0n ||
-                  amtRaw < 0n ||
-                  Number(spendRaw) / 1e6 < MIN_PORT_USDC ||
-                  Number(spendRaw) / 1e6 > MAX_PORT_USDC ||
-                  !b.builderCodeConfigured
-                }
+            {stocks.map((r) => (
+              <AssetRow
+                key={r.reserve.symbol}
+                logo={<AssetLogo symbol={r.reserve.symbol} size={36} />}
+                title={r.reserve.symbol}
+                sub={`${Math.round(cfOf(r) * 100)}% max LTV`}
+                right={usdN(r.price)}
+                rightSub={src === "repay" ? (r.supplied > 0n ? `${qty(r.supplied)} deposited` : undefined) : r.wallet > 0n ? `${qty(r.wallet)} held` : undefined}
+                on={!basket && r.reserve.symbol === sym}
                 onClick={() => {
-                  setClosing(false);
-                  b.buyAndBorrow({ stock: basket ? undefined : sym, basketId: basket ? "big7" : undefined, spend: spendRaw, amount: amtRaw, slippageBps: BUY_SLIPPAGE_BPS, attestNonUS: attest });
+                  setSym(r.reserve.symbol);
+                  setDep("");
+                  setAmt("");
+                  setBasket(false);
+                  setSheet(false);
                 }}
-              >
-                {busy && !closing ? b.step ?? "Working…" : amtRaw > 0n ? `Buy ${basket ? "Big 7" : sym} and borrow ${usdN(Number(amtRaw) / 1e6)}` : `Buy ${basket ? "Big 7" : sym} and deposit`}
-              </button>
-            )}
+              />
+            ))}
           </div>
-          <BatchHint />
-          <Result b={b} />
+        </AssetSheet>
+      )}
+
+      {src === "buy" && (
+        <>
+          <AssetPanel
+            label="You pay"
+            value={spend}
+            onChange={setSpend}
+            disabled={busy}
+            quick={usdcMax > 0n && <AssetQuick onPick={(p) => setSpend(partOf(usdcMax, p, 6))} disabled={busy} />}
+            right={balance}
+          >
+            {usdcButton}
+          </AssetPanel>
+          <AssetArrow />
+          <AssetPanel label="Deposit" unit="$" value={spendN > 0 ? spendN.toFixed(2) : ""}>
+            {stockButton}
+          </AssetPanel>
+          <AssetArrow />
+          <AssetPanel
+            label="Borrow"
+            value={amt}
+            onChange={setAmt}
+            disabled={busy}
+            right={buyPreview && safeMax(buyPreview.room)}
+          >
+            {usdcButton}
+          </AssetPanel>
+          <AssetLines rows={[["Borrow APY", b.market ? pct(b.market.borrowApy) : "…"]]} />
+          {buyPreview && amtRaw > 0n && (
+            <div className="ax-body">
+              <HealthBar h={buyPreview.h} />
+              {buyPreview.debtAfter > 0 && Number.isFinite(buyPreview.h) && buyPreview.h > 1 && <AssetLines rows={[["Liquidation at", `−${((1 - 1 / buyPreview.h) * 100).toFixed(1)}%`]]} />}
+            </div>
+          )}
+          <Eligibility ok={attest} onChange={setAttest} />
+          {!address
+            ? connect
+            : cta(
+                wait(
+                  !(spendN > 0) || amtRaw < 0n ? "Enter an amount" : spendN < MIN_PORT_USDC ? `Minimum is $${MIN_PORT_USDC}` : spendN > MAX_PORT_USDC ? `Maximum is $${MAX_PORT_USDC}` : usdc !== undefined && spendRaw > usdc ? "Not enough USDC" : amtRaw > 0n && !!buyPreview && buyPreview.h < minHealthNow() ? "Health is too low" : undefined,
+                ) ?? (amtRaw > 0n ? `Buy ${bought} and borrow ${usdN(Number(amtRaw) / 1e6)}` : `Buy ${bought} and deposit`),
+                spendRaw < 0n || amtRaw < 0n || spendN < MIN_PORT_USDC || spendN > MAX_PORT_USDC || (usdc !== undefined && spendRaw > usdc) || (amtRaw > 0n && !!buyPreview && buyPreview.h < minHealthNow()) || !b.builderCodeConfigured,
+                () => b.buyAndBorrow({ stock: basket ? undefined : sym, basketId: basket ? "big7" : undefined, spend: spendRaw, amount: amtRaw, slippageBps: BUY_SLIPPAGE_BPS, attestNonUS: attest }),
+              )}
         </>
       )}
 
-      {src === "lev" && b.acct && row && (
+      {src === "lev" && (
         <>
-          <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-            {([15000, 20000] as const).map((x) => (
-              <button aria-busy={Boolean(busy) || undefined}
-                key={x}
-                onClick={() => setLev(x)}
-                disabled={busy}
-                className="btn btn-sm"
-                style={{ flex: 1, background: lev === x ? "var(--blue)" : "#fff", color: lev === x ? "#fff" : "var(--ink)", border: "1px solid var(--line-hi)", boxShadow: "none" }}
-              >
-                {x / 10_000}x
-              </button>
-            ))}
-          </div>
-          <div style={{ display: "grid", gap: 12, marginTop: 14 }}>
-            <label style={{ fontSize: 13, color: "var(--g60)" }}>
-              Your USDC (min $3, max ${MAX_PORT_USDC})
-              <input className="input num" inputMode="decimal" placeholder="0" value={margin} onChange={(e) => setMargin(e.target.value)} disabled={busy} />
-            </label>
-            {FEE_WALLET && !levPreview && (
-              <p style={{ fontSize: 13, color: "var(--g60)", margin: 0 }}>
-                Opening a loop costs {Number(LEVERAGE_FEE_BPS) / 100}% of the position size, shown before you confirm.
-              </p>
-            )}
-            {levPreview && (
-              <>
-                <div className="soft" style={{ padding: 18, borderRadius: 18, display: "grid", gap: 8, fontSize: 14 }}>
-                  <div className="rule"><span>Position size</span><span className="num">{usdN(levPreview.size)} of {sym}</span></div>
-                  <div className="rule"><span>USDC borrowed</span><span className="num">{usdN(levPreview.debt)}</span></div>
-                  <div className="rule"><span>Fee ({Number(LEVERAGE_FEE_BPS) / 100}%)</span><span className="num">{usdN(levPreview.fee)}</span></div>
-                  <div className="rule"><span>Borrow APY</span><span className="num">{b.market ? pct(b.market.borrowApy) : "…"}</span></div>
-                </div>
-                <HealthBar h={levPreview.h} />
-                {levPreview.h < minHealthNow() && (
-                  <p className="err" role="alert" style={{ margin: 0, fontSize: 13 }}>
-                    {minHealthNow() === WEEKEND_MIN_HEALTH
-                      ? `Market closed: health must stay at ${WEEKEND_MIN_HEALTH} or more. Try 1.5x or a smaller size.`
-                      : `Health must stay at ${MIN_HEALTH} or more. Try 1.5x or a smaller size.`}
-                  </p>
-                )}
-                {Number.isFinite(levPreview.h) && levPreview.h > 1 && (
-                  <WorstCase dropPct={(1 - 1 / levPreview.h) * 100} line={`If ${sym} falls this much, your position can be liquidated.`} />
-                )}
-              </>
-            )}
-          </div>
-          <AttestBox attest={attest} setAttest={setAttest} />
-          <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
-            {!address ? (
-              <ConnectPrompt />
-            ) : (
-              <button aria-busy={Boolean(busy) || undefined}
-                className="btn btn-blue"
-                style={{ width: "100%", minHeight: 54, fontSize: 16, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
-                disabled={
-                  !attest ||
-                  busy ||
-                  !levPreview ||
+          <AssetPanel
+            label="You pay"
+            value={margin}
+            onChange={setMargin}
+            disabled={busy}
+            quick={usdcMax > 0n && <AssetQuick onPick={(p) => setMargin(partOf(usdcMax, p, 6))} disabled={busy} />}
+            right={balance}
+          >
+            {usdcButton}
+          </AssetPanel>
+          <AssetArrow />
+          <AssetPanel
+            label="Your position"
+            value={levPreview && row && row.price > 0 ? (levPreview.size / row.price).toLocaleString("en-US", { maximumSignificantDigits: 4 }) : ""}
+            foot={levPreview ? usdN(levPreview.size) : undefined}
+          >
+            {stockButton}
+          </AssetPanel>
+          <AssetLines
+            rows={[
+              ...(steps.length === 1 ? ([["Leverage", `${lev / 10_000}x`]] as [string, string][]) : []),
+              ["USDC borrowed", levPreview ? usdN(levPreview.debt) : "$0.00"],
+              ["Borrow APY", b.market ? pct(b.market.borrowApy) : "…"],
+              ...(FEE_WALLET ? ([[`Fee, ${Number(LEVERAGE_FEE_BPS) / 100}% of the position`, levPreview ? usdN(levPreview.fee) : "$0.00"]] as [string, string][]) : []),
+            ]}
+          />
+          {levPreview && (
+            <div className="ax-body">
+              <HealthBar h={levPreview.h} />
+              {row && Number.isFinite(levPreview.h) && levPreview.h > 1 && <AssetLines rows={[["Liquidation price", usdN(row.price / levPreview.h)]]} />}
+            </div>
+          )}
+          <Eligibility ok={attest} onChange={setAttest} />
+          {!address
+            ? connect
+            : cta(
+                !STOCK_LOOP
+                  ? "Loop is switching on soon"
+                  : (wait(
+                      !lev
+                        ? `${sym} can't be looped right now`
+                        : !levPreview
+                        ? "Enter an amount"
+                        : levPreview.m < 3 || !levPreview.firstOk || !levPreview.debtOk
+                          ? "Amount is too small"
+                          : levPreview.m > MAX_PORT_USDC
+                            ? `Maximum is $${MAX_PORT_USDC}`
+                            : usdc !== undefined && marginRaw > usdc
+                              ? "Not enough USDC"
+                              : levPreview.h < minHealthNow()
+                                ? "Health is too low"
+                                : undefined,
+                    ) ?? `Loop ${sym} ${lev / 10_000}x`),
+                !levPreview ||
                   !levPreview.firstOk ||
                   !levPreview.debtOk ||
                   levPreview.m < 3 ||
                   levPreview.m > MAX_PORT_USDC ||
+                  (usdc !== undefined && marginRaw > usdc) ||
                   levPreview.h < minHealthNow() ||
                   !STOCK_LOOP ||
-                  !b.builderCodeConfigured
-                }
-                onClick={() => {
-                  setClosing(false);
-                  b.leverage({
-                    stock: sym,
-                    margin: marginRaw,
-                    levBps: BigInt(lev),
-                    slippageBps: BUY_SLIPPAGE_BPS,
-                    attestNonUS: attest,
-                  });
-                }}
-              >
-                {busy && !closing ? b.step ?? "Working…" : !STOCK_LOOP ? "Loop is switching on soon" : `Loop ${sym} ${lev / 10_000}x`}
-              </button>
-            )}
-          </div>
-          {address && b.acct.debtRaw > 0n && row.supplied > 0n && row.usingAsCollateral && (
+                  !b.builderCodeConfigured,
+                () => b.leverage({ stock: sym, margin: marginRaw, levBps: BigInt(lev), slippageBps: BUY_SLIPPAGE_BPS, attestNonUS: attest }),
+              )}
+          {address && b.acct && row && b.acct.debtRaw > 0n && row.supplied > 0n && row.usingAsCollateral && (
             <div className="soft" style={{ padding: 16, borderRadius: 18, marginTop: 14, display: "grid", gap: 8 }}>
               <div style={{ fontSize: 14 }}>
-                <strong>Close position.</strong> Repays your {usdN(b.acct.debtUsd)} loan with {sym}. The rest comes back to you.
+                Loan <b className="num">{usdN(b.acct.debtUsd)}</b>
               </div>
-              {marketClosed(Date.now()) && (
-                <div className="muted" style={{ fontSize: 13 }}>
-                  US markets are closed. If {sym}&apos;s Base pool is more than 3% below the last close, closing here can fail until they
-                  open. You can still repay the loan any time with your own USDC under Repay on{" "}
-                  <a href="/borrow">Lending</a>.
-                </div>
-              )}
-              <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={!attest || busy || !b.builderCodeConfigured} onClick={() => { setClosing(true); b.closePosition(row, BUY_SLIPPAGE_BPS, attest); }}>
-                {busy && closing ? b.step ?? "Working…" : `Close position with ${sym}`}
+              <button
+                type="button"
+                aria-busy={busy || undefined}
+                className="btn btn-ghost"
+                disabled={!attest || busy || !b.builderCodeConfigured}
+                onClick={() => {
+                  setClosing(true);
+                  b.closePosition(row, BUY_SLIPPAGE_BPS, attest);
+                }}
+              >
+                {busy && closing ? (b.step ?? "Working…") : `Close position with ${sym}`}
               </button>
             </div>
           )}
-          <Result b={b} />
         </>
       )}
 
-      {src === "hold" && row && preview && b.acct && (
+      {src === "hold" && (
         <>
-          <div className="soft" style={{ padding: 18, borderRadius: 18, marginTop: 16, display: "grid", gap: 8, fontSize: 14 }}>
-            <div className="rule">
-              <span>
-                <Term label="NAV">{row.reserve.symbol} price</Term>
-              </span>
-              <span className="num">{usdN(row.price)}</span>
+          <AssetPanel
+            label="Deposit"
+            value={dep}
+            onChange={setDep}
+            disabled={busy}
+            quick={!!row && row.wallet > 0n && <AssetQuick onPick={(p) => setDep(partOf(row.wallet, p, 8))} disabled={busy} />}
+            foot={row && depRaw > 0n ? usdN((Number(depRaw) / 1e8) * row.price) : undefined}
+            right={address && <>Balance {row ? qty(row.wallet) : "…"}</>}
+          >
+            {stockButton}
+          </AssetPanel>
+          <AssetArrow />
+          <AssetPanel
+            label="Borrow"
+            value={amt}
+            onChange={setAmt}
+            disabled={busy}
+            foot={amtRaw > 0n ? usdN(Number(amtRaw) / 1e6) : undefined}
+            right={preview && safeMax(preview.room)}
+          >
+            {usdcButton}
+          </AssetPanel>
+          <AssetLines
+            rows={[
+              ["Borrow APY", b.market ? pct(b.market.borrowApy) : "…"],
+              ...(row && preview && preview.debtAfter > 0 && preview.liq > 0 ? ([["Liquidation price", usdN(preview.liq)]] as [string, string][]) : []),
+            ]}
+          />
+          <VaultBorrowNote address={address} />
+          {row && preview && preview.debtAfter > 0 && (
+            <div className="ax-body">
+              <HealthBar h={preview.h} />
             </div>
-            <div className="rule">
-              <span>Max LTV</span>
-              <span className="num">{Math.round(cf * 100)}%</span>
-            </div>
-          </div>
-
-          <div style={{ display: "grid", gap: 12, marginTop: 16 }}>
-            <label style={{ fontSize: 13, color: "var(--g60)" }}>
-              {t("borrow.deposit", { sym: row.reserve.symbol })}
-              {address && (
-                <button className="linkish" onClick={() => setDep(formatUnits(row.wallet, 8))} style={{ marginLeft: 8 }}>
-                  {t("borrow.max", { qty: qty(row.wallet) })}
-                </button>
-              )}
-              <input className="input num" inputMode="decimal" placeholder="0" value={dep} onChange={(e) => setDep(e.target.value)} disabled={busy} />
-            </label>
-            <label style={{ fontSize: 13, color: "var(--g60)" }}>
-              {t("borrow.borrowUsdc")}
-              <button className="linkish" onClick={() => setAmt((Math.floor(preview.room * 100) / 100).toFixed(2))} style={{ marginLeft: 8 }}>
-                {t("borrow.safeMax", { amount: usdN(preview.room) })}
-              </button>
-              <input className="input num" inputMode="decimal" placeholder="0" value={amt} onChange={(e) => setAmt(e.target.value)} disabled={busy} />
-            </label>
-            <HealthBar h={preview.h} />
-            {cf <= 0 ? (
-              <p className="err" role="alert">{row.reserve.symbol} isn&apos;t accepted as collateral right now. You can still repay and withdraw.</p>
-            ) : preview.debtAfter > 0 && preview.liq > 0 ? (
-              <WorstCase
-                dropPct={Math.max(0, (1 - preview.liq / row.price) * 100)}
-                line={t("worst.single", { sym: row.reserve.symbol, liq: usdN(preview.liq), price: usdN(row.price), min: MIN_HEALTH })}
-              />
-            ) : (
-              <div style={{ fontSize: 13, color: "var(--g60)" }}>
-                {preview.debtAfter > 0 ? t("borrow.covered") : t("borrow.noRisk")}
-              </div>
-            )}
-          </div>
-
+          )}
           {LOAN_GUARD && amtRaw > 0n && (
-            <label className="rule" style={{ minHeight: 44, fontSize: 14, gap: 10, justifyContent: "flex-start", cursor: "pointer", marginTop: 12 }}>
+            <label className="ax-check">
               <input type="checkbox" checked={guardOn} onChange={(e) => setGuardOn(e.target.checked)} disabled={busy} />
               <span>
-                Keep {usdN(Number((amtRaw * GUARD_SHARE_BPS) / 10_000n) / 1e6)} (15%) in Loan Guard. It repays your loan if health drops. {atomic === false ? "Adds a few confirms." : "Same confirmation."}
+                Keep {usdN(Number((amtRaw * GUARD_SHARE_BPS) / 10_000n) / 1e6)} in Loan Guard
               </span>
             </label>
           )}
-
-          <AttestBox attest={attest} setAttest={setAttest} />
-
-          <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
-            {!address ? (
-              <ConnectPrompt />
-            ) : (
-              <>
-                <button aria-busy={Boolean(busy) || undefined}
-                  className="btn btn-blue"
-                  style={{ width: "100%", minHeight: 54, fontSize: 16, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
-                  disabled={!attest || busy || depRaw < 0n || amtRaw < 0n || (depRaw === 0n && amtRaw === 0n) || (cf <= 0 && depRaw > 0n) || !b.builderCodeConfigured}
-                  onClick={() => { setClosing(false); b.borrow(row, depRaw, amtRaw, attest, LOAN_GUARD && guardOn ? (amtRaw * GUARD_SHARE_BPS) / 10_000n : 0n); }}
-                >
-                  {busy && !closing
-                    ? b.step ?? "Working…"
-                    : amtRaw > 0n
-                      ? `${depRaw > 0n ? "Deposit and borrow" : "Borrow"} ${usdN(Number(amtRaw) / 1e6)}${LOAN_GUARD && guardOn ? " + Loan Guard" : ""}`
-                      : "Deposit"}
-                </button>
-              </>
-            )}
-          </div>
-          <BatchHint />
-          <Result b={b} />
-          <p style={{ fontSize: 12, color: "var(--g60)", marginTop: 14 }}>
-            Self-custody. Variable rate. Loans can be liquidated if the stock falls.
-          </p>
+          <Eligibility ok={attest} onChange={setAttest} />
+          {!address
+            ? connect
+            : cta(
+                wait(cf <= 0 && row ? `${sym} isn't accepted right now` : depRaw < 0n || amtRaw < 0n || (depRaw === 0n && amtRaw === 0n) ? "Enter an amount" : row && depRaw > row.wallet ? `Not enough ${sym}` : amtRaw > 0n && !!preview && preview.h < minHealthNow() ? "Health is too low" : undefined) ??
+                  (amtRaw > 0n ? `${depRaw > 0n ? "Deposit and borrow" : "Borrow"} ${usdN(Number(amtRaw) / 1e6)}` : "Deposit"),
+                depRaw < 0n || amtRaw < 0n || (depRaw === 0n && amtRaw === 0n) || (!!row && depRaw > row.wallet) || (cf <= 0 && depRaw > 0n) || (amtRaw > 0n && !!preview && preview.h < minHealthNow()) || !b.builderCodeConfigured,
+                () => {
+                  if (row) b.borrow(row, depRaw, amtRaw, attest, LOAN_GUARD && guardOn ? (amtRaw * GUARD_SHARE_BPS) / 10_000n : 0n);
+                },
+              )}
         </>
       )}
 
       {src === "repay" && row && b.acct && address && (
         <>
-          <div className="soft" style={{ padding: 18, borderRadius: 18, marginTop: 16, display: "grid", gap: 8, fontSize: 14 }}>
-            <div className="rule">
-              <span>Your loan</span>
-              <span className="num">{usdN(b.acct.debtUsd)}</span>
-            </div>
-            <div className="rule">
-              <span>Health factor</span>
-              <span className="num">{Number.isFinite(b.acct.health) ? b.acct.health.toFixed(2) : "∞"}</span>
-            </div>
-            <div className="rule">
-              <span>{row.reserve.symbol} deposited</span>
-              <span className="num">{qty(row.supplied)}</span>
-            </div>
-          </div>
-          <AttestBox attest={attest} setAttest={setAttest} />
-          <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
-            {b.acct.debtRaw > 0n || row.supplied > 0n ? (
-              <button aria-busy={Boolean(busy) || undefined}
-                className="btn btn-blue"
-                style={{ width: "100%", minHeight: 54, fontSize: 16, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
-                disabled={!attest || busy}
-                onClick={() => { setClosing(false); b.repayAndWithdraw(row, attest); }}
-              >
-                {busy && !closing
-                  ? b.step ?? "Working…"
-                  : b.acct.debtRaw > 0n
-                    ? row.supplied > 0n ? `Repay ${usdN(b.acct.debtUsd)} and withdraw ${row.reserve.symbol}` : `Repay ${usdN(b.acct.debtUsd)}`
-                    : `Withdraw ${row.reserve.symbol}`}
-              </button>
-            ) : (
-              <p className="muted" style={{ fontSize: 14, margin: 0 }}>No {row.reserve.symbol} deposited. Pick another stock above.</p>
-            )}
-            {b.acct.debtRaw > 0n && row.supplied > 0n && row.usingAsCollateral && (
-              <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={!attest || busy || !b.builderCodeConfigured} onClick={() => { setClosing(true); b.closePosition(row, BUY_SLIPPAGE_BPS, attest); }}>
-                {busy && closing ? b.step ?? "Working…" : `No USDC? Repay with ${sym}`}
-              </button>
-            )}
-          </div>
-          <BatchHint />
-          <Result b={b} />
+          <AssetPanel label="You repay" value={b.acct.debtRaw > 0n ? (Number(b.acct.debtRaw) / 1e6).toFixed(2) : ""} right={balance}>
+            {usdcButton}
+          </AssetPanel>
+          <AssetArrow />
+          <AssetPanel label="You get back" value={row.supplied > 0n ? qty(row.supplied) : ""} foot={row.supplied > 0n ? usdN((Number(row.supplied) / 1e8) * row.price) : undefined}>
+            {stockButton}
+          </AssetPanel>
+          <AssetLines rows={[["Health factor", Number.isFinite(b.acct.health) ? b.acct.health.toFixed(2) : "∞"]]} />
+          <Eligibility ok={attest} onChange={setAttest} />
+          {b.acct.debtRaw > 0n || row.supplied > 0n ? (
+            cta(
+              wait() ?? (b.acct.debtRaw > 0n ? (row.supplied > 0n ? `Repay and withdraw ${sym}` : `Repay ${usdN(Number(b.acct.debtRaw) / 1e6)}`) : `Withdraw ${sym}`),
+              false,
+              () => b.repayAndWithdraw(row, attest),
+            )
+          ) : (
+            <button type="button" className="btn btn-blue ax-cta" disabled>
+              No {sym} deposited
+            </button>
+          )}
+          {b.acct.debtRaw > 0n && row.supplied > 0n && row.usingAsCollateral && canLoop(sym) && (
+            <button
+              type="button"
+              aria-busy={busy || undefined}
+              className="btn btn-ghost ax-cta"
+              style={{ marginTop: 8 }}
+              disabled={!attest || busy || !b.builderCodeConfigured}
+              onClick={() => {
+                setClosing(true);
+                b.closePosition(row, BUY_SLIPPAGE_BPS, attest);
+              }}
+            >
+              {busy && closing ? (b.step ?? "Working…") : `No USDC? Repay with ${sym}`}
+            </button>
+          )}
         </>
       )}
+
+      {b.loadError && (
+        <p className="err" role="alert">
+          Couldn&apos;t load the market: {b.loadError}
+        </p>
+      )}
+      <Result b={b} />
     </section>
   );
 }

@@ -9,6 +9,8 @@ import { z } from "zod";
 import { localSuggestions, suggestContext } from "@/lib/terminalSuggest";
 import { complete, suggestProviders } from "@/lib/terminalLLM";
 import { SESSION_COOKIE, sessionWallet, takeAi } from "@/lib/terminalAuth";
+import { NAMES } from "@/lib/terminalTools";
+import { readJson } from "@/lib/readJson";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +23,7 @@ const clean = (s: unknown) =>
   typeof s === "string" ? s.replace(/[\r\n\t]+/g, " ").replace(/["<>]/g, "").trim().slice(0, 64) : "";
 
 export async function POST(req: NextRequest) {
-  const parsed = Body.safeParse(await req.json().catch(() => null));
+  const parsed = Body.safeParse(await readJson(req).catch(() => null));
   if (!parsed.success) return NextResponse.json({ suggestions: [] }, { status: 400 });
   const { q, path } = parsed.data;
   // Wallet context and AI completions only for signed-in users; visitors get the built-in list.
@@ -42,7 +44,7 @@ export async function POST(req: NextRequest) {
             role: "system",
             content:
               "You autocomplete requests for Stock Port, an app to buy, sell and borrow against tokenized US stocks on Base. " +
-              "Baskets: Big 7, AI Bubble, IPO Szn, Port Elon, Crypto Port. Stocks: NVDA AAPL MSFT GOOGL AMZN META TSLA SPCX ANT MSTR CRCL SNDK. " +
+              NAMES + " " +
               'Return JSON {"s":[...]} with up to 4 short requests (max 8 words each) that complete or rephrase what the user is typing. ' +
               "Requests only (buy, sell, swap, borrow, Loan Guard, portfolio, prices, explain). No advice, no predictions, no answers.",
           },
