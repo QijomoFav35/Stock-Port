@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Bridge to Base · Stock Port",
-  description: "Bring USDC, USDT or ETH from Ethereum, Arbitrum, Optimism, Polygon, BNB Chain or Avalanche to Base, without leaving Stock Port.",
+  description: "Bring funds from Ethereum, Arbitrum, BNB Chain and over 30 more networks to Base, without leaving Stock Port.",
 };
 
 export default async function BridgePage() {

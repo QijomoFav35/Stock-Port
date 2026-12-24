@@ -4,70 +4,95 @@
  */
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { formatUnits, isAddressEqual, parseUnits, zeroAddress } from "viem";
+import { formatUnits, getAddress, isAddressEqual, parseUnits, type Address } from "viem";
 import { useAccount } from "wagmi";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import GeoBlocked from "@/components/GeoBlocked";
 import Success from "@/components/Success";
-import { useBridge } from "@/hooks/useBridge";
-import { BRIDGE_CHAINS, RECEIVE_DECIMALS, bridgeChain, type BridgeBalance, type BridgeBalances, type Receive } from "@/lib/bridge";
+import { useBridge, type Payer } from "@/hooks/useBridge";
+import { BRIDGE_CHAINS, RECEIVE_DECIMALS, bridgeChain, nativeOf, type BridgeBalance, type BridgeBalances, type Receive } from "@/lib/bridge";
+import { askBalances, useOtherWallets, type OtherWallet } from "@/lib/bridgeClient";
 import { usd } from "@/lib/format";
 import { privyFund } from "@/lib/privyBus";
+import { publicClient } from "@/lib/publicClient";
+import { isUserRejection } from "@/lib/walletCaps";
 
 /** Less ETH than this on Base won't pay for a handful of trades. */
 const LOW_ETH = 20_000_000_000_000n; // 0.00002
 
 const fmt = (n: number, d: number) => n.toLocaleString("en-US", { maximumFractionDigits: d });
 const keyOf = (b: BridgeBalance) => `${b.chainId}:${b.address}`;
-const decimalsOf = (b: BridgeBalance) => bridgeChain(b.chainId)?.tokens.find((t) => isAddressEqual(t.address, b.address))?.decimals ?? 18;
+/** The network's own coin left behind by Max, in dollars, so the network fee can still be paid. */
+const KEEP_USD: Record<number, number> = { 1: 2 };
 const time = (s: number) => (s < 60 ? "Under a minute" : `About ${Math.ceil(s / 60)} min`);
 
 export default function BridgeCard({ geoBlocked }: { geoBlocked: boolean }) {
   const { address, connector } = useAccount();
-  const { status, step, error, quote, pending, received, getQuote, send, reset } = useBridge(address);
+  const others = useOtherWallets();
+  const [other, setOther] = useState<Payer & { name: string }>();
+  const [otherError, setOtherError] = useState<string>();
+  const { status, step, error, quote, pending, received, getQuote, send, reset } = useBridge(address, other);
   const [bal, setBal] = useState<BridgeBalances | null>();
+  const [baseEth, setBaseEth] = useState<bigint>();
   const [tick, setTick] = useState(0);
   const [pick, setPick] = useState<string>();
   const [amount, setAmount] = useState("");
   const [receive, setReceive] = useState<Receive>("USDC");
-  // Email wallets live on Base only. They are filled from another wallet instead.
+  // Email wallets live on Base only. Another wallet in this browser pays instead.
   const embedded = !!connector?.id.startsWith("io.privy.wallet");
+  const payer = embedded ? other?.address : address;
 
   useEffect(() => {
     setBal(undefined);
     setPick(undefined);
     setAmount("");
-    if (!address || embedded || geoBlocked) return;
+    if (!payer || geoBlocked) return;
     let live = true;
-    fetch(`/api/bridge/balances?address=${address}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((b: BridgeBalances) => live && setBal(b))
+    askBalances(payer)
+      .then((b) => live && setBal(b))
       .catch(() => live && setBal(null));
     return () => {
       live = false;
     };
-  }, [address, embedded, geoBlocked, tick]);
+  }, [payer, geoBlocked, tick]);
+
+  useEffect(() => {
+    setOther(undefined);
+    setBaseEth(undefined);
+    if (address) publicClient.getBalance({ address }).then(setBaseEth, () => {});
+  }, [address]);
+
+  const choose = async (w: OtherWallet) => {
+    setOtherError(undefined);
+    try {
+      const [a] = (await w.provider.request({ method: "eth_requestAccounts" })) as Address[];
+      if (a) setOther({ address: getAddress(a), provider: w.provider, name: w.name });
+    } catch (e) {
+      if (!isUserRejection(e)) setOtherError(`${w.name} didn't answer. Unlock it and try again.`);
+    }
+  };
 
   if (geoBlocked) return <GeoBlocked what="The bridge" note="You can still view your portfolio." />;
 
   const items = bal?.items ?? [];
   const from = items.find((b) => keyOf(b) === pick) ?? items[0];
   const chain = from && bridgeChain(from.chainId);
-  const dec = from ? decimalsOf(from) : 18;
-  const native = !!from && isAddressEqual(from.address, zeroAddress);
-  const coin = chain?.chain.nativeCurrency.symbol;
+  const dec = from?.decimals ?? 18;
+  const native = !!from && !!chain && isAddressEqual(from.address, nativeOf(chain));
   const have = from ? BigInt(from.amount) : 0n;
   let want: bigint | undefined;
   try {
     want = amount ? parseUnits(amount, dec) : undefined;
   } catch {}
   const tooMuch = want !== undefined && want > have;
-  const noGas = !!from && !native && BigInt(bal?.gas[from.chainId] ?? "0") === 0n;
-  const lowEth = bal?.baseEth != null && BigInt(bal.baseEth) < LOW_ETH;
+  const noGas = !!from && !native && !bal?.gas.includes(from.chainId);
+  const lowEth = baseEth !== undefined && baseEth < LOW_ETH;
   const busy = status === "quoting" || status === "sending";
   const locked = busy || status === "review";
   const max = () => {
-    const keep = native && chain ? parseUnits(String(chain.keep), 18) : 0n;
+    if (!from) return;
+    const share = native ? Math.min(1, (KEEP_USD[from.chainId] ?? 0.3) / from.usd) : 0;
+    const keep = (have * BigInt(Math.ceil(share * 1e6))) / 1_000_000n;
     setAmount(have > keep ? formatUnits(have - keep, dec) : "0");
   };
   const again = () => {
@@ -83,17 +108,6 @@ export default function BridgeCard({ geoBlocked }: { geoBlocked: boolean }) {
 
   let body: React.ReactNode;
   if (!address) body = <ConnectPrompt text="Connect your wallet to bridge." />;
-  else if (embedded)
-    body = (
-      <>
-        <p className="muted" style={{ margin: "0 0 14px", fontSize: 14 }}>
-          Your email wallet is on Base. Add USDC from another wallet, an exchange or a card.
-        </p>
-        <button className="btn btn-blue" style={{ width: "100%", height: 52 }} onClick={() => privyFund({ address, amount: "25" })}>
-          Add USDC
-        </button>
-      </>
-    );
   else if (status === "waiting" && pending) {
     const x = bridgeChain(pending.chainId)!;
     body = (
@@ -102,7 +116,7 @@ export default function BridgeCard({ geoBlocked }: { geoBlocked: boolean }) {
         <p className="muted" style={{ margin: "6px 0 0", fontSize: 14 }}>
           Sent from {x.name}. You can leave this page.
         </p>
-        <a style={{ display: "inline-block", marginTop: 10, fontSize: 14 }} href={`${x.chain.blockExplorers?.default.url}/tx/${pending.tx}`} target="_blank" rel="noopener noreferrer">
+        <a style={{ display: "inline-block", marginTop: 10, fontSize: 14 }} href={`${x.explorer}/tx/${pending.tx}`} target="_blank" rel="noopener noreferrer">
           View transaction
         </a>{" "}
         <button type="button" className="linkish" style={{ marginLeft: 12, fontSize: 14 }} onClick={again}>
@@ -124,14 +138,39 @@ export default function BridgeCard({ geoBlocked }: { geoBlocked: boolean }) {
         </div>
       </>
     );
+  else if (embedded && !other)
+    body = (
+      <>
+        <p style={{ margin: 0, fontWeight: 600 }}>Pay from another wallet</p>
+        <p className="muted" style={{ margin: "6px 0 14px", fontSize: 14 }}>
+          It lands in your Stock Port wallet on Base.
+        </p>
+        <div style={{ display: "grid", gap: 8 }}>
+          {others.map((w) => (
+            <button key={w.id} type="button" className="btn btn-ghost" style={{ height: 48 }} onClick={() => void choose(w)}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {w.icon && <img src={w.icon} alt="" width={22} height={22} style={{ borderRadius: 6 }} />}
+              {w.name}
+            </button>
+          ))}
+          <button className={`btn ${others.length ? "btn-ghost" : "btn-blue"}`} style={{ height: 48 }} onClick={() => privyFund({ address, amount: "25" })}>
+            Card, exchange or phone wallet
+          </button>
+        </div>
+        {otherError && (
+          <p className="err" role="alert">
+            {otherError}
+          </p>
+        )}
+      </>
+    );
   else if (bal === undefined) body = <p className="muted" style={{ margin: 0, fontSize: 14 }}>Looking for your funds…</p>;
   else if (!from)
     body = (
       <>
         <p style={{ margin: 0, fontWeight: 600 }}>{bal === null ? "Couldn't read your balances" : "Nothing to bridge yet"}</p>
         <p className="muted" style={{ margin: "6px 0 14px", fontSize: 14 }}>
-          {bal?.missing.length ? `${bal.missing.join(", ")} didn't answer. ` : ""}
-          We look for USDC, USDT and native coins on {BRIDGE_CHAINS.map((x) => x.name).join(", ")}.
+          We check {BRIDGE_CHAINS.length} networks, from Ethereum and Arbitrum to BNB Chain.
         </p>
         <button className="btn btn-ghost" style={{ height: 48 }} onClick={() => setTick((t) => t + 1)}>
           Check again
@@ -141,6 +180,14 @@ export default function BridgeCard({ geoBlocked }: { geoBlocked: boolean }) {
   else
     body = (
       <>
+        {other && (
+          <p className="muted" style={{ margin: "0 0 12px", fontSize: 13 }}>
+            Paying from {other.name}{" "}
+            <button type="button" className="linkish" disabled={locked} onClick={() => { reset(); setOther(undefined); }}>
+              Change
+            </button>
+          </p>
+        )}
         <label style={{ display: "block" }}>
           <span style={{ fontSize: 13, color: "var(--g60)" }}>From</span>
           <select
@@ -160,19 +207,11 @@ export default function BridgeCard({ geoBlocked }: { geoBlocked: boolean }) {
             ))}
           </select>
         </label>
-        {!!bal?.missing.length && (
-          <p className="muted" style={{ margin: "6px 0 0", fontSize: 13 }}>
-            {bal.missing.join(", ")} didn&apos;t answer.{" "}
-            <button type="button" className="linkish" disabled={locked} onClick={() => setTick((t) => t + 1)}>
-              Check again
-            </button>
-          </p>
-        )}
         <label style={{ display: "block", marginTop: 16 }}>
           <span style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "var(--g60)" }}>
             <span>Amount ({from.symbol})</span>
             <span>
-              Balance {fmt(Number(formatUnits(have, dec)), native ? 6 : 2)}{" "}
+              Balance {fmt(Number(formatUnits(have, dec)), from.usd > Number(formatUnits(have, dec)) * 2 ? 6 : 2)}{" "}
               <button type="button" className="linkish" onClick={max} disabled={locked}>
                 Max
               </button>
@@ -207,7 +246,7 @@ export default function BridgeCard({ geoBlocked }: { geoBlocked: boolean }) {
         )}
         {noGas && (
           <p className="err" style={{ marginTop: 10 }}>
-            You need a little {coin} on {chain?.name} for the network fee.
+            You need a little {chain?.coin} on {chain?.name} for the network fee.
           </p>
         )}
 
@@ -233,7 +272,7 @@ export default function BridgeCard({ geoBlocked }: { geoBlocked: boolean }) {
             style={{ width: "100%", height: 52, marginTop: 18 }}
             aria-busy={busy || undefined}
             disabled={!want || tooMuch || busy}
-            onClick={() => want && void getQuote({ chainId: from.chainId, token: from.address, amount: want.toString(), receive })}
+            onClick={() => want && payer && void getQuote({ payer, account: address, chainId: from.chainId, token: from.address, amount: want.toString(), receive })}
           >
             {status === "sending" ? (step ?? "Confirm in your wallet") : status === "quoting" ? "Getting a price…" : tooMuch ? `Not enough ${from.symbol}` : "Get a price"}
           </button>

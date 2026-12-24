@@ -1,19 +1,21 @@
 "use client";
 /**
- * Bridge to Base (client): quote, approve the exact amount, send on the chain the money is on, then wait for it on Base.
- * The rest of the app only knows Base, so the wallet is moved to the other chain here and moved back after sending.
+ * Bridge to Base (client): quote, approve the exact amount, send on the network the money is on, then wait for it on Base.
+ * The rest of the app only knows Base, so the wallet is moved to the other network here and moved back after sending.
+ * `from` is another wallet that pays, for people who signed in with email. Without it the connected wallet pays.
  * A bridge that is under way is kept in this browser, so closing the page never loses sight of it.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createPublicClient, createWalletClient, custom, encodeFunctionData, erc20Abi, http, isAddressEqual, numberToHex, zeroAddress, type Address, type EIP1193Provider, type Hash } from "viem";
+import { createPublicClient, createWalletClient, custom, defineChain, encodeFunctionData, erc20Abi, fallback, http, isAddressEqual, numberToHex, zeroAddress, type Address, type EIP1193Provider, type Hash } from "viem";
 import { base } from "viem/chains";
 import { getAccount } from "wagmi/actions";
 import { config } from "@/lib/wagmi";
-import { LIFI_DIAMOND, bridgeChain, checkBridgeTx, type BridgeChain, type BridgeQuote, type BridgeState, type Receive } from "@/lib/bridge";
+import { BridgeError, bridgeChain, checkBridgeTx, type BridgeAsk, type BridgeChain, type BridgeQuote } from "@/lib/bridge";
+import { askQuote, askState } from "@/lib/bridgeClient";
 import { isUserRejection, shortError } from "@/lib/walletCaps";
 
 export type BridgeStatus = "idle" | "quoting" | "review" | "sending" | "waiting" | "success" | "error";
-type Ask = { chainId: number; token: Address; amount: string; receive: Receive };
+export type Payer = { address: Address; provider: EIP1193Provider };
 type Pending = { tx: Hash; chainId: number; at: number };
 
 const KEY = "sp_bridge";
@@ -34,14 +36,6 @@ function load(a: Address): Pending | null {
   }
 }
 
-async function fetchQuote(account: Address, ask: Ask): Promise<BridgeQuote> {
-  const res = await fetch("/api/bridge/quote", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ account, ...ask }) });
-  const j = await res.json().catch(() => ({}));
-  if (res.status === 451) throw new Error("The bridge isn't available in your region.");
-  if (!res.ok) throw new Error(j.message ?? "Couldn't get a price. Try again.");
-  return j as BridgeQuote;
-}
-
 async function moveTo(p: EIP1193Provider, x: BridgeChain) {
   const chainId = numberToHex(x.id);
   try {
@@ -52,7 +46,7 @@ async function moveTo(p: EIP1193Provider, x: BridgeChain) {
       // The wallet doesn't know this chain yet.
       await p.request({
         method: "wallet_addEthereumChain",
-        params: [{ chainId, chainName: x.chain.name, nativeCurrency: x.chain.nativeCurrency, rpcUrls: [x.rpc], blockExplorerUrls: x.chain.blockExplorers ? [x.chain.blockExplorers.default.url] : undefined }],
+        params: [{ chainId, chainName: x.name, nativeCurrency: { name: x.coinName, symbol: x.coin, decimals: 18 }, rpcUrls: x.rpcs, blockExplorerUrls: x.explorer ? [x.explorer] : undefined }],
       });
       await p.request({ method: "wallet_switchEthereumChain", params: [{ chainId }] });
     } catch (e2) {
@@ -63,12 +57,13 @@ async function moveTo(p: EIP1193Provider, x: BridgeChain) {
 }
 
 const words = (e: unknown, x?: BridgeChain) => {
-  const coin = x?.chain.nativeCurrency.symbol;
+  if (e instanceof BridgeError) return e.message;
+  const coin = x?.coin;
   if (x && /insufficient funds/i.test(String((e as Error)?.message))) return `Not enough ${coin} on ${x.name} for the network fee.`;
   return shortError(e).replace("Base didn't answer", x ? `${x.name} didn't answer` : "The bridge didn't answer");
 };
 
-export function useBridge(account: Address | undefined) {
+export function useBridge(account: Address | undefined, from?: Payer) {
   const [status, setStatus] = useState<BridgeStatus>("idle");
   const [step, setStep] = useState<string>();
   const [error, setError] = useState<string>();
@@ -91,7 +86,7 @@ export function useBridge(account: Address | undefined) {
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
     const look = async () => {
-      const s = (await fetch(`/api/bridge/status?tx=${pending.tx}&chain=${pending.chainId}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)) as BridgeState | null;
+      const s = await askState(pending.tx, pending.chainId).catch(() => null);
       if (!live) return;
       if (!s || s.state === "waiting") {
         // Often at first, then slowly: the slowest routes take many minutes.
@@ -116,19 +111,18 @@ export function useBridge(account: Address | undefined) {
   }, [pending, account]);
 
   const getQuote = useCallback(
-    async (ask: Ask) => {
-      if (!account) return;
+    async (ask: BridgeAsk) => {
       setStatus("quoting");
       setError(undefined);
       try {
-        setQuote(await fetchQuote(account, ask));
+        setQuote(await askQuote(ask));
         setStatus("review");
       } catch (e) {
         setStatus("error");
         setError(words(e));
       }
     },
-    [account],
+    [],
   );
 
   const reset = useCallback(() => {
@@ -150,34 +144,37 @@ export function useBridge(account: Address | undefined) {
     try {
       if (!x) throw new Error("Pick a network first.");
       const acct = getAccount(config);
-      if (!acct.connector || !acct.address || !isAddressEqual(acct.address, account)) throw new Error("Connect your wallet to continue.");
-      provider = (await acct.connector.getProvider()) as EIP1193Provider;
+      const payer = from?.address ?? acct.address;
+      if (!payer || !isAddressEqual(payer, quote.payer) || !isAddressEqual(account, quote.account)) throw new Error("The wallet changed. Get a new price.");
+      provider = from?.provider ?? ((await acct.connector?.getProvider()) as EIP1193Provider | undefined);
+      if (!provider) throw new Error("Connect your wallet to continue.");
       setStatus("sending");
       setStep(`Switch to ${x.name} in your wallet`);
       moved = true;
       await moveTo(provider, x);
 
-      const wallet = createWalletClient({ account, chain: x.chain, transport: custom(provider) });
-      const reader = createPublicClient({ chain: x.chain, transport: http(x.rpc) });
+      const chain = defineChain({ id: x.id, name: x.name, nativeCurrency: { name: x.coinName, symbol: x.coin, decimals: 18 }, rpcUrls: { default: { http: x.rpcs } } });
+      const wallet = createWalletClient({ account: payer, chain, transport: custom(provider) });
+      const reader = createPublicClient({ chain, transport: fallback(x.rpcs.map((u) => http(u, { timeout: 8_000 }))) });
       const amount = BigInt(quote.amount);
       const native = isAddressEqual(quote.token, zeroAddress);
       let use = quote;
       if (!native) {
         const token = { address: quote.token, abi: erc20Abi } as const;
-        const have = await reader.readContract({ ...token, functionName: "allowance", args: [account, LIFI_DIAMOND] });
+        const have = await reader.readContract({ ...token, functionName: "allowance", args: [payer, x.contract] });
         if (have < amount) {
           // USDT on Ethereum only changes an allowance after it was set to zero.
           const steps = have > 0n && x.id === 1 ? [0n, amount] : [amount];
           for (const v of steps) {
             setStep(v === 0n ? "Reset the old approval in your wallet" : "Approve the exact amount in your wallet");
-            const hash = await wallet.sendTransaction({ to: quote.token, data: encodeFunctionData({ ...token, functionName: "approve", args: [LIFI_DIAMOND, v] }) });
+            const hash = await wallet.sendTransaction({ to: quote.token, data: encodeFunctionData({ ...token, functionName: "approve", args: [x.contract, v] }) });
             setStep(`Waiting for ${x.name}`);
             const r = await reader.waitForTransactionReceipt({ hash, timeout: 180_000 });
             if (r.status !== "success") throw new Error("The approval didn't go through. Nothing was bridged.");
           }
           // Routes go stale within a minute or so. A fresh one must be as good as the one on screen.
           setStep("Checking the price");
-          use = await fetchQuote(account, { chainId: quote.chainId, token: quote.token, amount: quote.amount, receive: quote.receive });
+          use = await askQuote({ payer, account, chainId: quote.chainId, token: quote.token, amount: quote.amount, receive: quote.receive });
           if (BigInt(use.toAmountMin) * 1000n < BigInt(quote.toAmountMin) * 995n) {
             setQuote(use);
             setStep(undefined);
@@ -188,7 +185,7 @@ export function useBridge(account: Address | undefined) {
         }
       }
       if (use.chainId !== x.id || use.amount !== quote.amount || !isAddressEqual(use.token, quote.token)) throw new Error("The route changed. Try again.");
-      checkBridgeTx(use.tx, { token: quote.token, amount, account });
+      checkBridgeTx(use.tx, { chainId: x.id, token: quote.token, amount, account });
       setStep("Confirm the bridge in your wallet");
       sent = await wallet.sendTransaction({ to: use.tx.to, data: use.tx.data, value: BigInt(use.tx.value) });
       // Saved before anything else can fail: from here the money is moving.
@@ -217,7 +214,7 @@ export function useBridge(account: Address | undefined) {
       // Everything else on Stock Port is on Base. A wallet that refuses is asked again at the next trade.
       if (moved && provider) void provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: numberToHex(base.id) }] }).catch(() => {});
     }
-  }, [account, quote]);
+  }, [account, quote, from]);
 
   return { status, step, error, quote, pending, received, getQuote, send, reset };
 }

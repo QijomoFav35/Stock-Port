@@ -1,48 +1,27 @@
 /**
- * Bridge to Base through LI.FI (li.fi), which compares bridges and builds one tx on the chain the money is on.
- * Shared by the server (app/api/bridge) and the browser (hooks/useBridge.ts): both run checkBridgeTx, so a wrong
- * answer from LI.FI, or from us, never reaches the wallet.
+ * Bridge to Base through LI.FI (li.fi), which compares bridges and builds one tx on the network the money is on.
+ * Balances and prices come from LI.FI straight to the visitor's browser, so its limits count per visitor, not for the
+ * whole site. When the browser can't reach LI.FI, our server asks instead (app/api/bridge). Nothing LI.FI answers is
+ * trusted: checkBridgeTx reads every tx before the wallet opens.
  */
-import { decodeAbiParameters, getAddress, isAddressEqual, zeroAddress, type Address, type Chain, type Hex } from "viem";
-import { arbitrum, avalanche, base, bsc, mainnet, optimism, polygon } from "viem/chains";
+import { decodeAbiParameters, getAddress, isAddress, isAddressEqual, toHex, zeroAddress, type Address, type Hex } from "viem";
+import { base } from "viem/chains";
+import { USDC_BASE } from "@/lib/constants";
+import { BRIDGE_CHAINS, type BridgeChain } from "@/lib/bridgeChains";
 
-/** LI.FI Diamond: the same address on every chain below. Tx target and only approved spender. */
-export const LIFI_DIAMOND = getAddress("0x1231DEB6f5749EF6cE6943a275A1D3E7486F4EaE");
-
-export type BridgeToken = { symbol: string; address: Address; decimals: number };
-export type BridgeChain = { id: number; name: string; chain: Chain; rpc: string; tokens: BridgeToken[]; /** Native coin kept for the network fee on Max. */ keep: number };
-
-const t = (symbol: string, address: string, decimals = 6): BridgeToken => ({ symbol, address: getAddress(address), decimals });
-const c = (chain: Chain, name: string, host: string, keep: number, tokens: BridgeToken[]): BridgeChain => ({
-  id: chain.id,
-  name,
-  chain,
-  rpc: `https://${host}.publicnode.com`,
-  keep,
-  tokens: [...tokens, { symbol: chain.nativeCurrency.symbol, address: zeroAddress, decimals: 18 }],
-});
-
-export const BRIDGE_CHAINS: BridgeChain[] = [
-  c(mainnet, "Ethereum", "ethereum-rpc", 0.001, [t("USDC", "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"), t("USDT", "0xdAC17F958D2ee523a2206206994597C13D831ec7")]),
-  c(arbitrum, "Arbitrum", "arbitrum-one-rpc", 0.0002, [t("USDC", "0xaf88d065e77c8cC2239327C5EDb3A432268e5831"), t("USDT", "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9")]),
-  c(optimism, "Optimism", "optimism-rpc", 0.0002, [t("USDC", "0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85"), t("USDT", "0x94b008aA00579c1307B0EF2c499aD98a8ce58e58")]),
-  c(polygon, "Polygon", "polygon-bor-rpc", 1, [t("USDC", "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359"), t("USDT", "0xc2132D05D31c914a87C6611C10748AEb04B58e8F")]),
-  c(bsc, "BNB Chain", "bsc-rpc", 0.001, [t("USDC", "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d", 18), t("USDT", "0x55d398326f99059fF775485246999027B3197955", 18)]),
-  c(avalanche, "Avalanche", "avalanche-c-chain-rpc", 0.05, [t("USDC", "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E"), t("USDT", "0x9702230A8Ea53601f5cD2dc00fDBc13d4dF4A8c7")]),
-];
+export { BRIDGE_CHAINS, type BridgeChain };
 export const bridgeChain = (id: number) => BRIDGE_CHAINS.find((x) => x.id === id);
+export const nativeOf = (x: BridgeChain): Address => x.native ?? zeroAddress;
 
 export type Receive = "USDC" | "ETH";
 export const RECEIVE_DECIMALS: Record<Receive, number> = { USDC: 6, ETH: 18 };
 
-export type BridgeBalance = { chainId: number; symbol: string; address: Address; amount: string; usd: number };
-export type BridgeBalances = { items: BridgeBalance[]; /** Native coin per chain, for the network fee. */ gas: Record<string, string>; baseEth: string | null; missing: string[] };
-
-export type BridgeQuote = {
-  chainId: number;
-  token: Address;
-  amount: string;
-  receive: Receive;
+export type BridgeBalance = { chainId: number; symbol: string; address: Address; decimals: number; amount: string; usd: number };
+/** gas: networks where the wallet holds the network's own coin. */
+export type BridgeBalances = { items: BridgeBalance[]; gas: number[] };
+/** payer signs and pays, account gets the money on Base. They are the same unless an email wallet is topped up. */
+export type BridgeAsk = { payer: Address; account: Address; chainId: number; token: Address; amount: string; receive: Receive };
+export type BridgeQuote = BridgeAsk & {
   toAmount: string;
   toAmountMin: string;
   inUsd: number;
@@ -53,7 +32,9 @@ export type BridgeQuote = {
 };
 export type BridgeState = { state: "waiting" | "done" | "refunded" | "failed"; received?: string; symbol?: string };
 
-export class BridgeCheckError extends Error {
+/** Something to tell the person as it is. */
+export class BridgeError extends Error {}
+export class BridgeCheckError extends BridgeError {
   constructor(reason: string) {
     super(`Stopped for your safety: ${reason}. Nothing was sent to your wallet.`);
   }
@@ -78,9 +59,10 @@ const BRIDGE_DATA = [
   },
 ] as const;
 
-/** LI.FI's own contract, the exact amount, Base as destination and the user's own wallet as receiver. */
-export function checkBridgeTx(tx: { to: Address; data: Hex; value: Hex }, want: { token: Address; amount: bigint; account: Address }) {
-  if (!isAddressEqual(tx.to, LIFI_DIAMOND)) throw new BridgeCheckError("the bridge pointed at an unknown contract");
+/** LI.FI's own contract, the exact amount, Base as destination and the right wallet as receiver. */
+export function checkBridgeTx(tx: { to: Address; data: Hex; value: Hex }, want: Pick<BridgeAsk, "chainId" | "token" | "account"> & { amount: bigint }) {
+  const x = bridgeChain(want.chainId);
+  if (!x || !isAddressEqual(tx.to, x.contract)) throw new BridgeCheckError("the bridge pointed at an unknown contract");
   const native = isAddressEqual(want.token, zeroAddress);
   if (BigInt(tx.value) !== (native ? want.amount : 0n)) throw new BridgeCheckError("the bridge asked for a different amount");
   let d;
@@ -92,4 +74,93 @@ export function checkBridgeTx(tx: { to: Address; data: Hex; value: Hex }, want: 
   if (d.destinationChainId !== BigInt(base.id)) throw new BridgeCheckError("the bridge doesn't end on Base");
   if (!isAddressEqual(d.receiver, want.account)) throw new BridgeCheckError("the money would go to another address");
   if (d.hasDestinationCall) throw new BridgeCheckError("the bridge runs extra steps on Base");
+}
+
+// LI.FI's API, the same calls from the browser and from our server.
+
+const API = "https://li.quest/v1";
+export class LifiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+export async function lifi<T>(path: string, params: Record<string, string>, opts: { key?: string; timeout?: number } = {}): Promise<T> {
+  const res = await fetch(`${API}/${path}?${new URLSearchParams(params)}`, {
+    headers: opts.key ? { "x-lifi-api-key": opts.key } : {},
+    signal: AbortSignal.timeout(opts.timeout ?? 25_000),
+    cache: "no-store",
+  });
+  const j = (await res.json().catch(() => ({}))) as { message?: string };
+  if (!res.ok) throw new LifiError(res.status, j.message ?? `LI.FI ${res.status}`);
+  return j as T;
+}
+
+type LifiQuote = {
+  action: { fromChainId: number; toChainId: number; fromAmount: string; fromToken: { address: Address }; toToken: { address: Address } };
+  estimate: { toAmount: string; toAmountMin: string; approvalAddress?: Address; executionDuration: number; fromAmountUSD: string; toAmountUSD: string; gasCosts?: { amountUSD?: string }[] };
+  transactionRequest?: { to: Address; data: Hex; value?: string; chainId: number };
+};
+
+export async function getBridgeQuote(ask: BridgeAsk, key?: string): Promise<BridgeQuote> {
+  const x = bridgeChain(ask.chainId);
+  if (!x) throw new BridgeError("That network isn't supported.");
+  const toToken = ask.receive === "USDC" ? USDC_BASE : zeroAddress;
+  let q: LifiQuote;
+  try {
+    q = await lifi<LifiQuote>(
+      "quote",
+      { fromChain: String(x.id), toChain: String(base.id), fromToken: ask.token, toToken, fromAmount: ask.amount, fromAddress: ask.payer, toAddress: ask.account, slippage: "0.005", order: "FASTEST", allowDestinationCall: "false" },
+      { key },
+    );
+  } catch (e) {
+    if (e instanceof LifiError && e.status === 404) throw new BridgeError("No route for this amount right now. Try a bigger amount.");
+    throw e;
+  }
+  const { action: a, estimate: e, transactionRequest: r } = q;
+  if (!r || r.chainId !== x.id || a.fromChainId !== x.id || a.toChainId !== base.id || a.fromAmount !== ask.amount || !isAddressEqual(a.fromToken.address, ask.token)) {
+    throw new BridgeCheckError("the route doesn't match your request");
+  }
+  if (!isAddressEqual(a.toToken.address, toToken)) throw new BridgeCheckError("the route ends in another token");
+  if (!isAddressEqual(ask.token, zeroAddress) && (!e.approvalAddress || !isAddressEqual(e.approvalAddress, x.contract))) throw new BridgeCheckError("approval to an unknown contract");
+  const tx = { to: r.to, data: r.data, value: toHex(BigInt(r.value ?? "0")) };
+  checkBridgeTx(tx, { ...ask, amount: BigInt(ask.amount) });
+  const inUsd = Number(e.fromAmountUSD);
+  const outUsd = Number(e.toAmountUSD);
+  if (!(outUsd >= inUsd * 0.9)) throw new BridgeError("Fees would take too much of this amount. Try a bigger one.");
+  const gasUsd = (e.gasCosts ?? []).reduce((s, g) => s + Number(g.amountUSD ?? 0), 0);
+  return { ...ask, toAmount: e.toAmount, toAmountMin: e.toAmountMin, inUsd, outUsd, gasUsd, seconds: e.executionDuration, tx };
+}
+
+type LifiToken = { address: string; symbol: string; decimals: number; amount: string; priceUSD?: string; verificationStatus?: string };
+
+/** Every verified token worth $1 or more, on every network in the list, biggest first. */
+export async function getBridgeBalances(payer: Address, key?: string): Promise<BridgeBalances> {
+  const r = await lifi<{ balances?: Record<string, LifiToken[]> }>(`wallets/${payer}/balances`, { extended: "true" }, { key });
+  const out: BridgeBalances = { items: [], gas: [] };
+  for (const x of BRIDGE_CHAINS) {
+    for (const t of r.balances?.[x.id] ?? []) {
+      if (!isAddress(t.address, { strict: false }) || !/^\d+$/.test(t.amount) || t.amount === "0") continue;
+      const address = getAddress(t.address);
+      const native = isAddressEqual(address, nativeOf(x));
+      if (native) out.gas.push(x.id);
+      const usd = (Number(t.amount) / 10 ** t.decimals) * Number(t.priceUSD ?? 0);
+      // Unverified tokens are mostly spam with made-up prices.
+      if (usd >= 1 && (native || t.verificationStatus === "verified")) out.items.push({ chainId: x.id, symbol: t.symbol.slice(0, 12), address, decimals: t.decimals, amount: t.amount, usd });
+    }
+  }
+  out.items.sort((a, b) => b.usd - a.usd);
+  return out;
+}
+
+type LifiStatus = { status?: string; substatus?: string; sending?: { txHash?: string }; receiving?: { amount?: string; token?: { symbol?: string; decimals?: number } } };
+
+export async function getBridgeState(tx: Hex, chainId: number, key?: string): Promise<BridgeState> {
+  const s = await lifi<LifiStatus>("status", { txHash: tx, fromChain: String(chainId), toChain: String(base.id) }, { key, timeout: 10_000 });
+  if (s.sending?.txHash?.toLowerCase() !== tx.toLowerCase()) return { state: "waiting" };
+  if (s.status === "DONE" && s.substatus === "REFUNDED") return { state: "refunded" };
+  if (s.status === "DONE") {
+    const t = s.receiving;
+    return { state: "done", received: t?.amount && t.token?.decimals !== undefined ? String(Number(t.amount) / 10 ** t.token.decimals) : undefined, symbol: t?.token?.symbol };
+  }
+  return { state: s.status === "FAILED" ? "failed" : "waiting" };
 }
