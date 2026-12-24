@@ -52,9 +52,24 @@ export function clientIp(h: Headers): string | undefined {
 const cache = new Map<string, { country: string; at: number }>();
 const CACHE_MS = 6 * 3600 * 1000;
 
-async function lookupIpinfo(ip: string): Promise<string | undefined> {
+const known = (ip: string) => {
   const hit = cache.get(ip);
-  if (hit && Date.now() - hit.at < CACHE_MS) return hit.country;
+  return hit && Date.now() - hit.at < CACHE_MS ? hit.country : undefined;
+};
+/** One question per address at a time, however many requests a page sends. */
+const asking = new Map<string, Promise<string | undefined>>();
+function lookupIpinfo(ip: string): Promise<string | undefined> {
+  const hit = known(ip);
+  if (hit) return Promise.resolve(hit);
+  let p = asking.get(ip);
+  if (!p) {
+    p = askIpinfo(ip).finally(() => asking.delete(ip));
+    asking.set(ip, p);
+  }
+  return p;
+}
+
+async function askIpinfo(ip: string): Promise<string | undefined> {
   const token = process.env.IPINFO_TOKEN;
   if (!token) return undefined;
   try {
@@ -81,6 +96,23 @@ export async function resolveCountry(h: Headers): Promise<string | undefined> {
   if (source === "cloudflare") return h.get("cf-ipcountry")?.toUpperCase() || undefined;
   const ip = clientIp(h);
   return ip ? lookupIpinfo(ip) : undefined;
+}
+
+/**
+ * Pages that are only for reading, or that ask /api/geo themselves. They don't wait for the country: the question is sent,
+ * and its answer is ready for the next page. A page that reads GEO_HEADER must NEVER be on this list.
+ */
+const READING = /^\/(?:|markets|insights|docs|learn(?:\/.*)?|risks|next|terms|privacy|stats|stocks\/[^/]+|agent|agents|communities(?:\/.*)?|trade\/.*|read\/.*|share(?:\/.*)?|dashboard(?:\/activity)?|protect)$/;
+export const isReadingPage = (path: string) => READING.test(path);
+
+/** The country if it is known without waiting. Otherwise it is looked up in the background. */
+export function countryNow(h: Headers): string | undefined {
+  if (geoSource() !== "ipinfo") return undefined;
+  const ip = clientIp(h);
+  if (!ip) return undefined;
+  const c = known(ip);
+  if (!c) void lookupIpinfo(ip);
+  return c;
 }
 
 /**

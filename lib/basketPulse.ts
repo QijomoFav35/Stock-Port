@@ -8,6 +8,7 @@
  */
 import { BASKETS } from "@/lib/baskets";
 import { STOCK_RESERVES } from "@/lib/aave";
+import { keep } from "@/lib/fresh";
 import { getLeaderboard } from "@/lib/leaderboard";
 import { getAaveYield, type AaveYield } from "@/lib/aaveYield";
 
@@ -64,7 +65,10 @@ const VIEWS: Record<string, { bull: string; bear: string }> = {
 
 const pct = (x: number, d = 1) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(d)}%`;
 
-export async function getBasketPulse(): Promise<{ baskets: BasketPulse[]; asOf: number; yield?: AaveYield }> {
+type PulseBoard = { baskets: BasketPulse[]; asOf: number; yield?: AaveYield };
+export const getBasketPulse = (): Promise<PulseBoard> => keep("pulse", 5 * 60_000, 30 * 60_000, loadPulse);
+
+async function loadPulse(): Promise<PulseBoard> {
   const [board, yld] = await Promise.all([getLeaderboard(), getAaveYield().catch(() => undefined)]);
   const by = new Map(board.stocks.map((s) => [s.symbol, s]));
   const ranked = board.baskets.filter((b) => b.covered > 0).sort((a, b) => b.d7 - a.d7);

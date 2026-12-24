@@ -2,7 +2,7 @@ import { stockIcon } from "@/lib/stockIcons";
 /** Server-side loaders shared by the pages that show tokenized stock data. */
 import { UNIVERSE } from "@/lib/baskets";
 import { listTokenizedStocks, type TokenizedStock } from "@/lib/tokenizedStocks";
-import { getPegHealth } from "@/lib/pegHealth";
+import { pegHealthToShow } from "@/lib/pegHealth";
 import type { PegHealth } from "@/lib/peg";
 import type { StockInfo } from "@/components/BasketDesk";
 
@@ -24,7 +24,7 @@ export async function loadStockData({ withPeg = true }: { withPeg?: boolean } = 
     all = await listTokenizedStocks();
     if (withPeg) {
       const universe = all.filter((t) => (UNIVERSE as readonly string[]).includes(t.symbol));
-      peg = await getPegHealth(universe);
+      peg = await pegHealthToShow(universe);
     }
   } catch (e) {
     error = (e as Error).message;

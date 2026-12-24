@@ -87,6 +87,19 @@ async function readPeg(t: TokenizedStock): Promise<PegHealth> {
   return { symbol, status: stale ? "stale" : pegStatus(spreadPct), poolPrice, refPrice, spreadPct, refUpdatedAt, pool: best.pool, poolUsdc };
 }
 
+const renewing = new Set<string>();
+/** For pages only: what we have at once, up to 5 minutes old, renewed in the background. Trades use getPegHealth. */
+export async function pegHealthToShow(tokens: TokenizedStock[]): Promise<PegHealth[]> {
+  const hits = tokens.map((t) => cache.get(t.symbol));
+  if (hits.some((h) => !h || h.value.status === "unknown" || Date.now() - h.at > 5 * CACHE_MS)) return getPegHealth(tokens);
+  const old = tokens.filter((t, i) => Date.now() - hits[i]!.at >= CACHE_MS && !renewing.has(t.symbol));
+  if (old.length) {
+    old.forEach((t) => renewing.add(t.symbol));
+    void getPegHealth(old).finally(() => old.forEach((t) => renewing.delete(t.symbol)));
+  }
+  return hits.map((h) => h!.value);
+}
+
 /** Peg health per token, cached 60s per server process. A failed read returns status "unknown". */
 export async function getPegHealth(tokens: TokenizedStock[]): Promise<PegHealth[]> {
   return Promise.all(

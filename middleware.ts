@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { GEO_HEADER, clientIp, isTradingBlocked, resolveCountry } from "@/lib/geo";
+import { GEO_HEADER, clientIp, countryNow, geoSource, isReadingPage, isTradingBlocked, resolveCountry } from "@/lib/geo";
 import { hit, limitFor } from "@/lib/rateLimit";
 import { MAX_BODY } from "@/lib/readJson";
 
@@ -27,9 +27,11 @@ export async function middleware(req: NextRequest) {
   // Giant messages are turned away before anything reads them. Routes also stop reading at the same limit.
   if (limit && Number(req.headers.get("content-length") ?? 0) > MAX_BODY) return NextResponse.json({ error: "too_large" }, { status: 413 });
 
-  const country = (await resolveCountry(req.headers)) ?? "";
-  const blocked = isTradingBlocked(country);
   const { pathname } = req.nextUrl;
+  // Pages that are only for reading don't wait for the country lookup. Unknown still counts as blocked everywhere.
+  const reading = geoSource() === "ipinfo" && isReadingPage(pathname);
+  const country = (reading ? countryNow(req.headers) : await resolveCountry(req.headers)) ?? "";
+  const blocked = isTradingBlocked(country);
 
   if (blocked && pathname.startsWith("/api/swap")) {
     return NextResponse.json(
@@ -45,6 +47,7 @@ export async function middleware(req: NextRequest) {
   const headers = new Headers(req.headers);
   headers.set(GEO_HEADER, country);
   const res = NextResponse.next({ request: { headers } });
+  if (reading && !country) return res;
   res.headers.set("x-geo-blocked", blocked ? "1" : "0");
   res.cookies.set("sp_geo_blocked", blocked ? "1" : "0", { path: "/", sameSite: "lax" });
   return res;
