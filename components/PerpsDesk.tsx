@@ -6,10 +6,11 @@
 import { type CSSProperties, useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { useAccount, useWalletClient } from "wagmi";
-import { AssetLines, AssetLogo, AssetRow, AssetSheet, AssetTabs } from "@/components/AssetPanel";
-import ConnectPrompt from "@/components/ConnectPrompt";
+import { AssetLines, AssetLogo, AssetQuick, AssetRow, AssetSheet, AssetTabs } from "@/components/AssetPanel";
+import { openConnect } from "@/components/ConnectPrompt";
 import Eligibility, { useEligible } from "@/components/Eligibility";
 import GeoBlocked from "@/components/GeoBlocked";
+import SharePnl, { type Shared } from "@/components/SharePnl";
 import Success from "@/components/Success";
 import { usePerps } from "@/hooks/usePerps";
 import { useUsdcBalance } from "@/hooks/useUsdcBalance";
@@ -19,6 +20,7 @@ import PerpsStill from "@/components/PerpsStill";
 import type { ChartLine } from "@/components/PerpsChart";
 import type { Candle } from "@/lib/perpMarkets";
 import { useMarks } from "@/lib/perpStream";
+import { perpStats, type PerpTrade } from "@/lib/perpTrades";
 import { stockColors, textOn } from "@/lib/stockColors";
 import { PERPS_FEE_PCT, PERPS_TERMS, SLIPPAGE_PCT, appFee, liquidationPrice, perpTicker, pnl, triggerError, type PerpMarket, type PerpPosition, type PerpSide } from "@/lib/perps";
 
@@ -47,6 +49,12 @@ const Field = ({ label, value, onChange, disabled, right, id }: { label: string;
 const Slider = ({ label, value, min = 0, max, onChange, disabled }: { label: string; value: number; min?: number; max: number; onChange: (n: number) => void; disabled?: boolean }) => (
   <input type="range" className="px-slider" aria-label={label} min={min} max={max} step={1} value={value} disabled={disabled} style={{ ["--at" as string]: `${max > min ? ((value - min) / (max - min)) * 100 : 0}%` }} onChange={(e) => onChange(Number(e.target.value))} />
 );
+const ShareIcon = () => (
+  <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M8 10V2m0 0L5 5m3-3 3 3M3 9v4h10V9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const when = (t: number) => new Date(t * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const Stat = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="px-stat">
     <span>{label}</span>
@@ -85,7 +93,9 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
   const [useTpSl, setUseTpSl] = useState(false);
   const [tp, setTp] = useState("");
   const [sl, setSl] = useState("");
-  const [tab, setTab] = useState<"positions" | "orders">("positions");
+  const [tab, setTab] = useState<"positions" | "orders" | "history">("positions");
+  const [find, setFind] = useState("");
+  const [sharing, setSharing] = useState<{ of: Shared; title?: string }>();
   const [open, setOpen] = useState<"markets" | "leverage">();
   const [closing, setClosing] = useState<PerpPosition>();
   const [editing, setEditing] = useState<PerpPosition>();
@@ -108,7 +118,14 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
     };
   }, [first.length, markets.length]);
   // A filled order empties the form, so a second tap can't place it again.
-  const { done } = p;
+  const { done, closed, clearClosed } = p;
+  // A close made here opens its card, as on other exchanges. It opens once and stays shut after that.
+  useEffect(() => {
+    if (!closed) return;
+    setSharing({ of: { trade: closed }, title: "Position closed" });
+    clearClosed();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [closed]);
   useEffect(() => {
     if (!done) return;
     setSize("");
@@ -188,14 +205,31 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
   const [c1, c2] = stockColors(m.symbol);
   const on = textOn(c1);
   const orders = p.orders ?? [];
+  const trades = p.trades?.list ?? [];
+  const stats = perpStats(trades);
+  const open_ = positions.reduce((s, x) => s + (markOf(x.symbol) ? pnl(x, markOf(x.symbol)!) : 0), 0);
+  const choose = (x: PerpMarket) => {
+    void chart().then((c) => c.prefetchChart(x.symbol, x.feed));
+    setSym(x.symbol);
+    type_("");
+    setLimit("");
+    setTp("");
+    setSl("");
+    setOpen(undefined);
+    setFind("");
+  };
+  const movers = [...markets].sort((a, b) => Math.abs(change(b, b.price) ?? 0) - Math.abs(change(a, a.price) ?? 0));
+  const found = markets.filter((x) => `${perpTicker(x.symbol)} ${x.symbol}`.toLowerCase().includes(find.trim().toLowerCase()));
 
   return (
     <div className="px" style={{ "--c1": c1, "--c2": c2, "--on": on, "--shade": on === "#ffffff" ? "rgba(0, 0, 0, 0.22)" : "rgba(255, 255, 255, 0.34)" } as CSSProperties}>
       <div className="px-glow" aria-hidden="true" />
       {open === "markets" && (
-        <AssetSheet title="Markets" onClose={() => setOpen(undefined)}>
+        <AssetSheet title="Markets" onClose={() => (setOpen(undefined), setFind(""))}>
+          <input className="px-find" type="search" placeholder="Search" aria-label="Search markets" value={find} onChange={(e) => setFind(e.target.value)} />
           <div className="ax-list">
-            {markets.map((x) => {
+            {!found.length && <p className="px-empty">No market found</p>}
+            {found.map((x) => {
               const d = change(x, x.price);
               return (
                 <AssetRow
@@ -206,15 +240,7 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
                   right={x.price ? usd(x.price) : "…"}
                   rightSub={d === undefined ? undefined : pct(d)}
                   on={x.symbol === m.symbol}
-                  onClick={() => {
-                    void chart().then((c) => c.prefetchChart(x.symbol, x.feed));
-                    setSym(x.symbol);
-                    type_("");
-                    setLimit("");
-                    setTp("");
-                    setSl("");
-                    setOpen(undefined);
-                  }}
+                  onClick={() => choose(x)}
                 />
               );
             })}
@@ -257,6 +283,21 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
           </button>
         </AssetSheet>
       )}
+
+      {sharing && <SharePnl of={sharing.of} title={sharing.title} onClose={() => setSharing(undefined)} />}
+
+      <div className="px-movers" role="group" aria-label="Markets by 24h change">
+        {movers.map((x) => {
+          const d = change(x, x.price);
+          return (
+            <button key={x.symbol} type="button" aria-pressed={x.symbol === m.symbol} onClick={() => choose(x)}>
+              <AssetLogo symbol={x.symbol} size={20} />
+              <b>{perpTicker(x.symbol)}</b>
+              <span className={`num ${tone(d)}`}>{d === undefined ? "…" : pct(d)}</span>
+            </button>
+          );
+        })}
+      </div>
 
       <section className="card px-bar">
         <button type="button" className="px-market" onClick={() => setOpen("markets")} aria-haspopup="dialog" aria-label={`${market(m.symbol)}. Change market`}>
@@ -351,6 +392,9 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
           <Slider label="Share of available balance" value={part} max={100} onChange={pick} disabled={p.busy || most <= 0} />
           <span className="num">{part}%</span>
         </div>
+        <div className="px-quick">
+          <AssetQuick onPick={pick} disabled={p.busy || most <= 0} />
+        </div>
         <label className="ax-check px-check">
           <input type="checkbox" checked={useTpSl} disabled={p.busy} onChange={(e) => setUseTpSl(e.target.checked)} />
           <span>Take Profit / Stop Loss</span>
@@ -363,9 +407,9 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
         )}
         <Eligibility ok={attest} onChange={setAttest} />
         {!address ? (
-          <div style={{ marginTop: 14 }}>
-            <ConnectPrompt />
-          </div>
+          <button type="button" className="btn btn-blue ax-cta" onClick={openConnect}>
+            Connect
+          </button>
         ) : (
           <button
             type="button"
@@ -409,6 +453,7 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
             tabs={[
               ["positions", `Positions${positions.length ? ` (${positions.length})` : ""}`],
               ["orders", `Open Orders${orders.length ? ` (${orders.length})` : ""}`],
+              ["history", "Trade History"],
             ]}
             on={tab}
             onChange={setTab}
@@ -455,7 +500,12 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
                       <td data-label="Entry Price">{usd(x.entry)}</td>
                       <td data-label="Mark Price">{now ? usd(now) : "…"}</td>
                       <td data-label="PNL (ROE %)" className={tone(gain)}>
-                        {gain === undefined ? "…" : `${signed(gain)} (${pct((gain / x.margin) * 100, 1)})`}
+                        <span className="px-gain">
+                          {gain === undefined ? "…" : `${signed(gain)} (${pct((gain / x.margin) * 100, 1)})`}
+                          <button type="button" className="px-share" aria-label={`Share PNL of ${perpTicker(x.symbol)}`} title="Share PNL" onClick={() => address && setSharing({ of: { position: x, who: address } })}>
+                            <ShareIcon />
+                          </button>
+                        </span>
                       </td>
                       <td data-label="Liq. Price">{usd(x.liq)}</td>
                       <td data-label="Margin">{usd(x.margin)} (Isolated)</td>
@@ -475,6 +525,27 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
                 })}
               </tbody>
             </table>
+          )
+        ) : tab === "history" ? (
+          !trades.length ? (
+            <p className="px-empty">{address && !p.trades ? "Loading…" : "No closed trades yet"}</p>
+          ) : (
+            <>
+              <div className="px-stats px-sums">
+                <Stat label={p.trades?.more ? "Realized PNL, last 100" : "Realized PNL"}>
+                  <span className={tone(stats.pnl)}>{signed(stats.pnl)}</span>
+                </Stat>
+                {positions.length > 0 && (
+                  <Stat label="Unrealized PNL">
+                    <span className={tone(open_)}>{signed(open_)}</span>
+                  </Stat>
+                )}
+                <Stat label="Win Rate">{stats.winRate.toFixed(0)}%</Stat>
+                <Stat label="Volume">{usd(stats.volume)}</Stat>
+                <Stat label="Trades">{stats.count}</Stat>
+              </div>
+              <HistoryTable trades={trades} onShare={(t) => setSharing({ of: { trade: t } })} />
+            </>
           )
         ) : !orders.length ? (
           <p className="px-empty">{address && p.orders === undefined ? "Loading…" : "No open orders yet"}</p>
@@ -518,6 +589,60 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
         )}
       </section>
     </div>
+  );
+}
+
+function HistoryTable({ trades, onShare }: { trades: PerpTrade[]; onShare: (t: PerpTrade) => void }) {
+  const [shown, setShown] = useState(10);
+  return (
+    <>
+      <table className="px-table">
+        <thead>
+          <tr>
+            {["Time", "Market", "Size", "Entry Price", "Exit Price", "PNL (ROE %)", "Closed By", "Share"].map((h) => (
+              <th key={h}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {trades.slice(0, shown).map((t) => (
+            <tr key={t.id}>
+              <td data-label="Time">
+                <a href={`https://basescan.org/tx/${t.id.slice(0, 66)}`} target="_blank" rel="noreferrer">
+                  {when(t.closedAt)}
+                </a>
+              </td>
+              <td data-label="Market">
+                <span className="px-name">
+                  <AssetLogo symbol={t.symbol} size={24} />
+                  <b>{perpTicker(t.symbol)}</b>
+                  <span className={t.side === "long" ? "px-up" : "px-down"}>
+                    {t.side === "long" ? "Long" : "Short"} {Number(t.lev.toFixed(1))}x
+                  </span>
+                </span>
+              </td>
+              <td data-label="Size">{usd(t.size)}</td>
+              <td data-label="Entry Price">{usd(t.entry)}</td>
+              <td data-label="Exit Price">{usd(t.exit)}</td>
+              <td data-label="PNL (ROE %)" className={tone(t.pnl)}>
+                {signed(t.pnl)} ({pct(t.roe, 1)})
+              </td>
+              <td data-label="Closed By">{t.how === "Closed" ? (t.part ? "Partial close" : "Market close") : t.how}</td>
+              <td data-label="Share">
+                <button type="button" className="px-share" aria-label={`Share PNL of ${perpTicker(t.symbol)}, ${when(t.closedAt)}`} title="Share PNL" onClick={() => onShare(t)}>
+                  <ShareIcon />
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {trades.length > shown && (
+        <button type="button" className="linkish px-more" onClick={() => setShown(shown + 20)}>
+          Show more
+        </button>
+      )}
+    </>
   );
 }
 

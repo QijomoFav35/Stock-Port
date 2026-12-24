@@ -269,6 +269,10 @@ export default async function DocsPage() {
               no Stock Port fee. Veranta adds a spread. Funding is paid between longs and shorts every hour.
             </p>
             <p>
+              <b>Sharing.</b> You can share a card for an open position or a closed trade. A closed trade&apos;s card is built from the trade on Base, not
+              from numbers in the link. It shows PNL after Veranta&apos;s costs and before the Stock Port fee. The dollar amount is hidden unless you turn it on.
+            </p>
+            <p>
               <b>Trading hours.</b> Large stocks trade from Sunday 8 PM to Friday 8 PM New York time, others from 9:30 AM to 4 PM on trading days. You
               can&apos;t open or close while a market is closed, and its price can jump past your liquidation price when it reopens.
             </p>

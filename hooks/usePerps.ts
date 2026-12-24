@@ -13,6 +13,7 @@ import { resolveSigner } from "@/lib/signer";
 import { reportTxs } from "@/lib/reportTx";
 import { PERPS_CODE, PERPS_FEE_PCT, assertSetup, feeLimit, marginLimit, revokeCall, setupCalls, type PerpMarket, type PerpOrder, type PerpPosition, type PerpSide, type SetupCall, type SetupNeed } from "@/lib/perps";
 import * as desk from "@/lib/perpClient";
+import { perpTrades, type PerpTrade } from "@/lib/perpTrades";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 type Ready = { margin: bigint; fee: bigint; live: boolean };
@@ -63,6 +64,10 @@ export function usePerps(signer: WalletClient | undefined, account: Address | un
   const [error, setError] = useState<string>();
   /** The last thing that worked, for the receipt. */
   const [done, setDone] = useState<{ kind: "perp" | "perpClose" | "perpLimit"; symbol: string; side: PerpSide }>();
+  /** Closed trades, newest first, and whether there are older ones. */
+  const [trades, setTrades] = useState<{ list: PerpTrade[]; more: boolean }>();
+  /** The trade that was just closed here, once Veranta's history has it. */
+  const [closed, setClosed] = useState<PerpTrade>();
   const who = useRef(account);
   who.current = account;
   const pairs = useRef(markets);
@@ -84,15 +89,25 @@ export function usePerps(signer: WalletClient | undefined, account: Address | un
     return b;
   }, []);
 
+  const loadTrades = useCallback(async (a: Address) => {
+    const r = await perpTrades(a, 1, 100);
+    if (who.current === a) setTrades({ list: r.trades, more: r.pages > 1 });
+    return r.trades;
+  }, []);
+
   const known = markets.length > 0;
   useEffect(() => {
     setReady(undefined);
     setList(undefined);
     setOrders(undefined);
     setDone(undefined);
+    setTrades(undefined);
+    setClosed(undefined);
     setError(undefined);
     if (!account || !known) return;
     loadPositions(account).catch(() => {});
+    loadTrades(account).catch(() => {});
+    const slow = setInterval(() => document.visibilityState === "visible" && loadTrades(account).catch(() => {}), 60_000);
     const t = setInterval(() => document.visibilityState === "visible" && loadPositions(account).catch(() => {}), 15_000);
     // Without this answer the button can't know what to offer, so it is asked again until it comes.
     let again: ReturnType<typeof setTimeout> | undefined;
@@ -100,9 +115,10 @@ export function usePerps(signer: WalletClient | undefined, account: Address | un
     ask();
     return () => {
       clearInterval(t);
+      clearInterval(slow);
       clearTimeout(again);
     };
-  }, [account, known, check, loadPositions]);
+  }, [account, known, check, loadPositions, loadTrades]);
 
   const run = useCallback(async (job: (a: Address) => Promise<void>) => {
     const a = who.current;
@@ -271,8 +287,16 @@ export function usePerps(signer: WalletClient | undefined, account: Address | un
         );
         setDone({ kind: "perpClose", symbol: p.symbol, side: p.side });
         check(a).catch(() => {});
+        // The history follows a few seconds later. It has the final numbers for the PNL card.
+        void (async () => {
+          for (let i = 0; i < 12 && who.current === a; i++) {
+            const t = (await loadTrades(a).catch(() => [])).find((x) => x.symbol === p.symbol && x.side === p.side && Math.abs(x.entry / p.entry - 1) < 1e-6 && x.closedAt >= (p.openedAt ?? 0));
+            if (t) return setClosed(t);
+            await wait(2_000);
+          }
+        })();
       }),
-    [run, loadPositions, check],
+    [run, loadPositions, loadTrades, check],
   );
 
   /** Turn this browser's key off on Base, then forget it. */
@@ -295,5 +319,5 @@ export function usePerps(signer: WalletClient | undefined, account: Address | un
     return !n.margin && !n.fee && !n.key;
   };
 
-  return { positions: list, orders, live: ready?.live === true, isReady, setup, open, close, cancel, setTriggers, turnOff, busy: status === "busy", step, error, done, feePct: PERPS_CODE ? PERPS_FEE_PCT : 0, builderCodeConfigured: !!DATA_SUFFIX };
+  return { positions: list, orders, trades, closed, clearClosed: () => setClosed(undefined), live: ready?.live === true, isReady, setup, open, close, cancel, setTriggers, turnOff, busy: status === "busy", step, error, done, feePct: PERPS_CODE ? PERPS_FEE_PCT : 0, builderCodeConfigured: !!DATA_SUFFIX };
 }
