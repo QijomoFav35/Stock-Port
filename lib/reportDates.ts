@@ -76,3 +76,11 @@ export function staleClaim(text: string, now: number): string | undefined {
   }
   return undefined;
 }
+
+/** Many addresses carry their date: /2026/12/23/, 2026-12-23 or dec-23-2026. */
+export function dateInUrl(url: string): number | undefined {
+  const a = url.match(/(?:^|[/_-])(20\d\d)[/_-]?(0[1-9]|1[0-2])[/_-]?(0[1-9]|[12]\d|3[01])(?=[/_.-]|$)/);
+  if (a) return Date.parse(`${a[1]}-${a[2]}-${a[3]}T23:59:00Z`) || undefined; // the end of that day, so one from the first day still counts
+  const b = url.match(/(?:^|[/_-])(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*-(\d{1,2})-(20\d\d)(?=[/_.-]|$)/i);
+  return b ? Date.parse(`${b[1]} ${b[2]}, ${b[3]} 23:59 UTC`) || undefined : undefined;
+}

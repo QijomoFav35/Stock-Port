@@ -11,6 +11,7 @@ import { carry, CARRY_MS } from "@/lib/carryCards";
 import { sessionAt } from "@/lib/marketSession";
 import { preMarketCard, preMarketMoves } from "@/lib/preMarket";
 import { recall, remember } from "@/lib/keep";
+import { staleClaim } from "@/lib/reportDates";
 import { UNIVERSE } from "@/lib/baskets";
 import { readPoolFlow, stockFlow, type PoolRef } from "@/lib/poolFlow";
 import { getAgentReport, type AgentReport } from "@/lib/guardAgent";
@@ -168,6 +169,7 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
       tag: `The market ${moves.when}`,
       headline: market.headline!,
       line: market.text!,
+      checked: market.checked,
       source: "",
       sources: market.sources,
       share: `${market.headline}. ${short(market.text!)}`,
@@ -182,6 +184,7 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
       tag: `${tick(w.symbol)} ${signed(w.d1)} ${moves!.when}`,
       headline: w.headline!,
       line: w.text!,
+      checked: w.checked,
       source: "",
       sources: w.sources,
       share: `${tick(w.symbol)} ${signed(w.d1)} ${moves!.when}: ${w.headline}. ${short(w.text!)}`,
@@ -333,7 +336,8 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
   });
 
 
-  const fresh = cards.map((c) => ({ ...c, at: now }));
+  // The last gate: nothing a model wrote goes out unchecked or after its event has passed.
+  const fresh = cards.filter((c) => (c.kind !== "market" && c.kind !== "why") || (c.checked && !staleClaim(`${c.headline}. ${c.line}`, now))).map((c) => ({ ...c, at: now }));
   const all = carry(snap.__read?.r.cards ?? [], fresh, now, {
     moves: moves && Object.fromEntries(moves.list.map((m) => [tick(m.symbol), m.d1])),
     agent: !!agent?.scanReady,

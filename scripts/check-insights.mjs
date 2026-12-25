@@ -6,7 +6,8 @@ import { findPattern } from "../lib/patterns.ts";
 import { pastCloses } from "../lib/marketSession.ts";
 import { checkAnswer, checkCases } from "../lib/answerCheck.ts";
 import { carry } from "../lib/carryCards.ts";
-import { calendarText, lastAndNext, REPORTS, staleClaim } from "../lib/reportDates.ts";
+import { calendarText, dateInUrl, lastAndNext, REPORTS, staleClaim } from "../lib/reportDates.ts";
+import { settle } from "../lib/factCheck.ts";
 import { leadershipText } from "../lib/secFilings.ts";
 
 let bad = 0;
@@ -82,7 +83,7 @@ ok("a bad watch line is dropped, the cases stay", cases([up1, up2], [dn1, dn2], 
 
 // Keeping cards up until new ones are ready.
 const H = 3600_000;
-const card = (id, kind, at, more = {}) => ({ id, kind, at, tone: "red", tag: `${id} today`, headline: id, line: "Fell today on today's news.", source: "s", share: "x", ...more });
+const card = (id, kind, at, more = {}) => ({ id, kind, at, tone: "red", tag: `${id} today`, headline: id, line: "Fell today on today's news.", source: "s", share: "x", checked: at, ...more });
 const nyMorning = Date.parse("2026-12-22T15:00:00Z");
 const ids = (x) => x.map((c) => c.id).join();
 const old = [card("market", "market", nyMorning - H), card("why-sndk", "why", nyMorning - H), card("flow", "flow", nyMorning - 2 * H)];
@@ -123,5 +124,33 @@ const gone = "A corporate-governance probe and temporary CEO replacement raise l
 ok("a CEO change needs the company's filing", !cases([up1, up2], [dn1, pt(gone, "news1")]).ok);
 ok("a CEO who is back can't be told as gone", !withLead(pt(gone, "news1", "sec-lead")).ok);
 ok("the whole story is fine", !!withLead(pt("Its CEO resigned in November and was reinstated days later, which raises questions about oversight.", "sec-lead")).ok);
+// The second check: a line needs a real quote, its numbers and a source that is good enough.
+const fe = [
+  { id: "news1", label: "reuters.com", url: "https://www.reuters.com/a", at: xmas - H, text: 'reuters.com, Dec 24: "Chip stocks fall". Nvidia fell after a broker cut its view, citing slower orders for 2027.' },
+  { id: "news2", label: "tinyblog.example", url: "https://tinyblog.example/b", at: xmas - H, text: "tinyblog.example, Dec 24: Two lawmakers bought 5000 shares of Oracle last week." },
+  { id: "news3", label: "other.example", url: "https://other.example/c", at: xmas - H, text: "other.example, Dec 24: A filing shows two lawmakers bought 5000 shares of Oracle." },
+  { id: "news4", label: "tinyblog.example", url: "https://www.tinyblog.example/d", text: "tinyblog.example: Lawmakers bought Oracle shares, 5000 in all, a reader says." },
+  { id: "base", label: "Base pool trades", text: "On Base in 24 hours, traders net sold $727K of Nvidia." },
+];
+const cut = { id: "a", text: "Nvidia fell after a broker cut its view on slower orders for 2027.", cause: true };
+const law = { id: "b", text: "Two lawmakers bought 5000 shares of Oracle.", cause: true };
+const run = (claim, checks) => settle(typeof checks === "string" ? checks : JSON.stringify({ checks }), [claim], fe).get(claim.id).verdict;
+const yes = (id, ...proof) => [{ id, verdict: "supported", proof: proof.map(([source, quote]) => ({ source, quote })) }];
+const q1 = ["news1", "fell after a broker cut its view, citing slower orders for 2027"];
+ok("fact check: a proven line passes", run(cut, yes("a", q1)) === "supported");
+ok("fact check: an invented quote fails", run(cut, yes("a", ["news1", "Nvidia collapsed after a broker cut its view for 2027"])) === "unsupported");
+ok("fact check: a quote from another source fails", run(cut, yes("a", ["news2", q1[1]])) === "unsupported");
+ok("fact check: 'supported' without proof fails", run(cut, yes("a")) === "unsupported");
+ok("fact check: a tiny quote fails", run(cut, yes("a", ["news1", "2027"])) === "unsupported");
+ok("fact check: a number that isn't in the proof fails", run({ ...cut, text: "Nvidia fell 9% after a broker cut its view for 2027." }, yes("a", q1)) === "unsupported");
+ok("fact check: one unknown site isn't enough", run(law, yes("b", ["news2", "Two lawmakers bought 5000 shares"])) === "unsupported");
+ok("fact check: the same site twice isn't two sources", run(law, yes("b", ["news2", "Two lawmakers bought 5000 shares"], ["news4", "Lawmakers bought Oracle shares, 5000 in all"])) === "unsupported");
+ok("fact check: two different sites are", run(law, yes("b", ["news2", "Two lawmakers bought 5000 shares"], ["news3", "two lawmakers bought 5000 shares"])) === "supported");
+ok("fact check: our own flow data can carry a flow line", run({ id: "c", text: "Traders on Base net sold $727K of Nvidia." }, yes("c", ["base", "traders net sold $727K of Nvidia"])) === "supported");
+ok("fact check: but never the reason", run({ id: "c", text: "Traders on Base net sold $727K of Nvidia.", cause: true }, yes("c", ["base", "traders net sold $727K of Nvidia"])) === "unsupported");
+ok("fact check: outdated and contradicted win over supported", run(cut, [...yes("a", q1), { id: "a", verdict: "outdated" }]) === "outdated" && run(cut, [...yes("a", q1), { id: "a", verdict: "contradicted" }]) === "contradicted");
+ok("fact check: a skipped line or a broken answer fails", run(cut, []) === "unsupported" && run(cut, "Sure! All of these look right.") === "unsupported");
+ok("a card from before the fact check isn't kept", carry([{ ...card("market", "market", xmas - H), checked: undefined }], [], xmas, { agent: false }).length === 0);
+ok("reads the date in an address", new Date(dateInUrl("https://x.com/premarket-brief-dec-23-2026-pce")).toISOString().startsWith("2026-12-23") && new Date(dateInUrl("https://x.com/2026/12/22/story")).toISOString().startsWith("2026-12-22") && dateInUrl("https://x.com/story-14208") === undefined);
 ok("reads the people part of a filing", leadershipText("<p>Item&#160;5.02. Compensatory Arrangements of Certain Officers.</p><p>On November 22, 2026, the Board reinstated Mr. Huang as CEO. His salary is $1.</p><p>Item 9.01. Exhibits</p>") === "On November 22, 2026, the Board reinstated Mr. Huang as CEO.");
 process.exit(bad ? 1 : 0);

@@ -17,6 +17,8 @@
 import { note } from "@/lib/insightLog";
 import { checkAnswer, LEAD_ID, type Evidence } from "@/lib/answerCheck";
 import { calendarText, staleClaim } from "@/lib/reportDates";
+import { sentencesOf, type Claim } from "@/lib/factCheck";
+import { factCheck, overturned } from "@/lib/factCheckRun";
 import { spend } from "@/lib/dailyCap";
 import { leadershipChanges, recentFilings } from "@/lib/secFilings";
 import { fedStatement, findArticles, type Article } from "@/lib/stockNews";
@@ -58,7 +60,7 @@ export type Move = { symbol: string; d1: number; price: number; closes: Close[] 
 export type Moves = { live: boolean; when: string; since: number; list: Move[] };
 export type Hint = { symbol: string; p: Pattern; base: number; lo: number; hi: number; target: number };
 /** `key` ties a story to one session and direction, so yesterday's reason never explains today's move. */
-export type Story = { id: string; key: string; at: number; move: number; headline?: string; text?: string; sources?: { label: string; url?: string }[] };
+export type Story = { id: string; key: string; at: number; move: number; headline?: string; text?: string; sources?: { label: string; url?: string }[]; /** When the text was written and passed lib/factCheck.ts. Without it nothing is shown. */ checked?: number };
 
 const pct = (x: number) => `${(Math.abs(x) * 100).toFixed(1)}%`;
 const usd = (x: number) => (x >= 1e6 ? `$${(x / 1e6).toFixed(1)}M` : x >= 1e3 ? `$${Math.round(x / 1e3)}K` : `$${Math.round(x)}`);
@@ -157,6 +159,8 @@ Answer with JSON only: {"headline": "...", "why": "...", "uses": ["..."]}`;
 const g = globalThis as unknown as { __stories?: Map<string, Story>; __storyQueue?: Promise<void>; __storyBusy?: Set<string> };
 const stories = (g.__stories ??= new Map());
 const busy = (g.__storyBusy ??= new Set());
+/** A text that couldn't be renewed stays up this long at most. */
+const KEEP_TEXT = 12 * 3600_000;
 const MAX_CALLS = Number(process.env.INSIGHTS_LLM_MAX ?? 30);
 const storeKey = (id: string) => `stockport:story:v2:${id}`;
 
@@ -178,7 +182,7 @@ async function story(id: string, key: string, move: number, live: boolean, gathe
   const have = await load(id);
   const last = have?.key === key ? have : undefined;
   // Its event may have happened since it was written: then it goes at once and a new one is written.
-  const old = !!last?.text && !!staleClaim(`${last.headline}. ${last.text}`, Date.now());
+  const old = !!last?.text && (!last.checked || Date.now() - last.checked > KEEP_TEXT + 6 * 3600_000 || !!staleClaim(`${last.headline}. ${last.text}`, Date.now()));
   const same = old ? undefined : last;
   const age = same ? Date.now() - same.at : Infinity;
   const wait = !same?.text ? 30 * 60_000 : Math.abs(move - same.move) >= 0.03 ? 30 * 60_000 : (live ? 2 : 6) * 3600_000;
@@ -206,16 +210,31 @@ async function write(id: string, key: string, move: number, before: Story | unde
         a = checkAnswer(r.content ?? "", evidence);
       }
       if ("ok" in a) {
-        next.headline = a.ok.headline;
-        next.text = a.ok.why;
-        next.sources = evidence.filter((e) => e.label && a.ok.uses.includes(e.id)).map((e) => ({ label: e.label!, url: e.url })).slice(0, 3);
-        note(`${id}: "${a.ok.headline}" (${r.provider})`);
+        const { headline, why, uses } = a.ok;
+        const parts = sentencesOf(why);
+        const c = await factCheck([{ id: "title", text: headline, cause: true }, ...parts.map((text, i): Claim => ({ id: `s${i + 1}`, text, cause: i === 0 }))], evidence, today(), r.provider);
+        const holds = (x: string) => c?.get(x)?.verdict === "supported";
+        const text = parts.filter((_, i) => holds(`s${i + 1}`)).join(" ");
+        // The headline and the cause must both be proven. Any other sentence that isn't is left out.
+        if (holds("title") && holds("s1") && text.length >= 60) {
+          next.headline = headline;
+          next.text = text;
+          next.checked = Date.now();
+          next.sources = evidence.filter((e) => e.label && uses.includes(e.id)).map((e) => ({ label: e.label!, url: e.url })).slice(0, 3);
+          note(`${id}: "${headline}" (${r.provider}), ${parts.filter((_, i) => holds(`s${i + 1}`)).length} of ${parts.length} sentences proven`);
+        } else note(`${id}: not shown, fact check: ${!c ? "couldn't run" : [...c].filter(([, v]) => v.why).map(([k, v]) => `${k} ${v.why}`).join("; ") || "too little left"}`);
       } else note(`${id}: ${r.provider}'s answer was dropped, ${a.bad}`);
     } catch (e) {
       note(`${id}: ${(e as Error).message}`);
     }
   }
-  if (!next.text && before?.text) Object.assign(next, { headline: before.headline, text: before.text, sources: before.sources });
+  // No new text: the last one stays for a while, unless the newest evidence says it is wrong or over.
+  if (!next.text && before?.text && before.checked && Date.now() - before.checked < KEEP_TEXT) {
+    const parts = [before.headline!, ...sentencesOf(before.text)].map((text, i) => ({ id: `b${i}`, text }));
+    const c = await factCheck(parts, evidence, today(), "");
+    if (parts.some((p) => overturned(c, p.id))) note(`${id}: the last text is out of date, taken down`);
+    else Object.assign(next, { headline: before.headline, text: before.text, sources: before.sources, checked: before.checked });
+  }
   stories.set(id, next);
   if (next.text) await remember(storeKey(id), next, 259_200);
 }
@@ -226,7 +245,7 @@ export async function leadEvidence(name: string, t: string): Promise<Evidence[]>
   return list.length ? [{ id: LEAD_ID, text: `Changes at the top of ${name}, from its own SEC filings, oldest first. Someone reinstated is back in the job.\n${list.map((x) => `${day(x.at)}: ${x.text}`).join("\n")}`, label: "SEC 8-K", url: list.at(-1)!.url }] : [];
 }
 
-export const asEvidence = (list: Article[]): Evidence[] => list.map((a) => ({ id: a.id, text: `${a.site}, ${a.at ? day(a.at) : "date unknown"}: "${a.title}". ${a.text}`, label: a.site, url: a.url }));
+export const asEvidence = (list: Article[]): Evidence[] => list.map((a) => ({ id: a.id, text: `${a.site}, ${a.at ? day(a.at) : "date unknown"}: "${a.title}". ${a.text}`, label: a.site, url: a.url, at: a.at }));
 const moved = (m: Moves) => m.list.map((x) => `${companyName(x.symbol)} ${x.d1 >= 0 ? "+" : "-"}${pct(x.d1)}`).join(", ");
 export const today = () => new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" });
 

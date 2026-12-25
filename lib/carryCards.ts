@@ -31,6 +31,7 @@ export function carry(prev: ReadCard[], next: ReadCard[], now: number, has: { mo
   const kinds = new Set(next.map((c) => c.kind));
   const kept = prev.filter((c) => {
     if (kinds.has(c.kind) || !c.at || now - c.at > CARRY_MS) return false;
+    if ((c.kind === "market" || c.kind === "why") && !c.checked) return false; // from before the fact check
     if (staleClaim(`${c.headline}. ${c.line}`, now)) return false; // its event has passed: not shown, so not shared either
     if (c.kind === "market" || c.kind === "flow") return true;
     if (c.kind === "hint") return !has.moves && dayOf(c.at) === dayOf(now);

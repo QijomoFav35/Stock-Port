@@ -4,7 +4,7 @@
  */
 import { staleClaim } from "./reportDates.ts";
 
-export type Evidence = { id: string; text: string; label?: string; url?: string };
+export type Evidence = { id: string; text: string; label?: string; url?: string; /** When it was published, if known. */ at?: number };
 export type Answer = { headline: string; why: string; uses: string[] };
 
 const ADVICE = /\b(buy the dip|you should|should (buy|sell)|good time to|great time to|guaranteed|will (rise|fall|drop|recover|bounce|rebound)|don't miss)\b/i;
@@ -13,7 +13,7 @@ const FILLER = /\b(stock[- ]specific|company[- ]specific|idiosyncratic|midpoint|
 /** Names that are always fine to use. */
 const KNOWN = new Set("base usdc us sec wall street fed stock port congress monday tuesday wednesday thursday friday saturday sunday ceo cfo january february march april may june july august september october november december".split(" "));
 
-const numbers = (s: string) => (s.match(/\d+(?:[.,]\d+)*/g) ?? []).map((n) => n.replace(/,/g, "").replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, ""));
+export const numbers = (s: string) => (s.match(/\d+(?:[.,]\d+)*/g) ?? []).map((n) => n.replace(/,/g, "").replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, ""));
 /** Capitalised words that don't start a sentence. */
 const names = (s: string) => [...s.matchAll(/(?<![.!?:"“]\s|^|["“])\b([A-Z][A-Za-z]{2,})/g)].map((m) => m[1].toLowerCase());
 
