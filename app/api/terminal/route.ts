@@ -18,9 +18,10 @@ import { chatProviders, complete, llmConfigured, type ChatMsg } from "@/lib/term
 import { SESSION_LABEL, marketNow } from "@/lib/marketSession";
 import { spend } from "@/lib/dailyCap";
 import { followUps, walletSummary } from "@/lib/terminalSuggest";
-import { DAILY_AI, TOTAL_AI, SESSION_COOKIE, cached, questionKey, remember, sessionWallet, takeAi } from "@/lib/terminalAuth";
+import { DAILY_AI, IP_AI, TOTAL_AI, SESSION_COOKIE, cached, questionKey, remember, sessionWallet, takeAi } from "@/lib/terminalAuth";
 import { NAMES } from "@/lib/terminalTools";
 import { readJson } from "@/lib/readJson";
+import { clientIp } from "@/lib/geo";
 
 export const dynamic = "force-dynamic";
 
@@ -88,7 +89,7 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  if (!(await spend("chat", TOTAL_AI))) {
+  if (!takeAi(`ip:${clientIp(req.headers) ?? "unknown"}`, IP_AI) || !(await spend("chat", TOTAL_AI))) {
     return NextResponse.json({
       blocks: [{ text: 'The assistant is very busy today and will be back tomorrow. Quick requests still work: "Buy $20 of Big 7", "Sell 50% of my Big 7", "Show my portfolio".' }],
       source: "quota",

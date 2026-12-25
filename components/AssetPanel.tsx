@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef, type ReactNode } from "react";
 import { formatUnits } from "viem";
+import AmountInput from "@/components/AmountInput";
 import Icon from "@/components/Icon";
 import EthLogo from "@/components/EthLogo";
 import { stockIcon } from "@/lib/stockIcons";
@@ -97,19 +98,7 @@ export function AssetPanel({ label, quick, right, value, onChange, disabled, pen
       <div className="ax-row">
         {unit && <span className={`ax-unit num${size(unit + value)}${value ? "" : " ax-zero"}`}>{unit}</span>}
         {onChange ? (
-          <input
-            className={`ax-amt num${size((unit ?? "") + value)}`}
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="0"
-            aria-label={label}
-            value={value}
-            disabled={disabled}
-            onChange={(e) => {
-              const v = e.target.value.replace(",", ".").replace(/[^0-9.]/g, "");
-              if (v.split(".").length <= 2) onChange(v);
-            }}
-          />
+          <AmountInput className={`ax-amt num${size((unit ?? "") + value)}`} placeholder="0" aria-label={label} value={value} disabled={disabled} onValue={onChange} />
         ) : (
           <output className={`ax-amt num${size((unit ?? "") + value)}${pending ? " ax-wait" : ""}${value ? "" : " ax-zero"}`} aria-label={label} aria-busy={pending || undefined}>
             {value || "0"}

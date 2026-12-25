@@ -6,6 +6,8 @@ export type ReadTone = "green" | "red" | "white" | "blue" | "yellow" | "cerulean
 export type ReadCard = {
   /** When this card was made. Set by lib/marketRead.ts. */
   at?: number;
+  /** Passed the fact check (lib/factCheck.ts). A card written by a model isn't shown without it. */
+  checked?: number;
   /** Used in the share link: /read/<id>. */
   id: string;
   kind: ReadKind;

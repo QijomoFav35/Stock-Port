@@ -11,10 +11,12 @@
  * THESIS_NEWS_MAX searches (18) and THESIS_LLM_MAX model calls (36), so it can't use up what the insights need.
  */
 import { checkCases, type Evidence, type Point } from "@/lib/answerCheck";
+import { calendarText, staleClaim } from "@/lib/reportDates";
 import { UNIVERSE } from "@/lib/baskets";
 import { spend } from "@/lib/dailyCap";
 import { note } from "@/lib/insightLog";
-import { asEvidence, COMPANY, companyName, flowText, inTurn, quote, ticker, today } from "@/lib/insights";
+import { asEvidence, COMPANY, companyName, flowText, inTurn, leadEvidence, quote, ticker, today } from "@/lib/insights";
+import { factCheck, overturned } from "@/lib/factCheckRun";
 import { recall, remember } from "@/lib/keep";
 import { sessionAt } from "@/lib/marketSession";
 import { getCloses } from "@/lib/priceHistory";
@@ -24,12 +26,12 @@ import { complete, insightProviders, llmConfigured, type ChatMsg } from "@/lib/t
 import type { ThesisView } from "@/lib/thesisTypes";
 
 type Source = { label: string; url?: string };
-export type Thesis = { symbol: string; at: number; price: number; bull: Point[]; bear: Point[]; watch?: Point; sources: Source[] };
+export type Thesis = { symbol: string; at: number; price: number; bull: Point[]; bear: Point[]; watch?: Point; sources: Source[]; /** 3: every point passed lib/factCheck.ts. Older ones aren't shown. */ v?: number };
 
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
 /** Older than this isn't shown. */
-const MAX_AGE = 5 * DAY;
+const MAX_AGE = 3 * DAY;
 const NEWS_MAX = Number(process.env.THESIS_NEWS_MAX ?? 18);
 const LLM_MAX = Number(process.env.THESIS_LLM_MAX ?? 36);
 const keyOf = (symbol: string) => `stockport:thesis:v1:${ticker(symbol)}`;
@@ -50,10 +52,20 @@ export function loadTheses(): Promise<void> {
 
 export async function getThesis(symbol: string): Promise<Thesis | undefined> {
   await loadTheses();
-  const t = have.get(symbol);
-  return t && Date.now() - t.at < MAX_AGE ? t : undefined;
+  return current(symbol);
 }
-export const hasThesis = (symbol: string) => Date.now() - (have.get(symbol)?.at ?? 0) < MAX_AGE;
+export const hasThesis = (symbol: string) => !!current(symbol);
+
+/** What still holds now. A point whose event has passed goes, and with too few left nothing is shown until a new one is written. */
+function current(symbol: string, now = Date.now()): Thesis | undefined {
+  const t = have.get(symbol);
+  if (!t || t.v !== 3 || now - t.at >= MAX_AGE) return undefined;
+  const holds = (p: Point) => !staleClaim(p.text, now);
+  const bull = t.bull.filter(holds);
+  const bear = t.bear.filter(holds);
+  const n = Math.min(bull.length, bear.length);
+  return n < 2 ? undefined : { ...t, bull: bull.slice(0, n), bear: bear.slice(0, n), watch: t.watch && holds(t.watch) ? t.watch : undefined };
+}
 
 /** What the page needs, without the sources: those are listed in the docs. */
 export const view = (t: Thesis): ThesisView => ({
@@ -74,11 +86,13 @@ export async function warmTheses(now = Date.now()): Promise<void> {
   const due: { s: string; age: number }[] = [];
   for (const s of UNIVERSE) {
     if (now - (tried.get(s) ?? 0) < 3 * HOUR) continue;
-    const t = have.get(s);
+    const t = current(s, now);
     const age = t ? now - t.at : Infinity;
     const price = t && age > 4 * HOUR ? (await quote(s, now).catch(() => undefined))?.price : undefined;
     const jumped = t && price ? Math.abs(price / t.price - 1) >= 0.05 : false;
-    if (age >= (open ? DAY : 2 * DAY) || jumped) due.push({ s, age: jumped ? Infinity : age });
+    // The company filed something since: the case may no longer be true.
+    const filed = t ? (await recentFilings(ticker(s), t.at).catch(() => [])).some((f) => f.form !== "144") : false;
+    if (age >= (open ? DAY : 2 * DAY) || jumped || filed) due.push({ s, age: jumped || filed ? Infinity : age });
   }
   if (!due.length) return;
   const { s } = due.sort((a, b) => (b.age === a.age ? 0 : b.age - a.age))[0];
@@ -124,6 +138,9 @@ Rules:
 - Every point rests on a news article, the results or a filing. Price and Base flow can support a point but never carry one.
 - Only facts, names and numbers from the evidence, with numbers copied exactly. Never work out a new number.
 - The six points are six different reasons. Don't use one fact on both sides.
+- An article tells how things stood on its own date. Compare it with today's date and give the latest state: when a problem was settled or a person came back, say so or leave it out.
+- A change of CEO or other top executive must rest on "sec-lead", the company's own filings. When someone resigned and was reinstated, say both or leave it out.
+- For US reports and Fed decisions, trust the official dates in the evidence. Give a coming event its calendar date, never a weekday.
 - No advice, no ratings, no price targets, no prediction of the price, and never say which side is stronger.
 - Write in your own words. Never copy a phrase from an article and never name the publisher.
 - Plain words, no jargon, no long dashes. When something is likely but not reported as fact, write "likely".
@@ -136,12 +153,13 @@ async function write(symbol: string): Promise<void> {
   const { name, news } = COMPANY[symbol] ?? { name: t, news: t };
   const now = Date.now();
   const since = now - 21 * DAY;
-  const [q, closes, found, filings, results] = await Promise.all([
+  const [q, closes, found, filings, results, lead] = await Promise.all([
     quote(symbol, now),
     getCloses(symbol).catch(() => []),
     findArticles({ query: `${news} (${t}) business outlook: growth, competition, risks and what investors are watching, ${new Date(now).toLocaleDateString("en-US", { month: "long", year: "numeric" })}`, ticker: t, names: [news, name, t], since, cap: { name: "thesis-news", max: NEWS_MAX } }, `thesis ${t}`),
     recentFilings(t, since).catch(() => []),
     lastResults(t).catch((e) => (note(`thesis ${t}: results, ${(e as Error).message}`), undefined)),
+    leadEvidence(name, t),
   ]);
   if (!q) return note(`thesis ${t}: no price`);
   if (!found.list.length) return note(`thesis ${t}: no news, nothing written`);
@@ -149,6 +167,8 @@ async function write(symbol: string): Promise<void> {
   const flow = flowText(symbol);
   const evidence: Evidence[] = [
     { id: "task", text: `Today is ${today()}. Write the bull case and the bear case for ${name} (${t}).` },
+    { id: "dates", text: calendarText(now) },
+    ...lead,
     ...(results ? [{ id: "fin", text: resultsText(name, results) + (RESULTS_NOTE[symbol] ?? ""), label: "Results filed with the SEC", url: results.url }] : []),
     ...filings.filter((f) => f.form !== "144").slice(0, 3).map((f) => ({ id: `sec-${f.id}`, text: `${name} ${f.what} in an SEC filing on ${day(f.at)}.`, label: `SEC ${f.form}`, url: f.url })),
     ...asEvidence(found.list),
@@ -156,6 +176,19 @@ async function write(symbol: string): Promise<void> {
     ...(flow ? [{ id: "base", text: flow }] : []),
   ];
   const messages: ChatMsg[] = [{ role: "system", content: SYSTEM }, { role: "user", content: evidence.map((e) => `[${e.id}] ${e.text}`).join("\n") }];
+  /** No new case: points of the last one that the newest evidence overturns come down now. */
+  const recheck = async () => {
+    const t0 = current(symbol);
+    if (!t0) return;
+    const all = [...t0.bull, ...t0.bear, ...(t0.watch ? [t0.watch] : [])].map((p, i) => ({ id: `p${i}`, text: p.text }));
+    const c = await factCheck(all, evidence, today(), "");
+    const gone = new Set(all.filter((p) => overturned(c, p.id)).map((p) => p.text));
+    if (!gone.size) return;
+    const next = { ...t0, bull: t0.bull.filter((p) => !gone.has(p.text)), bear: t0.bear.filter((p) => !gone.has(p.text)), watch: t0.watch && !gone.has(t0.watch.text) ? t0.watch : undefined };
+    have.set(symbol, next);
+    await remember(keyOf(symbol), next, MAX_AGE / 1000);
+    note(`thesis ${t}: ${gone.size} points are out of date, taken down`);
+  };
   const ask = (providers = insightProviders()) => complete(providers, { messages, max_tokens: 4000, temperature: 0.3, response_format: { type: "json_object" } }, 45_000);
   if (!(await spend("thesis", LLM_MAX))) return note(`thesis ${t}: today's allowance is used up`);
   let r = await ask();
@@ -166,10 +199,21 @@ async function write(symbol: string): Promise<void> {
     r = await ask(insightProviders().reverse());
     a = checkCases(r.content ?? "", evidence);
   }
-  if ("bad" in a) return note(`thesis ${t}: ${r.provider}'s answer was dropped, ${a.bad}`);
-  const { bull, bear, watch } = a.ok;
+  if ("bad" in a) {
+    note(`thesis ${t}: ${r.provider}'s answer was dropped, ${a.bad}`);
+    return recheck();
+  }
+  const lines = [...a.ok.bull.map((p, i) => ({ id: `bull${i}`, p })), ...a.ok.bear.map((p, i) => ({ id: `bear${i}`, p })), ...(a.ok.watch ? [{ id: "watch", p: a.ok.watch }] : [])];
+  const c = await factCheck(lines.map(({ id, p }) => ({ id, text: p.text, cause: true })), evidence, today(), r.provider);
+  const proven = (side: string) => lines.filter((l) => l.id.startsWith(side) && c?.get(l.id)?.verdict === "supported").map((l) => l.p);
+  const n = Math.min(proven("bull").length, proven("bear").length);
+  if (n < 2) {
+    note(`thesis ${t}: not shown, fact check: ${!c ? "couldn't run" : [...c].filter(([, v]) => v.why).map(([k, v]) => `${k} ${v.why}`).join("; ")}`);
+    return c && recheck();
+  }
+  const [bull, bear, watch] = [proven("bull").slice(0, n), proven("bear").slice(0, n), proven("watch")[0] as Point | undefined];
   const used = new Set([...bull, ...bear, ...(watch ? [watch] : [])].flatMap((p) => p.uses));
-  const next: Thesis = { symbol, at: Date.now(), price: q.price, bull, bear, watch, sources: evidence.filter((e) => e.label && used.has(e.id)).map((e) => ({ label: e.label!, url: e.url })) };
+  const next: Thesis = { symbol, at: Date.now(), price: q.price, bull, bear, watch, v: 3, sources: evidence.filter((e) => e.label && used.has(e.id)).map((e) => ({ label: e.label!, url: e.url })) };
   have.set(symbol, next);
   await remember(keyOf(symbol), next, MAX_AGE / 1000);
   note(`thesis ${t}: ${bull.length} points each side (${r.provider})`);

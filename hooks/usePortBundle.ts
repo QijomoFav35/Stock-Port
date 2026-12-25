@@ -22,6 +22,7 @@ import type { PortCall, PortQuote } from "@/lib/basketQuote";
 import { publicClient } from "@/lib/publicClient";
 import { gasFor } from "@/lib/gas";
 import { getBaseCapabilities, shortError } from "@/lib/walletCaps";
+import { waitBundle, waitMined } from "@/lib/waitMined";
 import { checkApproval, checkSwapCall, contractName } from "@/lib/txGuard";
 import { USDC_DECIMALS } from "@/lib/constants";
 import { sendCallsCapabilities } from "@/lib/paymaster";
@@ -251,7 +252,7 @@ export function usePortBundle(signer: WalletClient | undefined, account: Address
           });
           setStatus("pending");
           setStep("Waiting for Base confirmation");
-          const st = await walletClient.waitForCallsStatus({ id, timeout: 120_000 });
+          const st = await waitBundle(walletClient, id);
           txHashes.push(...new Set((st.receipts ?? []).map((r) => r.transactionHash)));
           if (st.status !== "success") throw new Error(`Bundle failed (status ${st.statusCode})`);
         } else {
@@ -308,7 +309,8 @@ export function usePortBundle(signer: WalletClient | undefined, account: Address
             txHashes.push(hash);
             setStatus("pending");
             setStep("Waiting for confirmation");
-            const r = await publicClient.waitForTransactionReceipt({ hash });
+            const r = await waitMined(hash);
+            txHashes[txHashes.length - 1] = r.transactionHash;
             prevBlock = r.blockNumber;
             if (r.status !== "success") throw new Error(`${c.label} reverted (${hash})`);
           }

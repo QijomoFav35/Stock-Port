@@ -8,6 +8,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { getAddress, isAddress, parseUnits, type Address } from "viem";
 import { useAccount, useWalletClient } from "wagmi";
+import AmountInput from "@/components/AmountInput";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import { useSpendAgent, type SpendExpect } from "@/hooks/useSpendAgent";
 import { hf } from "@/lib/loanGuard";
@@ -254,30 +255,30 @@ export default function SpendAgentCard() {
             <div className="grid-3" style={{ marginTop: 12 }}>
               <label className="field">
                 Lowest health
-                <input className="input num" inputMode="decimal" value={minHealth} onChange={(e) => {
-                  setMinHealth(e.target.value);
+                <AmountInput className="input num" value={minHealth} onValue={(v) => {
+                  setMinHealth(v);
                   setPreset(undefined);
                 }} disabled={busy} />
               </label>
               <label className="field">
                 Max per payment ($)
-                <input className="input num" inputMode="decimal" value={maxPerPay} onChange={(e) => {
-                  setMaxPerPay(e.target.value);
+                <AmountInput className="input num" value={maxPerPay} onValue={(v) => {
+                  setMaxPerPay(v);
                   setPreset(undefined);
                 }} disabled={busy} />
               </label>
               <label className="field">
                 Daily limit, per UTC day ($)
-                <input className="input num" inputMode="decimal" value={dailyCap} onChange={(e) => {
-                  setDailyCap(e.target.value);
+                <AmountInput className="input num" value={dailyCap} onValue={(v) => {
+                  setDailyCap(v);
                   setPreset(undefined);
                 }} disabled={busy} />
               </label>
             </div>
             <label className="field" style={{ display: "block", marginTop: 12 }}>
               Total borrow limit ($)
-              <input className="input num" inputMode="decimal" value={allowance} onChange={(e) => {
-                  setAllowance(e.target.value);
+              <AmountInput className="input num" value={allowance} onValue={(v) => {
+                  setAllowance(v);
                   setAllowanceTouched(true);
                   setPreset(undefined);
                 }} disabled={busy} />
@@ -355,7 +356,7 @@ export default function SpendAgentCard() {
             </label>
             <label className="field">
               Amount ($)
-              <input className="input num" inputMode="decimal" value={payAmt} onChange={(e) => setPayAmt(e.target.value)} disabled={busy} />
+              <AmountInput className="input num" value={payAmt} onValue={setPayAmt} disabled={busy} />
             </label>
             <label className="field">
               What for

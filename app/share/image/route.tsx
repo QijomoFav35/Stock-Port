@@ -11,6 +11,8 @@ import { join } from "node:path";
 
 export const revalidate = 3600;
 
+let linkCard: Promise<ArrayBuffer> | undefined;
+
 const font = (f: string) => readFile(join(process.cwd(), "app/fonts", f));
 
 /** The Stock Port tail fin, drawn without a mask so the image renderer can draw it: blue fin, two cuts in the tile's colour. */
@@ -50,9 +52,9 @@ export async function GET(req: NextRequest) {
     { name: "Inter", data: await font("og-inter-500.ttf"), weight: 500 as const, style: "normal" as const },
   ];
 
-  // The site's own link card: no tx to show, so just who we are.
+  // The site's own link card: no tx to show, so just who we are. Always the same picture, so it is drawn once.
   if (!data && !rotated) {
-    return new ImageResponse(
+    const png = await (linkCard ??= new ImageResponse(
       (
         <div
           style={{
@@ -79,7 +81,13 @@ export async function GET(req: NextRequest) {
         </div>
       ),
       { width: 1200, height: 630, fonts },
-    );
+    )
+      .arrayBuffer()
+      .catch((e) => {
+        linkCard = undefined;
+        throw e;
+      }));
+    return new Response(png, { headers: { "content-type": "image/png", "cache-control": "public, max-age=3600" } });
   }
 
   const usd = data ? "$" + data.spentUsdc.toFixed(2) : "";

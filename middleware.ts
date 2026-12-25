@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { GEO_HEADER, clientIp, countryNow, geoSource, isReadingPage, isTradingBlocked, resolveCountry } from "@/lib/geo";
 import { hit, limitFor } from "@/lib/rateLimit";
 import { MAX_BODY } from "@/lib/readJson";
+import { UNIVERSE } from "@/lib/baskets";
 
 /**
  * US / sanctioned-country trade block.
@@ -11,6 +12,19 @@ import { MAX_BODY } from "@/lib/readJson";
  * - Every other route stays reachable (/, /stats, diary) but gets an
  *   `x-geo-blocked` header and a readable cookie so the UI can disable trading.
  */
+const STOCKS = new Set<string>(UNIVERSE.map((s) => s.toLowerCase()));
+
+/** /stocks/NVDA and /stocks/NVDAc go to /stocks/nvdac. Anything else we don't list is a 404 here, before a page is made and kept. */
+function stockAddress(req: NextRequest) {
+  const [, , raw, ...rest] = req.nextUrl.pathname.split("/");
+  const s = raw.toLowerCase();
+  if (STOCKS.has(raw)) return undefined;
+  const known = STOCKS.has(s) ? s : STOCKS.has(`${s}c`) ? `${s}c` : undefined;
+  const url = req.nextUrl.clone();
+  url.pathname = known ? ["/stocks", known, ...rest].join("/") : "/404";
+  return known ? NextResponse.redirect(url, 308) : NextResponse.rewrite(url, { status: 404 });
+}
+
 export async function middleware(req: NextRequest) {
   // Rate limit every API route per IP before doing any other work (lib/rateLimit.ts has the numbers).
   const limit = limitFor(req.nextUrl.pathname);
@@ -28,6 +42,10 @@ export async function middleware(req: NextRequest) {
   if (limit && Number(req.headers.get("content-length") ?? 0) > MAX_BODY) return NextResponse.json({ error: "too_large" }, { status: 413 });
 
   const { pathname } = req.nextUrl;
+  if (/^\/stocks\/[^/]/.test(pathname)) {
+    const other = stockAddress(req);
+    if (other) return other;
+  }
   // Pages that are only for reading don't wait for the country lookup. Unknown still counts as blocked everywhere.
   const reading = geoSource() === "ipinfo" && isReadingPage(pathname);
   const country = (reading ? countryNow(req.headers) : await resolveCountry(req.headers)) ?? "";

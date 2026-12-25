@@ -372,12 +372,13 @@ export default async function DocsPage() {
 
           <Sec id="insights" title="Market insights">
             <p>
-              Insights explain what is moving tokenized stocks. An AI model writes them from the evidence below, and a check drops any number or
-              name that isn&apos;t in it. They can still be wrong, and they are not financial advice.
+              Insights explain what is moving tokenized stocks. An AI model writes them from the evidence below. A second check must
+              then prove every line with a quote from a source, and a line it can&apos;t prove isn&apos;t shown. They can still be wrong, and they are not financial advice.
             </p>
             <ul>
               <li>News: articles found through web search, linked below.</li>
-              <li>Company filings from the SEC and rate statements from the Federal Reserve.</li>
+              <li>Company filings from the SEC, also for any change of CEO, and rate statements from the Federal Reserve.</li>
+              <li>Official release dates of US reports from the BEA, the BLS and the Fed. A card goes when its event has passed.</li>
               <li>Prices: Coinbase&apos;s tokenized stock data and Chainlink closing prices.</li>
               <li>Money flow: swaps in each stock&apos;s main pool on Base over 24 hours.</li>
             </ul>

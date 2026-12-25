@@ -5,6 +5,7 @@
  * the community Safe; after that we hand the Safe the call to paste into its Transaction Builder.
  */
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import AmountInput from "@/components/AmountInput";
 import { gasFor } from "@/lib/gas";
 import { useAccount, useWalletClient } from "wagmi";
 import { base } from "viem/chains";
@@ -13,6 +14,7 @@ import ConnectPrompt from "@/components/ConnectPrompt";
 import { withBuilderCode } from "@/lib/attribution";
 import { publicClient } from "@/lib/publicClient";
 import { isUserRejection, shortError } from "@/lib/walletCaps";
+import { waitMined } from "@/lib/waitMined";
 import { reserveById } from "@/lib/aave";
 import { CLANKER_FEE_LOCKER, VAULT_FACTORY, WETH_BASE, vaultFactoryAbi, vaultAbi, feedAbi, safeAbi, treasuryLegs } from "@/lib/crewVault";
 import Term from "@/components/Term";
@@ -101,10 +103,10 @@ export default function CrewVault({ crewId, basketId, creator }: { crewId: Hex; 
         setStep("Confirm in your wallet");
         const h = await walletClient.sendTransaction({ account: address, chain: base, ...(await gasFor(address, { to, data })), to, data: withBuilderCode(data) });
         setStep("Waiting for Base confirmation");
-        const r = await publicClient.waitForTransactionReceipt({ hash: h });
+        const r = await waitMined(h);
         if (r.status !== "success") throw new Error(`The transaction reverted (${h}).`);
-        setHash(h);
-        reportTxs([h]);
+        setHash(r.transactionHash);
+        reportTxs([r.transactionHash]);
         setTick((x) => x + 1);
       } catch (e) {
         if (!isUserRejection(e)) setError(shortError(e));
@@ -309,7 +311,7 @@ function StarterControls({
         at {floor.toFixed(2)} or more. Upgrade to a Safe with 2 or more signers to lift the cap and share control.
       </p>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <input aria-label="USDC amount" className="input" style={{ flex: "1 1 140px" }} inputMode="decimal" placeholder="USDC amount" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} />
+        <AmountInput aria-label="USDC amount" className="input" style={{ flex: "1 1 140px" }} placeholder="USDC amount" value={amount} onValue={setAmount} />
         <button
           aria-busy={busy || undefined}
           className="btn btn-blue"
@@ -359,7 +361,7 @@ function SafeBorrow({ treasury, safe, floor }: { treasury: Address; safe: Addres
         call into the Safe Transaction Builder and collect the signatures.
       </p>
       <div style={{ display: "grid", gap: 8 }}>
-        <input aria-label="USDC amount" className="input" inputMode="decimal" placeholder="USDC amount" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} />
+        <AmountInput aria-label="USDC amount" className="input" placeholder="USDC amount" value={amount} onValue={setAmount} />
         <input aria-label="Send to (0x…)" className="input" placeholder="Send to (0x…)" value={to} onChange={(e) => setTo(e.target.value.trim())} />
       </div>
       {data && (

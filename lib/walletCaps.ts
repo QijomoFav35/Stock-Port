@@ -57,6 +57,7 @@ const PLAIN: [name: string, selectors: string[], text: string][] = [
 ];
 
 export function shortError(e: unknown) {
+  if ((e as Error)?.name === "TxNotDone") return (e as Error).message; // already sent, lib/waitMined.ts
   const m = (e as { shortMessage?: string; message?: string })?.shortMessage ?? (e as Error)?.message ?? String(e);
   const full = `${m} ${(e as Error)?.message ?? ""}`;
   for (const [name, selectors, text] of PLAIN) {

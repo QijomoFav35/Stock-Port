@@ -19,8 +19,9 @@ export default function StockThesis({ symbol, ticker, quote, thesis }: { symbol:
       try {
         const j = (await (await fetch(`/api/thesis?symbol=${symbol}`)).json()) as { quote?: Quote; thesis?: ThesisView };
         if (dead) return;
-        if (j.quote) setQ(j.quote);
-        if (j.thesis) setT(j.thesis);
+        if (!j.quote) return;
+        setQ(j.quote);
+        setT(j.thesis); // none: a point went out of date and a new case is being written
       } catch {}
     };
     void pull();

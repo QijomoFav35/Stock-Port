@@ -47,15 +47,28 @@ async function cikFor(ticker: string): Promise<number | undefined> {
 }
 
 type Recent = { accessionNumber: string[]; form: string[]; items: string[]; acceptanceDateTime: string[]; primaryDocument: string[] };
+const lists = new Map<string, { at: number; v: { cik: number; r: Recent } }>();
+/** The company's list of filings, asked for once every 30 minutes. */
+async function filingList(ticker: string): Promise<{ cik: number; r: Recent } | undefined> {
+  const hit = lists.get(ticker);
+  if (hit && Date.now() - hit.at < 30 * 60_000) return hit.v;
+  const cik = await cikFor(ticker);
+  if (!cik) return undefined;
+  const r = ((await get(`https://data.sec.gov/submissions/CIK${String(cik).padStart(10, "0")}.json`)) as { filings: { recent: Recent } }).filings.recent;
+  const v = { cik, r };
+  lists.set(ticker, { at: Date.now(), v });
+  return v;
+}
+const docUrl = (cik: number, r: Recent, i: number) => `https://www.sec.gov/Archives/edgar/data/${cik}/${r.accessionNumber[i].replace(/-/g, "")}/${r.primaryDocument[i]}`;
 
 const cache = new Map<string, { at: number; v: Filing[] }>();
 /** Filings since `since` (unix ms) that can move a price, newest first. Routine forms are left out. */
 export async function recentFilings(ticker: string, since: number): Promise<Filing[]> {
   const hit = cache.get(ticker);
   if (hit && Date.now() - hit.at < 30 * 60_000) return hit.v.filter((f) => f.at >= since);
-  const cik = await cikFor(ticker);
-  if (!cik) return [];
-  const r = ((await get(`https://data.sec.gov/submissions/CIK${String(cik).padStart(10, "0")}.json`)) as { filings: { recent: Recent } }).filings.recent;
+  const list = await filingList(ticker);
+  if (!list) return [];
+  const { cik, r } = list;
   const out: Filing[] = [];
   for (let i = 0; i < r.form.length && out.length < 5; i++) {
     const at = Date.parse(r.acceptanceDateTime[i]);
@@ -65,10 +78,56 @@ export async function recentFilings(ticker: string, since: number): Promise<Fili
     const what = /^8-K/.test(form) ? items.slice(0, 2).join(" and ") || "reported an event" : FORMS.find(([re]) => re.test(form))?.[1];
     if (!what) continue;
     const id = r.accessionNumber[i];
-    out.push({ id, form, what, at, url: `https://www.sec.gov/Archives/edgar/data/${cik}/${id.replace(/-/g, "")}/${r.primaryDocument[i]}` });
+    out.push({ id, form, what, at, url: docUrl(cik, r, i) });
   }
   cache.set(ticker, { at: Date.now(), v: out });
   return out.filter((f) => f.at >= since);
+}
+
+/** Sentences about people coming and going. The rest of such a filing is mostly pay. */
+const PEOPLE = /\b(resign|reinstat|appoint|interim|retire|terminat|step(s|ped)? down|depart|successor)/i;
+export function leadershipText(html: string): string {
+  const plain = html
+    .replace(/<(script|style|ix:header)\b[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&[a-z]+;/gi, " ")
+    .replace(/\s+/g, " ");
+  const from = plain.search(/Item\s*5\.02/i);
+  if (from < 0) return "";
+  const rest = plain.slice(from).replace(/^.*?Compensatory Arrangements of Certain Officers\.?/i, "");
+  const part = rest.slice(0, rest.search(/Item\s*\d\.\d\d|SIGNATURE/) >>> 0);
+  let out = "";
+  for (const s of part.split(/(?<!\b(?:Mr|Ms|Mrs|Dr|Inc|Corp|Co|Jr|Sr|[A-Z]))\.\s+(?=[A-Z(])/)) if (PEOPLE.test(s) && out.length + s.length < 1200) out += `${out ? " " : ""}${s.trim().replace(/\.$/, "")}.`;
+  return out;
+}
+
+const leads = new Map<string, { at: number; v: { at: number; text: string; url: string }[] }>();
+/**
+ * Who came and went at the top in the last 120 days, from the company's own 8-K filings (item 5.02), oldest first.
+ * News alone goes stale: an executive who left may be back. Throws when the SEC can't be read.
+ */
+export async function leadershipChanges(ticker: string): Promise<{ at: number; text: string; url: string }[]> {
+  const hit = leads.get(ticker);
+  if (hit && Date.now() - hit.at < 30 * 60_000) return hit.v;
+  const list = await filingList(ticker);
+  if (!list) return [];
+  const { cik, r } = list;
+  const v: { at: number; text: string; url: string }[] = [];
+  for (let i = 0; i < r.form.length && v.length < 5; i++) {
+    const at = Date.parse(r.acceptanceDateTime[i]);
+    if (Date.now() - at > 120 * DAY) break;
+    if (!/^8-K/.test(r.form[i]) || !(r.items[i] ?? "").split(",").some((x) => x.trim() === "5.02")) continue;
+    const url = docUrl(cik, r, i);
+    const doc = await fetch(url, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(8000), cache: "no-store" });
+    if (!doc.ok) throw new Error(`sec ${doc.status}`);
+    const text = leadershipText(await doc.text());
+    if (text) v.unshift({ at, text, url });
+  }
+  leads.set(ticker, { at: Date.now(), v });
+  return v;
 }
 
 type Fact = { start?: string; end: string; val: number; filed: string };

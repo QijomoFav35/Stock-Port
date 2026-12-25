@@ -9,7 +9,7 @@ import { getThesis } from "@/lib/thesis";
 
 export type DiscoverItem = { symbol: string; ticker: string; name: string; price?: number; d1?: number; bull?: string; bear?: string };
 
-const KEEP = "stockport:discover:v2";
+const KEEP = "stockport:discover:v3";
 const g = globalThis as unknown as { __discover?: DiscoverItem[]; __discoverSaved?: number; __discoverBoot?: Promise<void> };
 
 export function loadDiscover(): Promise<void> {

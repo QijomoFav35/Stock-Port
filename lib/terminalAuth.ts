@@ -11,9 +11,9 @@
  *
  * Env: TERMINAL_SECRET (any long random string) signs the cookie. Without it a random secret is made at boot, so
  * everyone simply signs in again after a deploy. TERMINAL_DAILY_AI (default 40) is per wallet. Wallets are free to make, so
- * TERMINAL_TOTAL_AI (default 500) caps everyone together: the market insights use the same AI keys.
+ * TERMINAL_TOTAL_AI (default 500) caps everyone together and IP_AI caps each connection: the market insights use the same AI keys.
  */
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { getAddress, isAddress, type Address, type Hex } from "viem";
 import { publicClient } from "@/lib/publicClient";
 import { signInMessage } from "@/lib/terminalBus";
@@ -22,6 +22,10 @@ export const SESSION_COOKIE = "sp_term";
 const SESSION_MS = 24 * 3600 * 1000;
 export const DAILY_AI = Number(process.env.TERMINAL_DAILY_AI || 40);
 export const TOTAL_AI = Number(process.env.TERMINAL_TOTAL_AI || 500);
+/** Per connection a day. High, because phone networks put many people behind one address. */
+export const IP_AI = 150;
+/** Typing suggestions a day: per wallet, per connection, and everyone together. After that the built-in list answers. */
+export const SUGGEST_AI = { wallet: 300, ip: 600, total: 3000 };
 
 const g = globalThis as unknown as { __spTermSecret?: string; __spTermUse?: Map<string, { day: string; n: number }>; __spTermCache?: Map<string, { at: number; v: unknown }> };
 const secret = () => process.env.TERMINAL_SECRET || (g.__spTermSecret ??= randomBytes(32).toString("hex"));
@@ -80,4 +84,5 @@ export function remember(key: string, v: unknown) {
   c.set(key, { at: Date.now(), v });
   if (c.size > 2000) c.clear();
 }
-export const questionKey = (q: string) => q.toLowerCase().replace(/[^a-z0-9$% ]+/g, "").replace(/\s+/g, " ").trim().slice(0, 160);
+/** The whole question, so nobody can hide extra text in one and have its answer shown to people who ask the plain one. */
+export const questionKey = (q: string) => createHash("sha256").update(q.toLowerCase().replace(/\s+/g, " ").trim()).digest("base64url");

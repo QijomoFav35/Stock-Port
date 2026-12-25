@@ -14,13 +14,14 @@
  * Every call is checked before the wallet opens: only the Aave Spoke or an exact approval to it,
  * only known reserves, and every position is the connected wallet's own.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { decodeFunctionData, encodeFunctionData, erc20Abi, formatUnits, isAddressEqual, type Address, type Hash, type Hex, type WalletClient } from "viem";
 import { base } from "viem/chains";
 import { DATA_SUFFIX, requireDataSuffix, withBuilderCode } from "@/lib/attribution";
 import { publicClient } from "@/lib/publicClient";
 import { gasFor } from "@/lib/gas";
 import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCaps";
+import { TxNotDone, waitBundle, waitMined } from "@/lib/waitMined";
 import { sendCallsCapabilities } from "@/lib/paymaster";
 import { USDC_BASE } from "@/lib/constants";
 import { checkApproval, checkSwapCall } from "@/lib/txGuard";
@@ -255,11 +256,15 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
     };
   }, [account, tick]);
 
+  const sending = useRef(false); // set at once, so a fast second tap can't send twice
   const send = useCallback(
     async (calls: SendCall[], attestNonUS: boolean) => {
+      if (sending.current) return;
+      sending.current = true;
       setError(undefined);
       setHashes([]);
       const out: Hash[] = [];
+      let done = 0; // steps that Base confirmed
       let plan: SendCall[] = calls;
       try {
         if (!account) throw new Error("Connect your wallet to continue.");
@@ -284,7 +289,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
           });
           setStatus("pending");
           setStep("Waiting for Base confirmation");
-          const st = await walletClient.waitForCallsStatus({ id, timeout: 120_000 });
+          const st = await waitBundle(walletClient, id);
           out.push(...new Set((st.receipts ?? []).map((r) => r.transactionHash)));
           if (st.status !== "success") throw new Error(`Transaction reverted (status ${st.statusCode}). Nothing moved.`);
         } else {
@@ -305,9 +310,11 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
             setHashes([...out]);
             setStatus("pending");
             setStep("Waiting for confirmation");
-            const r = await publicClient.waitForTransactionReceipt({ hash });
+            const r = await waitMined(hash);
+            out[out.length - 1] = r.transactionHash;
             prevBlock = r.blockNumber;
             if (r.status !== "success") throw new Error(`${c.label} reverted (${hash}).`);
+            done++;
           }
         }
         setHashes(out);
@@ -319,17 +326,19 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
       } catch (e) {
         setStep(undefined);
         // Some txs already went through (one-by-one wallets): say so, keep their links, refresh balances.
-        const sent = out.length;
-        if (sent > 0) {
+        if (done > 0 && !(e instanceof TxNotDone && e.why === "pending")) {
           setStatus("error");
           setError(
-            `Stopped after ${sent} of ${plan.length} steps (${plan[sent]?.label ?? "next step"} didn't go through). The first ${sent} are done onchain: check your wallet below before trying again.`,
+            `Stopped after ${done} of ${plan.length} steps (${plan[done]?.label ?? "next step"} didn't go through). The first ${done} ${done === 1 ? "is" : "are"} done onchain: check your wallet below before trying again.`,
           );
           refreshSoon(refresh);
           return;
         }
+        if (out.length) refreshSoon(refresh);
         setStatus(isUserRejection(e) ? "idle" : "error");
         if (!isUserRejection(e)) setError(shortError(e));
+      } finally {
+        sending.current = false;
       }
     },
     [signer, account, refresh],

@@ -6,12 +6,12 @@
 import { useEffect, useState } from "react";
 import { formatUnits, type Address, type WalletClient } from "viem";
 import { base } from "viem/chains";
-import { publicClient } from "@/lib/publicClient";
 import { BASKET_VAULT, vaultBalances, vaultWithdrawCall } from "@/lib/basketVault";
 import { withBuilderCode } from "@/lib/attribution";
 import { gasFor } from "@/lib/gas";
 import { resolveSigner } from "@/lib/signer";
 import { isUserRejection, shortError } from "@/lib/walletCaps";
+import { waitMined } from "@/lib/waitMined";
 import { reportTxs } from "@/lib/reportTx";
 import { usd } from "@/lib/format";
 import type { StockInfo } from "@/components/BasketDesk";
@@ -77,9 +77,9 @@ export default function VaultCard({
       );
       const hash = await wc.sendTransaction({ account: address, chain: base, ...(await gasFor(address, c)), to: c.to, value: 0n, data: withBuilderCode(c.data) });
       setMsg("Waiting for confirmation");
-      const r = await publicClient.waitForTransactionReceipt({ hash });
+      const r = await waitMined(hash);
       if (r.status !== "success") throw new Error(`Withdraw reverted (${hash}). Nothing moved.`);
-      reportTxs([hash]);
+      reportTxs([r.transactionHash]);
       setMsg(undefined);
       setDone(true);
       setTick((t) => t + 1);

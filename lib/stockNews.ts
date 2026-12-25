@@ -8,6 +8,7 @@
  */
 import { note } from "@/lib/insightLog";
 import { spend } from "@/lib/dailyCap";
+import { dateInUrl } from "@/lib/reportDates";
 
 export type Article = { id: string; title: string; text: string; site: string; url: string; at?: number };
 export type Topic = { query: string; ticker?: string; names: string[]; since: number; /** A daily allowance of its own, so it can't use up the insights'. */ cap?: { name: string; max: number } };
@@ -107,6 +108,7 @@ export async function findArticles(t: Topic, log: string): Promise<{ from: strin
     try {
       const seen = new Set<string>();
       const list = (await read())
+        .map((a) => ({ ...a, at: a.at ?? dateInUrl(a.url) }))
         .filter((a) => a.title && host(a.url) && (!a.at || a.at >= t.since) && (!t.names.length || about.test(`${a.title} ${a.text}`)))
         .filter((a) => {
           const k = a.title.toLowerCase().slice(0, 45);

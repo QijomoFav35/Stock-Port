@@ -15,9 +15,12 @@
  * INSIGHTS_LLM_MAX model calls (30). Stories are saved in Upstash, so a deploy doesn't spend them again.
  */
 import { note } from "@/lib/insightLog";
-import { checkAnswer, type Evidence } from "@/lib/answerCheck";
+import { checkAnswer, LEAD_ID, type Evidence } from "@/lib/answerCheck";
+import { calendarText, staleClaim } from "@/lib/reportDates";
+import { sentencesOf, type Claim } from "@/lib/factCheck";
+import { factCheck, overturned } from "@/lib/factCheckRun";
 import { spend } from "@/lib/dailyCap";
-import { recentFilings } from "@/lib/secFilings";
+import { leadershipChanges, recentFilings } from "@/lib/secFilings";
 import { fedStatement, findArticles, type Article } from "@/lib/stockNews";
 import { stockFlow } from "@/lib/poolFlow";
 import { complete, insightProviders, llmConfigured, type ChatMsg } from "@/lib/terminalLLM";
@@ -57,7 +60,7 @@ export type Move = { symbol: string; d1: number; price: number; closes: Close[] 
 export type Moves = { live: boolean; when: string; since: number; list: Move[] };
 export type Hint = { symbol: string; p: Pattern; base: number; lo: number; hi: number; target: number };
 /** `key` ties a story to one session and direction, so yesterday's reason never explains today's move. */
-export type Story = { id: string; key: string; at: number; move: number; headline?: string; text?: string; sources?: { label: string; url?: string }[] };
+export type Story = { id: string; key: string; at: number; move: number; headline?: string; text?: string; sources?: { label: string; url?: string }[]; /** When the text was written and passed lib/factCheck.ts. Without it nothing is shown. */ checked?: number };
 
 const pct = (x: number) => `${(Math.abs(x) * 100).toFixed(1)}%`;
 const usd = (x: number) => (x >= 1e6 ? `$${(x / 1e6).toFixed(1)}M` : x >= 1e3 ? `$${Math.round(x / 1e3)}K` : `$${Math.round(x)}`);
@@ -144,6 +147,8 @@ Write:
 Rules:
 - Only facts, names and numbers from the evidence, with numbers copied exactly. If articles disagree, use what most of them report.
 - An article that only repeats the price move, valuation ratios or old news is not a cause. If no evidence gives a cause, answer {"headline": "", "why": "", "uses": []}.
+- An article tells how things stood on its own date. Compare it with today's date and give the latest state. Never call something coming, due or open when it has already happened or been settled.
+- For US reports and Fed decisions, trust the official dates in the evidence over any article. Give a coming event its calendar date, never a weekday.
 - When a link is likely but not reported as fact, write "likely".
 - Never say a move is "stock-specific" and never compare it with the average of other stocks.
 - Write in your own words. Never copy a phrase from an article and never name the publisher.
@@ -154,6 +159,8 @@ Answer with JSON only: {"headline": "...", "why": "...", "uses": ["..."]}`;
 const g = globalThis as unknown as { __stories?: Map<string, Story>; __storyQueue?: Promise<void>; __storyBusy?: Set<string> };
 const stories = (g.__stories ??= new Map());
 const busy = (g.__storyBusy ??= new Set());
+/** A text that couldn't be renewed stays up this long at most. */
+const KEEP_TEXT = 12 * 3600_000;
 const MAX_CALLS = Number(process.env.INSIGHTS_LLM_MAX ?? 30);
 const storeKey = (id: string) => `stockport:story:v2:${id}`;
 
@@ -173,7 +180,10 @@ export function inTurn(id: string, job: () => Promise<void>): Promise<void> {
 /** Ask for a story, `why-<ticker>` or `market`. Returns what is ready now and refreshes it in the background. */
 async function story(id: string, key: string, move: number, live: boolean, gather: () => Promise<{ evidence: Evidence[] }>): Promise<Story | undefined> {
   const have = await load(id);
-  const same = have?.key === key ? have : undefined;
+  const last = have?.key === key ? have : undefined;
+  // Its event may have happened since it was written: then it goes at once and a new one is written.
+  const old = !!last?.text && (!last.checked || Date.now() - last.checked > KEEP_TEXT + 6 * 3600_000 || !!staleClaim(`${last.headline}. ${last.text}`, Date.now()));
+  const same = old ? undefined : last;
   const age = same ? Date.now() - same.at : Infinity;
   const wait = !same?.text ? 30 * 60_000 : Math.abs(move - same.move) >= 0.03 ? 30 * 60_000 : (live ? 2 : 6) * 3600_000;
   if (age >= wait && !busy.has(id)) {
@@ -186,7 +196,7 @@ async function story(id: string, key: string, move: number, live: boolean, gathe
 async function write(id: string, key: string, move: number, before: Story | undefined, gather: () => Promise<{ evidence: Evidence[] }>) {
   const { evidence } = await gather();
   const next: Story = { id, key, at: Date.now(), move };
-  if (evidence.some((e) => /^(news|sec|fed)/.test(e.id)) && llmConfigured() && (await spend("insights", MAX_CALLS))) {
+  if (evidence.some((e) => /^(news|sec|fed)/.test(e.id) && e.id !== LEAD_ID) && llmConfigured() && (await spend("insights", MAX_CALLS))) {
     try {
       const list = evidence.map((e) => `[${e.id}] ${e.text}`).join("\n");
       const messages: ChatMsg[] = [{ role: "system", content: SYSTEM }, { role: "user", content: list }];
@@ -200,21 +210,42 @@ async function write(id: string, key: string, move: number, before: Story | unde
         a = checkAnswer(r.content ?? "", evidence);
       }
       if ("ok" in a) {
-        next.headline = a.ok.headline;
-        next.text = a.ok.why;
-        next.sources = evidence.filter((e) => e.label && a.ok.uses.includes(e.id)).map((e) => ({ label: e.label!, url: e.url })).slice(0, 3);
-        note(`${id}: "${a.ok.headline}" (${r.provider})`);
+        const { headline, why, uses } = a.ok;
+        const parts = sentencesOf(why);
+        const c = await factCheck([{ id: "title", text: headline, cause: true }, ...parts.map((text, i): Claim => ({ id: `s${i + 1}`, text, cause: i === 0 }))], evidence, today(), r.provider);
+        const holds = (x: string) => c?.get(x)?.verdict === "supported";
+        const text = parts.filter((_, i) => holds(`s${i + 1}`)).join(" ");
+        // The headline and the cause must both be proven. Any other sentence that isn't is left out.
+        if (holds("title") && holds("s1") && text.length >= 60) {
+          next.headline = headline;
+          next.text = text;
+          next.checked = Date.now();
+          next.sources = evidence.filter((e) => e.label && uses.includes(e.id)).map((e) => ({ label: e.label!, url: e.url })).slice(0, 3);
+          note(`${id}: "${headline}" (${r.provider}), ${parts.filter((_, i) => holds(`s${i + 1}`)).length} of ${parts.length} sentences proven`);
+        } else note(`${id}: not shown, fact check: ${!c ? "couldn't run" : [...c].filter(([, v]) => v.why).map(([k, v]) => `${k} ${v.why}`).join("; ") || "too little left"}`);
       } else note(`${id}: ${r.provider}'s answer was dropped, ${a.bad}`);
     } catch (e) {
       note(`${id}: ${(e as Error).message}`);
     }
   }
-  if (!next.text && before?.text) Object.assign(next, { headline: before.headline, text: before.text, sources: before.sources });
+  // No new text: the last one stays for a while, unless the newest evidence says it is wrong or over.
+  if (!next.text && before?.text && before.checked && Date.now() - before.checked < KEEP_TEXT) {
+    const parts = [before.headline!, ...sentencesOf(before.text)].map((text, i) => ({ id: `b${i}`, text }));
+    const c = await factCheck(parts, evidence, today(), "");
+    if (parts.some((p) => overturned(c, p.id))) note(`${id}: the last text is out of date, taken down`);
+    else Object.assign(next, { headline: before.headline, text: before.text, sources: before.sources, checked: before.checked });
+  }
   stories.set(id, next);
   if (next.text) await remember(storeKey(id), next, 259_200);
 }
 
-export const asEvidence = (list: Article[]): Evidence[] => list.map((a) => ({ id: a.id, text: `${a.site}${a.at ? `, ${day(a.at)}` : ""}: "${a.title}". ${a.text}`, label: a.site, url: a.url }));
+/** The company's own word on who runs it, one line per filing, oldest first. */
+export async function leadEvidence(name: string, t: string): Promise<Evidence[]> {
+  const list = await leadershipChanges(t).catch((e) => (note(`${t}: leadership filings, ${(e as Error).message}`), []));
+  return list.length ? [{ id: LEAD_ID, text: `Changes at the top of ${name}, from its own SEC filings, oldest first. Someone reinstated is back in the job.\n${list.map((x) => `${day(x.at)}: ${x.text}`).join("\n")}`, label: "SEC 8-K", url: list.at(-1)!.url }] : [];
+}
+
+export const asEvidence = (list: Article[]): Evidence[] => list.map((a) => ({ id: a.id, text: `${a.site}, ${a.at ? day(a.at) : "date unknown"}: "${a.title}". ${a.text}`, label: a.site, url: a.url, at: a.at }));
 const moved = (m: Moves) => m.list.map((x) => `${companyName(x.symbol)} ${x.d1 >= 0 ? "+" : "-"}${pct(x.d1)}`).join(", ");
 export const today = () => new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" });
 
@@ -233,6 +264,7 @@ export async function marketStory(m: Moves): Promise<Story | undefined> {
     }).sort((a, b) => b.net - a.net);
     const evidence: Evidence[] = [
       { id: "task", text: `Today is ${today()}. Explain what is driving the market ${m.when}. The stocks this app lists: ${moved(m)}.` },
+      { id: "dates", text: calendarText(Date.now()) },
       ...(fed ? [{ id: "fed", text: `The Federal Reserve published its interest rate statement on ${day(fed.at)}.`, label: "Federal Reserve", url: fed.url }] : []),
       ...asEvidence(found.list),
       ...(flows.length ? [{ id: "base", text: `Net flows on Base in 24 hours: ${flows.map((f) => `${companyName(f.s)} ${f.net < 0 ? "sold" : "bought"} ${usd(Math.abs(f.net))}`).join(", ")}.`, label: "Base pool trades" }] : []),
@@ -250,13 +282,16 @@ export async function whyMoving(m: Moves, max = 2): Promise<(Story & { symbol: s
     const { name, news } = COMPANY[x.symbol] ?? { name: t, news: t };
     const down = x.d1 < 0;
     const s = await story(`why-${t.toLowerCase()}`, `${m.since}|${down ? "down" : "up"}`, x.d1, m.live, async () => {
-      const [found, filings] = await Promise.all([
+      const [found, filings, lead] = await Promise.all([
         findArticles({ query: `Why is ${news} (${t}) stock ${down ? "down" : "up"} ${m.when}? ${day(Date.now())} ${new Date().getUTCFullYear()}`, ticker: t, names: [news, name, t], since: m.since }, t),
         recentFilings(t, m.since).catch(() => []),
+        leadEvidence(name, t),
       ]);
       const flow = flowText(x.symbol);
       const evidence: Evidence[] = [
         { id: "task", text: `Today is ${today()}. Explain why ${name} (${t}) is ${down ? "down" : "up"} ${pct(x.d1)} ${m.when}. Same session, other stocks: ${moved(m)}.` },
+        { id: "dates", text: calendarText(Date.now()) },
+        ...lead,
         ...filings.slice(0, 3).map((f) => ({ id: `sec-${f.id}`, text: `${name} ${f.what} in an SEC filing on ${day(f.at)}.`, label: `SEC ${f.form}`, url: f.url })),
         ...asEvidence(found.list),
         ...(flow ? [{ id: "base", text: flow, label: "Base pool trades" }] : []),
