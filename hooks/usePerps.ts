@@ -7,6 +7,7 @@ import { DATA_SUFFIX, requireDataSuffix, withBuilderCode } from "@/lib/attributi
 import { publicClient } from "@/lib/publicClient";
 import { gasFor } from "@/lib/gas";
 import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCaps";
+import { waitBundle, waitMined } from "@/lib/waitMined";
 import { sendCallsCapabilities } from "@/lib/paymaster";
 import { prepareSequential, stepText } from "@/lib/permit";
 import { resolveSigner } from "@/lib/signer";
@@ -152,7 +153,7 @@ export function usePerps(signer: WalletClient | undefined, account: Address | un
         capabilities: sendCallsCapabilities(caps, suffix),
       });
       setStep("Waiting for Base confirmation");
-      const st = await wc.waitForCallsStatus({ id, timeout: 120_000 });
+      const st = await waitBundle(wc, id);
       if (st.status !== "success") throw new Error("The setup didn't go through. Nothing moved.");
       reportTxs([...new Set((st.receipts ?? []).map((r) => r.transactionHash))]);
       return;
@@ -163,10 +164,10 @@ export function usePerps(signer: WalletClient | undefined, account: Address | un
       setStep(stepText(c, i, plan.length, simulated));
       const hash = await wc.sendTransaction({ account: a, chain: base, ...(await gasFor(a, c, prev)), to: c.to, data: withBuilderCode(c.data) });
       setStep("Waiting for confirmation");
-      const r = await publicClient.waitForTransactionReceipt({ hash });
+      const r = await waitMined(hash);
       prev = r.blockNumber;
       if (r.status !== "success") throw new Error(`${c.label} didn't go through.`);
-      reportTxs([hash]);
+      reportTxs([r.transactionHash]);
     }
   }, []);
 

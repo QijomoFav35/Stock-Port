@@ -7,7 +7,7 @@ type Bucket = { start: number; count: number };
 const g = globalThis as unknown as { __spRate?: Map<string, Bucket> };
 const buckets = (g.__spRate ??= new Map());
 
-/** Requests per minute per IP for each group of API routes. */
+/** Requests per minute per IP for each group of API routes, and for the drawn share images. */
 export const LIMITS: { prefix: string; perMinute: number }[] = [
   { prefix: "/api/rpc", perMinute: 240 },
   { prefix: "/api/swap", perMinute: 40 },
@@ -22,7 +22,11 @@ export const LIMITS: { prefix: string; perMinute: number }[] = [
   { prefix: "/api/", perMinute: 120 },
 ];
 
+/** Drawing a share image keeps the server busy for a moment, so each address gets a fair number. */
+const IMAGES = { prefix: "image", perMinute: 30 };
+
 export function limitFor(pathname: string) {
+  if (/^\/(?:share|read|stocks|trade)(?:\/[^/]+)?\/image\/?$/.test(pathname)) return IMAGES;
   return LIMITS.find((l) => pathname.startsWith(l.prefix));
 }
 

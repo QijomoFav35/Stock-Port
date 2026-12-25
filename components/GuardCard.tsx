@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { formatUnits, parseUnits } from "viem";
+import AmountInput from "@/components/AmountInput";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import { useLoanGuard, type GuardState, guardStatus, GUARD_STATUS_LABEL } from "@/hooks/useLoanGuard";
 import { GUARD_PRESETS, GUARD_PREVIEW, type GuardPreset } from "@/lib/loanGuard";
@@ -161,12 +162,11 @@ export default function GuardCard() {
             <div className="grid-3" style={{ marginTop: 10 }}>
               <label className="field">
                 Trigger
-                <input
+                <AmountInput
                   className="input num"
-                  inputMode="decimal"
                   value={trigger}
-                  onChange={(e) => {
-                    setTrigger(e.target.value);
+                  onValue={(v) => {
+                    setTrigger(v);
                     setPreset(undefined);
                   }}
                   disabled={busy}
@@ -174,12 +174,11 @@ export default function GuardCard() {
               </label>
               <label className="field">
                 Target
-                <input
+                <AmountInput
                   className="input num"
-                  inputMode="decimal"
                   value={target}
-                  onChange={(e) => {
-                    setTarget(e.target.value);
+                  onValue={(v) => {
+                    setTarget(v);
                     setPreset(undefined);
                   }}
                   disabled={busy}
@@ -187,13 +186,12 @@ export default function GuardCard() {
               </label>
               <label className="field">
                 Weekend
-                <input
+                <AmountInput
                   className="input num"
-                  inputMode="decimal"
                   placeholder="off"
                   value={weekend}
-                  onChange={(e) => {
-                    setWeekend(e.target.value);
+                  onValue={(v) => {
+                    setWeekend(v);
                     setPreset(undefined);
                   }}
                   disabled={busy}
@@ -204,7 +202,7 @@ export default function GuardCard() {
 
           <label className="field" style={{ display: "block", marginTop: 14 }}>
             Add USDC to the reserve
-            <input className="input num" inputMode="decimal" placeholder="0" value={fund} onChange={(e) => setFund(e.target.value)} disabled={busy} />
+            <AmountInput className="input num" placeholder="0" value={fund} onValue={setFund} disabled={busy} />
           </label>
           {!rulesOk && <p className="err" role="alert">Trigger must be at least 1.02, target above trigger (max 3), weekend between them.</p>}
           {rulesOk && !reserveOk && <p className="err" role="alert">Add at least 1 USDC to the reserve so the Guard Agent can repay for you.</p>}

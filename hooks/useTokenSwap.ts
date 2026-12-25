@@ -10,6 +10,7 @@ import { requireDataSuffix, withBuilderCode } from "@/lib/attribution";
 import { publicClient } from "@/lib/publicClient";
 import { gasFor } from "@/lib/gas";
 import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCaps";
+import { waitBundle, waitMined } from "@/lib/waitMined";
 import { KNOWN_CONTRACTS } from "@/lib/txGuard";
 import { USDC_BASE } from "@/lib/constants";
 import { sendCallsCapabilities } from "@/lib/paymaster";
@@ -111,7 +112,7 @@ export function useTokenSwap(signer: WalletClient | undefined, account: Address 
         });
         setStatus("pending");
         setStep("Waiting for Base confirmation");
-        const st = await walletClient.waitForCallsStatus({ id, timeout: 180_000 });
+        const st = await waitBundle(walletClient, id);
         sent.push(...new Set((st.receipts ?? []).map((r) => r.transactionHash)));
         if (st.status !== "success") throw new Error("The swap didn't go through. Nothing was swapped.");
       } else {
@@ -131,7 +132,8 @@ export function useTokenSwap(signer: WalletClient | undefined, account: Address 
           sent.push(hash);
           setStatus("pending");
           setStep("Waiting for confirmation");
-          const r = await publicClient.waitForTransactionReceipt({ hash });
+          const r = await waitMined(hash);
+          sent[sent.length - 1] = r.transactionHash;
           prevBlock = r.blockNumber;
           if (r.status !== "success") throw new Error(`${c.label} didn't go through.`);
         }

@@ -8,9 +8,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { localSuggestions, suggestContext } from "@/lib/terminalSuggest";
 import { complete, suggestProviders } from "@/lib/terminalLLM";
-import { SESSION_COOKIE, sessionWallet, takeAi } from "@/lib/terminalAuth";
+import { SESSION_COOKIE, SUGGEST_AI, sessionWallet, takeAi } from "@/lib/terminalAuth";
 import { NAMES } from "@/lib/terminalTools";
 import { readJson } from "@/lib/readJson";
+import { clientIp } from "@/lib/geo";
+import { spend } from "@/lib/dailyCap";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +33,9 @@ export async function POST(req: NextRequest) {
   const ctx = await suggestContext(path, wallet);
   const local = localSuggestions(q, ctx, 6);
   const typed = q.trim();
-  if (!wallet || typed.length < 3 || !suggestProviders().length || !takeAi(`${wallet}:suggest`, 300)) {
+  const allowed = async () =>
+    takeAi(`ip:${clientIp(req.headers) ?? "unknown"}:suggest`, SUGGEST_AI.ip) && takeAi(`${wallet}:suggest`, SUGGEST_AI.wallet) && (await spend("suggest", SUGGEST_AI.total));
+  if (!wallet || typed.length < 3 || !suggestProviders().length || !(await allowed())) {
     return NextResponse.json({ suggestions: local, source: "local" });
   }
 

@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { erc20Abi, formatUnits, parseUnits, type Address } from "viem";
+import AmountInput from "@/components/AmountInput";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import { publicClient } from "@/lib/publicClient";
 import { marketClosed } from "@/lib/marketClock";
@@ -219,7 +220,7 @@ export default function AutoPilotCard({
           <input type="checkbox" checked={rules.autoRotate} onChange={(e) => update({ autoRotate: e.target.checked })} />
           <span>
             Rotate into the 7-day leader when it beats my basket by
-            <input className="input num ap-num" inputMode="decimal" value={rules.minEdgePct} onChange={(e) => update({ minEdgePct: Math.max(0, Number(e.target.value) || 0) })} />
+            <AmountInput className="input num ap-num" value={String(rules.minEdgePct)} onValue={(v) => v && update({ minEdgePct: Number(v) || 0 })} />
             pts
           </span>
         </label>
@@ -227,7 +228,7 @@ export default function AutoPilotCard({
           <input type="checkbox" checked={rules.cutLosers} onChange={(e) => update({ cutLosers: e.target.checked })} />
           <span>
             Cut a losing basket when it&apos;s down
-            <input className="input num ap-num" inputMode="decimal" value={Math.abs(rules.cutAtPct)} onChange={(e) => update({ cutAtPct: -Math.min(90, Math.abs(Number(e.target.value) || 0)) })} />% over 7 days
+            <AmountInput className="input num ap-num" value={String(Math.abs(rules.cutAtPct))} onValue={(v) => v && update({ cutAtPct: -Math.min(90, Number(v) || 0) })} />% over 7 days
           </span>
         </label>
         <label className="ap-rule">
@@ -250,7 +251,7 @@ export default function AutoPilotCard({
           <label className="ap-rule">
             <span style={{ marginLeft: 26 }}>
               <Term label="Max slippage">Max slippage vs NAV</Term>
-              <input className="input num ap-num" inputMode="decimal" value={slippage} onChange={(e) => setSlippage(e.target.value)} />%
+              <AmountInput className="input num ap-num" value={slippage} onValue={setSlippage} />%
             </span>
           </label>
         )}
@@ -287,7 +288,7 @@ export default function AutoPilotCard({
                   <label className="ap-rule" style={{ marginTop: 12 }}>
                     <span>
                       Add
-                      <input className="input num ap-num" style={{ width: 90 }} inputMode="decimal" placeholder="0" value={deposit} onChange={(e) => setDeposit(e.target.value)} />
+                      <AmountInput className="input num ap-num" style={{ width: 90 }} placeholder="0" value={deposit} onValue={setDeposit} />
                       USDC {insideUsd < AP_MIN_DEPOSIT_USDC ? `(at least ${AP_MIN_DEPOSIT_USDC} to start)` : "(optional)"}
                     </span>
                   </label>

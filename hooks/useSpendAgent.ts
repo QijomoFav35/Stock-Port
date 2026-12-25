@@ -9,9 +9,9 @@ import { useCallback, useEffect, useState } from "react";
 import { decodeFunctionData, formatUnits, isAddressEqual, type Address, type Hash, type Hex, type WalletClient } from "viem";
 import { base } from "viem/chains";
 import { requireDataSuffix, withBuilderCode } from "@/lib/attribution";
-import { publicClient } from "@/lib/publicClient";
 import { gasFor } from "@/lib/gas";
 import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCaps";
+import { waitBundle, waitMined } from "@/lib/waitMined";
 import { sendCallsCapabilities } from "@/lib/paymaster";
 import { prepareSequential, stepText } from "@/lib/permit";
 import { refreshSoon } from "@/lib/refreshSoon";
@@ -141,7 +141,7 @@ export function useSpendAgent(signer: WalletClient | undefined, account: Address
           });
           setBusy("pending");
           setStep("Waiting for Base confirmation");
-          const st = await walletClient.waitForCallsStatus({ id, timeout: 120_000 });
+          const st = await waitBundle(walletClient, id);
           out.push(...new Set((st.receipts ?? []).map((r) => r.transactionHash)));
           if (st.status !== "success") throw new Error(`Transaction reverted (status ${st.statusCode}). Nothing moved.`);
         } else {
@@ -154,7 +154,8 @@ export function useSpendAgent(signer: WalletClient | undefined, account: Address
             out.push(hash);
             setBusy("pending");
             setStep("Waiting for confirmation");
-            const r = await publicClient.waitForTransactionReceipt({ hash });
+            const r = await waitMined(hash);
+            out[out.length - 1] = r.transactionHash;
             prevBlock = r.blockNumber;
             if (r.status !== "success") throw new Error(`Step ${i + 1} reverted (${hash}).`);
           }

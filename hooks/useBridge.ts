@@ -7,7 +7,7 @@
  * A bridge that is under way is kept in this browser, so closing the page never loses sight of it.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createPublicClient, createWalletClient, custom, defineChain, encodeFunctionData, erc20Abi, fallback, http, isAddressEqual, numberToHex, zeroAddress, type Address, type EIP1193Provider, type Hash, type Hex } from "viem";
+import { createPublicClient, createWalletClient, custom, defineChain, encodeFunctionData, erc20Abi, fallback, http, isAddressEqual, numberToHex, zeroAddress, type Address, type EIP1193Provider, type Hash, type Hex, type PublicClient } from "viem";
 import { base } from "viem/chains";
 import { getAccount } from "wagmi/actions";
 import { config } from "@/lib/wagmi";
@@ -15,6 +15,7 @@ import { BridgeError, bridgeChain, checkBridgeTx, type BridgeAsk, type BridgeCha
 import { askQuote, askState } from "@/lib/bridgeClient";
 import { withBuilderCode } from "@/lib/attribution";
 import { isUserRejection, shortError } from "@/lib/walletCaps";
+import { TxNotDone, waitMined } from "@/lib/waitMined";
 
 export type BridgeStatus = "idle" | "quoting" | "review" | "sending" | "waiting" | "success" | "error";
 export type Payer = { address: Address; provider: EIP1193Provider };
@@ -197,7 +198,7 @@ export function useBridge(account: Address | undefined, from?: Payer) {
             setStep(v === 0n ? "Reset the old approval in your wallet" : "Approve the exact amount in your wallet");
             const hash = await wallet.sendTransaction({ to: quote.token, data: tag(encodeFunctionData({ ...token, functionName: "approve", args: [x.contract, v] })) });
             setStep(`Waiting for ${x.name}`);
-            const r = await reader.waitForTransactionReceipt({ hash, timeout: 180_000 });
+            const r = await waitMined(hash, { client: reader as PublicClient });
             if (r.status !== "success") throw new Error("The approval didn't go through. Nothing was bridged.");
           }
           approved = true;
@@ -224,7 +225,12 @@ export function useBridge(account: Address | undefined, from?: Payer) {
       const p = { tx: sent, chainId: x.id, toChainId: quote.toChainId, at: Date.now() };
       save(account, p);
       setStep(`Waiting for ${x.name}`);
-      const r = await reader.waitForTransactionReceipt({ hash: sent, timeout: 180_000 }).catch(() => null);
+      // Not known yet: the page keeps following it. Cancelled in the wallet: there is nothing to follow.
+      const r = await waitMined(sent, { client: reader as PublicClient, ms: 180_000 }).catch((e) => {
+        if (e instanceof TxNotDone && e.why === "pending") return null;
+        save(account, null);
+        throw e;
+      });
       if (r && r.status !== "success") {
         save(account, null);
         throw new Error("The bridge didn't go through. Your money didn't leave your wallet.");

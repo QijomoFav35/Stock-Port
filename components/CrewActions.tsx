@@ -9,6 +9,7 @@ import ConnectPrompt from "@/components/ConnectPrompt";
 import { withBuilderCode } from "@/lib/attribution";
 import { publicClient } from "@/lib/publicClient";
 import { isUserRejection, shortError } from "@/lib/walletCaps";
+import { waitMined } from "@/lib/waitMined";
 import { CREWS, crewId, crewPortsAbi, isSlug, toSlug } from "@/lib/crews";
 import { BASKETS } from "@/lib/baskets";
 import { resolveSigner } from "@/lib/signer";
@@ -34,10 +35,10 @@ function useCrewTx() {
       setStep("Confirm in your wallet");
       const h = await walletClient.sendTransaction({ account: address, chain: base, ...(await gasFor(address, { to: CREWS, data })), to: CREWS, data: withBuilderCode(data) });
       setStep("Waiting for Base confirmation");
-      const r = await publicClient.waitForTransactionReceipt({ hash: h });
+      const r = await waitMined(h);
       if (r.status !== "success") throw new Error(`The transaction reverted (${h}).`);
-      setHash(h);
-      reportTxs([h]);
+      setHash(r.transactionHash);
+      reportTxs([r.transactionHash]);
       return true;
     } catch (e) {
       if (!isUserRejection(e)) setError(shortError(e));

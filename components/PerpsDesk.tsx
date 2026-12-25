@@ -5,6 +5,7 @@
  */
 import { Suspense, lazy, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useAccount, useWalletClient } from "wagmi";
+import AmountInput from "@/components/AmountInput";
 import { AssetLines, AssetLogo, AssetQuick, AssetRow, AssetSheet, AssetTabs } from "@/components/AssetPanel";
 import { openConnect } from "@/components/ConnectPrompt";
 import Eligibility, { useEligible } from "@/components/Eligibility";
@@ -28,7 +29,6 @@ if (typeof window !== "undefined") void chart().catch(() => {}); // asked for at
 const PerpsChart = lazy(chart);
 
 const num = (v: string) => (v.trim() ? Number(v) : undefined);
-const clean = (v: string) => v.replace(",", ".").replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1");
 const sign = (n: number) => (n < 0 ? "−" : "+");
 const signed = (n: number) => `${sign(n)}${usd(Math.abs(n))}`;
 const pct = (n: number, d = 2) => `${sign(n)}${Math.abs(n).toFixed(d)}%`;
@@ -41,7 +41,7 @@ const opensAt = (m: PerpMarket) => (m.nextOpen ? `Opens ${new Date(m.nextOpen * 
 const Field = ({ label, value, onChange, disabled, right, id }: { label: string; value: string; onChange: (v: string) => void; disabled?: boolean; right?: ReactNode; id?: string }) => (
   <label className="px-field">
     <span>{label}</span>
-    <input id={id} className="num" inputMode="decimal" autoComplete="off" placeholder="0" value={value} disabled={disabled} onChange={(e) => onChange(clean(e.target.value))} />
+    <AmountInput id={id} className="num" placeholder="0" value={value} disabled={disabled} onValue={onChange} />
     {right}
   </label>
 );
@@ -160,6 +160,7 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
   ]);
   const held = mine.reduce((s, x) => s + ((x.margin * x.lev) / x.entry) * (x.side === "long" ? 1 : -1), 0);
   const [tpN, slN] = useTpSl ? [num(tp), num(sl)] : [undefined, undefined];
+  const wrong = ref ? triggerError(ref, side, lev, tpN, slN) : undefined;
   const ready = p.isReady(raw > 0n ? raw : 1n, feeRaw);
   const problem = !m.open
     ? opensAt(m)
@@ -183,7 +184,9 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
                   ? "Insufficient balance"
                   : type === "limit" && (side === "long" ? limitN! >= mark : limitN! <= mark)
                     ? `Limit price must be ${side === "long" ? "below" : "above"} mark`
-                    : (triggerError(ref!, side, lev, tpN, slN) ?? (!attest ? "Tick the box above to continue" : ready === undefined ? "Loading…" : undefined));
+                    : useTpSl && tpN === undefined && slN === undefined
+                      ? "Enter a TP or SL price"
+                      : (wrong ?? (!attest ? "Tick the box above to continue" : ready === undefined ? "Loading…" : undefined));
 
   /** The slider: a share of the most this wallet can open at this leverage. */
   const pick = (n: number) => {
@@ -403,6 +406,11 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
             <Field label="TP Price" value={tp} onChange={setTp} disabled={p.busy} />
             <Field label="SL Price" value={sl} onChange={setSl} disabled={p.busy} />
           </div>
+        )}
+        {wrong && (!address || problem !== wrong) && (
+          <p className="err" role="status" style={{ margin: 0 }}>
+            {wrong}
+          </p>
         )}
         <Eligibility ok={attest} onChange={setAttest} />
         {!address ? (

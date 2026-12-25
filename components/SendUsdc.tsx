@@ -3,16 +3,18 @@
  * Send USDC from your wallet to any address on Base: another wallet, or your exchange's Base USDC
  * deposit address to cash out there. One plain USDC transfer, reviewed first.
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
-import { encodeFunctionData, erc20Abi, getAddress, isAddress, isAddressEqual, parseUnits, zeroAddress, type Address, type Hash } from "viem";
+import { encodeFunctionData, erc20Abi, isAddressEqual, parseUnits, zeroAddress, type Address, type Hash } from "viem";
 import { base } from "viem/chains";
 import { publicClient } from "@/lib/publicClient";
 import { gasFor } from "@/lib/gas";
+import { readAddress } from "@/lib/address";
 import { USDC_BASE } from "@/lib/constants";
 import { withBuilderCode } from "@/lib/attribution";
 import { resolveSigner } from "@/lib/signer";
 import { isUserRejection, shortError } from "@/lib/walletCaps";
+import { waitMined } from "@/lib/waitMined";
 import { reportTxs } from "@/lib/reportTx";
 import { usd } from "@/lib/format";
 import Success from "@/components/Success";
@@ -36,9 +38,9 @@ export default function SendUsdc() {
     setError(undefined);
     try {
       if (!address) throw new Error("Connect your wallet to continue.");
-      const t = to.trim();
-      if (!isAddress(t, { strict: false })) throw new Error("That isn't a valid Base address. It starts with 0x and has 42 characters.");
-      const dest = getAddress(t);
+      const read = readAddress(to);
+      if ("error" in read) throw new Error(read.error);
+      const dest = read.address;
       if (isAddressEqual(dest, zeroAddress) || isAddressEqual(dest, USDC_BASE)) throw new Error("That address would burn the USDC. Check it again.");
       if (isAddressEqual(dest, address)) throw new Error("That's your own wallet.");
       let raw: bigint;
@@ -57,8 +59,10 @@ export default function SendUsdc() {
     }
   };
 
+  const sending = useRef(false); // set at once, so a fast second tap can't send twice
   const send = async () => {
-    if (!review || !address) return;
+    if (!review || !address || sending.current) return;
+    sending.current = true;
     setError(undefined);
     try {
       const wc = await resolveSigner(walletClient);
@@ -67,13 +71,14 @@ export default function SendUsdc() {
       const data = encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [review.to, review.raw] });
       const h = await wc.sendTransaction({ account: address, chain: base, ...(await gasFor(address, { to: USDC_BASE, data })), to: USDC_BASE, data: withBuilderCode(data) });
       setStep("Waiting for Base confirmation");
-      const r = await publicClient.waitForTransactionReceipt({ hash: h });
+      const r = await waitMined(h);
       if (r.status !== "success") throw new Error(`The transfer reverted (${h}). Your USDC didn't move.`);
-      setHash(h);
-      reportTxs([h]);
+      setHash(r.transactionHash);
+      reportTxs([r.transactionHash]);
     } catch (e) {
       if (!isUserRejection(e)) setError(shortError(e));
     } finally {
+      sending.current = false;
       setStep(undefined);
     }
   };
