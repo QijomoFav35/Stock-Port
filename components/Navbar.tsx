@@ -161,7 +161,7 @@ export default function Navbar() {
       className={`topbar${path === "/" && top ? " clear" : ""}`}
     >
       <div className="wrap" style={{ height: 68, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
-        <Link href="/" style={{ display: "flex", alignItems: "center", gap: 12, color: "var(--ink)" }}>
+        <Link href="/" aria-label="Stock Port" style={{ display: "flex", alignItems: "center", gap: 12, color: "var(--ink)" }}>
           <LogoMark />
           <span className="wordmark nowrap">Stock Port</span>
         </Link>
@@ -174,10 +174,6 @@ export default function Navbar() {
           <DeskMore path={path} />
           <Link href="/dashboard" prefetch={ahead(ready, "/dashboard")} className={`desk-dash${isOn(path, "/dashboard") ? " on" : ""}`} aria-current={isOn(path, "/dashboard") ? "page" : undefined}>
             {t("nav.loan")}
-          </Link>
-          {/* Tablets: Markets as an icon when its text link is hidden. */}
-          <Link href="/markets" className={`mkt-icon${path === "/markets" ? " on" : ""}`} aria-label={t("nav.markets")} title={t("nav.markets")}>
-            <Icon name="ph-chart-line-up" size={20} />
           </Link>
           <ConnectSlot />
         </div>

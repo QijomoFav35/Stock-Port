@@ -59,7 +59,7 @@ export default function SellCard({
           .catch(() => [l.symbol, 0] as const);
       }),
     ).then((rows) => setHeld(Object.fromEntries(rows)));
-  }, [address, basket, stocks, s.result]);
+  }, [address, basket, stocks, s.result, s.error]);
 
   const total = useMemo(() => basket.legs.reduce((sum, l) => sum + (held[l.symbol] ?? 0), 0), [basket, held]);
   const available = symbol ? (held[symbol] ?? 0) : total;
@@ -90,7 +90,7 @@ export default function SellCard({
     const q = s.result.quote;
     return (
       <section className="card pad" style={{ textAlign: "center" }}>
-        <Success kind="sell" amount={Number(q.minUsdc) / 1e6} chips={[`${q.target.name} → USDC`]} />
+        <Success kind="sell" amount={Number(s.result.got ?? q.minUsdc) / 1e6} sub={s.result.got ? "It's in your wallet" : undefined} chips={[`${q.target.name} → USDC`]} />
         <div style={{ marginTop: 14, display: "grid", gap: 4, fontSize: 14 }}>
           <a href="/dashboard">See your portfolio</a>
         </div>

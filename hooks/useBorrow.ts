@@ -65,7 +65,7 @@ export type Account = {
   debtRaw: bigint; // USDC owed, raw (6 decimals)
   health: number; // Infinity with no debt
 };
-export type Market = { usdcAvailable: number; borrowApy?: number; factors: Record<string, number> };
+export type Market = { usdcAvailable: number; borrowApy?: number; factors: Record<string, number>; /** False when Aave's limits could not be read. */ limitsKnown: boolean };
 export type BorrowStatus = "idle" | "confirming" | "pending" | "success" | "error";
 /** `checked`: a swap call already validated by lib/txGuard.ts (checkApproval / checkSwapCall). */
 type SendCall = { to: Address; data: Hex; label: string; checked?: true };
@@ -110,6 +110,71 @@ function assertSafe(c: SendCall, account: Address) {
   if (!reserveById(args[0] as bigint)) stop("unknown Aave reserve");
   if (!isAddressEqual(args[2] as Address, account)) stop("the position would belong to another address");
 }
+
+type Chain = { rows: StockRow[]; acct: Account; usdcFree: number };
+
+/** Prices, balances and the account, read from Base. */
+async function readChain(account: Address | undefined): Promise<Chain> {
+  const who = account ?? NOBODY;
+  const per = await publicClient.multicall({
+    allowFailure: false,
+    contracts: STOCK_RESERVES.flatMap((r) => [
+      { address: AAVE_ORACLE, abi: aaveOracleAbi, functionName: "getReservePrice", args: [r.reserveId] } as const,
+      { address: r.token, abi: erc20Abi, functionName: "balanceOf", args: [who] } as const,
+      { address: AAVE_SPOKE, abi: spokeAbi, functionName: "getUserSuppliedAssets", args: [r.reserveId, who] } as const,
+      { address: AAVE_SPOKE, abi: spokeAbi, functionName: "getUserReserveStatus", args: [r.reserveId, who] } as const,
+    ]),
+  });
+  const glob = await publicClient.multicall({
+    allowFailure: false,
+    contracts: [
+      { address: AAVE_SPOKE, abi: spokeAbi, functionName: "getUserAccountData", args: [who] },
+      { address: AAVE_SPOKE, abi: spokeAbi, functionName: "getUserTotalDebt", args: [USDC_RESERVE.reserveId, who] },
+      { address: AAVE_SPOKE, abi: spokeAbi, functionName: "getReserveSuppliedAssets", args: [USDC_RESERVE.reserveId] },
+      { address: AAVE_SPOKE, abi: spokeAbi, functionName: "getReserveTotalDebt", args: [USDC_RESERVE.reserveId] },
+    ],
+  });
+  const at = (i: number) => per[i] as unknown;
+  const a = glob[0] as unknown as readonly bigint[];
+  const debtUsd = account ? Number(a[4]) / RAY / VALUE_SCALE : 0;
+  return {
+    rows: STOCK_RESERVES.map((reserve, i) => ({
+      reserve,
+      price: Number(at(i * 4) as bigint) / 1e8,
+      wallet: account ? (at(i * 4 + 1) as bigint) : 0n,
+      supplied: account ? (at(i * 4 + 2) as bigint) : 0n,
+      usingAsCollateral: account ? (at(i * 4 + 3) as readonly [boolean, boolean])[0] : false,
+    })),
+    acct: {
+      collateralUsd: account ? Number(a[3]) / VALUE_SCALE : 0,
+      avgCollateralFactor: account ? Number(a[1]) / 1e18 : 0,
+      debtUsd,
+      debtRaw: account ? (glob[1] as unknown as bigint) : 0n,
+      health: debtUsd > 0 ? Number(a[2]) / 1e18 : Infinity,
+    },
+    usdcFree: Math.max(0, Number((glob[2] as unknown as bigint) - (glob[3] as unknown as bigint)) / 1e6),
+  };
+}
+
+/** Aave's limits, borrow rate and what is left to borrow. */
+async function readMarket(usdcFree: number): Promise<Market> {
+  const api = await fetch("/api/aave/markets")
+    .then((r) => (r.ok ? r.json() : undefined))
+    .catch(() => undefined);
+  const apiRows = (api?.reserves ?? []) as { symbol: string; collateralFactor: number; borrowApy: number; borrowable: number }[];
+  const usdc = apiRows.find((r) => r.symbol === "USDC");
+  return {
+    usdcAvailable: usdc?.borrowable ?? usdcFree,
+    borrowApy: usdc?.borrowApy,
+    // A factor of 0 means Aave turned the stock off as collateral: keep it, never fall back to the launch value.
+    factors: Object.fromEntries(apiRows.map((r) => [r.symbol, r.collateralFactor])),
+    limitsKnown: apiRows.length > 0,
+  };
+}
+
+/** When the limits couldn't be read this time, keep the last ones that were. */
+const withLimits = (now: Market, before: Market | undefined): Market =>
+  now.limitsKnown || !before?.limitsKnown ? now : { ...before, usdcAvailable: now.usdcAvailable };
 
 /** Health factor after adding `addCollUsd` of collateral at factor `cf` and `addDebtUsd` of debt. */
 export function healthAfter(a: Account, addCollUsd: number, cf: number, addDebtUsd: number) {
@@ -182,79 +247,77 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
   const [tick, setTick] = useState(0);
   const refresh = useCallback(() => setTick((t) => t + 1), []);
 
+  const current = useRef(account);
+  current.current = account;
+  const loaded = useRef(false); // a failed refresh keeps the last good numbers on screen
+
   // Another wallet: drop the old numbers, so nobody reads a balance that isn't theirs while the new one loads.
   useEffect(() => {
     setRows(undefined);
     setAcct(undefined);
+    loaded.current = false;
   }, [account]);
+
+  const show = useCallback((c: Chain, m: Market) => {
+    setRows(c.rows);
+    setAcct(c.acct);
+    setMarket((p) => withLimits(m, p));
+    setLoadError(undefined);
+    loaded.current = true;
+  }, []);
 
   useEffect(() => {
     let dead = false;
     (async () => {
       try {
-        const who = account ?? NOBODY;
-        const per = await publicClient.multicall({
-          allowFailure: false,
-          contracts: STOCK_RESERVES.flatMap((r) => [
-            { address: AAVE_ORACLE, abi: aaveOracleAbi, functionName: "getReservePrice", args: [r.reserveId] } as const,
-            { address: r.token, abi: erc20Abi, functionName: "balanceOf", args: [who] } as const,
-            { address: AAVE_SPOKE, abi: spokeAbi, functionName: "getUserSuppliedAssets", args: [r.reserveId, who] } as const,
-            { address: AAVE_SPOKE, abi: spokeAbi, functionName: "getUserReserveStatus", args: [r.reserveId, who] } as const,
-          ]),
-        });
-        const glob = await publicClient.multicall({
-          allowFailure: false,
-          contracts: [
-            { address: AAVE_SPOKE, abi: spokeAbi, functionName: "getUserAccountData", args: [who] },
-            { address: AAVE_SPOKE, abi: spokeAbi, functionName: "getUserTotalDebt", args: [USDC_RESERVE.reserveId, who] },
-            { address: AAVE_SPOKE, abi: spokeAbi, functionName: "getReserveSuppliedAssets", args: [USDC_RESERVE.reserveId] },
-            { address: AAVE_SPOKE, abi: spokeAbi, functionName: "getReserveTotalDebt", args: [USDC_RESERVE.reserveId] },
-          ],
-        });
+        const c = await readChain(account);
         if (dead) return;
-        const at = (i: number) => per[i] as unknown;
-        setRows(
-          STOCK_RESERVES.map((reserve, i) => ({
-            reserve,
-            price: Number(at(i * 4) as bigint) / 1e8,
-            wallet: account ? (at(i * 4 + 1) as bigint) : 0n,
-            supplied: account ? (at(i * 4 + 2) as bigint) : 0n,
-            usingAsCollateral: account ? (at(i * 4 + 3) as readonly [boolean, boolean])[0] : false,
-          })),
-        );
-        const a = glob[0] as unknown as readonly bigint[];
-        const debtRaw = glob[1] as unknown as bigint;
-        const usdcSupplied = glob[2] as unknown as bigint;
-        const usdcBorrowed = glob[3] as unknown as bigint;
-        const debtUsd = account ? Number(a[4]) / RAY / VALUE_SCALE : 0;
-        setAcct({
-          collateralUsd: account ? Number(a[3]) / VALUE_SCALE : 0,
-          avgCollateralFactor: account ? Number(a[1]) / 1e18 : 0,
-          debtUsd,
-          debtRaw: account ? debtRaw : 0n,
-          health: debtUsd > 0 ? Number(a[2]) / 1e18 : Infinity,
-        });
-        const api = await fetch("/api/aave/markets")
-          .then((r) => (r.ok ? r.json() : undefined))
-          .catch(() => undefined);
-        if (dead) return;
-        const apiRows = (api?.reserves ?? []) as { symbol: string; collateralFactor: number; borrowApy: number; borrowable: number }[];
-        const usdc = apiRows.find((r) => r.symbol === "USDC");
-        setMarket({
-          usdcAvailable: usdc?.borrowable ?? Math.max(0, Number(usdcSupplied - usdcBorrowed) / 1e6),
-          borrowApy: usdc?.borrowApy,
-          // A factor of 0 means Aave turned the stock off as collateral: keep it, never fall back to the launch value.
-          factors: Object.fromEntries(apiRows.map((r) => [r.symbol, r.collateralFactor])),
-        });
-        setLoadError(undefined);
+        setRows(c.rows);
+        setAcct(c.acct);
+        const m = await readMarket(c.usdcFree);
+        if (!dead) show(c, m);
       } catch (e) {
-        if (!dead) setLoadError(shortError(e));
+        if (!dead && !loaded.current) setLoadError(shortError(e));
       }
     })();
     return () => {
       dead = true;
     };
-  }, [account, tick]);
+  }, [account, tick, show]);
+
+  // Prices, health and the market-closed limit move while someone looks at a loan: read again every minute and when
+  // they come back to the tab, never while a transaction is running.
+  const working = status === "confirming" || status === "pending";
+  useEffect(() => {
+    if (!account || working) return;
+    let last = Date.now();
+    const again = () => {
+      if (document.visibilityState !== "visible" || Date.now() - last < 15_000) return;
+      last = Date.now();
+      refresh();
+    };
+    const timer = setInterval(again, 60_000);
+    document.addEventListener("visibilitychange", again);
+    window.addEventListener("focus", again);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", again);
+      window.removeEventListener("focus", again);
+    };
+  }, [account, working, refresh]);
+
+  /** The numbers a new loan is checked against, read right now. Throws when they can't be read. */
+  const readNow = useCallback(
+    async (who: Address) => {
+      const c = await readChain(who);
+      const m = withLimits(await readMarket(c.usdcFree), market);
+      if (current.current !== who) throw new Error("Your wallet changed. Check the numbers and try again.");
+      if (!m.limitsKnown) throw new Error("Aave's current limits didn't load. Try again in a moment.");
+      show(c, m);
+      return { ...c, market: m };
+    },
+    [market, show],
+  );
 
   const sending = useRef(false); // set at once, so a fast second tap can't send twice
   const send = useCallback(
@@ -350,47 +413,58 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
    * with the Balanced preset if it is off.
    */
   const borrow = useCallback(
-    async (row: StockRow, deposit: bigint, amount: bigint, attestNonUS: boolean, guardFund = 0n) => {
-      if (!account || !acct || !market) return;
+    async (picked: StockRow, deposit: bigint, amount: bigint, attestNonUS: boolean, guardFund = 0n) => {
+      if (!account || sending.current) return;
       setError(undefined);
-      const r = row.reserve;
-      const cf = market.factors[r.symbol] ?? r.collateralFactor;
-      const addColl = (Number(deposit) / 1e8) * row.price;
-      // Stock already deposited but not switched on as collateral counts once we switch it on.
-      const idle = row.usingAsCollateral ? 0 : (Number(row.supplied) / 1e8) * row.price;
-      const addDebt = Number(amount) / 1e6;
-      if (deposit > row.wallet) return setError(`You don't hold that much ${r.symbol}.`);
-      // Trading halt and corporate-action check: no new deposits or loans on a halted stock or one about to split.
-      const action = await corpActionBlock([{ symbol: r.symbol, token: r.token }]);
-      if (action) return setError(action);
-      if (addDebt > market.usdcAvailable) return setError("Not enough USDC left to borrow on Aave right now. Try a smaller amount.");
-      const floor = minHealthNow();
-      if (addDebt > 0 && healthAfter(acct, addColl + idle, cf, addDebt) < floor) {
-        return setError(`That would leave your health under ${floor}${floor > MIN_HEALTH ? " (the market-closed limit)" : ""}. Borrow less or add more stock.`);
-      }
-      const calls: SendCall[] = [];
-      if (deposit > 0n) {
-        const allowance = await publicClient.readContract({ address: r.token, abi: erc20Abi, functionName: "allowance", args: [account, AAVE_SPOKE] });
-        if (allowance < deposit) {
-          calls.push({ to: r.token, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [AAVE_SPOKE, deposit] }), label: `Approve ${r.symbol}` });
+      try {
+        if (!attestNonUS) throw new Error("Please confirm you are not a US person");
+        setStatus("confirming");
+        setStep("Checking current prices");
+        const { rows, acct, market } = await readNow(account);
+        const row = rows.find((x) => x.reserve.symbol === picked.reserve.symbol)!;
+        const r = row.reserve;
+        const cf = market.factors[r.symbol] ?? r.collateralFactor;
+        const addColl = (Number(deposit) / 1e8) * row.price;
+        // Stock already deposited but not switched on as collateral counts once we switch it on.
+        const idle = row.usingAsCollateral ? 0 : (Number(row.supplied) / 1e8) * row.price;
+        const addDebt = Number(amount) / 1e6;
+        if (deposit > row.wallet) throw new Error(`You don't hold that much ${r.symbol}.`);
+        // Trading halt and corporate-action check: no new deposits or loans on a halted stock or one about to split.
+        const action = await corpActionBlock([{ symbol: r.symbol, token: r.token }]);
+        if (action) throw new Error(action);
+        if (addDebt > market.usdcAvailable) throw new Error("Not enough USDC left to borrow on Aave right now. Try a smaller amount.");
+        const floor = minHealthNow();
+        if (addDebt > 0 && healthAfter(acct, addColl + idle, cf, addDebt) < floor) {
+          throw new Error(`That would leave your health under ${floor}${floor > MIN_HEALTH ? " (the market-closed limit)" : ""}. Borrow less or add more stock.`);
         }
-        calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "supply", args: [r.reserveId, deposit, account] }), label: `Deposit ${r.symbol}` });
+        const calls: SendCall[] = [];
+        if (deposit > 0n) {
+          const allowance = await publicClient.readContract({ address: r.token, abi: erc20Abi, functionName: "allowance", args: [account, AAVE_SPOKE] });
+          if (allowance < deposit) {
+            calls.push({ to: r.token, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [AAVE_SPOKE, deposit] }), label: `Approve ${r.symbol}` });
+          }
+          calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "supply", args: [r.reserveId, deposit, account] }), label: `Deposit ${r.symbol}` });
+        }
+        if (!row.usingAsCollateral && (deposit > 0n || row.supplied > 0n)) {
+          calls.push({
+            to: AAVE_SPOKE,
+            data: encodeFunctionData({ abi: spokeAbi, functionName: "setUsingAsCollateral", args: [r.reserveId, true, account] }),
+            label: `Use ${r.symbol} as collateral`,
+          });
+        }
+        if (amount > 0n) {
+          calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "borrow", args: [USDC_RESERVE.reserveId, amount, account] }), label: "Borrow USDC" });
+        }
+        if (LOAN_GUARD && guardFund > 0n && guardFund <= amount) calls.push(...(await guardCalls(account, guardFund, r.symbol)));
+        if (!calls.length) throw new Error("Enter an amount.");
+        return await send(calls, attestNonUS);
+      } catch (e) {
+        setStatus(isUserRejection(e) ? "idle" : "error");
+        setStep(undefined);
+        if (!isUserRejection(e)) setError(shortError(e));
       }
-      if (!row.usingAsCollateral && (deposit > 0n || row.supplied > 0n)) {
-        calls.push({
-          to: AAVE_SPOKE,
-          data: encodeFunctionData({ abi: spokeAbi, functionName: "setUsingAsCollateral", args: [r.reserveId, true, account] }),
-          label: `Use ${r.symbol} as collateral`,
-        });
-      }
-      if (amount > 0n) {
-        calls.push({ to: AAVE_SPOKE, data: encodeFunctionData({ abi: spokeAbi, functionName: "borrow", args: [USDC_RESERVE.reserveId, amount, account] }), label: "Borrow USDC" });
-      }
-      if (LOAN_GUARD && guardFund > 0n && guardFund <= amount) calls.push(...(await guardCalls(account, guardFund, r.symbol)));
-      if (!calls.length) return;
-      return send(calls, attestNonUS);
     },
-    [account, acct, market, send],
+    [account, readNow, send],
   );
 
   /**
@@ -399,7 +473,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
    */
   const buyAndBorrow = useCallback(
     async (p: { stock?: string; basketId?: string; spend: bigint; amount: bigint; slippageBps: number; attestNonUS: boolean }) => {
-      if (!account || !acct || !market || !rows) return;
+      if (!account) return;
       setError(undefined);
       try {
         if (!p.attestNonUS) throw new Error("Please confirm you are not a US person");
@@ -432,6 +506,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
         const usdc = await publicClient.readContract({ address: USDC_BASE, abi: erc20Abi, functionName: "balanceOf", args: [account] });
         if (usdc < p.spend) throw new Error("Not enough USDC in your wallet.");
 
+        const { rows, acct, market } = await readNow(account);
         // Collateral we can count on: each leg's guaranteed minimum, on Aave stocks only.
         const legs = q.legs.map((l) => {
           const row = rows.find((r) => r.reserve.symbol === l.symbol);
@@ -505,7 +580,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
         if (!isUserRejection(e)) setError(shortError(e));
       }
     },
-    [account, acct, market, rows, send],
+    [account, readNow, send],
   );
 
   /**
@@ -515,11 +590,14 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
    */
   const leverage = useCallback(
     async (p: { stock: string; margin: bigint; levBps: bigint; slippageBps: number; attestNonUS: boolean }) => {
-      if (!account || !acct || !market || !rows) return;
+      if (!account) return;
       setError(undefined);
       try {
         if (!p.attestNonUS) throw new Error("Please confirm you are not a US person");
         if (!STOCK_LOOP) throw new Error("Loop is switching on soon.");
+        setStatus("confirming");
+        setStep("Checking current prices");
+        const { rows, market } = await readNow(account);
         const row = rows.find((r) => r.reserve.symbol === p.stock);
         if (!row) throw new Error("This stock can't be used as collateral.");
         if (!canLoop(p.stock)) throw new Error(`Loop doesn't support ${p.stock} yet.`);
@@ -529,7 +607,6 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
         const usdc = await publicClient.readContract({ address: USDC_BASE, abi: erc20Abi, functionName: "balanceOf", args: [account] });
         if (usdc < p.margin) throw new Error("Not enough USDC in your wallet.");
         if (Number(debt) / 1e6 > market.usdcAvailable) throw new Error("Not enough USDC left to borrow right now. Try a smaller amount.");
-        setStatus("confirming");
         setStep("Planning the loop");
         const calls = await loopPlan(account, {
           stock: row.reserve.token,
@@ -546,7 +623,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
         if (!isUserRejection(e)) setError(shortError(e));
       }
     },
-    [account, acct, market, rows, send],
+    [account, readNow, send],
   );
 
   /**

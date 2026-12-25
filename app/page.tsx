@@ -67,7 +67,7 @@ export default async function Home() {
   const infoItems = [
     <span key="a" className="mq-i">
       <Icon name="ph-shield-check" size={20} />
-      Exact approvals, never infinite
+      No unlimited approvals
     </span>,
     <span key="b" className="mq-i">
       <Icon name="ph-shield-check" size={20} />

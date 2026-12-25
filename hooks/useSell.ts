@@ -19,9 +19,12 @@ import type { SellQuote } from "@/lib/sellQuote";
 import { resolveSigner } from "@/lib/signer";
 import { BASKET_VAULT, vaultSellCall } from "@/lib/basketVault";
 import { reportTxs } from "@/lib/reportTx";
+import { received } from "@/lib/received";
+import { USDC_BASE } from "@/lib/constants";
+import { stoppedAfter } from "@/lib/partial";
 
 export type SellStatus = "idle" | "quoting" | "review" | "confirming" | "pending" | "success" | "error";
-export type SellResult = { mode: "batch" | "sequential"; txHashes: Hash[]; quote: SellQuote };
+export type SellResult = { mode: "batch" | "sequential"; txHashes: Hash[]; quote: SellQuote; /** USDC that really arrived, raw. Undefined when the wallet reported no transfer. */ got?: bigint };
 export type SellTarget = { basket: string } | { symbol: string };
 type SendCall = { to: Address; data: Hex; value: Hex; label: string };
 
@@ -40,6 +43,8 @@ export function useSell(signer: WalletClient | undefined, account: Address | und
       setError(undefined);
       setResult(undefined);
       setQuote(undefined);
+      let steps: { label: string }[] = [];
+      let done = 0; // steps already onchain, for wallets that confirm one by one
       try {
         if (!account) throw new Error("Connect your wallet to continue.");
         const walletClient = await resolveSigner(signer);
@@ -123,6 +128,7 @@ export function useSell(signer: WalletClient | undefined, account: Address | und
 
         const caps = await getBaseCapabilities(walletClient, account);
         const txHashes: Hash[] = [];
+        const logs: Parameters<typeof received>[0][number][] = [];
         let mode: SellResult["mode"];
         if (caps.atomic) {
           mode = "batch";
@@ -139,10 +145,12 @@ export function useSell(signer: WalletClient | undefined, account: Address | und
           setStep("Waiting for Base confirmation");
           const st = await waitBundle(walletClient, id);
           txHashes.push(...new Set((st.receipts ?? []).map((r) => r.transactionHash)));
+          logs.push(...(st.receipts ?? []).flatMap((r) => r.logs ?? []));
           if (st.status !== "success") throw new Error(`Sale reverted (status ${st.statusCode}). Nothing moved.`);
         } else {
           mode = "sequential";
           const { plan, simulated } = await prepareSequential(walletClient, account, calls, (t) => setStep(t));
+          steps = plan;
           let prevBlock: bigint | undefined;
           for (const [i, c] of plan.entries()) {
             setStatus("confirming");
@@ -157,18 +165,24 @@ export function useSell(signer: WalletClient | undefined, account: Address | und
             if (r.status !== "success") {
               throw new Error(`${c.label} reverted (${hash}). Anything sold before this is now USDC in your wallet.`);
             }
+            logs.push(...r.logs);
+            done++;
           }
         }
-        const out = { mode, txHashes, quote: q };
+        const net = received(logs, USDC_BASE, account);
+        const out: SellResult = { mode, txHashes, quote: q, got: net > 0n ? net : undefined };
         setResult(out);
         reportTxs(txHashes);
         setStatus("success");
         setStep(undefined);
         return out;
       } catch (e) {
-        setStatus(isUserRejection(e) ? "idle" : "error");
+        const halfway = stoppedAfter(steps, done, e);
+        setStatus(!halfway && isUserRejection(e) ? "idle" : "error");
         setStep(undefined);
-        if (!isUserRejection(e)) setError(shortError(e));
+        if (halfway) {
+          setError(halfway);
+        } else if (!isUserRejection(e)) setError(shortError(e));
       }
     },
     [signer, account],

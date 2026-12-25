@@ -54,7 +54,7 @@ export default function RotateCard({
           .catch(() => [s.symbol, 0] as const),
       ),
     ).then((rows) => setHeld(Object.fromEntries(rows)));
-  }, [address, stocks, r.result]);
+  }, [address, stocks, r.result, r.error]);
 
   const value = useMemo(
     () => Object.fromEntries(BASKETS.map((b) => [b.id, b.legs.reduce((s, l) => s + (held[l.symbol] ?? 0), 0)])),

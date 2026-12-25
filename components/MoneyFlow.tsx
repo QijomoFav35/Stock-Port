@@ -15,7 +15,7 @@ const LAYERS: Layer[] = [
   },
   {
     name: "Stock Port",
-    body: "Builds each transaction for you to review and sign. Exact approvals, never infinite.",
+    body: "Builds each transaction for you to review and sign. No unlimited approvals.",
   },
   {
     name: "Aave V4",

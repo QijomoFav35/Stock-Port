@@ -29,6 +29,7 @@ import { sendCallsCapabilities } from "@/lib/paymaster";
 import type { PegHealth } from "@/lib/peg";
 import { resolveSigner } from "@/lib/signer";
 import { reportTxs } from "@/lib/reportTx";
+import { stoppedAfter } from "@/lib/partial";
 import { compressCalls, signPermit, simulatePlan } from "@/lib/permit";
 import { BASKET_VAULT, NO_PERMIT, basketBuySwaps, vaultBuyCall, type Permit } from "@/lib/basketVault";
 import { USDC_BASE } from "@/lib/constants";
@@ -77,6 +78,8 @@ export function usePortBundle(signer: WalletClient | undefined, account: Address
       setError(undefined);
       setResult(undefined);
       setPlan(undefined);
+      let steps: { label: string }[] = [];
+      let done = 0; // steps already onchain, for wallets that confirm one by one
       try {
         if (!account) throw new Error("Connect your wallet to continue.");
         const walletClient = await resolveSigner(signer);
@@ -294,6 +297,7 @@ export function usePortBundle(signer: WalletClient | undefined, account: Address
             const bad = await simulatePlan(account, plan);
             if (bad) throw new Error(`Simulation says "${bad}" would fail, so nothing was sent. Refresh and try again.`);
           }
+          steps = plan;
           let prevBlock: bigint | undefined;
           for (const [i, c] of plan.entries()) {
             setStatus("confirming");
@@ -313,6 +317,7 @@ export function usePortBundle(signer: WalletClient | undefined, account: Address
             txHashes[txHashes.length - 1] = r.transactionHash;
             prevBlock = r.blockNumber;
             if (r.status !== "success") throw new Error(`${c.label} reverted (${hash})`);
+            done++;
           }
         }
 
@@ -325,7 +330,7 @@ export function usePortBundle(signer: WalletClient | undefined, account: Address
       } catch (e) {
         if (e instanceof Error && e.message === "cancelled") throw e;
         setStatus("error");
-        setError(shortError(e));
+        setError(stoppedAfter(steps, done, e) ?? shortError(e));
         throw e;
       }
     },

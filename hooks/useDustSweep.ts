@@ -19,6 +19,7 @@ import { prepareSequential, stepText } from "@/lib/permit";
 import { resolveSigner } from "@/lib/signer";
 import type { DustLeg, DustQuote, DustToken } from "@/lib/dust";
 import { reportTxs } from "@/lib/reportTx";
+import { stoppedAfter } from "@/lib/partial";
 
 export type SweepStatus = "idle" | "scanning" | "quoting" | "review" | "confirming" | "pending" | "success" | "error";
 export type SweepResult = { mode: "batch" | "sequential"; txHashes: Hash[]; quote: DustQuote };
@@ -110,6 +111,8 @@ export function useDustSweep(signer: WalletClient | undefined, account: Address 
 
   /** Step 2: build the bundle, check every call, send. A quote older than its expiry is refreshed first. */
   const sweep = useCallback(async () => {
+    let steps: { label: string }[] = [];
+    let done = 0; // steps already onchain, for wallets that confirm one by one
     try {
       if (!account || !picked) throw new Error("Connect your wallet to continue.");
       const walletClient = await resolveSigner(signer);
@@ -175,6 +178,7 @@ export function useDustSweep(signer: WalletClient | undefined, account: Address 
       } else {
         mode = "sequential";
         const { plan, simulated } = await prepareSequential(walletClient, account, calls, (t) => setStep(t));
+        steps = plan;
         let prevBlock: bigint | undefined;
           for (const [i, c] of plan.entries()) {
           setStatus("confirming");
@@ -187,6 +191,7 @@ export function useDustSweep(signer: WalletClient | undefined, account: Address 
           txHashes[txHashes.length - 1] = r.transactionHash;
             prevBlock = r.blockNumber;
           if (r.status !== "success") throw new Error(`${c.label} reverted (${hash})`);
+          done++;
         }
       }
       const out = { mode, txHashes, quote: q };
@@ -197,6 +202,15 @@ export function useDustSweep(signer: WalletClient | undefined, account: Address 
       return out;
     } catch (e) {
       setStep(undefined);
+      const halfway = stoppedAfter(steps, done, e);
+      if (halfway) {
+        // The old quote still holds what was just sold, so start over with a fresh one.
+        setQuote(undefined);
+        setLegs(undefined);
+        setStatus("error");
+        setError(halfway);
+        return;
+      }
       // Rejected in the wallet: nothing was sent, go back to the reviewed quote.
       if (isUserRejection(e)) {
         setStatus("review");

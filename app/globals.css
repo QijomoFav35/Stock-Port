@@ -2090,35 +2090,25 @@ html {
 @media (prefers-reduced-motion: reduce) {
   .skel { animation: none; }
 }
-/* Markets sits in the desktop top bar only when there is room for it. */
-@media (max-width: 1000px) {
-  .topbar .navlinks a[href="/markets"] {
+/* Narrow desktop windows and tablets keep every word in the bar: the logo text and the gaps shrink instead. */
+@media (max-width: 860px) and (min-width: 721px) {
+  .topbar .navlinks {
+    gap: 14px !important;
+  }
+  .topbar .wordmark {
+    font-size: 14px;
+    letter-spacing: 0.06em;
+  }
+}
+@media (max-width: 780px) and (min-width: 721px) {
+  .topbar .wordmark {
     display: none;
   }
 }
 
-/* Top-bar icons: Markets on tablets (721-1000px, text link hidden), Dashboard on phones (Markets is a tab there). */
-.topbar .navlinks a.mkt-icon,
+/* Top-bar icon: Dashboard on phones (Markets is a tab there). */
 .topbar .navlinks a.dash-icon {
   display: none;
-}
-@media (max-width: 1000px) and (min-width: 721px) {
-  .topbar .navlinks a.mkt-icon {
-    display: inline-flex !important;
-    align-items: center;
-    justify-content: center;
-    flex: none;
-    width: 44px;
-    height: 44px;
-    border-radius: 999px;
-    background: var(--raised);
-    color: var(--ink);
-    text-decoration: none;
-  }
-  .topbar .navlinks a.mkt-icon.on {
-    background: var(--blue);
-    color: #fff;
-  }
 }
 @media (max-width: 720px) {
   .topbar .navlinks {
@@ -2154,11 +2144,9 @@ html {
   .desk-tabs > button {
     height: 44px;
   }
-  .topbar .navlinks a.mkt-icon,
   .topbar .navlinks a.dash-icon {
     position: relative;
   }
-  .topbar .navlinks a.mkt-icon::after,
   .topbar .navlinks a.dash-icon::after {
     content: "";
     position: absolute;

@@ -28,7 +28,9 @@ export default function Marquee({ top, bottom, label }: { top: ReactNode[]; bott
   const track = (items: ReactNode[], hidden = false) => (
     <div className="mq-track" aria-hidden={hidden || undefined}>
       {items}
-      {items}
+      <div aria-hidden style={{ display: "contents" }}>
+        {items}
+      </div>
     </div>
   );
 

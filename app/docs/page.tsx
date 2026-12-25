@@ -136,7 +136,7 @@ export default async function DocsPage() {
               <li>Pick how much USDC to borrow. We show your health factor after the loan and the price at which you would be liquidated.</li>
               <li>
                 Confirm. Wallets that support batching do the deposit, collateral switch and borrow in one confirm; others ask you to sign each step.
-                Approvals are exact, never unlimited.
+                Approvals are never unlimited.
               </li>
             </ol>
             <p>
