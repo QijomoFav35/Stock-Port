@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import Icon from "@/components/Icon";
 import { privyLogin, usePrivyState } from "@/lib/privyBus";
 import { hadSession, useWalletWanted } from "@/lib/walletBus";
+import { warmSignIn } from "@/lib/walletWarm";
 
 function Plain() {
   const { opening } = usePrivyState();
@@ -13,13 +14,12 @@ function Plain() {
   if (had && !opening) {
     return (
       <button className="btn btn-ghost btn-sm" style={{ whiteSpace: "nowrap" }} disabled aria-busy="true">
-        <span className="live" />
-        Connected
+        Reconnecting…
       </button>
     );
   }
   return (
-    <button className="btn btn-blue btn-sm" onClick={() => privyLogin()} aria-busy={opening || undefined}>
+    <button className="btn btn-blue btn-sm" onClick={() => privyLogin()} onPointerEnter={warmSignIn} aria-busy={opening || undefined}>
       <Icon name="ph-wallet" size={18} />
       {opening ? "Opening…" : "Connect"}
     </button>
