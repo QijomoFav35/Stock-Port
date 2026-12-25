@@ -5,7 +5,7 @@ import { DRIFT_GUARD_ON, NAV_DRIFT_MAX_PCT } from "@/lib/peg";
 /** Only rules the code enforces today are listed, so none needs a status badge. */
 const RULES: { icon: IconName; title: string; body: string; live: boolean }[] = [
   { icon: "ph-wallet", title: "Self-custody", body: "Buys land in your wallet. Loan Guard and AutoPilot hold only what you deposit, in no-owner contracts you can exit anytime.", live: true },
-  { icon: "ph-shield-check", title: "Exact approvals", body: "You approve exactly what you spend. No infinite approval.", live: true },
+  { icon: "ph-shield-check", title: "No unlimited approvals", body: "You approve the amount you trade, or at most your balance of that stock.", live: true },
   {
     icon: "ph-scales",
     title: `${NAV_DRIFT_MAX_PCT}% NAV drift guard`,

@@ -135,7 +135,7 @@ function SellAction({ a }: { a: Extract<TerminalAction, { kind: "sell" }> }) {
   const pct = a.pctBps === 10_000 ? "all" : `${a.pctBps / 100}%`;
   if (s.status === "success" && s.result) {
     return (
-      <Done kind="sell" amount={Number(formatUnits(BigInt(s.result.quote.minUsdc), 6))} chips={[`${pct} of ${a.name} → USDC`]} />
+      <Done kind="sell" amount={Number(formatUnits(s.result.got ?? BigInt(s.result.quote.minUsdc), 6))} sub={s.result.got ? "It's in your wallet" : undefined} chips={[`${pct} of ${a.name} → USDC`]} />
     );
   }
   return (

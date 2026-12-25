@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "check-hours": "node --experimental-strip-types scripts/check-market-hours.mjs",
     "check-insights": "node --experimental-strip-types scripts/check-insights.mjs",
+    "check-money": "node --experimental-strip-types scripts/check-money.mjs",
     "agent:sim": "node --env-file-if-exists=.env.local scripts/simulate-agent-trades.mjs",
     "check-light": "node scripts/check-light-pages.mjs",
     "check-routes": "node --env-file-if-exists=.env.local scripts/check-routes.mjs",

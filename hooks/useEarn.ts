@@ -19,6 +19,7 @@ import { AAVE_SPOKE, USDC_RESERVE, spokeAbi } from "@/lib/aave";
 import { USDC_BASE } from "@/lib/constants";
 import { resolveSigner } from "@/lib/signer";
 import { reportTxs } from "@/lib/reportTx";
+import { stoppedAfter } from "@/lib/partial";
 
 type SendCall = { to: Address; data: Hex; label: string };
 export type EarnState = { supplied: bigint; wallet: bigint };
@@ -70,6 +71,8 @@ export function useEarn(signer: WalletClient | undefined, account: Address | und
     async (calls: SendCall[]) => {
       setError(undefined);
       setHashes([]);
+      let steps: { label: string }[] = [];
+      let done = 0; // steps already onchain, for wallets that confirm one by one
       try {
         if (!account) throw new Error("Connect your wallet to continue.");
         const walletClient = await resolveSigner(signer);
@@ -95,6 +98,7 @@ export function useEarn(signer: WalletClient | undefined, account: Address | und
           if (st.status !== "success") throw new Error(`Transaction reverted (status ${st.statusCode}). Nothing moved.`);
         } else {
           const { plan, simulated } = await prepareSequential(walletClient, account, calls, (t) => setStep(t));
+          steps = plan;
           let prevBlock: bigint | undefined;
           for (const [i, c] of plan.entries()) {
             setStatus("confirming");
@@ -107,6 +111,7 @@ export function useEarn(signer: WalletClient | undefined, account: Address | und
             out[out.length - 1] = r.transactionHash;
             prevBlock = r.blockNumber;
             if (r.status !== "success") throw new Error(`${c.label} reverted (${hash}).`);
+            done++;
           }
         }
         setHashes(out);
@@ -115,9 +120,13 @@ export function useEarn(signer: WalletClient | undefined, account: Address | und
         setStep(undefined);
         refreshSoon(() => setTick((t) => t + 1));
       } catch (e) {
-        setStatus(isUserRejection(e) ? "idle" : "error");
+        const halfway = stoppedAfter(steps, done, e);
+        setStatus(!halfway && isUserRejection(e) ? "idle" : "error");
         setStep(undefined);
-        if (!isUserRejection(e)) setError(shortError(e));
+        if (halfway) {
+          setError(halfway);
+          refreshSoon(() => setTick((t) => t + 1));
+        } else if (!isUserRejection(e)) setError(shortError(e));
       }
     },
     [signer, account],

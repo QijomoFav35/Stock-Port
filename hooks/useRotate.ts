@@ -20,6 +20,7 @@ import type { RotateQuote } from "@/lib/rotateQuote";
 import { resolveSigner } from "@/lib/signer";
 import { BASKET_VAULT, vaultRotateCall } from "@/lib/basketVault";
 import { reportTxs } from "@/lib/reportTx";
+import { stoppedAfter } from "@/lib/partial";
 
 export type RotateStatus = "idle" | "quoting" | "review" | "confirming" | "pending" | "success" | "error";
 export type RotateResult = { mode: "batch" | "sequential"; txHashes: Hash[]; quote: RotateQuote };
@@ -47,6 +48,8 @@ export function useRotate(signer: WalletClient | undefined, account: Address | u
       setError(undefined);
       setResult(undefined);
       setQuote(undefined);
+      let steps: { label: string }[] = [];
+      let done = 0; // steps already onchain, for wallets that confirm one by one
       try {
         if (!account) throw new Error("Connect your wallet to continue.");
         const walletClient = await resolveSigner(signer);
@@ -160,6 +163,7 @@ export function useRotate(signer: WalletClient | undefined, account: Address | u
         } else {
           mode = "sequential";
           const { plan, simulated } = await prepareSequential(walletClient, account, calls, (t) => setStep(t));
+          steps = plan;
           let prevBlock: bigint | undefined;
           for (const [i, c] of plan.entries()) {
             setStatus("confirming");
@@ -174,6 +178,7 @@ export function useRotate(signer: WalletClient | undefined, account: Address | u
             if (r.status !== "success") {
               throw new Error(`${c.label} reverted (${hash}). Anything sold before this is now USDC in your wallet.`);
             }
+            done++;
           }
         }
         const out = { mode, txHashes, quote: q };
@@ -183,9 +188,12 @@ export function useRotate(signer: WalletClient | undefined, account: Address | u
         setStep(undefined);
         return out;
       } catch (e) {
-        setStatus(isUserRejection(e) ? "idle" : "error");
+        const halfway = stoppedAfter(steps, done, e);
+        setStatus(!halfway && isUserRejection(e) ? "idle" : "error");
         setStep(undefined);
-        if (!isUserRejection(e)) setError(shortError(e));
+        if (halfway) {
+          setError(halfway);
+        } else if (!isUserRejection(e)) setError(shortError(e));
       }
     },
     [signer, account],

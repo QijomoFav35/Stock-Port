@@ -21,6 +21,7 @@ import { SPEND_AGENT, TAKER, spendAgentAbi, takerAbi } from "@/lib/spendAgent";
 import type { SpendStatus } from "@/lib/spendPlan";
 import { resolveSigner } from "@/lib/signer";
 import { reportTxs } from "@/lib/reportTx";
+import { stoppedAfter } from "@/lib/partial";
 
 /** What the user asked for on the page. Every server call is checked against this. */
 export type SpendExpect =
@@ -115,6 +116,8 @@ export function useSpendAgent(signer: WalletClient | undefined, account: Address
     async (query: string, expect: SpendExpect) => {
       setError(undefined);
       setHashes([]);
+      let steps: { label: string }[] = [];
+      let done = 0; // steps already onchain, for wallets that confirm one by one
       try {
         if (!SPEND_AGENT) throw new Error("The Spend Agent isn't deployed yet.");
         if (!account) throw new Error("Connect your wallet to continue.");
@@ -146,6 +149,7 @@ export function useSpendAgent(signer: WalletClient | undefined, account: Address
           if (st.status !== "success") throw new Error(`Transaction reverted (status ${st.statusCode}). Nothing moved.`);
         } else {
           const { plan, simulated } = await prepareSequential(walletClient, account, calls, (t) => setStep(t));
+          steps = plan;
           let prevBlock: bigint | undefined;
           for (const [i, c] of plan.entries()) {
             setBusy("confirming");
@@ -158,6 +162,7 @@ export function useSpendAgent(signer: WalletClient | undefined, account: Address
             out[out.length - 1] = r.transactionHash;
             prevBlock = r.blockNumber;
             if (r.status !== "success") throw new Error(`Step ${i + 1} reverted (${hash}).`);
+            done++;
           }
         }
         setHashes(out);
@@ -166,9 +171,13 @@ export function useSpendAgent(signer: WalletClient | undefined, account: Address
         setStep(undefined);
         refreshSoon(() => setTick((t) => t + 1));
       } catch (e) {
-        setBusy(isUserRejection(e) ? "idle" : "error");
+        const halfway = stoppedAfter(steps, done, e);
+        setBusy(!halfway && isUserRejection(e) ? "idle" : "error");
         setStep(undefined);
-        if (!isUserRejection(e)) setError(shortError(e));
+        if (halfway) {
+          setError(halfway);
+          refreshSoon(() => setTick((t) => t + 1));
+        } else if (!isUserRejection(e)) setError(shortError(e));
       }
     },
     [signer, account],

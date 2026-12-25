@@ -26,7 +26,7 @@ Contracts have no owner, no admin key and no upgrade path. They have had interna
 
 | Risk | What stops it | Where | Proof |
 |---|---|---|---|
-| Unlimited approval drained later | Every approval is for the exact amount; spenders are an allowlist (router, Aave spoke, our contracts) | `lib/txGuard.ts` `checkApproval` | Unit-checked on every send |
+| Unlimited approval drained later | Approvals are for the exact amount, except Permit2 (see below), which is capped at your balance; spenders are an allowlist (router, Aave spoke, our contracts) | `lib/txGuard.ts` `checkApproval` | Unit-checked on every send |
 | Swap pays out to someone else | Recipient must be the user; calldata is decoded and checked before signing | `lib/txGuard.ts` `checkSwapCall`, `decodeRouterSwaps` | Every buy, Loop and rotate |
 | A swap buys a token the user didn't pick, or swaps don't add up | Decoded swaps must sum to the spend and buy only the chosen stocks | `hooks/useBorrow.ts` buy and borrow | Every Buy and borrow |
 | Router approval reused by a different router | Router address pinned in code, not taken from the quote | `lib/aerodrome.ts` `AERODROME_ROUTER` | Live since Dec 5 |
