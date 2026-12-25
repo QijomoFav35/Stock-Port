@@ -6,6 +6,8 @@ import { findPattern } from "../lib/patterns.ts";
 import { pastCloses } from "../lib/marketSession.ts";
 import { checkAnswer, checkCases } from "../lib/answerCheck.ts";
 import { carry } from "../lib/carryCards.ts";
+import { calendarText, lastAndNext, REPORTS, staleClaim } from "../lib/reportDates.ts";
+import { leadershipText } from "../lib/secFilings.ts";
 
 let bad = 0;
 const ok = (name, pass) => {
@@ -92,4 +94,34 @@ const next = carry(old, [], nyMorning + 24 * H, { moves: { SNDK: 0.03 }, agent: 
 ok("the next day it says which day it was", next[0].tag === "market on Tuesday" && next[0].line === "Fell on Tuesday on today's news.");
 ok("older trade totals say when they were counted", next.find((c) => c.kind === "flow").tag === "flow today, as of Dec 22, 8:00 AM ET");
 ok("nothing stays longer than 36 hours", !carry(old, [], nyMorning + 37 * H, { agent: false }).length);
+
+// Events that are over must not be told as coming (both sentences were live on Dec 25, 2026).
+const xmas = Date.parse("2026-12-25T14:00:00Z");
+const pce = "The core PCE inflation report due Thursday will shape expectations for another 25-basis-point Fed hike in January.";
+ok("PCE that is already out isn't due", staleClaim(pce, xmas)?.includes("Dec 23, 2026"));
+ok("a report the day before it comes out is fine", !staleClaim("The PCE report due Dec 23 will show how fast prices rise.", Date.parse("2026-12-22T14:00:00Z")));
+ok("the same sentence goes once it is out", !!staleClaim("The PCE report due Dec 23 will show how fast prices rise.", Date.parse("2026-12-23T13:31:00Z")));
+ok("the next report with its date is fine", !staleClaim("The next PCE report is due Jan 28.", xmas));
+ok("a wrong date for the next report isn't", !!staleClaim("The next PCE report is due Jan 20.", xmas));
+ok("results of a report are fine", !staleClaim("Core PCE rose 3.4% in a year, hotter than expected, so yields rose.", xmas));
+ok("due to is a cause, not a date", !staleClaim("Chip stocks fell due to weak PCE data and lower demand on Thursday.", xmas));
+ok("the Fed meeting with its date is fine", !staleClaim("Traders see a rate hike at the next Fed meeting on Jan 27.", xmas));
+ok("a rate hike in January is fine", !staleClaim("Fed hike odds for January rose, which hurts tech.", xmas));
+ok("any coming event needs a date, not a weekday", !!staleClaim("A ruling on chip exports is due Thursday.", xmas));
+ok("a past date can't be coming", !!staleClaim("A vote on the bill is scheduled for Dec 18.", xmas) && !staleClaim("A vote on the bill is scheduled for Jan 12.", xmas));
+ok("a past date across the new year", !!staleClaim("Results are due Dec 30.", Date.parse("2027-01-03T14:00:00Z")));
+ok("the answer check uses it", !("ok" in checkAnswer(JSON.stringify({ headline: "PCE inflation data pressures tech", why: pce, uses: ["news1"] }), [{ id: "news1", label: "example.com", text: "Core PCE inflation is due Thursday. Odds of a 25 basis point Fed hike in January." }], xmas)));
+ok("a kept card goes when its event has passed", carry([card("market", "market", xmas - H, { line: pce })], [], xmas, { agent: false }).length === 0);
+ok("summer and winter time", new Date(lastAndNext(REPORTS[0], Date.parse("2027-07-01T00:00:00Z")).next).toISOString() === "2027-07-29T12:30:00.000Z" && new Date(lastAndNext(REPORTS[0], xmas).next).toISOString() === "2027-01-28T13:30:00.000Z");
+ok("the model gets the dates", calendarText(xmas).includes("the latest came out on Dec 23, 2026, the next comes on Jan 28, 2027"));
+for (const r of REPORTS) ok(`${r.name}: dates for at least another month (add next year's dates to lib/reportDates.ts)`, lastAndNext(r, Date.now()).next - Date.now() < 100 * 24 * H && Date.parse(r.days.at(-1)) - Date.now() > 30 * 24 * H);
+
+// Who runs the company: the filings say how it ended.
+const lead = { id: "sec-lead", label: "SEC 8-K", text: "Changes at the top of Nvidia, oldest first.\nNov 12: The Board accepted the resignation of Jen-Hsun Huang and appointed Colette M. Kress interim Chief Executive Officer.\nNov 23: The Board reinstated Jen-Hsun Huang as President and Chief Executive Officer.\nDec 9: The President and Chief Executive Officer resigned on November 11, 2026. He forfeited unvested equity awards." };
+const withLead = (bear) => checkCases(JSON.stringify({ bull: [up1, up2], bear: [dn1, bear], watch: "" }), [...cev, lead], xmas);
+const gone = "A corporate-governance probe and temporary CEO replacement raise leadership uncertainty.";
+ok("a CEO change needs the company's filing", !cases([up1, up2], [dn1, pt(gone, "news1")]).ok);
+ok("a CEO who is back can't be told as gone", !withLead(pt(gone, "news1", "sec-lead")).ok);
+ok("the whole story is fine", !!withLead(pt("Its CEO resigned in November and was reinstated days later, which raises questions about oversight.", "sec-lead")).ok);
+ok("reads the people part of a filing", leadershipText("<p>Item&#160;5.02. Compensatory Arrangements of Certain Officers.</p><p>On November 22, 2026, the Board reinstated Mr. Huang as CEO. His salary is $1.</p><p>Item 9.01. Exhibits</p>") === "On November 22, 2026, the Board reinstated Mr. Huang as CEO.");
 process.exit(bad ? 1 : 0);

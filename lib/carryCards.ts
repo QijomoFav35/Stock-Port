@@ -3,6 +3,7 @@
  * deploy, a restart or the start of a new trading day. A kept card says when it is from and goes after 36 hours.
  */
 import type { ReadCard } from "@/lib/readCards";
+import { staleClaim } from "./reportDates.ts";
 
 export const CARRY_MS = 36 * 3600_000;
 const NY = "America/New_York";
@@ -30,6 +31,7 @@ export function carry(prev: ReadCard[], next: ReadCard[], now: number, has: { mo
   const kinds = new Set(next.map((c) => c.kind));
   const kept = prev.filter((c) => {
     if (kinds.has(c.kind) || !c.at || now - c.at > CARRY_MS) return false;
+    if (staleClaim(`${c.headline}. ${c.line}`, now)) return false; // its event has passed: not shown, so not shared either
     if (c.kind === "market" || c.kind === "flow") return true;
     if (c.kind === "hint") return !has.moves && dayOf(c.at) === dayOf(now);
     if (c.kind === "risk") return !has.agent && now - c.at < 6 * 3600_000;

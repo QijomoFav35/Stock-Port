@@ -15,9 +15,10 @@
  * INSIGHTS_LLM_MAX model calls (30). Stories are saved in Upstash, so a deploy doesn't spend them again.
  */
 import { note } from "@/lib/insightLog";
-import { checkAnswer, type Evidence } from "@/lib/answerCheck";
+import { checkAnswer, LEAD_ID, type Evidence } from "@/lib/answerCheck";
+import { calendarText, staleClaim } from "@/lib/reportDates";
 import { spend } from "@/lib/dailyCap";
-import { recentFilings } from "@/lib/secFilings";
+import { leadershipChanges, recentFilings } from "@/lib/secFilings";
 import { fedStatement, findArticles, type Article } from "@/lib/stockNews";
 import { stockFlow } from "@/lib/poolFlow";
 import { complete, insightProviders, llmConfigured, type ChatMsg } from "@/lib/terminalLLM";
@@ -144,6 +145,8 @@ Write:
 Rules:
 - Only facts, names and numbers from the evidence, with numbers copied exactly. If articles disagree, use what most of them report.
 - An article that only repeats the price move, valuation ratios or old news is not a cause. If no evidence gives a cause, answer {"headline": "", "why": "", "uses": []}.
+- An article tells how things stood on its own date. Compare it with today's date and give the latest state. Never call something coming, due or open when it has already happened or been settled.
+- For US reports and Fed decisions, trust the official dates in the evidence over any article. Give a coming event its calendar date, never a weekday.
 - When a link is likely but not reported as fact, write "likely".
 - Never say a move is "stock-specific" and never compare it with the average of other stocks.
 - Write in your own words. Never copy a phrase from an article and never name the publisher.
@@ -173,7 +176,10 @@ export function inTurn(id: string, job: () => Promise<void>): Promise<void> {
 /** Ask for a story, `why-<ticker>` or `market`. Returns what is ready now and refreshes it in the background. */
 async function story(id: string, key: string, move: number, live: boolean, gather: () => Promise<{ evidence: Evidence[] }>): Promise<Story | undefined> {
   const have = await load(id);
-  const same = have?.key === key ? have : undefined;
+  const last = have?.key === key ? have : undefined;
+  // Its event may have happened since it was written: then it goes at once and a new one is written.
+  const old = !!last?.text && !!staleClaim(`${last.headline}. ${last.text}`, Date.now());
+  const same = old ? undefined : last;
   const age = same ? Date.now() - same.at : Infinity;
   const wait = !same?.text ? 30 * 60_000 : Math.abs(move - same.move) >= 0.03 ? 30 * 60_000 : (live ? 2 : 6) * 3600_000;
   if (age >= wait && !busy.has(id)) {
@@ -186,7 +192,7 @@ async function story(id: string, key: string, move: number, live: boolean, gathe
 async function write(id: string, key: string, move: number, before: Story | undefined, gather: () => Promise<{ evidence: Evidence[] }>) {
   const { evidence } = await gather();
   const next: Story = { id, key, at: Date.now(), move };
-  if (evidence.some((e) => /^(news|sec|fed)/.test(e.id)) && llmConfigured() && (await spend("insights", MAX_CALLS))) {
+  if (evidence.some((e) => /^(news|sec|fed)/.test(e.id) && e.id !== LEAD_ID) && llmConfigured() && (await spend("insights", MAX_CALLS))) {
     try {
       const list = evidence.map((e) => `[${e.id}] ${e.text}`).join("\n");
       const messages: ChatMsg[] = [{ role: "system", content: SYSTEM }, { role: "user", content: list }];
@@ -214,7 +220,13 @@ async function write(id: string, key: string, move: number, before: Story | unde
   if (next.text) await remember(storeKey(id), next, 259_200);
 }
 
-export const asEvidence = (list: Article[]): Evidence[] => list.map((a) => ({ id: a.id, text: `${a.site}${a.at ? `, ${day(a.at)}` : ""}: "${a.title}". ${a.text}`, label: a.site, url: a.url }));
+/** The company's own word on who runs it, one line per filing, oldest first. */
+export async function leadEvidence(name: string, t: string): Promise<Evidence[]> {
+  const list = await leadershipChanges(t).catch((e) => (note(`${t}: leadership filings, ${(e as Error).message}`), []));
+  return list.length ? [{ id: LEAD_ID, text: `Changes at the top of ${name}, from its own SEC filings, oldest first. Someone reinstated is back in the job.\n${list.map((x) => `${day(x.at)}: ${x.text}`).join("\n")}`, label: "SEC 8-K", url: list.at(-1)!.url }] : [];
+}
+
+export const asEvidence = (list: Article[]): Evidence[] => list.map((a) => ({ id: a.id, text: `${a.site}, ${a.at ? day(a.at) : "date unknown"}: "${a.title}". ${a.text}`, label: a.site, url: a.url }));
 const moved = (m: Moves) => m.list.map((x) => `${companyName(x.symbol)} ${x.d1 >= 0 ? "+" : "-"}${pct(x.d1)}`).join(", ");
 export const today = () => new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" });
 
@@ -233,6 +245,7 @@ export async function marketStory(m: Moves): Promise<Story | undefined> {
     }).sort((a, b) => b.net - a.net);
     const evidence: Evidence[] = [
       { id: "task", text: `Today is ${today()}. Explain what is driving the market ${m.when}. The stocks this app lists: ${moved(m)}.` },
+      { id: "dates", text: calendarText(Date.now()) },
       ...(fed ? [{ id: "fed", text: `The Federal Reserve published its interest rate statement on ${day(fed.at)}.`, label: "Federal Reserve", url: fed.url }] : []),
       ...asEvidence(found.list),
       ...(flows.length ? [{ id: "base", text: `Net flows on Base in 24 hours: ${flows.map((f) => `${companyName(f.s)} ${f.net < 0 ? "sold" : "bought"} ${usd(Math.abs(f.net))}`).join(", ")}.`, label: "Base pool trades" }] : []),
@@ -250,13 +263,16 @@ export async function whyMoving(m: Moves, max = 2): Promise<(Story & { symbol: s
     const { name, news } = COMPANY[x.symbol] ?? { name: t, news: t };
     const down = x.d1 < 0;
     const s = await story(`why-${t.toLowerCase()}`, `${m.since}|${down ? "down" : "up"}`, x.d1, m.live, async () => {
-      const [found, filings] = await Promise.all([
+      const [found, filings, lead] = await Promise.all([
         findArticles({ query: `Why is ${news} (${t}) stock ${down ? "down" : "up"} ${m.when}? ${day(Date.now())} ${new Date().getUTCFullYear()}`, ticker: t, names: [news, name, t], since: m.since }, t),
         recentFilings(t, m.since).catch(() => []),
+        leadEvidence(name, t),
       ]);
       const flow = flowText(x.symbol);
       const evidence: Evidence[] = [
         { id: "task", text: `Today is ${today()}. Explain why ${name} (${t}) is ${down ? "down" : "up"} ${pct(x.d1)} ${m.when}. Same session, other stocks: ${moved(m)}.` },
+        { id: "dates", text: calendarText(Date.now()) },
+        ...lead,
         ...filings.slice(0, 3).map((f) => ({ id: `sec-${f.id}`, text: `${name} ${f.what} in an SEC filing on ${day(f.at)}.`, label: `SEC ${f.form}`, url: f.url })),
         ...asEvidence(found.list),
         ...(flow ? [{ id: "base", text: flow, label: "Base pool trades" }] : []),

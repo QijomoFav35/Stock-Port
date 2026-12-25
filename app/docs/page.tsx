@@ -377,7 +377,8 @@ export default async function DocsPage() {
             </p>
             <ul>
               <li>News: articles found through web search, linked below.</li>
-              <li>Company filings from the SEC and rate statements from the Federal Reserve.</li>
+              <li>Company filings from the SEC, also for any change of CEO, and rate statements from the Federal Reserve.</li>
+              <li>Official release dates of US reports from the BEA, the BLS and the Fed. A card goes when its event has passed.</li>
               <li>Prices: Coinbase&apos;s tokenized stock data and Chainlink closing prices.</li>
               <li>Money flow: swaps in each stock&apos;s main pool on Base over 24 hours.</li>
             </ul>
