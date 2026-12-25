@@ -9,6 +9,7 @@ import { PrivyProvider, useConnectWallet, useFundWallet, useLogin, useLogout, us
 import { WagmiProvider } from "@privy-io/wagmi";
 import { base } from "viem/chains";
 import { config, PRIVY_APP_ID, WC_PROJECT_ID } from "@/lib/wagmi";
+import { noteGone } from "@/lib/walletBus";
 import { PRIVY_FUND, PRIVY_LOGIN, PRIVY_LOGOUT, setPrivyState, type FundRequest } from "@/lib/privyBus";
 
 /** Privy only signs people in on stockport.pro. On a developer's localhost, wallets connect without the sign-in. */
@@ -43,18 +44,33 @@ function Bridge() {
   useEffect(() => {
     latest.current = open;
   });
-  // A tap that came before Privy was ready opens as soon as it is.
-  useEffect(() => {
-    if (ready && (window as { __spLoginQueued?: boolean }).__spLoginQueued) latest.current();
-  }, [ready]);
-  // Privy never reports its wallets as ready on localhost, so nothing would reconnect there after a refresh.
   const found = wallets.length;
+  // A tap that came before Privy was ready opens as soon as it is. Someone already signed in may get their wallet back
+  // by itself a moment later, and then there is nothing to ask.
+  useEffect(() => {
+    const w = window as { __spLoginQueued?: boolean };
+    if (!ready || !w.__spLoginQueued) return;
+    if (!authenticated || emailWallet) return latest.current();
+    if (found) {
+      w.__spLoginQueued = false;
+      return setPrivyState({ opening: false });
+    }
+    const timer = setTimeout(() => latest.current(), walletsReady ? 600 : 2500);
+    return () => clearTimeout(timer);
+  }, [ready, authenticated, emailWallet, found, walletsReady]);
+  // Privy never reports its wallets as ready on localhost, so nothing would reconnect there after a refresh.
   useEffect(() => {
     if (!LOCAL || !found) return;
     const timer = setTimeout(() => reconnect(), 300);
     return () => clearTimeout(timer);
   }, [found, reconnect]);
-  const away = LOCAL ? !found : ready && walletsReady && !found && !emailWallet;
+  const away = LOCAL ? !found : ready && !found && !emailWallet && (walletsReady || !authenticated);
+  // We looked and nothing answered. Wallets can report a moment late, so wait before noting it.
+  useEffect(() => {
+    if (!away) return;
+    const timer = setTimeout(() => noteGone(authenticated), LOCAL ? 6000 : 2500);
+    return () => clearTimeout(timer);
+  }, [away, authenticated]);
   useEffect(() => {
     setPrivyState({ ready, authenticated, away });
     const f = window as { __spFundQueued?: FundRequest };

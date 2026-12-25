@@ -12,7 +12,7 @@ import Icon from "@/components/Icon";
 import { useOtherWallets, type OtherWallet } from "@/lib/bridgeClient";
 import { setPrivyState, usePrivyState } from "@/lib/privyBus";
 
-const WAIT_MS = 7_000;
+const WAIT_MS = 12_000;
 
 export default function WalletFallback() {
   const { ready, opening } = usePrivyState();

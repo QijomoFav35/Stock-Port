@@ -9,27 +9,26 @@ import { useAccount, useDisconnect } from "wagmi";
 import { privyLogin, privyLogout, usePrivyState } from "@/lib/privyBus";
 import Icon from "@/components/Icon";
 import WalletMenu from "@/components/WalletMenu";
-import { hadSession } from "@/lib/walletBus";
+import { hadSession, noteConnected, noteGone } from "@/lib/walletBus";
+import { warmSignIn } from "@/lib/walletWarm";
 
 export default function ConnectButton({ className = "", full = false }: { className?: string; full?: boolean }) {
-  const { address, isConnected, status } = useAccount();
-  // After a refresh, wagmi takes a moment to reconnect. If this browser had a wallet connected last time, show the
-  // Connected pill straight away instead of flashing "Connect" (the flag is just "1", no address is stored).
-  // In the top bar this only renders in the browser, so the flag is read before the first paint.
+  const { address, isConnected } = useAccount();
+  // After a refresh a saved wallet takes a moment to come back: say so. Don't use wagmi's own status for this, it
+  // reads "connecting" for people who never connected. In the top bar this only renders in the browser.
   const [hadWallet] = useState(() => !full && typeof window !== "undefined" && hadSession());
   const [settled, setSettled] = useState(false);
   useEffect(() => {
-    const t = setTimeout(() => setSettled(true), 4000); // never wait longer than this
+    const t = setTimeout(() => setSettled(true), 10_000); // never wait longer than this
     return () => clearTimeout(t);
   }, []);
-  useEffect(() => {
-    try {
-      if (isConnected) localStorage.setItem("sp_had_wallet", "1");
-    } catch {}
-    if (isConnected) setSettled(true);
-  }, [isConnected]);
   const { disconnect } = useDisconnect();
   const { authenticated, opening, away } = usePrivyState();
+  useEffect(() => {
+    if (!isConnected) return;
+    noteConnected(authenticated);
+    setSettled(true);
+  }, [isConnected, authenticated]);
 
   if (isConnected && address) {
     return (
@@ -37,9 +36,7 @@ export default function ConnectButton({ className = "", full = false }: { classN
         address={address}
         className={className}
         onDisconnect={() => {
-          try {
-            localStorage.removeItem("sp_had_wallet");
-          } catch {}
+          noteGone(false);
           disconnect();
           if (authenticated) privyLogout();
         }}
@@ -48,12 +45,11 @@ export default function ConnectButton({ className = "", full = false }: { classN
   }
 
   // A locked wallet gives no address. Then this is a plain Connect button again, and tapping it brings up the unlock.
-  if (!full && !settled && !opening && !away && (status === "reconnecting" || status === "connecting" || hadWallet)) {
+  if (!full && !settled && !opening && !away && hadWallet) {
     return (
       <div className={className}>
         <button className="btn btn-ghost btn-sm" style={{ whiteSpace: "nowrap" }} disabled aria-busy="true">
-          <span className="live" />
-          Connected
+          Reconnecting…
         </button>
       </div>
     );
@@ -63,6 +59,7 @@ export default function ConnectButton({ className = "", full = false }: { classN
     <div className={className} style={{ width: full ? "100%" : undefined }}>
       <button
         onClick={() => privyLogin()}
+        onPointerEnter={warmSignIn}
         className={`btn btn-blue ${full ? "" : "btn-sm"}`}
         style={{ width: full ? "100%" : undefined }}
       >
