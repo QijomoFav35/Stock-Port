@@ -25,6 +25,7 @@ export default function TradeTabs() {
         <Link
           key={t.mode}
           href={t.href}
+          prefetch
           aria-current={t.mode === on ? "page" : undefined}
           onClick={(e) => {
             if (own || t.mode === "swap" || t.mode === "perps" || e.metaKey || e.ctrlKey || e.shiftKey) return;

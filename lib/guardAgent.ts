@@ -274,7 +274,7 @@ async function run(): Promise<AgentReport> {
     scanned: candidates.length,
     borrowers: loans.length,
     guarded: loans.filter((l) => l.guarded).length,
-    drift: drift.slice(0, 8),
+    drift,
     loans: watch.slice(0, 15),
     log: log.slice(0, 12),
   };

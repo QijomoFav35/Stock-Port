@@ -19,7 +19,7 @@ export function dated(c: ReadCard, now: number): ReadCard {
   }
   if (dayOf(c.at) === dayOf(now)) return c;
   const on = `on ${new Date(c.at).toLocaleDateString("en-US", { weekday: "long", timeZone: NY })}`;
-  const fix = (s: string) => s.replace(/\btoday\b(?!['\u2019])/g, on);
+  const fix = (s: string) => s.replace(/\b(?:today|intraday)\b(?!['\u2019])/g, on);
   return { ...c, tag: fix(c.tag), headline: fix(c.headline), line: fix(c.line), share: fix(c.share) };
 }
 
@@ -27,12 +27,15 @@ export function dated(c: ReadCard, now: number): ReadCard {
  * The new cards plus the kept ones they don't replace yet.
  * `moves`: today's move per ticker, undefined while prices are still being read. `agent`: the loan scan has finished.
  */
-export function carry(prev: ReadCard[], next: ReadCard[], now: number, has: { moves?: Record<string, number>; agent: boolean }): ReadCard[] {
+export function carry(prev: ReadCard[], next: ReadCard[], now: number, has: { moves?: Record<string, number>; agent: boolean; /** The US market is trading right now. */ live?: boolean; /** Base trades have been read. */ flow?: boolean }): ReadCard[] {
   const kinds = new Set(next.map((c) => c.kind));
   const kept = prev.filter((c) => {
     if (kinds.has(c.kind) || !c.at || now - c.at > CARRY_MS) return false;
     if ((c.kind === "market" || c.kind === "why") && !c.checked) return false; // from before the fact check
     if (staleClaim(`${c.headline}. ${c.line}`, now)) return false; // its event has passed: not shown, so not shared either
+    // Once a new session trades, the last one is history: it no longer stands above what is happening now.
+    if (has.live && (c.kind === "market" || c.kind === "why") && (/ on \w+day$/.test(c.tag) || dayOf(c.at) !== dayOf(now))) return false;
+    if (c.kind === "onchain") return !has.flow && now - c.at < 3600_000;
     if (c.kind === "market" || c.kind === "flow") return true;
     if (c.kind === "hint") return !has.moves && dayOf(c.at) === dayOf(now);
     if (c.kind === "risk") return !has.agent && now - c.at < 6 * 3600_000;
@@ -42,6 +45,5 @@ export function carry(prev: ReadCard[], next: ReadCard[], now: number, has: { mo
     return !has.moves || dayOf(c.at) !== dayOf(now) || (d !== undefined && Math.abs(d) >= 0.01 && d > 0 === (c.tone === "green"));
   });
   if (!kept.length) return next;
-  const order = ["premarket", "market", "why", "flow", "hint", "gap", "risk", "corp", "weekend"];
-  return [...next, ...kept.map((c) => dated(c, now))].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+  return [...next, ...kept.map((c) => dated(c, now))];
 }

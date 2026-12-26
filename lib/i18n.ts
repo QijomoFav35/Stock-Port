@@ -59,7 +59,7 @@ const en = {
   "home.cta2": "Borrow USDC",
   "home.worksWith": "Works with",
   "home.insights": "Market catalysts",
-  "home.insightsSub": "What is behind today's moves.",
+  "home.insightsSub": "Whale flow, price action and catalysts.",
   "home.insightsAll": "See all insights",
   "home.discover": "Discover stocks",
   "home.how1": "How it works",

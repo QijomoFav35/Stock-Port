@@ -70,13 +70,13 @@ export function preMarketCard(d: NonNullable<Awaited<ReturnType<typeof preMarket
   const up = d.list.filter((m) => m.pct >= 0.1);
   const down = d.list.filter((m) => m.pct <= -0.1);
   const headline = quiet
-    ? "A quiet morning: no stock here has moved half a percent"
-    : `${name} is ${top.pct > 0 ? "up" : "down"} ${p1(top.pct)} before the open, the biggest move here`;
+    ? "Flat pre-market: no name is up or down more than 0.5%"
+    : `${name} is ${top.pct > 0 ? "up" : "down"} ${p1(top.pct)} pre-market, the top mover`;
   const line = [
-    `${up.length} of ${d.list.length} stocks are above ${day}'s close and ${down.length} below.`,
-    up.length ? `Rising: ${named(up.slice(0, 3))}.` : "",
-    down.length ? `Falling: ${named(down.slice(0, 3))}.` : "",
-    `US trading opens at ${opens} New York time, and early moves can fade or grow by then.`,
+    `Market breadth: ${up.length} up, ${down.length} down against ${day}'s close.`,
+    up.length ? `Top gainers: ${named(up.slice(0, 3))}.` : "",
+    down.length ? `Top losers: ${named(down.slice(0, 3))}.` : "",
+    `The opening bell is at ${opens} ET. Pre-market moves on thin volume can fade.`,
   ]
     .filter(Boolean)
     .join(" ");
@@ -84,7 +84,7 @@ export function preMarketCard(d: NonNullable<Awaited<ReturnType<typeof preMarket
     id: "premarket",
     kind: "premarket",
     tone: quiet ? "white" : top.pct > 0 ? "green" : "red",
-    tag: "Pre-market today",
+    tag: "Pre-market",
     headline,
     line,
     source: "Live pre-market prices against the last close",

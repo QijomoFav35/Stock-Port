@@ -13,6 +13,7 @@ import StockIcon from "@/components/StockIcon";
 import TerminalHeroBar from "@/components/TerminalHeroBar";
 import Marquee from "@/components/Marquee";
 import Discover from "@/components/Discover";
+import ReadyLink from "@/components/ReadyLink";
 import MarketRead from "@/components/MarketRead";
 import { INSIGHT_KINDS } from "@/lib/readCards";
 import WorldMap from "@/components/WorldMap";
@@ -96,12 +97,12 @@ export default async function Home() {
           {t("home.sub")}
         </p>
         <div style={{ display: "flex", gap: 12, justifyContent: "center", marginTop: 32, flexWrap: "wrap" }}>
-          <a href="/baskets" className="btn btn-blue">
+          <ReadyLink href="/baskets" className="btn btn-blue">
             {t("home.cta1")}
-          </a>
-          <a href="/borrow" className="btn btn-ghost">
+          </ReadyLink>
+          <ReadyLink href="/borrow" className="btn btn-ghost">
             {t("home.cta2")}
-          </a>
+          </ReadyLink>
         </div>
         <TerminalHeroBar />
         <p style={{ marginTop: 16 }}>
