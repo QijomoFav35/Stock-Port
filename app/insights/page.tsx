@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Market insights · Stock Port",
-  description: "Why tokenized stocks are moving today, with the filings, headlines and Base trades behind each answer, and what past days suggest comes next.",
+  description: "Whale flow, price action and catalysts for tokenized stocks on Base, day and night, with seasonality from past sessions.",
 };
 
 export default function InsightsPage() {

@@ -1,6 +1,6 @@
 /**
- * What large traders are doing on Base, day and night. Counted from the stocks' main pools (lib/poolFlow.ts), so these
- * cards keep moving while the US market is closed. A pool sees trades, not people: "large" is a trade of $10K or more.
+ * What whales are doing on Base, day and night. Counted from the stocks' main pools (lib/poolFlow.ts), so these
+ * cards keep moving while the US market is closed. A pool sees trades, not people: a whale trade is one of $10K or more.
  * Most large volume goes both ways, so a stock only gets a card when one side clearly outweighs the other.
  * No network here: checked by scripts/check-insights.mjs.
  */
@@ -40,25 +40,25 @@ export function onchainCard(l: Lean, name: string, ticker: string, session: Sess
   const same = Math.sign(l.late) === Math.sign(l.net);
   const late =
     Math.abs(l.late) < 20_000
-      ? "Large trades have been quiet or balanced in the last 4 hours."
-      : `In the last 4 hours they net ${l.late > 0 ? "bought" : "sold"} ${usd(Math.abs(l.late))}${same ? "" : ", the other way"}.`;
+      ? "Whale flow has been flat over the last 4 hours."
+      : `${same ? `${buying ? "Accumulation" : "Distribution"} continues` : "Flow has flipped"}: a net ${l.late > 0 ? "inflow" : "outflow"} of ${usd(Math.abs(l.late))} over the last 4 hours.`;
   const facts = [
-    `In 24 hours, trades of $10K or more came to ${usd(l.bought)} bought and ${usd(l.sold)} sold.`,
+    `Whale trades ($10K+) over 24 hours: ${usd(l.bought)} bought, ${usd(l.sold)} sold, a net ${buying ? "inflow" : "outflow"} of ${usd(Math.abs(l.net))}.`,
     late,
-    pct !== undefined && Math.abs(pct) >= 0.1 ? `${ticker} trades ${Math.abs(pct).toFixed(1)}% ${pct > 0 ? "above" : "below"} its last close on Base.` : "",
+    pct !== undefined && Math.abs(pct) >= 0.1 ? `${ticker} trades at a ${Math.abs(pct).toFixed(1)}% ${pct > 0 ? "premium" : "discount"} to its last close on Base.` : "",
   ];
-  const story = why ? [`Likely reason: ${why.reason}`, why.ahead ? `Coming up: ${why.ahead}` : "", `Net ${buying ? "buying" : "selling"} suggests they expect a move ${buying ? "up" : "down"}. That is a reading, not a forecast.`] : [];
-  const headline = `Large traders are net ${buying ? "buying" : "selling"} ${name}`;
+  const story = why ? [`Likely catalyst: ${why.reason}`, why.ahead ? `Next catalyst: ${why.ahead}` : "", `The flow reads ${buying ? "bullish" : "bearish"}. Not a forecast.`] : [];
+  const headline = `Whales are ${buying ? "accumulating" : "distributing"} ${name}`;
   return {
     id: `onchain-${ticker.toLowerCase()}`,
     kind: "onchain",
     tone: buying ? "blue" : "white",
-    tag: session === "open" ? "Onchain, intraday" : "Onchain now",
+    tag: session === "open" ? "Whale flow, intraday" : "Whale flow",
     headline,
     line: [...facts, ...story].filter(Boolean).join(" "),
     source: "",
     sources: why?.sources,
-    share: `${headline} on @base: ${usd(l.bought)} bought and ${usd(l.sold)} sold in trades of $10K or more, last 24 hours. Live on Stock Port.`,
+    share: `${headline} on @base: ${usd(l.bought)} bought vs ${usd(l.sold)} sold in whale trades ($10K+), last 24h. Live on Stock Port.`,
     cta: { href: `/stocks/${l.symbol.toLowerCase()}`, label: `See ${ticker}` },
   };
 }
@@ -78,8 +78,8 @@ export function intradayCard(list: { name: string; symbol: string; ticker: strin
     kind: "intraday",
     tone: quiet ? "white" : top.d1 > 0 ? "green" : "red",
     tag: "Intraday",
-    headline: quiet ? "A quiet session so far: no stock here has moved half a percent" : `${top.name} is ${top.d1 > 0 ? "up" : "down"} ${p1(top.d1)} so far, the biggest move here`,
-    line: [`${up.length} of ${all.length} stocks are up and ${down.length} are down since the last close.`, up.length ? `Rising: ${named(up.slice(0, 3))}.` : "", down.length ? `Falling: ${named(down.slice(0, 3))}.` : ""].filter(Boolean).join(" "),
+    headline: quiet ? "Flat session so far: no name is up or down more than 0.5%" : `${top.name} is ${top.d1 > 0 ? "up" : "down"} ${p1(top.d1)} intraday, today's top mover`,
+    line: [`Market breadth: ${up.length} up, ${down.length} down against the last close.`, up.length ? `Top gainers: ${named(up.slice(0, 3))}.` : "", down.length ? `Top losers: ${named(down.slice(0, 3))}.` : ""].filter(Boolean).join(" "),
     source: "",
     share: `Intraday: ${named(all.slice(0, 4))}. Live on Stock Port.`,
     cta: { href: `/stocks/${top.symbol.toLowerCase()}`, label: `See ${top.ticker}` },

@@ -3,6 +3,7 @@
  * sources) must come from the evidence it was given. Nothing that is over may be told as still open.
  */
 import { staleClaim } from "./reportDates.ts";
+import { inTerms } from "./terms.ts";
 
 export type Evidence = { id: string; text: string; label?: string; url?: string; /** When it was published, if known. */ at?: number };
 export type Answer = { headline: string; why: string; uses: string[] };
@@ -21,7 +22,7 @@ const words = (s: string) => s.toLowerCase().match(/[a-z0-9$%.]*[a-z0-9$%]/g) ??
 /** This many words in a row, the same as in an article, is copying it. Facts are free to use, wording isn't. */
 const RUN = 9;
 
-const tidy = (x: unknown) => (typeof x === "string" ? x.replace(/\s*[—–]\s*/g, ", ").replace(/\s+/g, " ").trim() : "");
+const tidy = (x: unknown) => (typeof x === "string" ? inTerms(x.replace(/\s*[—–]\s*/g, ", ").replace(/\s+/g, " ").trim()) : "");
 
 /** Someone at the top leaving, or a gap there. */
 const TOP = /\b(CEOs?|chief executive|CFO|chief financial officer|leadership)\b/i;

@@ -45,7 +45,7 @@ export const SERVICES: Service[] = [
     id: "flow",
     tag: "flo",
     path: "/api/v1/flow",
-    name: "Money flow on Base",
+    name: "Net flows on Base",
     description: "Net dollars bought or sold of each tokenized stock in its main Base pool over 24 and 4 hours, with trades of $10K or more counted apart",
     usd: "0.02",
     params: { stock: { ...STOCK, description: `${STOCK.description}. Leave out for every stock` } },

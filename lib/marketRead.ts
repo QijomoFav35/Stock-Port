@@ -1,7 +1,7 @@
 /**
  * Market insights: a few cards that answer a question about a stock, not counters.
  *  - market, why: what is driving the market and its biggest movers, from news, filings and Base trades (lib/insights.ts)
- *  - onchain: which way large traders lean on Base, day and night, with the likely reason (lib/onchainCards.ts, lib/onchainWhy.ts)
+ *  - onchain: which way whales lean on Base, day and night, with the likely catalyst (lib/onchainCards.ts, lib/onchainWhy.ts)
  *  - intraday: the session in progress, in numbers
  *  - flow: which stocks money is moving into and out of on Base (lib/poolFlow.ts)
  *  - hint: what the stock did in past sessions like the next one, tested on its onchain closes (lib/patterns.ts)
@@ -27,6 +27,7 @@ import { companyName, marketStory, nextHint, sessionMoves, ticker, whyMoving, ty
 import { hasThesis } from "@/lib/thesis";
 import { inOrder, intradayCard, leanOf, onchainCard, topLeans } from "@/lib/onchainCards";
 import { onchainWhy } from "@/lib/onchainWhy";
+import { inTerms } from "@/lib/terms";
 import type { Address } from "viem";
 import type { ReadCard } from "@/lib/readCards";
 
@@ -202,7 +203,7 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
     });
   }
 
-  // 2 · Which way large traders lean on Base, around the clock. The stock's price there counts while the reference stands still.
+  // 2 · Which way whales lean on Base, around the clock. The stock's price there counts while the reference stands still.
   const shut = marketClosed(now);
   for (const l of topLeans(UNIVERSE.map((s) => leanOf(s, stockFlow(s), stockFlow(s, 4))))) {
     const pct = shut ? agent?.drift?.find((d) => d.symbol === l.symbol)?.pct : undefined;
@@ -216,21 +217,21 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
   if (lead) {
     const total = flow.reduce((s, f) => s + f.usd, 0);
     const second = outOf && flow.filter((f) => f.net <= -10_000 && f.symbol !== outOf.symbol).at(-1);
-    // Large and small traders on opposite sides is the part worth knowing.
+    // Whales and retail on opposite sides is the part worth knowing.
     const split = flow.filter((f) => Math.abs(f.big) >= 50_000 && Math.sign(f.big) !== Math.sign(f.net)).sort((a, b) => Math.abs(b.big) - Math.abs(a.big))[0];
     const line = [
       into && outOf
-        ? `In 24 hours traders put a net ${usd(into.net)} into ${companyName(into.symbol)} and took ${usd(-outOf.net)} out of ${companyName(outOf.symbol)}${second ? `, then ${usd(-second.net)} out of ${companyName(second.symbol)}` : ""}.`
+        ? `${companyName(into.symbol)} leads with a net inflow of ${usd(into.net)} over 24 hours. ${companyName(outOf.symbol)} has the largest net outflow, ${usd(-outOf.net)}${second ? `, then ${companyName(second.symbol)} with ${usd(-second.net)}` : ""}.`
         : into
-          ? `In 24 hours traders put a net ${usd(into.net)} into ${companyName(into.symbol)}, the most of any stock here.`
-          : `In 24 hours sells beat buys in every stock that moved. ${companyName(outOf!.symbol)} lost the most, a net ${usd(-outOf!.net)}.`,
-      split ? `Large traders disagree on ${companyName(split.symbol)}: in trades of $10K or more they ${split.big > 0 ? "bought" : "sold"} a net ${usd(Math.abs(split.big))} while smaller ones ${split.big > 0 ? "sold" : "bought"}.` : "",
-      `${usd(total)} changed hands in all.`,
+          ? `${companyName(into.symbol)} has the largest net inflow over 24 hours, ${usd(into.net)}.`
+          : `Net outflows across the board over 24 hours. ${companyName(outOf!.symbol)} leads with ${usd(-outOf!.net)}.`,
+      split ? `Whales and retail are split on ${companyName(split.symbol)}: whale trades ($10K+) net ${split.big > 0 ? "bought" : "sold"} ${usd(Math.abs(split.big))} while retail ${split.big > 0 ? "sold" : "bought"}.` : "",
+      `24h volume: ${usd(total)}.`,
     ]
       .filter(Boolean)
       .join(" ");
-    const headline = into && outOf ? `Money is moving from ${companyName(outOf.symbol)} into ${companyName(into.symbol)} on Base` : into ? `Traders on Base are buying ${companyName(into.symbol)}` : `Traders on Base are pulling back, ${companyName(outOf!.symbol)} most of all`;
-    cards.push({ id: "flow", kind: "flow", tone: "blue", tag: "Money flow on Base", headline, line, source: "Every swap in the 12 main pools", share: `${headline}. ${short(line)}`, cta: buy(lead.symbol) });
+    const headline = into && outOf ? `Rotation on Base: out of ${companyName(outOf.symbol)}, into ${companyName(into.symbol)}` : into ? `${companyName(into.symbol)} leads net inflows on Base` : `Risk-off on Base: ${companyName(outOf!.symbol)} leads net outflows`;
+    cards.push({ id: "flow", kind: "flow", tone: "blue", tag: "Net flows, 24h", headline, line, source: "Every swap in the main pools", share: `${headline}. ${short(line)}`, cta: buy(lead.symbol) });
   }
 
   // 3 · What usually happens next, from past sessions.
@@ -239,18 +240,18 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
     const { symbol, p, base, lo, hi, target } = hint;
     const name = companyName(symbol);
     const dayName = new Date(target).toLocaleDateString("en-US", { weekday: "long", timeZone: "America/New_York" });
-    const what = p.kind === "weekday" ? `${dayName}s` : p.kind === "afterDrop" ? "days after a drop of 3% or more" : "days after a rise of 3% or more";
+    const what = p.kind === "weekday" ? `${dayName} sessions` : p.kind === "afterDrop" ? "sessions after a 3%+ sell-off" : "sessions after a 3%+ rally";
     cards.push({
       id: "hint",
       kind: "hint",
       tone: "yellow",
-      tag: "Hint from past days",
-      headline: p.kind === "weekday" ? `What does ${name} usually do on a ${dayName}?` : `What does ${name} do after a big ${p.kind === "afterDrop" ? "drop" : "rise"}?`,
+      tag: p.kind === "weekday" ? "Seasonality" : "Historical pattern",
+      headline: p.kind === "weekday" ? `${name} seasonality: how it trades on a ${dayName}` : `How ${name} trades after a ${p.kind === "afterDrop" ? "sell-off" : "rally"}`,
       line:
-        `It closed higher on ${p.up} of its last ${p.n} ${what}, against ${Math.round(p.baseUp * 100)}% of all days. ` +
-        `If ${dayName} lands in the usual range, ${tick(symbol)} closes between ${price(lo)} and ${price(hi)}. The last close was ${price(base)}. Small sample, not a forecast.`,
+        `It closed higher on ${p.up} of its last ${p.n} ${what}, a win rate of ${Math.round((p.up / p.n) * 100)}% against a ${Math.round(p.baseUp * 100)}% baseline. ` +
+        `The typical range puts ${dayName}'s close between ${price(lo)} and ${price(hi)}, from a last close of ${price(base)}. Small sample size, not a forecast.`,
       source: "Closing prices from Chainlink since August",
-      share: `${name} closed higher on ${p.up} of its last ${p.n} ${what}. Counted from onchain closing prices on @base. A past pattern, not a forecast.`,
+      share: `${name} closed higher on ${p.up} of its last ${p.n} ${what}. Backtested on onchain closing prices on @base. Past performance, not a forecast.`,
       cta: buy(symbol),
     });
   }
@@ -266,14 +267,14 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
       id: "gap",
       kind: "gap",
       tone: above ? "green" : "red",
-      tag: "Before the open",
-      headline: `Base traders price ${sym} ${Math.abs(gapTop.pct).toFixed(1)}% ${above ? "above" : "below"} the last close`,
+      tag: above ? "Premium to close" : "Discount to close",
+      headline: `${sym} trades at a ${Math.abs(gapTop.pct).toFixed(1)}% ${above ? "premium" : "discount"} on Base`,
       line:
-        `US markets are closed, so the reference price for ${sym} is frozen. Its Base pool kept trading and now sits ${Math.abs(gapTop.pct).toFixed(1)}% ${above ? "higher" : "lower"}.` +
-        (others.length ? ` Also off: ${others.join(", ")}.` : "") +
-        " This is what traders are paying now, not a forecast.",
+        `US markets are closed, but ${sym} keeps trading onchain, ${Math.abs(gapTop.pct).toFixed(1)}% ${above ? "above" : "below"} its last close.` +
+        (others.length ? ` Also: ${others.join(", ")}.` : "") +
+        ` If it holds, that points to a gap ${above ? "up" : "down"} at the open. Not a forecast.`,
       source: "Base pool prices vs Chainlink reference",
-      share: `US markets are closed, but ${sym} keeps trading on @base: its pool sits ${Math.abs(gapTop.pct).toFixed(1)}% ${above ? "above" : "below"} the last close. Live on Stock Port.`,
+      share: `US markets are closed, but ${sym} keeps trading on @base: at a ${Math.abs(gapTop.pct).toFixed(1)}% ${above ? "premium" : "discount"} to the last close. Live on Stock Port.`,
       cta: buy(gapTop.symbol),
     });
   }
@@ -341,18 +342,18 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
     tag: gapB.inside ? "Markets are closed" : gapB.holiday ? "Holiday warning" : "Weekend warning",
     headline: gapB.inside ? `US stock markets open again in ${when}` : `US stock markets shut for ${daysShut} in ${when}`,
     line: gapB.inside
-      ? "When they open, prices can jump up or down all at once. If you borrowed against your stocks, keep Loan Guard on until then."
-      : "When they open again, prices can jump up or down all at once. If you borrowed against your stocks, turn on Loan Guard first.",
+      ? "Prices can gap up or down at the opening bell. If your stocks are collateral, keep Loan Guard on until then."
+      : "Prices can gap up or down when trading resumes. If your stocks are collateral, turn on Loan Guard first.",
     source: "US market hours",
     share: gapB.inside
-      ? `US stock markets open again in ${when}, and prices can jump at the open. My loan against tokenized stocks on @base is protected with Stock Port.`
-      : `US stock markets shut for ${daysShut} in ${when}. Prices can jump when they open again. Protect your loan against tokenized stocks on @base with Stock Port.`,
+      ? `US stock markets open again in ${when}, and prices can gap at the open. My loan against tokenized stocks on @base is protected with Stock Port.`
+      : `US stock markets shut for ${daysShut} in ${when}. Prices can gap when they reopen. Protect your loan against tokenized stocks on @base with Stock Port.`,
     cta: { href: "/protect#guard", label: "Turn on Loan Guard" },
   });
 
 
   // The last gate: nothing a model wrote goes out unchecked or after its event has passed.
-  const fresh = cards.filter((c) => (c.kind !== "market" && c.kind !== "why") || (c.checked && !staleClaim(`${c.headline}. ${c.line}`, now))).map((c) => ({ ...c, at: now }));
+  const fresh = cards.filter((c) => (c.kind !== "market" && c.kind !== "why") || (c.checked && !staleClaim(`${c.headline}. ${c.line}`, now))).map((c) => ({ ...c, headline: inTerms(c.headline), line: inTerms(c.line), share: inTerms(c.share), at: now }));
   const all = carry(snap.__read?.r.cards ?? [], fresh, now, {
     moves: moves && Object.fromEntries(moves.list.map((m) => [tick(m.symbol), m.d1])),
     agent: !!agent?.scanReady,

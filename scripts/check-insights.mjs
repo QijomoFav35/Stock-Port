@@ -8,6 +8,8 @@ import { checkAnswer, checkCases } from "../lib/answerCheck.ts";
 import { carry } from "../lib/carryCards.ts";
 import { inOrder, intradayCard, leanOf, onchainCard, topLeans } from "../lib/onchainCards.ts";
 import { calendarText, dateInUrl, lastAndNext, REPORTS, staleClaim } from "../lib/reportDates.ts";
+import { inTerms, offTerm } from "../lib/terms.ts";
+import { readFileSync } from "node:fs";
 import { settle } from "../lib/factCheck.ts";
 import { leadershipText } from "../lib/secFilings.ts";
 
@@ -154,7 +156,7 @@ ok("fact check: a skipped line or a broken answer fails", run(cut, []) === "unsu
 ok("a card from before the fact check isn't kept", carry([{ ...card("market", "market", xmas - H), checked: undefined }], [], xmas, { agent: false }).length === 0);
 ok("reads the date in an address", new Date(dateInUrl("https://x.com/premarket-brief-dec-23-2026-pce")).toISOString().startsWith("2026-12-23") && new Date(dateInUrl("https://x.com/2026/12/22/story")).toISOString().startsWith("2026-12-22") && dateInUrl("https://x.com/story-14208") === undefined);
 ok("reads the people part of a filing", leadershipText("<p>Item&#160;5.02. Compensatory Arrangements of Certain Officers.</p><p>On November 22, 2026, the Board reinstated Mr. Huang as CEO. His salary is $1.</p><p>Item 9.01. Exhibits</p>") === "On November 22, 2026, the Board reinstated Mr. Huang as CEO.");
-// Large traders on Base: only a clear lean gets a card. The numbers are real ones from Dec 26, 2026.
+// Whales on Base: only a clear lean gets a card. The numbers are real ones from Dec 26, 2026.
 const day = (b, nb, s, ns) => ({ largeBuyUsd: b, largeBuys: nb, largeSellUsd: s, largeSells: ns });
 const metaLean = leanOf("METAc", day(411e3, 28, 289e3, 20), day(0, 0, 10e3, 1));
 ok("clear buying is a lean", metaLean?.side === "buy" && metaLean.net === 122e3);
@@ -164,16 +166,25 @@ const amd = leanOf("AMDc", day(178e3, 14, 284e3, 14), day(13e3, 1, 100e3, 6));
 const sndk = leanOf("SNDKc", day(355e3, 24, 492e3, 30), day(10e3, 1, 34e3, 2));
 ok("shows the clearest buying and the clearest selling", topLeans([amd, metaLean, sndk, undefined]).map((l) => l.symbol).join() === "METAc,SNDKc");
 const plain = onchainCard(metaLean, "Meta", "META", "closed", -0.56);
-ok("without a proven reason only numbers are shown", plain.line.includes("$411K bought and $289K sold") && plain.line.includes("0.6% below") && !/likely|expect/i.test(plain.line));
-ok("a reason is called likely, never a forecast", /Likely reason: .*not a forecast/.test(onchainCard(metaLean, "Meta", "META", "closed", -0.56, { reason: "X happened." }).line));
-ok("a turn in the last hours is said", onchainCard(leanOf("METAc", day(411e3, 28, 289e3, 20), day(0, 0, 60e3, 4)), "Meta", "META", "closed").line.includes("the other way"));
+ok("without a proven reason only numbers are shown", plain.line.includes("$411K bought, $289K sold, a net inflow of $122K") && plain.line.includes("0.6% discount") && !/likely|bullish/i.test(plain.line));
+ok("a reason is called likely, never a forecast", /Likely catalyst: .*bullish. Not a forecast/.test(onchainCard(metaLean, "Meta", "META", "closed", -0.56, { reason: "X happened." }).line));
+ok("a turn in the last hours is said", onchainCard(leanOf("METAc", day(411e3, 28, 289e3, 20), day(0, 0, 60e3, 4)), "Meta", "META", "closed").line.includes("Flow has flipped: a net outflow of $60K"));
 const kinds = (s) => inOrder(["weekend", "why", "flow", "market", "gap", "onchain", "intraday", "premarket"].map((kind) => ({ kind })), s).map((c) => c.kind);
 ok("closed: onchain comes before last session's story", kinds("closed").indexOf("onchain") < kinds("closed").indexOf("market"));
 ok("open: intraday comes first", kinds("open")[0] === "intraday" || kinds("open")[1] === "intraday");
-ok("intraday names the biggest move", intradayCard(["A", "B", "C", "D", "E"].map((x, i) => ({ name: x, symbol: x + "c", ticker: x, d1: (i - 2) / 100 - (i === 0 ? 0.01 : 0) }))).headline.startsWith("A is down 3.0%"));
+ok("intraday names the biggest move", intradayCard(["A", "B", "C", "D", "E"].map((x, i) => ({ name: x, symbol: x + "c", ticker: x, d1: (i - 2) / 100 - (i === 0 ? 0.01 : 0) }))).headline.startsWith("A is down 3.0% intraday"));
 const monday = Date.parse("2026-12-28T15:00:00Z");
 const mstrOld = [{ id: "why-mstr", kind: "why", tone: "green", tag: "MSTR +7.6% on Thursday", headline: "h", line: "l", share: "s", at: monday - 60_000, checked: monday }];
 ok("the last session's story goes once a new one trades", carry(mstrOld, [], monday, { moves: { MSTR: 0.05 }, agent: true, live: true }).length === 0);
 ok("and stays while the market is closed", carry(mstrOld, [], monday - 48 * 3600_000 + 120_000, { agent: true }).length === 1);
+
+// Market terms only. The files below write the cards, so no plain phrase may stand in their text.
+ok("plain words become market terms", inTerms("Large traders bought while smaller ones sold.") === "Whales bought while retail sold.");
+ok("proper names and other words stay", inTerms("Large language models helped Big Tech.") === "Large language models helped Big Tech.");
+for (const f of ["marketRead", "onchainCards", "preMarket", "insights", "onchainWhy", "thesis"]) {
+  const off = offTerm(readFileSync(new URL(`../lib/${f}.ts`, import.meta.url), "utf8"));
+  ok(`lib/${f}.ts uses market terms${off ? `, found "${off}"` : ""}`, !off);
+}
+ok("an AI answer comes out in market terms", checkAnswer(JSON.stringify({ headline: "Chip export bill hits Sandisk", why: good + " Large traders sold.", uses: ["news1"] }), ev).ok?.why.includes("Whales sold"));
 
 process.exit(bad ? 1 : 0);
