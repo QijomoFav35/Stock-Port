@@ -4,14 +4,20 @@
  */
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { CSSProperties } from "react";
 import type { Metadata } from "next";
-import GateHead from "@/components/GateHead";
 import JsonLd from "@/components/JsonLd";
+import StockChart from "@/components/StockChart";
+import StockPrice from "@/components/StockPrice";
 import StockThesis from "@/components/StockThesis";
 import StockTrade from "@/components/StockTrade";
 import { MIN_HEALTH, STOCK_RESERVES } from "@/lib/aave";
 import { basketFor, UNIVERSE } from "@/lib/baskets";
-import { quote, ticker } from "@/lib/insights";
+import { companyName, quote, ticker } from "@/lib/insights";
+import { pegHealthToShow } from "@/lib/pegHealth";
+import { chartCandles, getPerpMarkets } from "@/lib/perpMarkets";
+import { PERP_SYMBOLS } from "@/lib/perps";
+import { stockColors } from "@/lib/stockColors";
 import { getThesis, view } from "@/lib/thesis";
 import { getMetadata, listTokenizedStocks } from "@/lib/tokenizedStocks";
 import { basescanAddress } from "@/lib/txGuard";
@@ -28,7 +34,10 @@ export function generateStaticParams() {
 }
 
 async function load(symbol: string) {
-  const [list, meta] = await Promise.all([listTokenizedStocks().catch(() => []), getMetadata(symbol).catch(() => undefined)]);
+  const [list, meta] = await Promise.all([
+    listTokenizedStocks().catch(() => []),
+    getMetadata(symbol).catch(() => undefined),
+  ]);
   const token = list.find((t) => t.symbol === symbol);
   return { token, meta, name: meta?.name ?? token?.name ?? symbol };
 }
@@ -43,25 +52,50 @@ export async function generateMetadata({ params }: { params: Promise<{ symbol: s
     images: [{ url: `/stocks/${symbol.toLowerCase()}/image`, width: 1200, height: 630 }],
   };
   return {
-    ...(share && { openGraph: { type: "website" as const, siteName: "Stock Port", ...share }, twitter: { card: "summary_large_image" as const, site: "@0xStockport", ...share } }),
-    title: name === symbol ? `${symbol} · Tokenized stock on Base · Stock Port` : `${name} (${symbol}) · Tokenized stock on Base · Stock Port`,
+    ...(share && {
+      openGraph: { type: "website" as const, siteName: "Stock Port", ...share },
+      twitter: { card: "summary_large_image" as const, site: "@0xStockport", ...share },
+    }),
+    title:
+      name === symbol
+        ? `${symbol} · Tokenized stock on Base · Stock Port`
+        : `${name} (${symbol}) · Tokenized stock on Base · Stock Port`,
     description: `Buy ${symbol}, the tokenized ${name} stock, with USDC on Base from $1. Self-custody. See the contract, the prospectus and what you can borrow against it.`,
     alternates: { canonical: `/stocks/${symbol.toLowerCase()}` },
   };
 }
 
-const usd = (n?: number) => (n === undefined || !Number.isFinite(n) ? "n/a" : "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const usd = (n?: number) =>
+  n === undefined || !Number.isFinite(n)
+    ? "n/a"
+    : "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export default async function StockPage({ params }: { params: Promise<{ symbol: string }> }) {
   const symbol = resolve((await params).symbol);
   if (!symbol) notFound();
-  const [{ token, meta, name }, q, thesis] = await Promise.all([load(symbol), quote(symbol).catch(() => undefined), getThesis(symbol)]);
+  const perp = PERP_SYMBOLS.find((s) => s === symbol);
+  // The chart and the pool price never hold the page back: after a moment it goes out and they follow.
+  const soon = <T,>(p: Promise<T>, none: T) =>
+    Promise.race([p.catch(() => none), new Promise<T>((r) => setTimeout(() => r(none), 1_500))]);
+  const [{ token, meta, name }, q, thesis, candles, feed] = await Promise.all([
+    load(symbol),
+    quote(symbol).catch(() => undefined),
+    getThesis(symbol),
+    perp ? soon(chartCandles(perp, "60"), []) : [],
+    perp
+      ? soon(
+          getPerpMarkets().then((l) => l.find((m) => m.symbol === symbol)?.feed),
+          undefined,
+        )
+      : undefined,
+  ]);
+  const onchain = token ? (await soon(pegHealthToShow([token]), []))[0]?.poolPrice : undefined;
+  const [c1, c2] = stockColors(symbol);
   const reserve = STOCK_RESERVES.find((r) => r.symbol === symbol);
   const basket = basketFor(symbol);
   const icon = stockIcon(symbol);
   const contract = token?.contract_address ?? meta?.contract_address;
   const named = name !== symbol;
-  const navAt = token?.nav_price_updated_at ? new Date(token.nav_price_updated_at) : undefined;
 
   const faq: [string, string][] = [
     [
@@ -76,7 +110,10 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
         ? `Yes. Deposit ${symbol} on Aave V4 and borrow USDC against it without selling. At launch terms, $100 of ${symbol} lets you borrow about $${Math.floor((100 * reserve.collateralFactor) / MIN_HEALTH)} while keeping a health factor of ${MIN_HEALTH}.`
         : `Not yet. ${symbol} isn't a collateral on Aave V4.`,
     ],
-    [named ? `Do I own ${name} shares?` : `Do I own shares?`, `No. ${symbol} tracks a reference price and grants no shareholder or voting rights. Read the prospectus before you buy.`],
+    [
+      named ? `Do I own ${name} shares?` : `Do I own shares?`,
+      `No. ${symbol} tracks a reference price and grants no shareholder or voting rights. Read the prospectus before you buy.`,
+    ],
     [`Who can buy ${symbol}?`, `Tokenized stocks are not available in the US, the UK or other restricted regions.`],
   ];
   const jsonLd = {
@@ -86,98 +123,88 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
   };
 
   return (
-    <main>
-      <section className="wrap" style={{ paddingTop: 40, paddingBottom: 64, maxWidth: 760 }}>
-        <GateHead
-          page
-          label="Stocks"
-          help=""
-          title={
-            named ? (
-              <>
-                {name}
-                <br />
-                <em>{symbol} on Base.</em>
-              </>
-            ) : (
-              <>{symbol} on Base.</>
-            )
-          }
-          sub={`${named ? `Tokenized ${name} stock` : "A tokenized stock"}. Buy from $1.`}
-        />
-
-        {basket && contract && (
-          <div style={{ marginBottom: 16 }}>
-            <StockTrade stock={{ symbol, name, address: contract, decimals: token?.decimals, nav: token?.nav_price }} basket={basket} />
+    <main className="stk" style={{ "--c1": c1, "--c2": c2 } as CSSProperties}>
+      <div className="px-glow" aria-hidden="true" />
+      <section className="wrap" style={{ paddingTop: 32, paddingBottom: 64 }}>
+        <header className="stk-head">
+          {icon && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={icon} width={56} height={56} alt="" />
+          )}
+          <div>
+            <h1 className="disp">{companyName(symbol)}</h1>
+            <div className="muted">{symbol} on Base</div>
           </div>
-        )}
+          <StockPrice symbol={symbol} quote={q} onchain={onchain} />
+        </header>
 
-        <StockThesis symbol={symbol} ticker={ticker(symbol)} quote={q} thesis={thesis && view(thesis)} />
-
-        <div className="card pad" style={{ display: "grid", gap: 14, fontSize: 15 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            {icon && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={icon} width={40} height={40} alt="" style={{ borderRadius: 999 }} />
+        <div className="stk-grid">
+          {perp && (
+            <div className="stk-a">
+              <StockChart
+                symbol={symbol}
+                feed={feed ?? symbol}
+                name={companyName(symbol)}
+                first={candles.slice(-90).map(({ time, open, high, low, close }) => ({ time, open, high, low, close }))}
+              />
+            </div>
+          )}
+          {basket && contract && (
+            <div className="stk-b">
+              <StockTrade
+                stock={{ symbol, name, address: contract, decimals: token?.decimals, nav: token?.nav_price }}
+                basket={basket}
+              />
+            </div>
+          )}
+          <div className="stk-c">
+            <StockThesis symbol={symbol} ticker={ticker(symbol)} thesis={thesis && view(thesis)} />
+          </div>
+          <div className="card pad stk-d" style={{ display: "grid", gap: 14, fontSize: 15, alignContent: "start" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+              <span className="muted">Reference price (NAV)</span>
+              <span className="num">{usd(token?.nav_price)}</span>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+              <span className="muted">Borrow on Aave V4</span>
+              <span>{reserve ? `Yes, up to ${Math.round(reserve.collateralFactor * 100)}%` : "Not yet"}</span>
+            </div>
+            {contract && (
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+                <span className="muted">Contract</span>
+                <a className="mono" href={basescanAddress(contract as `0x${string}`)} target="_blank" rel="noreferrer">
+                  {contract.slice(0, 6)}…{contract.slice(-4)}
+                </a>
+              </div>
             )}
-            <div>
-              <div style={{ fontWeight: 600 }}>{symbol}</div>
-              {named && (
-                <div className="muted" style={{ fontSize: 13 }}>
-                  {name}
-                </div>
+            {meta?.prospectus_url && (
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+                <span className="muted">Prospectus</span>
+                <a href={meta.prospectus_url} target="_blank" rel="noreferrer">
+                  Read it
+                </a>
+              </div>
+            )}
+            <div style={{ display: "grid", gap: 10, marginTop: 6 }}>
+              {basket && (
+                <Link href={`/baskets?basket=${basket.id}#trade`} className="btn btn-ghost">
+                  Buy it in {basket.name}
+                </Link>
               )}
-            </div>
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-            <span className="muted">Reference price (NAV)</span>
-            <span className="num">
-              {usd(token?.nav_price)}
-              {navAt && <span className="muted" style={{ fontSize: 12 }}> · as of {navAt.toUTCString().slice(5, 22)} UTC</span>}
-            </span>
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-            <span className="muted">Borrow on Aave V4</span>
-            <span>{reserve ? `Yes, up to ${Math.round(reserve.collateralFactor * 100)}%` : "Not yet"}</span>
-          </div>
-          {contract && (
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-              <span className="muted">Contract</span>
-              <a className="mono" href={basescanAddress(contract as `0x${string}`)} target="_blank" rel="noreferrer">
-                {contract.slice(0, 6)}…{contract.slice(-4)}
-              </a>
-            </div>
-          )}
-          {meta?.prospectus_url && (
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-              <span className="muted">Prospectus</span>
-              <a href={meta.prospectus_url} target="_blank" rel="noreferrer">
-                Read it
-              </a>
-            </div>
-          )}
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 6 }}>
-            {basket && (
-              <Link href={`/baskets?basket=${basket.id}#trade`} className="btn btn-ghost">
-                Buy it in {basket.name}
+              {reserve && (
+                <Link href={`/borrow?stock=${symbol}#borrow`} className="btn btn-ghost">
+                  Borrow against {symbol}
+                </Link>
+              )}
+              <Link href={`/perps?stock=${symbol}`} className="btn btn-ghost">
+                Long or short {ticker(symbol)}
               </Link>
-            )}
-            {reserve && (
-              <Link href={`/borrow?stock=${symbol}#borrow`} className="btn btn-ghost">
-                Borrow against {symbol}
-              </Link>
-            )}
-            <Link href={`/perps?stock=${symbol}`} className="btn btn-ghost">
-              Long or short {ticker(symbol)}
-            </Link>
-            <Link href="/markets" className="btn btn-ghost">
-              All markets
-            </Link>
+            </div>
           </div>
         </div>
 
         <h2 style={{ marginTop: 40, fontSize: 22, fontWeight: 600 }}>Questions</h2>
-        <div style={{ display: "grid", gap: 18 }}>
+        <div style={{ display: "grid", gap: 18, maxWidth: 720, marginTop: 14 }}>
           {faq.map(([q, a]) => (
             <div key={q}>
               <div style={{ fontWeight: 600 }}>{q}</div>
@@ -188,7 +215,8 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
           ))}
         </div>
         <p className="muted" style={{ fontSize: 12, marginTop: 32 }}>
-          Not investment advice. Check the contract address against <a href="https://www.base.org/assets">base.org/assets</a> before you buy.
+          Not investment advice. Check the contract address against{" "}
+          <a href="https://www.base.org/assets">base.org/assets</a> before you buy.
         </p>
       </section>
       <JsonLd data={jsonLd} />

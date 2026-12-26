@@ -2614,14 +2614,15 @@ main {
 .anim-chart {
   animation: icon-chart 4s ease-in-out infinite;
 }
+/* A small lift. The icon is always whole: it used to redraw itself and was gone part of the time. */
 @keyframes icon-chart {
   0%,
-  8% {
-    clip-path: inset(0 100% 0 0);
-  }
-  40%,
+  34%,
   100% {
-    clip-path: inset(0 0 0 0);
+    transform: translateY(0);
+  }
+  16% {
+    transform: translateY(-2px);
   }
 }
 .anim-scales {
@@ -3816,6 +3817,7 @@ button {
 }
 /* Each card carries the color of its own logo: strongest behind the logo, thinning out toward the price. */
 .disc-card {
+  align-self: start;
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -5266,5 +5268,99 @@ button.px-pill {
   }
   .px-table td::before {
     content: none;
+  }
+}
+
+/* A stock's own page: the logo's color behind it as on Perps, the chart and the case on the left, the trade on the right. */
+.stk {
+  position: relative;
+  overflow: clip;
+}
+/* Text stands on it here, so it is softer than on Perps. */
+.stk > .px-glow {
+  opacity: 0.6;
+}
+.stk > .wrap {
+  position: relative;
+  z-index: 1;
+}
+.stk-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin-bottom: 20px;
+}
+.stk-head img {
+  border-radius: 999px;
+  background: #fff;
+}
+.stk-head h1 {
+  margin: 0;
+  font-size: clamp(30px, 5vw, 44px);
+  line-height: 1.1;
+}
+.stk-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin-left: auto;
+}
+.stk-now {
+  font-size: clamp(26px, 4vw, 36px);
+  font-weight: 600;
+}
+.stk-grid {
+  display: grid;
+  gap: 16px;
+}
+.stk-grid > * {
+  min-width: 0;
+}
+.stk-grid .thesis {
+  margin-bottom: 0;
+}
+.stk-chart {
+  padding: 16px;
+}
+.stk-c:empty {
+  display: none;
+}
+.stk-sides {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 10px;
+  padding: 16px;
+}
+@media (max-width: 640px) {
+  .stk-price {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+}
+@media (min-width: 1000px) {
+  .stk-grid {
+    grid-template-columns: minmax(0, 1fr) 380px;
+    grid-template-areas: "a b" "a d" "c d";
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+  }
+  .stk-a {
+    grid-area: a;
+  }
+  .stk-b {
+    grid-area: b;
+  }
+  .stk-c {
+    grid-area: c;
+  }
+  .stk-d {
+    grid-area: d;
+  }
+  .stk-chart .px-chart {
+    height: 420px;
+    min-height: 0;
+    contain: none;
   }
 }

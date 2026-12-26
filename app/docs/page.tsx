@@ -405,7 +405,7 @@ export default async function DocsPage() {
           <Sec id="x" title="Borrow from X">
             <p>
               With a Bankr account you can post &ldquo;@bankrbot borrow 10 USDC against my NVDAc on Stock Port&rdquo;. Stock Port builds the exact
-              transactions and Bankr signs them from your own Bankr wallet, under the same rules: exact approvals and no new loan under health{" "}
+              transactions and Bankr signs them from your own Bankr wallet, under the same rules: no unlimited approvals and no new loan under health{" "}
               {MIN_HEALTH}. Setup is on the <Link href="/agents#x">AI Agents page</Link>.
             </p>
           </Sec>

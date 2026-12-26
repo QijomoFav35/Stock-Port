@@ -129,6 +129,6 @@ export function checkCases(raw: string, evidence: Evidence[], now = Date.now()):
   const bull = side(j.bull);
   const bear = side(j.bear);
   const n = Math.min(3, bull.length, bear.length);
-  if (n < 2) return { bad: `${why || "too few points"} (${bull.length} bull and ${bear.length} bear points hold up, 2 each are needed)` };
+  if (n < 1) return { bad: `${why || "too few points"} (${bull.length} bull and ${bear.length} bear points hold up, each side needs one)` };
   return { ok: { bull: bull.slice(0, n), bear: bear.slice(0, n), watch: point(j.watch)[0] } };
 }

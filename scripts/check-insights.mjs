@@ -78,11 +78,12 @@ const dn2 = pt("Amazon and others are building chips of their own, which could m
 const cases = (bull, bear, watch = "") => checkCases(JSON.stringify({ bull, bear, watch }), cev);
 ok("accepts two sourced points on each side", cases([up1, up2], [dn1, dn2]).ok?.bull.length === 2);
 ok("both sides get the same number", cases([up1, up2, pt("Demand for its chips keeps growing as data centers are built.", "news1")], [dn1, dn2]).ok?.bull.length === 2);
-ok("one-sided answers are refused", !cases([up1, up2], [dn1]).ok);
-ok("a point without a source is left out", !cases([up1, pt("Everyone agrees that this company has the best products.")], [dn1, dn2]).ok);
-ok("price alone can't carry a point", !cases([up1, up2], [dn1, pt("The price fell 4.0% in 30 days, which shows weak interest.", "price")]).ok);
-ok("a made-up number is left out", !cases([up1, pt("Profit margins reached 75% on its newest products this year.", "fin")], [dn1, dn2]).ok);
-ok("ratings and targets are left out", !cases([up1, pt("Analysts gave it a buy rating after the last quarter.", "news1")], [dn1, dn2]).ok);
+ok("one-sided answers are refused", !cases([up1, up2], []).ok);
+ok("one good point on each side is enough", cases([up1, up2], [dn1]).ok?.bull.length === 1);
+ok("a point without a source is left out", !cases([pt("Everyone agrees that this company has the best products.")], [dn1, dn2]).ok);
+ok("price alone can't carry a point", !cases([up1, up2], [pt("The price fell 4.0% in 30 days, which shows weak interest.", "price")]).ok);
+ok("a made-up number is left out", !cases([pt("Profit margins reached 75% on its newest products this year.", "fin")], [dn1, dn2]).ok);
+ok("ratings and targets are left out", !cases([pt("Analysts gave it a buy rating after the last quarter.", "news1")], [dn1, dn2]).ok);
 ok("an empty answer shows nothing", !cases([], []).ok);
 ok("a bad watch line is dropped, the cases stay", cases([up1, up2], [dn1, dn2], pt("The price target of 200 dollars is the next test.", "news1")).ok?.watch === undefined);
 
@@ -126,8 +127,8 @@ for (const r of REPORTS) ok(`${r.name}: dates for at least another month (add ne
 const lead = { id: "sec-lead", label: "SEC 8-K", text: "Changes at the top of Nvidia, oldest first.\nNov 12: The Board accepted the resignation of Jen-Hsun Huang and appointed Colette M. Kress interim Chief Executive Officer.\nNov 23: The Board reinstated Jen-Hsun Huang as President and Chief Executive Officer.\nDec 9: The President and Chief Executive Officer resigned on November 11, 2026. He forfeited unvested equity awards." };
 const withLead = (bear) => checkCases(JSON.stringify({ bull: [up1, up2], bear: [dn1, bear], watch: "" }), [...cev, lead], xmas);
 const gone = "A corporate-governance probe and temporary CEO replacement raise leadership uncertainty.";
-ok("a CEO change needs the company's filing", !cases([up1, up2], [dn1, pt(gone, "news1")]).ok);
-ok("a CEO who is back can't be told as gone", !withLead(pt(gone, "news1", "sec-lead")).ok);
+ok("a CEO change needs the company's filing", !cases([up1, up2], [pt(gone, "news1")]).ok);
+ok("a CEO who is back can't be told as gone", !withLead(pt(gone, "news1", "sec-lead")).ok?.bear.some((p) => p.text === gone));
 ok("the whole story is fine", !!withLead(pt("Its CEO resigned in November and was reinstated days later, which raises questions about oversight.", "sec-lead")).ok);
 // The second check: a line needs a real quote, its numbers and a source that is good enough.
 const fe = [
@@ -196,6 +197,7 @@ ok("an AI answer comes out in market terms", checkAnswer(JSON.stringify({ headli
 const split = onchainCard(leanOf("METAc", day(420e3, 3, 110e3, 1, -198e3), undefined), "Meta", "META", "closed", -0.5, { reason: "X happened." }).line;
 ok("whales against the market and price reads mixed", split.includes("The rest of the market is on the other side") && split.includes("price has not followed") && split.includes("reads mixed"));
 ok("a flip leads the headline", onchainCard(leanOf("METAc", day(420e3, 3, 110e3, 1), day(0, 0, 110e3, 1)), "Meta", "META", "closed").headline === "Whales flip to selling Meta");
+ok("a guess at institutions behind Base trades is caught", !!soundsOff("New chip launch lifts Nvidia", "On Base, traders sold $415 K overall but large‑ticket buyers netted $21 K, showing modest institutional support."));
 ok("guessing who traded is caught", !!soundsOff("Bitcoin lifts Strategy", "Retail sold $56K, suggesting whales drove the buying."));
 ok("a circular reason is caught", !!soundsOff("Nvidia rallies", "Strong buying pushed the shares higher."));
 ok("a bearish headline on a rally is caught", !!soundsOff("Export bill hits Sandisk", "Congress passed a bill.", 1) && !soundsOff("Export bill hits Sandisk", "Congress passed a bill.", -1));

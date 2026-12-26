@@ -20,6 +20,7 @@ import { calendarText, staleClaim } from "@/lib/reportDates";
 import { sentencesOf, type Claim } from "@/lib/factCheck";
 import { factCheck, overturned } from "@/lib/factCheckRun";
 import { spend } from "@/lib/dailyCap";
+import { soundsOff } from "@/lib/sense";
 import { context, deskCheck } from "@/lib/senseRun";
 import { leadershipChanges, recentFilings } from "@/lib/secFilings";
 import { fedStatement, findArticles, type Article } from "@/lib/stockNews";
@@ -185,7 +186,7 @@ async function story(id: string, key: string, move: number, live: boolean, gathe
   const have = await load(id);
   const last = have?.key === key ? have : undefined;
   // Its event may have happened since it was written: then it goes at once and a new one is written.
-  const old = !!last?.text && (!last.checked || Date.now() - last.checked > KEEP_TEXT + 6 * 3600_000 || !!staleClaim(`${last.headline}. ${last.text}`, Date.now()));
+  const old = !!last?.text && (!last.checked || Date.now() - last.checked > KEEP_TEXT + 6 * 3600_000 || !!staleClaim(`${last.headline}. ${last.text}`, Date.now()) || !!soundsOff(last.headline ?? "", last.text)); // or it was written before a rule of today
   const same = old ? undefined : last;
   const age = same ? Date.now() - same.at : Infinity;
   const wait = !same?.text ? 30 * 60_000 : Math.abs(move - same.move) >= 0.03 ? 30 * 60_000 : (live ? 2 : 6) * 3600_000;

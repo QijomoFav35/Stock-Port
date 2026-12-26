@@ -37,13 +37,24 @@ export default function StockTrade({ stock, basket }: { stock: StockInfo; basket
   }, [side, geoBlocked]);
   return (
     <div id="trade" className="card desk-trade">
-      <div role="tablist" aria-label="Buy or sell" className="desk-tabs" style={side ? undefined : { marginBottom: "clamp(14px, 3vw, 18px)" }}>
-        {(["buy", "sell"] as const).map((s) => (
-          <button key={s} type="button" role="tab" aria-selected={side === s} onClick={() => setSide(s)}>
-            {s === "buy" ? "Buy" : "Sell"} {stock.symbol}
+      {side ? (
+        <div role="tablist" aria-label="Buy or sell" className="desk-tabs">
+          {(["buy", "sell"] as const).map((s) => (
+            <button key={s} type="button" role="tab" aria-selected={side === s} onClick={() => setSide(s)}>
+              {s === "buy" ? "Buy" : "Sell"} {stock.symbol}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="stk-sides">
+          <button type="button" className="btn btn-blue" onClick={() => setSide("buy")}>
+            Buy {stock.symbol}
           </button>
-        ))}
-      </div>
+          <button type="button" className="btn btn-ghost" onClick={() => setSide("sell")}>
+            Sell
+          </button>
+        </div>
+      )}
       {side && (
         <div className="desk-body">
           {geoBlocked === undefined ? <div className="skel" style={{ margin: 24, height: 360, borderRadius: 18 }} /> : <Island key={side} side={side} stock={stock} basket={basket} geoBlocked={geoBlocked} />}
