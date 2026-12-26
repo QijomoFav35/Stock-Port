@@ -11,6 +11,8 @@ import type { ReadCard } from "@/lib/readCards";
 
 /** Lines that say nothing, or guess at who was behind a trade. */
 const EMPTY: [RegExp, string][] = [
+  [/\blarge.ticket\b/i, "uses a homemade term"],
+  [/\bon Base\b[^.]*\binstitution/i, "guesses who was trading"],
   [/\b(?:various|several|multiple|a number of) (?:factors|reasons)\b/i, "names no cause"],
   [/\bmarket participants\b|\b(?:suggest|indicat|impl)\w* (?:that )?(?:whales|institutions|bigger|other|someone)\b/i, "guesses who was trading"],
   [/\b(?:more|strong|heavy|increased) (?:buyers than sellers|sellers than buyers|buying|selling)\b[^.]*\b(?:pushed|sent|lifted|drove|dragged)\b/i, "explains a move with the move itself"],

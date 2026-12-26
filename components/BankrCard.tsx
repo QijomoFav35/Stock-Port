@@ -29,7 +29,7 @@ export default function BankrCard({ site }: { site: string }) {
       </div>
       <p className="muted" style={{ fontSize: 14, marginTop: 8 }}>
         Open, top up, check, repay or guard your Stock Port loan from a post. Stock Port builds the exact txs, and your own Bankr wallet sends them. Same rules
-        as here: exact approvals, and no new loan under health 1.3.
+        as here: no unlimited approvals, and no new loan under health 1.3.
       </p>
 
       <ol style={{ display: "grid", gap: 10, marginTop: 16, paddingLeft: 20, fontSize: 14 }}>

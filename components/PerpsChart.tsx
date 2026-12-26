@@ -59,7 +59,7 @@ function candles(symbol: string, feed: string, span: Interval): Promise<Candle[]
 }
 export const prefetchChart = (symbol: string, feed: string) => void candles(symbol, feed, "60").catch(() => {});
 
-export default function PerpsChart({ symbol, feed, name, price, lines, first }: { symbol: string; feed: string; name: string; price?: number; lines?: ChartLine[]; /** One hour candles that came with the page. */ first?: Candle[] }) {
+export default function PerpsChart({ symbol, feed, name, price, lines, first, calm }: { symbol: string; feed: string; name: string; price?: number; lines?: ChartLine[]; /** One hour candles that came with the page. */ first?: Candle[]; /** Reads the other intervals only when someone taps them. */ calm?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const rows_ = useRef<Candle[]>([]);
@@ -141,7 +141,7 @@ export default function PerpsChart({ symbol, feed, name, price, lines, first }: 
     // The stream moves the last candle. Once a minute the finished ones are read again.
     const again = setInterval(() => document.visibilityState === "visible" && candles(symbol, feed, span).then((rows) => draw(rows, false), () => {}), 60_000);
     // The other intervals, ready before someone taps them.
-    const ahead = setTimeout(() => TIMES.forEach(([k]) => k !== span && void candles(symbol, feed, k).catch(() => {})), 1_500);
+    const ahead = calm ? undefined : setTimeout(() => TIMES.forEach(([k]) => k !== span && void candles(symbol, feed, k).catch(() => {})), 1_500);
     return () => {
       dead = true;
       clearInterval(again);

@@ -1,0 +1,47 @@
+"use client";
+/** The live price in a stock page's header. The number changes in place, with no color flash and no movement. */
+import { useEffect, useState } from "react";
+import type { Quote } from "@/lib/thesisTypes";
+
+const usd = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+export default function StockPrice({
+  symbol,
+  quote,
+  onchain,
+}: {
+  symbol: string;
+  quote?: Quote;
+  /** The price in the stock's pool on Base. */ onchain?: number;
+}) {
+  const [q, setQ] = useState(quote);
+  useEffect(() => {
+    let dead = false;
+    const pull = async () => {
+      if (document.hidden) return;
+      try {
+        const j = (await (await fetch(`/api/thesis?symbol=${symbol}`)).json()) as { quote?: Quote };
+        if (!dead && j.quote) setQ(j.quote);
+      } catch {}
+    };
+    void pull();
+    const timer = setInterval(pull, 20_000);
+    return () => {
+      dead = true;
+      clearInterval(timer);
+    };
+  }, [symbol]);
+  if (!q) return null;
+  const flat = q.d1 === undefined || Math.abs(q.d1) < 0.0005;
+  return (
+    <div className="stk-price">
+      <span className="num stk-now">{usd(q.price)}</span>
+      {q.d1 !== undefined && (
+        <span className={`num thesis-move ${flat ? "" : q.d1 < 0 ? "down" : "up"}`}>
+          {flat ? "Unchanged" : `${q.d1 < 0 ? "−" : "+"}${(Math.abs(q.d1) * 100).toFixed(1)}%`} {q.when}
+        </span>
+      )}
+      {onchain ? <span className="muted num">Onchain {usd(onchain)}</span> : null}
+    </div>
+  );
+}
