@@ -295,7 +295,7 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
 
       {sharing && <SharePnl of={sharing.of} title={sharing.title} onClose={() => setSharing(undefined)} />}
 
-      <div className="px-movers" role="group" aria-label="Markets by 24h change">
+      <div className="px-movers" role="group" aria-label="Markets by change">
         {movers.map((x) => {
           const d = change(x, x.price);
           return (
@@ -320,7 +320,7 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
         </button>
         <div className="px-stats">
           <Stat label="Mark">{mark ? usd(mark) : "…"}</Stat>
-          <Stat label="24h Change">
+          <Stat label={m.open ? "24h Change" : "Last Session"}>
             {day === undefined ? "…" : `${day < 0 ? "▼" : "▲"} ${pct(day)}`}
           </Stat>
           <Stat label="Open Interest">{usd(m.interest)}</Stat>

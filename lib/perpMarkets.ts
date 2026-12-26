@@ -51,13 +51,15 @@ export async function perpCandles(feed: string, interval: Interval, from: number
   return [...out.values()].sort((a, b) => a.time - b.time);
 }
 
-/** The last price from at least 24 hours ago. Weekends and holidays reach further back. Kept for ten minutes. */
+/** The price 24 hours before the last trade. While the market is closed that is the last session's move, not a zero. Kept for ten minutes. */
 async function dayAgo(symbol: string, feed: string) {
   const all = (g.__perpsDay ??= new Map());
   const hit = all.get(symbol);
   if (hit && Date.now() - hit.at < 600_000) return hit.price;
   const now = Math.floor(Date.now() / 1000);
-  const last = (await perpCandles(feed, "60", now - 6 * 86_400, now - 86_400).catch(() => [])).pop();
+  const rows = await perpCandles(feed, "60", now - 9 * 86_400, now).catch(() => []);
+  const end = rows.at(-1)?.time ?? 0;
+  const last = rows.findLast((c) => c.time <= end - 86_400);
   if (last) all.set(symbol, { at: Date.now(), price: last.close });
   return last?.close ?? hit?.price;
 }

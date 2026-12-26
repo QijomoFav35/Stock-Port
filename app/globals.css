@@ -5364,3 +5364,8 @@ button.px-pill {
     contain: none;
   }
 }
+.stk-src {
+  padding: 0 4px 6px;
+  font-size: 12px;
+  color: var(--g60);
+}

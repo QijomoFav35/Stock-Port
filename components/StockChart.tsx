@@ -39,6 +39,7 @@ export default function StockChart({
   const still = <PerpsStill rows={first} />;
   return (
     <div ref={box} className="card stk-chart">
+      <div className="stk-src">{name} perp price</div>
       {live ? (
         <Suspense fallback={still}>
           <Live symbol={symbol} feed={feed} name={name} first={first.length ? first : undefined} calm />

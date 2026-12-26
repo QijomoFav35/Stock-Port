@@ -7,7 +7,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import GateHead from "@/components/GateHead";
 import MarketClock from "@/components/MarketClock";
-import { MIN_HEALTH, STOCK_RESERVES } from "@/lib/aave";
+import { minHealthNow, STOCK_RESERVES } from "@/lib/aave";
 import { aaveMarketsReadAt, getAaveMarkets, type AaveMarket } from "@/lib/aaveMarkets";
 import { listTokenizedStocks, type TokenizedStock } from "@/lib/tokenizedStocks";
 import { keep } from "@/lib/fresh";
@@ -115,7 +115,9 @@ function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: Re
 
 export default async function MarketsPage() {
   const [{ rows, borrowApy, borrowable, aaveAt }, t] = await Promise.all([load(), getT()]);
-  const dropToLiquidation = (1 - 1 / MIN_HEALTH) * 100;
+  // Stricter while the US market is closed, the same limit the Borrow page uses.
+  const floor = minHealthNow();
+  const dropToLiquidation = (1 - 1 / floor) * 100;
   return (
     <main className="glowbg">
       <section className="wrap sec-page" style={{ paddingBottom: 64 }}>
@@ -144,7 +146,7 @@ export default async function MarketsPage() {
             <Stat label={t("mkt.rate")} value={borrowApy === undefined ? "n/a" : (borrowApy * 100).toFixed(2) + "% APY"} sub={t("mkt.rateSub")} />
           </div>
           <div className="card pad" style={{ flex: "1 1 200px" }}>
-            <Stat label={t("mkt.floor")} value={String(MIN_HEALTH)} sub={t("mkt.floorSub", { pct: dropToLiquidation.toFixed(0) })} />
+            <Stat label={t("mkt.floor")} value={String(floor)} sub={t("mkt.floorSub", { pct: dropToLiquidation.toFixed(0) })} />
           </div>
         </div>
         <p style={{ fontSize: 12, color: "var(--g60)", marginTop: 10 }}>
@@ -218,7 +220,7 @@ export default async function MarketsPage() {
                     <td className="mkt-wide" data-label={t("mkt.per100")}>
                       {r.onAave ? (
                         <>
-                          <span className="num">{usd(Math.floor((100 * r.cf) / MIN_HEALTH), 0)}</span>
+                          <span className="num">{usd(Math.floor((100 * r.cf) / floor), 0)}</span>
                           <span className="mkt-sub">{r.live ? t("mkt.ltv", { pct: (r.cf * 100).toFixed(0) }) : "launch value, live terms unavailable"}</span>
                         </>
                       ) : (
@@ -259,7 +261,7 @@ export default async function MarketsPage() {
         </div>
 
         <p style={{ fontSize: 12, color: "var(--g60)", marginTop: 16 }}>
-          {t("mkt.note", { min: MIN_HEALTH })}
+          {t("mkt.note", { min: floor })}
         </p>
         <p style={{ fontSize: 12, color: "var(--g60)", marginTop: 8 }}>
           Match the contract address before you buy: every stock&apos;s address and prospectus is in the{" "}

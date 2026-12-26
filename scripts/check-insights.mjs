@@ -2,6 +2,7 @@
  * Checks the parts of Market insights that could mislead: the pattern counts, the filter on the model's wording, and old cards.
  * Run: npm run check-insights
  */
+import { resultsPoints } from "../lib/resultsPoints.ts";
 import { trusted } from "../lib/newsSites.ts";
 import { findPattern } from "../lib/patterns.ts";
 import { pastCloses } from "../lib/marketSession.ts";
@@ -208,5 +209,19 @@ const mini = (id, headline) => ({ id, kind: "flow", tone: "blue", tag: "", headl
 ok("no headline twice", inLine([mini("a", "Same"), mini("b", "Same")]).length === 1);
 ok("the editor's no counts, and no answer isn't a yes", readEditor('{"pass":false,"problem":"Old news."}') === "Old news." && !!readEditor("") && readEditor('{"pass":true,"problem":""}') === undefined);
 
+{
+  const end = Date.parse("2026-09-30");
+  const say = (r, btc) => { const p = resultsPoints({ end, url: "", ...r }, btc); return { up: p.bull.map((x) => x.text), down: p.bear.map((x) => x.text) }; };
+  const g = say({ revenue: [127.6e9, 102.3e9], profit: [26.5e9, 35e9], extra: [{ what: "Long-term debt", v: [125.1e9, 21.6e9] }] });
+  ok("a results line names the year before and the quarter", g.up[0] === "Revenue rose 25% from a year before to $127.6 billion in the quarter that ended Sep 30, 2026.");
+  ok("falling profit is a bear point", g.down[0].startsWith("Net income fell 24% from a year before"));
+  ok("a very large change is given in dollars", g.down[1] === "Long-term debt rose from $21.6 billion a year before to $125.1 billion.");
+  ok("the bitcoin note is always there", /change in value of the bitcoin/.test(say({ profit: [19.5e9, 2.8e9] }, true).up[0]));
+  ok("a loss turned into profit has no percentage", say({ profit: [4.4e9, -1.1e9] }).up[0] === "Net income was $4.4 billion in the quarter that ended Sep 30, 2026, after a net loss of $1.1 billion a year before.");
+  ok("a loss is a bear point", say({ profit: [-2e8, 1e8] }).down[0].startsWith("Net loss was $200 million"));
+  ok("costs are set against revenue", say({ revenue: [120, 100], extra: [{ what: "Operating expenses", v: [150, 100] }] }).down[0].endsWith("while revenue rose 20%."));
+  ok("a full year is called a year", say({ year: true, revenue: [2e9, 1e9] }).up[0].includes("in the year that ended"));
+  ok("no figures, no lines", resultsPoints(undefined).bull.length === 0 && say({ revenue: [1e9] }).up.length === 0);
+}
 ok("known newsrooms are trusted, look-alikes are not", trusted("reuters.com") && trusted("uk.reuters.com") && trusted("sec.gov") && !trusted("notreuters.com") && !trusted("reuters.com.xyz") && !trusted("sec.gov.xyz"));
 process.exit(bad ? 1 : 0);
