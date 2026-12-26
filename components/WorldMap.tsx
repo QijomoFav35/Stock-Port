@@ -77,6 +77,8 @@ export default function WorldMap() {
 
     /** Draw the flat map once, wide enough that it can slide a full turn and start again unnoticed. */
     const size = () => {
+      // Leaving the page shrinks the canvas to 0 x 0 for a moment. A map with no width never finishes drawing below.
+      if (!canvas.clientWidth || !canvas.clientHeight) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
       w = canvas.clientWidth;
       h = canvas.clientHeight;
