@@ -11,16 +11,12 @@
  * Cards about money flow, patterns, prices and loans aren't written by a model: they are counted from onchain data.
  */
 import { numbers, type Evidence } from "./answerCheck.ts";
+import { trusted } from "./newsSites.ts";
 
 export type Claim = { id: string; text: string; /** The reason itself: our own price and flow data can't carry it. */ cause?: boolean };
 export type Verdict = "supported" | "unsupported" | "contradicted" | "outdated";
 export type Checked = Map<string, { verdict: Verdict; why?: string }>;
 
-/** Newsrooms with editors, and the wires companies publish on. Any other site needs a second one saying the same. */
-const KNOWN_SITES =
-  "reuters.com apnews.com bloomberg.com cnbc.com wsj.com ft.com nytimes.com washingtonpost.com bbc.com bbc.co.uk marketwatch.com barrons.com economist.com axios.com theguardian.com npr.org businesswire.com prnewswire.com globenewswire.com techcrunch.com theverge.com coindesk.com theblock.co".split(
-    " ",
-  );
 const site = (e: Evidence) => {
   try {
     return new URL(e.url ?? "").hostname.replace(/^(www|m|amp|edition|finance)\./, "");
@@ -28,7 +24,6 @@ const site = (e: Evidence) => {
     return "";
   }
 };
-const trusted = (h: string) => /\.gov$/.test(h) || KNOWN_SITES.some((k) => h === k || h.endsWith(`.${k}`));
 const isNews = (e: Evidence) => e.id.startsWith("news");
 /** Filings, results and the Fed: the source itself. */
 const official = (e: Evidence) => /^(fin|sec|fed)/.test(e.id);

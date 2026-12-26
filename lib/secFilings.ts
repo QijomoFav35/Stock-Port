@@ -130,33 +130,58 @@ export async function leadershipChanges(ticker: string): Promise<{ at: number; t
   return v;
 }
 
+/** Lines that show the other side of growth: what it costs and what is owed. The first name a company uses counts. */
+const EXTRA: [what: string, tags: string[]][] = [
+  ["Cost of revenue", ["CostOfRevenue", "CostOfGoodsAndServicesSold"]],
+  ["Operating expenses", ["OperatingExpenses"]],
+  ["Research and development spending", ["ResearchAndDevelopmentExpense"]],
+  ["Inventory", ["InventoryNet"]],
+  ["Long-term debt", ["LongTermDebtNoncurrent", "LongTermDebt"]],
+];
+
 type Fact = { start?: string; end: string; val: number; filed: string };
-/** Quarterly figures of one line of the accounts, newest first. */
+const span = (f: Fact) => (f.start ? (Date.parse(f.end) - Date.parse(f.start)) / DAY : 0);
+const isQuarter = (f: Fact) => !f.start || (span(f) >= 80 && span(f) <= 100);
+const isYear = (f: Fact) => !f.start || (span(f) >= 350 && span(f) <= 380);
+/** Quarterly and yearly figures of one line of the accounts, newest first. Without a start it is a balance on one day, such as debt. */
 async function quarters(cik: number, tag: string): Promise<Fact[]> {
   const r = await fetch(`https://data.sec.gov/api/xbrl/companyconcept/CIK${String(cik).padStart(10, "0")}/us-gaap/${tag}.json`, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(8000), cache: "no-store" });
   if (r.status === 404) return []; // the company doesn't use this line
   if (!r.ok) throw new Error(`sec ${r.status}`);
   const all = ((await r.json()) as { units: { USD?: Fact[] } }).units.USD ?? [];
-  const days = (f: Fact) => (Date.parse(f.end) - Date.parse(f.start ?? f.end)) / DAY;
-  return all.filter((f) => days(f) >= 80 && days(f) <= 100).sort((a, b) => b.end.localeCompare(a.end) || b.filed.localeCompare(a.filed));
+  return all.filter((f) => isQuarter(f) || isYear(f)).sort((a, b) => b.end.localeCompare(a.end) || b.filed.localeCompare(a.filed));
 }
 
-export type Results = { end: number; revenue?: [now: number, yearAgo?: number]; profit?: [now: number, yearAgo?: number]; url: string };
+export type Results = { end: number; /** The figures are for a full year: companies don't file their last quarter on its own. */ year?: boolean; revenue?: [now: number, yearAgo?: number]; profit?: [now: number, yearAgo?: number]; /** Only lines with a figure for the year before. */ extra?: { what: string; v: [now: number, yearAgo: number] }[]; url: string };
 const resultsCache = new Map<string, { at: number; v?: Results }>();
-/** Revenue and net income of the last reported quarter and the same quarter a year before, from the company's own SEC filings. */
+/** Revenue, net income, costs, inventory and debt of the last reported quarter and the same quarter a year before, from the company's own SEC filings. */
 export async function lastResults(ticker: string): Promise<Results | undefined> {
   const hit = resultsCache.get(ticker);
   if (hit && Date.now() - hit.at < DAY / 2) return hit.v;
   const cik = await cikFor(ticker);
   if (!cik) return undefined;
-  const [a, b, net] = await Promise.all(["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "NetIncomeLoss"].map((t) => quarters(cik, t)));
+  const all = await Promise.all(["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "NetIncomeLoss"].map((t) => quarters(cik, t)));
+  const newest = (is: (f: Fact) => boolean) => all.flatMap((x) => x.filter(is).slice(0, 1).map((f) => f.end)).sort().at(-1) ?? "";
+  const year = newest(isYear) > newest(isQuarter);
+  const mine = (x: Fact[]) => x.filter(year ? isYear : isQuarter);
+  const [a, b, net] = all.map(mine);
   const before = (list: Fact[]) => list.find((f) => Math.abs(Date.parse(list[0].end) - Date.parse(f.end) - 364 * DAY) < 12 * DAY)?.val;
   // Companies use one of two lines for revenue. When both are current, the larger is the total.
   const rev = [a, b].filter((x) => x.length).sort((x, y) => y[0].end.localeCompare(x[0].end) || y[0].val - x[0].val)[0];
   const end = [rev, net].flatMap((x) => (x?.length ? [x[0].end] : [])).sort().at(-1);
   const fresh = end && Date.now() - Date.parse(end) < 150 * DAY; // an older quarter no longer describes the company
   const pick = (x?: Fact[]): [number, number?] | undefined => (x?.length && x[0].end === end ? [x[0].val, before(x)] : undefined);
-  const v = fresh ? { end: Date.parse(end), revenue: pick(rev), profit: pick(net), url: `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${cik}&type=10-Q` } : undefined;
+  const extra: NonNullable<Results["extra"]> = [];
+  if (fresh)
+    for (const [what, tags] of EXTRA)
+      for (const tag of tags) {
+        const [now, then] = pick(mine(await quarters(cik, tag).catch(() => []))) ?? [];
+        // A small change says nothing, and a line below zero reads the wrong way round.
+        if (now === undefined || !then || now <= 0 || then <= 0 || Math.abs(now / then - 1) < 0.05) continue;
+        extra.push({ what, v: [now, then] });
+        break;
+      }
+  const v = fresh ? { end: Date.parse(end), ...(year ? { year } : {}), revenue: pick(rev), profit: pick(net), extra, url: `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${cik}&type=10-Q` } : undefined;
   resultsCache.set(ticker, { at: Date.now(), v });
   return v;
 }
