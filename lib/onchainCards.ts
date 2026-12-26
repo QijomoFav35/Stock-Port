@@ -8,7 +8,7 @@ import type { StockFlow } from "@/lib/poolFlow";
 import type { ReadCard } from "@/lib/readCards";
 import type { Session } from "@/lib/marketSession";
 
-export type Lean = { symbol: string; side: "buy" | "sell"; net: number; bought: number; sold: number; late: number };
+export type Lean = { symbol: string; side: "buy" | "sell"; net: number; bought: number; sold: number; late: number; /** All trades, whales and retail. */ total: number };
 
 const MIN_NET = 50_000;
 const MIN_TRADES = 3;
@@ -22,7 +22,7 @@ export function leanOf(symbol: string, day: StockFlow | undefined, late: StockFl
   const mine = side === "buy" ? day.largeBuyUsd : day.largeSellUsd;
   const trades = side === "buy" ? day.largeBuys : day.largeSells;
   if (Math.abs(net) < MIN_NET || trades < MIN_TRADES || mine / (day.largeBuyUsd + day.largeSellUsd) < MIN_SHARE) return undefined;
-  return { symbol, side, net, bought: day.largeBuyUsd, sold: day.largeSellUsd, late: late ? late.largeBuyUsd - late.largeSellUsd : 0 };
+  return { symbol, side, net, bought: day.largeBuyUsd, sold: day.largeSellUsd, late: late ? late.largeBuyUsd - late.largeSellUsd : 0, total: day.buyUsd - day.sellUsd };
 }
 
 /** The clearest buying and the clearest selling. */
@@ -37,6 +37,10 @@ export type Why = { reason: string; ahead?: string; /** Listed in the docs, neve
 /** `pct`: the pool price against the last close, only while the reference price stands still. */
 export function onchainCard(l: Lean, name: string, ticker: string, session: Session, pct?: number, why?: Why): ReadCard {
   const buying = l.side === "buy";
+  // The whole tape, so the card never says more than the flow does.
+  const flipped = Math.abs(l.late) >= 20_000 && Math.sign(l.late) !== Math.sign(l.net);
+  const against = Math.abs(l.total) >= 20_000 && Math.sign(l.total) !== Math.sign(l.net);
+  const diverges = pct !== undefined && Math.abs(pct) >= 0.3 && pct > 0 !== buying;
   const same = Math.sign(l.late) === Math.sign(l.net);
   const late =
     Math.abs(l.late) < 20_000
@@ -45,10 +49,11 @@ export function onchainCard(l: Lean, name: string, ticker: string, session: Sess
   const facts = [
     `Whale trades ($10K+) over 24 hours: ${usd(l.bought)} bought, ${usd(l.sold)} sold, a net ${buying ? "inflow" : "outflow"} of ${usd(Math.abs(l.net))}.`,
     late,
-    pct !== undefined && Math.abs(pct) >= 0.1 ? `${ticker} trades at a ${Math.abs(pct).toFixed(1)}% ${pct > 0 ? "premium" : "discount"} to its last close on Base.` : "",
+    pct !== undefined && Math.abs(pct) >= 0.1 ? `${ticker} trades at a ${Math.abs(pct).toFixed(1)}% ${pct > 0 ? "premium" : "discount"} to its last close on Base${diverges ? ", so price has not followed the flow" : ""}.` : "",
+    against ? `Retail is on the other side: counting every trade, the net ${l.total > 0 ? "inflow" : "outflow"} is ${usd(Math.abs(l.total))}.` : "",
   ];
-  const story = why ? [`Likely catalyst: ${why.reason}`, why.ahead ? `Next catalyst: ${why.ahead}` : "", `The flow reads ${buying ? "bullish" : "bearish"}. Not a forecast.`] : [];
-  const headline = `Whales are ${buying ? "accumulating" : "distributing"} ${name}`;
+  const story = why ? [`Likely catalyst: ${why.reason}`, why.ahead ? `Next catalyst: ${why.ahead}` : "", `The flow reads ${flipped || against || diverges ? "mixed" : buying ? "bullish" : "bearish"}. Not a forecast.`] : [];
+  const headline = flipped ? `Whales flip to ${buying ? "selling" : "buying"} ${name}` : `Whales are ${buying ? "accumulating" : "distributing"} ${name}`;
   return {
     id: `onchain-${ticker.toLowerCase()}`,
     kind: "onchain",

@@ -28,6 +28,7 @@ import { hasThesis } from "@/lib/thesis";
 import { inOrder, intradayCard, leanOf, onchainCard, topLeans } from "@/lib/onchainCards";
 import { onchainWhy } from "@/lib/onchainWhy";
 import { inTerms } from "@/lib/terms";
+import { inLine } from "@/lib/sense";
 import type { Address } from "viem";
 import type { ReadCard } from "@/lib/readCards";
 
@@ -140,6 +141,16 @@ export async function getMarketRead(): Promise<MarketRead | undefined> {
 
 /** Force a rebuild now (used by the warm loop and the warm route). */
 export const warmMarketRead = rebuild;
+
+const held = new Set<string>();
+/** Said once a day, not every 30 seconds. */
+function heldBack(what: string) {
+  const key = `${new Date().toDateString()} ${what}`;
+  if (held.has(key)) return;
+  if (held.size > 200) held.clear();
+  held.add(key);
+  note(what);
+}
 
 async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined> {
   const session = sessionAt(now);
@@ -360,7 +371,7 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
     live: session === "open",
     flow: flow.length > 0,
   });
-  return { cards: inOrder(all, session).slice(0, MAX_CARDS), asOf: now };
+  return { cards: inLine(inOrder(all, session), heldBack).slice(0, MAX_CARDS), asOf: now };
 }
 
 export async function getReadCard(id: string): Promise<{ card: ReadCard; asOf: number } | undefined> {

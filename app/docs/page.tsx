@@ -373,7 +373,7 @@ export default async function DocsPage() {
           <Sec id="insights" title="Market insights">
             <p>
               Insights explain what is moving tokenized stocks. An AI model writes them from the evidence below. A second check must
-              then prove every line with a quote from a source, and a line it can&apos;t prove isn&apos;t shown. They can still be wrong, and they are not financial advice.
+              then prove every line with a quote from a source, and a line it can&apos;t prove isn&apos;t shown. A third check asks whether the card makes sense next to the last sessions and the calendar ahead. They can still be wrong, and they are not financial advice.
             </p>
             <ul>
               <li>News: articles found through web search, linked below.</li>

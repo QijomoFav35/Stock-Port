@@ -4,6 +4,7 @@
  */
 import { staleClaim } from "./reportDates.ts";
 import { inTerms } from "./terms.ts";
+import { soundsOff } from "./sense.ts";
 
 export type Evidence = { id: string; text: string; label?: string; url?: string; /** When it was published, if known. */ at?: number };
 export type Answer = { headline: string; why: string; uses: string[] };
@@ -51,6 +52,8 @@ export function judge(evidence: Evidence[], now = Date.now()): (t: string) => st
     const old = staleClaim(t, now) ?? leaderStale(t, evidence);
     if (old) return old;
     if (FILLER.test(t)) return "describes the move instead of explaining it";
+    const off = soundsOff("", t);
+    if (off) return `a sentence ${off}`;
     if (/https?:|www\.|[<>{}@]/i.test(t)) return "a link or markup";
     if (credit?.test(t)) return "names the publisher, state the fact itself";
     if (words(t).some((_, i, w) => i + RUN <= w.length && theirs.has(w.slice(i, i + RUN).join(" ")))) return "copies an article's wording, use your own words";

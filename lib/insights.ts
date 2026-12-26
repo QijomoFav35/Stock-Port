@@ -20,6 +20,7 @@ import { calendarText, staleClaim } from "@/lib/reportDates";
 import { sentencesOf, type Claim } from "@/lib/factCheck";
 import { factCheck, overturned } from "@/lib/factCheckRun";
 import { spend } from "@/lib/dailyCap";
+import { context, deskCheck } from "@/lib/senseRun";
 import { leadershipChanges, recentFilings } from "@/lib/secFilings";
 import { fedStatement, findArticles, type Article } from "@/lib/stockNews";
 import { stockFlow } from "@/lib/poolFlow";
@@ -180,7 +181,7 @@ export function inTurn(id: string, job: () => Promise<void>): Promise<void> {
 }
 
 /** Ask for a story, `why-<ticker>` or `market`. Returns what is ready now and refreshes it in the background. */
-async function story(id: string, key: string, move: number, live: boolean, gather: () => Promise<{ evidence: Evidence[] }>): Promise<Story | undefined> {
+async function story(id: string, key: string, move: number, live: boolean, gather: () => Promise<{ evidence: Evidence[]; ctx: string }>): Promise<Story | undefined> {
   const have = await load(id);
   const last = have?.key === key ? have : undefined;
   // Its event may have happened since it was written: then it goes at once and a new one is written.
@@ -195,8 +196,8 @@ async function story(id: string, key: string, move: number, live: boolean, gathe
   return same?.text ? same : undefined;
 }
 
-async function write(id: string, key: string, move: number, before: Story | undefined, gather: () => Promise<{ evidence: Evidence[] }>) {
-  const { evidence } = await gather();
+async function write(id: string, key: string, move: number, before: Story | undefined, gather: () => Promise<{ evidence: Evidence[]; ctx: string }>) {
+  const { evidence, ctx } = await gather();
   const next: Story = { id, key, at: Date.now(), move };
   if (evidence.some((e) => /^(news|sec|fed)/.test(e.id) && e.id !== LEAD_ID) && llmConfigured() && (await spend("insights", MAX_CALLS))) {
     try {
@@ -211,21 +212,37 @@ async function write(id: string, key: string, move: number, before: Story | unde
         r = await ask(insightProviders().reverse()); // another model, if there is one
         a = checkAnswer(r.content ?? "", evidence);
       }
-      if ("ok" in a) {
+      // Written, proven, then read by the desk. A text that sounds off is sent back once, with the reason.
+      for (let round = 0; round < 2; round++) {
+        if ("bad" in a) {
+          note(`${id}: ${r.provider}'s answer was dropped, ${a.bad}`);
+          break;
+        }
         const { headline, why, uses } = a.ok;
         const parts = sentencesOf(why);
         const c = await factCheck([{ id: "title", text: headline, cause: true }, ...parts.map((text, i): Claim => ({ id: `s${i + 1}`, text, cause: i === 0 }))], evidence, today(), r.provider);
         const holds = (x: string) => c?.get(x)?.verdict === "supported";
         const text = parts.filter((_, i) => holds(`s${i + 1}`)).join(" ");
         // The headline and the cause must both be proven. Any other sentence that isn't is left out.
-        if (holds("title") && holds("s1") && text.length >= 60) {
+        if (!holds("title") || !holds("s1") || text.length < 60) {
+          note(`${id}: not shown, fact check: ${!c ? "couldn't run" : [...c].filter(([, v]) => v.why).map(([k, v]) => `${k} ${v.why}`).join("; ") || "too little left"}`);
+          break;
+        }
+        const off = await deskCheck({ headline, line: text, dir: Math.sign(move) }, ctx, r.provider);
+        if (!off) {
           next.headline = headline;
           next.text = text;
           next.checked = Date.now();
           next.sources = evidence.filter((e) => e.label && uses.includes(e.id)).map((e) => ({ label: e.label!, url: e.url })).slice(0, 3);
           note(`${id}: "${headline}" (${r.provider}), ${parts.filter((_, i) => holds(`s${i + 1}`)).length} of ${parts.length} sentences proven`);
-        } else note(`${id}: not shown, fact check: ${!c ? "couldn't run" : [...c].filter(([, v]) => v.why).map(([k, v]) => `${k} ${v.why}`).join("; ") || "too little left"}`);
-      } else note(`${id}: ${r.provider}'s answer was dropped, ${a.bad}`);
+          break;
+        }
+        note(`${id}: sent back by the desk check, ${off}`);
+        if (round || !(await spend("insights", MAX_CALLS))) break;
+        messages.push({ role: "assistant", content: r.content ?? "" }, { role: "user", content: `The desk sent it back: ${off} Write it again with the same JSON, keep to the evidence. If it can't be put right, return empty strings.` });
+        r = await ask();
+        a = checkAnswer(r.content ?? "", evidence);
+      }
     } catch (e) {
       note(`${id}: ${(e as Error).message}`);
     }
@@ -271,7 +288,7 @@ export async function marketStory(m: Moves): Promise<Story | undefined> {
       ...asEvidence(found.list),
       ...(flows.length ? [{ id: "base", text: `Net flows on Base in 24 hours: ${flows.map((f) => `${companyName(f.s)} ${f.net < 0 ? "outflow" : "inflow"} ${usd(Math.abs(f.net))}`).join(", ")}.`, label: "Base pool trades" }] : []),
     ];
-    return { evidence };
+    return { evidence, ctx: `The market ${m.when}: ${moved(m)}.\n${context()}` };
   });
 }
 
@@ -298,7 +315,7 @@ export async function whyMoving(m: Moves, max = 2): Promise<(Story & { symbol: s
         ...asEvidence(found.list),
         ...(flow ? [{ id: "base", text: flow, label: "Base pool trades" }] : []),
       ];
-      return { evidence };
+      return { evidence, ctx: `${name} ${down ? "down" : "up"} ${pct(x.d1)} ${m.when}. Other stocks: ${moved(m)}.\n${context(x.closes, flow)}` };
     });
     if (s) out.push({ ...s, symbol: x.symbol, d1: x.d1 });
   }

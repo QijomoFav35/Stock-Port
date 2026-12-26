@@ -11,6 +11,8 @@ import { factCheck, overturned } from "@/lib/factCheckRun";
 import { asEvidence, COMPANY, inTurn, leadEvidence, ticker, today } from "@/lib/insights";
 import { note } from "@/lib/insightLog";
 import { recall, remember } from "@/lib/keep";
+import { getCloses } from "@/lib/priceHistory";
+import { context, deskCheck } from "@/lib/senseRun";
 import type { Lean, Why } from "@/lib/onchainCards";
 import { calendarText, staleClaim } from "@/lib/reportDates";
 import { recentFilings } from "@/lib/secFilings";
@@ -94,10 +96,16 @@ async function look(l: Lean, key: string, before: Kept | undefined) {
         if ("ok" in a) {
           const c = await factCheck([{ id: "reason", text: a.ok.reason, cause: true }, ...(a.ok.ahead ? [{ id: "ahead", text: a.ok.ahead }] : [])], evidence, today(), r.provider);
           if (c?.get("reason")?.verdict === "supported") {
-            next.why = { reason: a.ok.reason, sources: a.ok.sources, ...(c.get("ahead")?.verdict === "supported" && { ahead: a.ok.ahead }) };
-            next.checked = Date.now();
+            const buying = l.side === "buy";
+            const ctx = `Whales have been net ${buying ? "buying" : "selling"} ${name} for 24 hours. The card gives this as the likely catalyst.\n${context(await getCloses(l.symbol).catch(() => []))}`;
+            const off = await deskCheck({ headline: `Whales are ${buying ? "accumulating" : "distributing"} ${name}`, line: a.ok.reason }, ctx, r.provider);
+            if (off) note(`onchain ${t}: held back by the desk check, ${off}`);
+            else {
+              next.why = { reason: a.ok.reason, sources: a.ok.sources, ...(c.get("ahead")?.verdict === "supported" && { ahead: a.ok.ahead }) };
+              next.checked = Date.now();
+            }
           }
-          note(`onchain ${t}: ${next.why ? "reason proven" : `numbers only, fact check: ${c ? c.get("reason")?.why : "couldn't run"}`}`);
+          note(`onchain ${t}: ${next.why ? "reason proven" : `numbers only${c?.get("reason")?.verdict === "supported" ? "" : `, fact check: ${c ? c.get("reason")?.why : "couldn't run"}`}`}`);
         } else note(`onchain ${t}: numbers only, ${a.bad}`);
       }
       // Nothing new: the last reason stays for a while, unless the newest evidence says it is wrong or over.

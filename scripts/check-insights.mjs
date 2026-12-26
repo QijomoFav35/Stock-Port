@@ -8,6 +8,7 @@ import { checkAnswer, checkCases } from "../lib/answerCheck.ts";
 import { carry } from "../lib/carryCards.ts";
 import { inOrder, intradayCard, leanOf, onchainCard, topLeans } from "../lib/onchainCards.ts";
 import { calendarText, dateInUrl, lastAndNext, REPORTS, staleClaim } from "../lib/reportDates.ts";
+import { inLine, readEditor, soundsOff } from "../lib/sense.ts";
 import { inTerms, offTerm } from "../lib/terms.ts";
 import { readFileSync } from "node:fs";
 import { settle } from "../lib/factCheck.ts";
@@ -157,7 +158,7 @@ ok("a card from before the fact check isn't kept", carry([{ ...card("market", "m
 ok("reads the date in an address", new Date(dateInUrl("https://x.com/premarket-brief-dec-23-2026-pce")).toISOString().startsWith("2026-12-23") && new Date(dateInUrl("https://x.com/2026/12/22/story")).toISOString().startsWith("2026-12-22") && dateInUrl("https://x.com/story-14208") === undefined);
 ok("reads the people part of a filing", leadershipText("<p>Item&#160;5.02. Compensatory Arrangements of Certain Officers.</p><p>On November 22, 2026, the Board reinstated Mr. Huang as CEO. His salary is $1.</p><p>Item 9.01. Exhibits</p>") === "On November 22, 2026, the Board reinstated Mr. Huang as CEO.");
 // Whales on Base: only a clear lean gets a card. The numbers are real ones from Dec 26, 2026.
-const day = (b, nb, s, ns) => ({ largeBuyUsd: b, largeBuys: nb, largeSellUsd: s, largeSells: ns });
+const day = (b, nb, s, ns, all = b - s) => ({ buyUsd: Math.max(all, 0), sellUsd: Math.max(-all, 0), largeBuyUsd: b, largeBuys: nb, largeSellUsd: s, largeSells: ns });
 const metaLean = leanOf("METAc", day(411e3, 28, 289e3, 20), day(0, 0, 10e3, 1));
 ok("clear buying is a lean", metaLean?.side === "buy" && metaLean.net === 122e3);
 ok("two-way volume is not", leanOf("NVDAc", day(1923e3, 124, 2087e3, 140), undefined) === undefined);
@@ -167,7 +168,7 @@ const sndk = leanOf("SNDKc", day(355e3, 24, 492e3, 30), day(10e3, 1, 34e3, 2));
 ok("shows the clearest buying and the clearest selling", topLeans([amd, metaLean, sndk, undefined]).map((l) => l.symbol).join() === "METAc,SNDKc");
 const plain = onchainCard(metaLean, "Meta", "META", "closed", -0.56);
 ok("without a proven reason only numbers are shown", plain.line.includes("$411K bought, $289K sold, a net inflow of $122K") && plain.line.includes("0.6% discount") && !/likely|bullish/i.test(plain.line));
-ok("a reason is called likely, never a forecast", /Likely catalyst: .*bullish. Not a forecast/.test(onchainCard(metaLean, "Meta", "META", "closed", -0.56, { reason: "X happened." }).line));
+ok("a reason is called likely, never a forecast", /Likely catalyst: .*bullish. Not a forecast/.test(onchainCard(metaLean, "Meta", "META", "closed", 0.4, { reason: "X happened." }).line));
 ok("a turn in the last hours is said", onchainCard(leanOf("METAc", day(411e3, 28, 289e3, 20), day(0, 0, 60e3, 4)), "Meta", "META", "closed").line.includes("Flow has flipped: a net outflow of $60K"));
 const kinds = (s) => inOrder(["weekend", "why", "flow", "market", "gap", "onchain", "intraday", "premarket"].map((kind) => ({ kind })), s).map((c) => c.kind);
 ok("closed: onchain comes before last session's story", kinds("closed").indexOf("onchain") < kinds("closed").indexOf("market"));
@@ -186,5 +187,18 @@ for (const f of ["marketRead", "onchainCards", "preMarket", "insights", "onchain
   ok(`lib/${f}.ts uses market terms${off ? `, found "${off}"` : ""}`, !off);
 }
 ok("an AI answer comes out in market terms", checkAnswer(JSON.stringify({ headline: "Chip export bill hits Sandisk", why: good + " Large traders sold.", uses: ["news1"] }), ev).ok?.why.includes("Whales sold"));
+
+// The desk check.
+const split = onchainCard(leanOf("METAc", day(411e3, 28, 289e3, 20, -198e3), undefined), "Meta", "META", "closed", -0.5, { reason: "X happened." }).line;
+ok("whales against retail and price reads mixed", split.includes("Retail is on the other side") && split.includes("price has not followed") && split.includes("reads mixed"));
+ok("a flip leads the headline", onchainCard(leanOf("METAc", day(411e3, 28, 289e3, 20), day(0, 0, 60e3, 4)), "Meta", "META", "closed").headline === "Whales flip to selling Meta");
+ok("guessing who traded is caught", !!soundsOff("Bitcoin lifts Strategy", "Retail sold $56K, suggesting whales drove the buying."));
+ok("a circular reason is caught", !!soundsOff("Nvidia rallies", "Strong buying pushed the shares higher."));
+ok("a bearish headline on a rally is caught", !!soundsOff("Export bill hits Sandisk", "Congress passed a bill.", 1) && !soundsOff("Export bill hits Sandisk", "Congress passed a bill.", -1));
+ok("a missing number is caught", !!soundsOff("Meta", "Volume was $NaN."));
+ok("good text passes", !soundsOff("Chip export bill hits Sandisk", good, -1));
+const mini = (id, headline) => ({ id, kind: "flow", tone: "blue", tag: "", headline, line: "Volume was $5M.", source: "", share: "" });
+ok("no headline twice", inLine([mini("a", "Same"), mini("b", "Same")]).length === 1);
+ok("the editor's no counts, and no answer isn't a yes", readEditor('{"pass":false,"problem":"Old news."}') === "Old news." && !!readEditor("") && readEditor('{"pass":true,"problem":""}') === undefined);
 
 process.exit(bad ? 1 : 0);
