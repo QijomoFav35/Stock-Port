@@ -9,6 +9,8 @@ import { useEarn } from "@/hooks/useEarn";
 import Success from "@/components/Success";
 
 const usd = (raw: bigint) => "$" + Number(formatUnits(raw, 6)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Rounded as shown, so the rows add up to the total. */
+const cents = (x: number) => Math.round(x * 10_000) / 10_000;
 const pct = (x: number) => (x * 100).toFixed(2) + "%";
 
 export type EarnRates = { base: number; reward: number; rewardEnds?: string };
@@ -74,8 +76,13 @@ export default function EarnCard({ rates, geoBlocked }: { rates?: EarnRates; geo
           </AssetPanel>
           <AssetLines
             rows={[
-              ["APY", total === undefined ? "Unavailable" : pct(total)],
-              ...(rates && rates.reward > 0 ? ([[ends ? `Rewards until ${ends}` : "Rewards", pct(rates.reward)]] as [string, string][]) : []),
+              ...(rates && rates.reward > 0
+                ? ([
+                    ["Lending APY", pct(cents(total!) - cents(rates.reward))],
+                    [ends ? `Rewards until ${ends}` : "Rewards", `+${pct(rates.reward)}`],
+                  ] as [string, string][])
+                : []),
+              [rates && rates.reward > 0 ? "Total APY" : "APY", total === undefined ? "Unavailable" : pct(total)],
               ...(e.state && e.state.supplied > 0n ? ([["Deposited", usd(e.state.supplied)]] as [string, string][]) : []),
             ]}
           />

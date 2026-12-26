@@ -46,7 +46,7 @@ Examples:
 ## 2. Read the response
 
 JSON with ok, summary, healthNow, healthAfter, debtUsd, collateralUsd and transactions.
-If ok is false, tell the user the message and stop. Never work around a refusal: Stock Port refuses borrows that would leave health under 1.3.
+If ok is false, tell the user the message and stop. Never work around a refusal: Stock Port refuses borrows that would leave health under 1.3, or 1.5 while the US market is closed.
 
 ## 3. Submit
 

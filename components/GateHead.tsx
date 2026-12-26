@@ -8,7 +8,7 @@ const HELP: Record<string, string> = {
   Sweep: "/docs#baskets",
   AutoPilot: "/docs#baskets",
   "Loan Guard": "/docs#guard",
-  Dashboard: "/docs#borrow",
+  Dashboard: "/docs#portfolio",
   Lending: "/docs#earn",
   "Spend Agent": "/docs#agent",
   "AI Agents": "/docs#agent",

@@ -30,6 +30,7 @@ const SECTIONS = [
   ["what", "What Stock Port is"],
   ["borrow", "How borrowing works"],
   ["guard", "Loan Guard"],
+  ["portfolio", "Portfolio"],
   ["weekend", "The weekend gap"],
   ["weekend-stop", "Weekend Stop"],
   ["earn", "Earn (lend USDC)"],
@@ -165,6 +166,17 @@ export default async function DocsPage() {
             <p>
               Setup includes a one-time approval on Aave that lets Aave&apos;s Giver (a position manager that can only add funds) repay on your behalf.
               Without it, or with an empty reserve, the guard can&apos;t act, and the site shows it as not armed.
+            </p>
+          </Sec>
+
+          <Sec id="portfolio" title="Portfolio">
+            <p>
+              <b>Positions</b> shows what your wallet holds on Base, your Aave loans, and what you have in Earn, Loan Guard, Weekend Stop and
+              AutoPilot. Stocks are valued at the reference price (NAV), so a sale can bring a little more or less.
+            </p>
+            <p>
+              <b>Activity</b> lists your Stock Port transactions, each with a link to Basescan. <b>Send</b> moves USDC to another address on
+              Base. A transfer can&apos;t be undone, so check the address first.
             </p>
           </Sec>
 
@@ -384,8 +396,8 @@ export default async function DocsPage() {
             </ul>
             <p>
               Each stock page also shows a bull case and a bear case: what could go right for the company and what could go wrong. Both sides
-              have the same number of points, and every point rests on a news article, a filing or the company&apos;s reported results. They are
-              written about once a trading day. There is no score and no price target, and the choice is yours.
+              have the same number of points, and every point rests on a news article, a filing or the company&apos;s reported results. Points on
+              results are taken straight from the SEC filing, compared with a year before. They are written about once a trading day. There is no score and no price target, and the choice is yours.
             </p>
             <InsightSources />
           </Sec>

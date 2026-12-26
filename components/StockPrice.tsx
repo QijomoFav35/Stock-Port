@@ -1,6 +1,7 @@
 "use client";
 /** The live price in a stock page's header. The number changes in place, with no color flash and no movement. */
 import { useEffect, useState } from "react";
+import { SESSION_LABEL, sessionAt, type Session } from "@/lib/marketSession";
 import type { Quote } from "@/lib/thesisTypes";
 
 const usd = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -15,9 +16,12 @@ export default function StockPrice({
   /** The price in the stock's pool on Base. */ onchain?: number;
 }) {
   const [q, setQ] = useState(quote);
+  // Known in the browser only: the page itself can be a few minutes old.
+  const [session, setSession] = useState<Session>();
   useEffect(() => {
     let dead = false;
     const pull = async () => {
+      setSession(sessionAt(Date.now()));
       if (document.hidden) return;
       try {
         const j = (await (await fetch(`/api/thesis?symbol=${symbol}`)).json()) as { quote?: Quote };
@@ -42,6 +46,7 @@ export default function StockPrice({
         </span>
       )}
       {onchain ? <span className="muted num">Onchain {usd(onchain)}</span> : null}
+      {session && <span className="muted">{SESSION_LABEL[session]}</span>}
     </div>
   );
 }

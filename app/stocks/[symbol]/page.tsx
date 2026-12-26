@@ -11,7 +11,7 @@ import StockChart from "@/components/StockChart";
 import StockPrice from "@/components/StockPrice";
 import StockThesis from "@/components/StockThesis";
 import StockTrade from "@/components/StockTrade";
-import { MIN_HEALTH, STOCK_RESERVES } from "@/lib/aave";
+import { MIN_HEALTH, STOCK_RESERVES, WEEKEND_MIN_HEALTH } from "@/lib/aave";
 import { basketFor, UNIVERSE } from "@/lib/baskets";
 import { companyName, quote, ticker } from "@/lib/insights";
 import { pegHealthToShow } from "@/lib/pegHealth";
@@ -107,7 +107,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
     [
       `Can I borrow against ${symbol}?`,
       reserve
-        ? `Yes. Deposit ${symbol} on Aave V4 and borrow USDC against it without selling. At launch terms, $100 of ${symbol} lets you borrow about $${Math.floor((100 * reserve.collateralFactor) / MIN_HEALTH)} while keeping a health factor of ${MIN_HEALTH}.`
+        ? `Yes. Deposit ${symbol} on Aave V4 and borrow USDC against it without selling. At launch terms, $100 of ${symbol} lets you borrow about $${Math.floor((100 * reserve.collateralFactor) / MIN_HEALTH)} at a health factor of ${MIN_HEALTH}, or $${Math.floor((100 * reserve.collateralFactor) / WEEKEND_MIN_HEALTH)} at ${WEEKEND_MIN_HEALTH} while the US market is closed.`
         : `Not yet. ${symbol} isn't a collateral on Aave V4.`,
     ],
     [
@@ -165,6 +165,12 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
               <span className="muted">Reference price (NAV)</span>
               <span className="num">{usd(token?.nav_price)}</span>
             </div>
+            {onchain && (
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+                <span className="muted">Pool price on Base</span>
+                <span className="num">{usd(onchain)}</span>
+              </div>
+            )}
             <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
               <span className="muted">Borrow on Aave V4</span>
               <span>{reserve ? `Yes, up to ${Math.round(reserve.collateralFactor * 100)}%` : "Not yet"}</span>
