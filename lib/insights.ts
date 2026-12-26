@@ -275,7 +275,7 @@ export async function marketStory(m: Moves): Promise<Story | undefined> {
   const avg = m.list.reduce((s, x) => s + x.d1, 0) / m.list.length;
   return story("market", `${m.since}`, avg, m.live, async () => {
     const [found, fed] = await Promise.all([
-      findArticles({ query: `Why are US stocks and tech stocks moving ${m.when}? Market news ${day(Date.now())} ${new Date().getUTCFullYear()}`, names: [], since: m.since }, "market"),
+      findArticles({ query: `Why are US stocks and tech stocks moving ${m.when}? Market news ${day(Date.now())} ${new Date().getUTCFullYear()}`, names: [], since: m.since, keep: { key: `market-${m.since}`, ms: 45 * 60_000 } }, "market"),
       fedStatement(m.since).catch(() => undefined),
     ]);
     const flows = UNIVERSE.flatMap((s) => {
@@ -303,7 +303,7 @@ export async function whyMoving(m: Moves, max = 2): Promise<(Story & { symbol: s
     const down = x.d1 < 0;
     const s = await story(`why-${t.toLowerCase()}`, `${m.since}|${down ? "down" : "up"}`, x.d1, m.live, async () => {
       const [found, filings, lead] = await Promise.all([
-        findArticles({ query: `Why is ${news} (${t}) stock ${down ? "down" : "up"} ${m.when}? ${day(Date.now())} ${new Date().getUTCFullYear()}`, ticker: t, names: [news, name, t], since: m.since }, t),
+        findArticles({ query: `Why is ${news} (${t}) stock ${down ? "down" : "up"} ${m.when}? ${day(Date.now())} ${new Date().getUTCFullYear()}`, ticker: t, names: [news, name, t], since: m.since, keep: { key: `why-${t}-${m.since}-${down ? "down" : "up"}`, ms: 45 * 60_000 } }, t),
         recentFilings(t, m.since).catch(() => []),
         leadEvidence(name, t),
       ]);

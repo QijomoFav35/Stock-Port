@@ -1,17 +1,21 @@
 /**
  * News about a company or the market, for the "why" behind a move. Sources, first one that finds something wins:
- *  1. Tavily (TAVILY_API_KEY, free plan: 1,000 searches a month). Finds articles and returns the part that answers.
+ *  1. Tavily (TAVILY_API_KEY, free plan: 1,000 searches a month). First only in the newsrooms the fact check trusts
+ *     (lib/newsSites.ts), then everywhere when those have fewer than two dated articles.
  *  2. Groq's built-in web search, with the GROQ_API_KEY the terminal already uses.
  *  3. Finnhub (FINNHUB_API_KEY), then GDELT, a free index with no key. Headlines only.
  * Google Search through Gemini isn't used: its terms allow showing results only to the person who asked.
  * NEWS_SEARCH_MAX caps searches a day for the whole site (default 30, which stays inside Tavily's free plan).
+ * Found articles are kept, so a retry or a restart doesn't use up another search.
  */
 import { note } from "@/lib/insightLog";
 import { spend } from "@/lib/dailyCap";
+import { recall, remember } from "@/lib/keep";
+import { KNOWN_SITES, trusted } from "@/lib/newsSites";
 import { dateInUrl } from "@/lib/reportDates";
 
 export type Article = { id: string; title: string; text: string; site: string; url: string; at?: number };
-export type Topic = { query: string; ticker?: string; names: string[]; since: number; /** A daily allowance of its own, so it can't use up the insights'. */ cap?: { name: string; max: number } };
+export type Topic = { query: string; ticker?: string; names: string[]; since: number; /** A daily allowance of its own, so it can't use up the insights'. */ cap?: { name: string; max: number }; /** Articles found less than `ms` ago for the same key are used again. */ keep?: { key: string; ms: number } };
 
 let lastGdelt = 0;
 const clean = (s: string, max = 160) => s.replace(/<[^>]*>/g, " ").replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -25,11 +29,11 @@ const host = (u: string) => {
 };
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
-async function tavily(t: Topic, key: string): Promise<Article[]> {
+async function tavily(t: Topic, key: string, sites?: string[]): Promise<Article[]> {
   const r = await fetch("https://api.tavily.com/search", {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-    body: JSON.stringify({ query: t.query, topic: "news", search_depth: "basic", max_results: 8, start_date: iso(t.since) }),
+    body: JSON.stringify({ query: t.query, topic: "news", search_depth: "basic", max_results: 10, start_date: iso(t.since), ...(sites ? { include_domains: sites } : {}) }),
     signal: AbortSignal.timeout(15_000),
     cache: "no-store",
   });
@@ -89,40 +93,67 @@ async function gdelt(name: string, since: number): Promise<Article[]> {
   }));
 }
 
+type Found = { from: string; list: Article[] };
+const NEWSROOMS = "Tavily newsrooms";
+
 /** Up to 6 articles on the topic since `since`. An empty list means the search ran and found nothing useful. */
-export async function findArticles(t: Topic, log: string): Promise<{ from: string; list: Article[] }> {
+export async function findArticles(t: Topic, log: string): Promise<Found> {
+  const key = t.keep && `stockport:news:v1:${t.keep.key}`;
+  const kept = key ? await recall<Found & { at: number }>(key) : undefined;
+  if (kept?.list?.length && Date.now() - kept.at < t.keep!.ms) {
+    const list = kept.list.filter((a) => !a.at || a.at >= t.since);
+    if (list.length) return { from: kept.from, list };
+  }
+  const found = await search(t, log);
+  if (key && found.list.length) await remember(key, { ...found, at: Date.now() }, Math.ceil(t.keep!.ms / 1000));
+  return found;
+}
+
+/** Enough for the fact check on its own: a known newsroom, with a date. */
+const proves = (a: Article) => !!a.at && trusted(host(a.url));
+
+async function search(t: Topic, log: string): Promise<Found> {
   const { TAVILY_API_KEY, GROQ_API_KEY, FINNHUB_API_KEY } = process.env;
   const sources: [string, (() => Promise<Article[]>) | undefined][] = [
+    [NEWSROOMS, TAVILY_API_KEY ? () => tavily(t, TAVILY_API_KEY, KNOWN_SITES) : undefined],
     ["Tavily", TAVILY_API_KEY ? () => tavily(t, TAVILY_API_KEY) : undefined],
     ["Groq search", GROQ_API_KEY ? () => groqSearch(t, GROQ_API_KEY) : undefined],
     ["Finnhub", FINNHUB_API_KEY && t.ticker ? () => finnhub(t.ticker!, FINNHUB_API_KEY, t.since) : undefined],
     ["GDELT", t.ticker ? () => gdelt(t.names[0], t.since) : undefined],
   ];
   const about = new RegExp(`(^|\\W)(${t.names.map((n) => n.replace(/[^\w ]/g, "")).join("|")})(\\W|$)`, "i");
+  let got: Article[] = [];
+  let spent = false;
   for (const [from, read] of sources) {
-    if (!read) continue;
-    if ((from === "Tavily" || from === "Groq search") && !(await spend(t.cap?.name ?? "news", t.cap?.max ?? Number(process.env.NEWS_SEARCH_MAX ?? 30)))) {
+    const counted = from === NEWSROOMS || from === "Tavily" || from === "Groq search";
+    if (!read || (counted && spent)) continue;
+    if (counted && !(await spend(t.cap?.name ?? "news", t.cap?.max ?? Number(process.env.NEWS_SEARCH_MAX ?? 30)))) {
       note(`${log}: today's news searches are used up`);
+      spent = true;
       continue;
     }
     try {
       const seen = new Set<string>();
-      const list = (await read())
+      const more = (await read())
         .map((a) => ({ ...a, at: a.at ?? dateInUrl(a.url) }))
-        .filter((a) => a.title && host(a.url) && (!a.at || a.at >= t.since) && (!t.names.length || about.test(`${a.title} ${a.text}`)))
+        .filter((a) => a.title && host(a.url) && (!a.at || a.at >= t.since) && (!t.names.length || about.test(`${a.title} ${a.text}`)));
+      const list = [...got, ...more]
         .filter((a) => {
           const k = a.title.toLowerCase().slice(0, 45);
           return seen.has(k) ? false : (seen.add(k), true);
         })
+        .sort((a, b) => Number(proves(b)) - Number(proves(a)))
         .slice(0, 6)
         .map((a, i) => ({ ...a, id: `news${i + 1}` }));
       note(`${log}: ${list.length} articles from ${from}`);
-      if (list.length) return { from, list };
+      got = list;
+      // One newsroom alone gives one side of the story. Then the wider search adds to it.
+      if (from === NEWSROOMS ? list.filter(proves).length >= 2 : list.length) return { from, list };
     } catch (e) {
       note(`${log}: ${from} failed: ${(e as Error).message}`);
     }
   }
-  return { from: "", list: [] };
+  return { from: got.length ? NEWSROOMS : "", list: got };
 }
 
 let fed: { at: number; v: { at: number; url: string }[] } | undefined;

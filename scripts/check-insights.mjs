@@ -2,6 +2,7 @@
  * Checks the parts of Market insights that could mislead: the pattern counts, the filter on the model's wording, and old cards.
  * Run: npm run check-insights
  */
+import { trusted } from "../lib/newsSites.ts";
 import { findPattern } from "../lib/patterns.ts";
 import { pastCloses } from "../lib/marketSession.ts";
 import { checkAnswer, checkCases } from "../lib/answerCheck.ts";
@@ -207,4 +208,5 @@ const mini = (id, headline) => ({ id, kind: "flow", tone: "blue", tag: "", headl
 ok("no headline twice", inLine([mini("a", "Same"), mini("b", "Same")]).length === 1);
 ok("the editor's no counts, and no answer isn't a yes", readEditor('{"pass":false,"problem":"Old news."}') === "Old news." && !!readEditor("") && readEditor('{"pass":true,"problem":""}') === undefined);
 
+ok("known newsrooms are trusted, look-alikes are not", trusted("reuters.com") && trusted("uk.reuters.com") && trusted("sec.gov") && !trusted("notreuters.com") && !trusted("reuters.com.xyz") && !trusted("sec.gov.xyz"));
 process.exit(bad ? 1 : 0);
