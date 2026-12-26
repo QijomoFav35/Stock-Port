@@ -14,6 +14,7 @@ import { resolveSymbols, type TokenizedStock } from "@/lib/tokenizedStocks";
 import { BASKET_VAULT, vaultBalances } from "@/lib/basketVault";
 import { buildAerodromeSells, feedPrice, findDeepestPool, routerMulticall, AERODROME_ROUTER } from "@/lib/aerodrome";
 import { createO1SellOrder } from "@/lib/o1";
+import { shareOf } from "@/lib/sellShare";
 import { RouteError, type PortCall, type Provider } from "@/lib/basketQuote";
 
 export type SellLeg = {
@@ -122,7 +123,7 @@ export async function buildSells(p: {
 export type SellQuote = {
   /** What was sold: a basket or one stock. */
   target: { kind: "basket" | "stock"; id: string; name: string };
-  /** Share of each holding sold, in basis points (2500 = 25%). */
+  /** Share of each holding sold, in basis points (2500 = 25%), with decimals for an exact dollar amount. */
   pctBps: number;
   sells: SellPlan;
   /** USDC (6 decimals) you get at least: the sum of the sells' minimums. */
@@ -146,8 +147,8 @@ export async function quoteSell(p: {
   aerodromeOnly?: boolean;
 }): Promise<SellQuote> {
   const slippageBps = p.slippageBps ?? 300;
-  if (!Number.isInteger(p.pctBps) || p.pctBps < 1 || p.pctBps > 10_000) {
-    throw new RouteError(400, { error: "bad_pct", message: "Pick how much to sell, between 0.01% and 100%." });
+  if (!(p.pctBps > 0) || p.pctBps > 10_000) {
+    throw new RouteError(400, { error: "bad_pct", message: "Pick how much to sell, up to 100%." });
   }
   let target: SellQuote["target"];
   let symbols: string[];
@@ -173,11 +174,12 @@ export async function quoteSell(p: {
         ),
       );
   // Max sells the whole balance, so no dust is left behind.
+  if (!balances.some((b) => b > 0n)) throw new RouteError(400, { error: "nothing_to_sell", message: `You don't hold any ${target.name} yet.` });
   const held = tokens
-    .map((t, i) => ({ t, amount: p.pctBps === 10_000 ? balances[i] : (balances[i] * BigInt(p.pctBps)) / 10_000n }))
+    .map((t, i) => ({ t, amount: shareOf(balances[i], p.pctBps) }))
     .filter((x) => x.amount > 0n);
   if (!held.length) {
-    throw new RouteError(400, { error: "nothing_to_sell", message: `You don't hold any ${target.name} yet.` });
+    throw new RouteError(400, { error: "too_small", message: "That amount is too small to sell." });
   }
 
   const sells = await buildSells({ held, taker: p.taker, slippageBps, aerodromeOnly: fromVault || p.aerodromeOnly });

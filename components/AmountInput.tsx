@@ -13,16 +13,19 @@ export default function AmountInput({ value, onValue, ...rest }: Props) {
   const [draft, setDraft] = useState<{ text: string; seen?: string }>();
   if (draft && draft.seen === undefined) setDraft({ ...draft, seen: value });
   else if (draft && draft.seen !== value) setDraft(undefined);
+  const shown = draft && (draft.seen === undefined || draft.seen === value) ? draft.text : value;
   return (
     <input
       autoComplete="off"
       {...rest}
       inputMode="decimal"
-      value={draft && (draft.seen === undefined || draft.seen === value) ? draft.text : value}
+      value={shown}
       onChange={(e) => {
-        const v = readAmount(e.target.value);
+        const text = e.target.value;
+        // Deleting always works, also when what is left isn't a number for a moment ("1,24,567").
+        const v = readAmount(text) ?? (/^[\d.,\s$_]*$/.test(text) && text.length < shown.length ? "" : undefined);
         if (v === undefined) return;
-        setDraft({ text: e.target.value });
+        setDraft({ text });
         onValue(v);
       }}
       onBlur={() => setDraft(undefined)}

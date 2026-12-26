@@ -6,17 +6,18 @@ import { USDC_BASE } from "@/lib/constants";
 import { publicClient } from "@/lib/publicClient";
 
 export function useUsdcBalance(address: Address | undefined, again?: unknown) {
-  const [raw, setRaw] = useState<bigint>();
+  const [last, setLast] = useState<{ of: Address; raw: bigint }>();
   useEffect(() => {
-    if (!address) return setRaw(undefined);
+    if (!address) return;
     let live = true;
     publicClient.readContract({ address: USDC_BASE, abi: erc20Abi, functionName: "balanceOf", args: [address] }).then(
-      (b) => live && setRaw(b),
+      (raw) => live && setLast({ of: address, raw }),
       () => {},
     );
     return () => {
       live = false;
     };
   }, [address, again]);
-  return raw;
+  // Never another wallet's balance while this one is being read.
+  return last && last.of === address ? last.raw : undefined;
 }

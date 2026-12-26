@@ -174,7 +174,12 @@ export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
     setContract(false);
     // A contract wallet has its address on Base, but not always on other networks, so nothing is sent out to it there.
     // 0xef0100 marks a normal wallet with smart features (EIP-7702).
-    if (address) publicClient.getCode({ address }).then((c) => setContract(!!c && c !== "0x" && !c.startsWith("0xef0100")), () => {});
+    if (!address) return;
+    let live = true;
+    publicClient.getCode({ address }).then((c) => live && setContract(!!c && c !== "0x" && !c.startsWith("0xef0100")), () => {});
+    return () => {
+      live = false;
+    };
   }, [address]);
   const canLeave = !embedded && !contract;
 

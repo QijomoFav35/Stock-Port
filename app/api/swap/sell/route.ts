@@ -1,6 +1,6 @@
 /**
  * POST /api/swap/sell
- * Body: { taker, basket? (basket id) | symbol? (one stock), pctBps (1-10000), attestNonUS: true, slippageBps? }
+ * Body: { taker, basket? (basket id) | symbol? (one stock), pctBps (up to 10000, decimals allowed), attestNonUS: true, slippageBps? }
  * Returns the sells of that share of what the wallet holds, for the client to check (lib/txGuard.ts)
  * and send as one batch. The USDC goes straight back to the taker. See lib/sellQuote.ts.
  */
@@ -21,7 +21,7 @@ const Body = z
     taker: z.string().regex(/^0x[a-fA-F0-9]{40}$/),
     basket: z.preprocess((v) => (v === "mag7" ? "big7" : v), z.enum(BASKET_IDS)).optional(),
     symbol: z.string().regex(/^[A-Za-z0-9]{1,12}$/).optional(),
-    pctBps: z.number().int().min(1).max(10_000),
+    pctBps: z.number().positive().max(10_000),
     attestNonUS: z.literal(true),
     slippageBps: z.number().int().min(10).max(500).optional(),
     holder: z.enum(["wallet", "vault"]).optional(),

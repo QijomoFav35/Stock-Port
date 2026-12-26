@@ -2,17 +2,18 @@
 import { AssetArrow, AssetButton, AssetLogo, AssetPanel, AssetQuick, AssetRow, AssetSheet, AssetStack } from "@/components/AssetPanel";
 import Eligibility, { useEligible } from "@/components/Eligibility";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
-import { formatUnits, type Address } from "viem";
+import { formatUnits } from "viem";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import GeoBlocked from "@/components/GeoBlocked";
-import { totalHeld } from "@/lib/basketVault";
+import { useHeldUsd } from "@/hooks/useHeldUsd";
 import { useSell } from "@/hooks/useSell";
 import { usdText } from "@/hooks/useRotate";
 import ReviewSheet from "@/components/ReviewSheet";
 import { BASKETS, type Basket } from "@/lib/baskets";
 import { usd } from "@/lib/format";
+import { shareFor } from "@/lib/sellShare";
 import type { StockInfo } from "@/components/BasketDesk";
 import Success from "@/components/Success";
 
@@ -41,43 +42,38 @@ export default function SellCard({
   const s = useSell(walletClient, address);
   const [attest, setAttest] = useEligible();
   const [sheet, setSheet] = useState(false);
-  /** Dollars as typed. The sale itself is a share of what you hold, so this turns into pctBps. */
+  /** Dollars as typed. They decide: the share to sell is worked out from the balance when the sale is priced. */
   const [typed, setTyped] = useState<string>();
-  const [held, setHeld] = useState<Record<string, number>>({});
   // "" = the whole basket, otherwise one stock symbol.
   const [symbol, setSymbol] = useState(initialSymbol && basket.legs.some((l) => l.symbol === initialSymbol) ? initialSymbol : "");
-  const [pctBps, setPctBps] = useState(10_000);
+  /** The button used last, in percent. Counts while nothing is typed. */
+  const [pct, setPct] = useState(100);
+  const { held, read } = useHeldUsd(address, stocks, basket.legs.map((l) => l.symbol), s.result ?? s.error);
+  // Another wallet: a sale priced for the last one is over.
+  const { cancel } = s;
+  useEffect(() => cancel(), [address, cancel]);
 
-  // USD value held per stock in this basket (balance × NAV).
-  useEffect(() => {
-    if (!address) return setHeld({});
-    Promise.all(
-      basket.legs.map((l) => {
-        const st = stocks[l.symbol];
-        if (!st?.address) return Promise.resolve([l.symbol, 0] as const);
-        return totalHeld(address, st.address as Address)
-          .then((b) => [l.symbol, Number(formatUnits(b, st.decimals ?? 8)) * (st.nav ?? 0)] as const)
-          .catch(() => [l.symbol, 0] as const);
-      }),
-    ).then((rows) => setHeld(Object.fromEntries(rows)));
-  }, [address, basket, stocks, s.result, s.error]);
-
-  const total = useMemo(() => basket.legs.reduce((sum, l) => sum + (held[l.symbol] ?? 0), 0), [basket, held]);
-  const available = symbol ? (held[symbol] ?? 0) : total;
-  const estimate = (available * pctBps) / 10_000;
+  const worth = (h: Record<string, number>, sym: string) => (sym ? (h[sym] ?? 0) : basket.legs.reduce((sum, l) => sum + (h[l.symbol] ?? 0), 0));
+  const total = worth(held ?? {}, "");
+  const available = worth(held ?? {}, symbol);
+  const loading = !!address && !held;
+  const estimate = typed === undefined ? (available * pct) / 100 : Number(typed);
   const busy = s.status === "quoting" || s.status === "confirming" || s.status === "pending";
   const name = symbol || basket.name;
   const locked = busy || s.status === "review";
   const legs = basket.legs.map((l) => l.symbol);
   const more = typed !== undefined && Number(typed) > available + 0.005;
   const none = typed !== undefined && !(Number(typed) > 0);
-  const type = (v: string) => {
-    setTyped(v);
-    if (available > 0 && Number(v) > 0) setPctBps(Math.min(10_000, Math.max(1, Math.round((Number(v) / available) * 10_000))));
+  /** Typed dollars against the balance right now, not the one that was on screen while typing. */
+  const share = async () => {
+    const now = worth(await read(), symbol);
+    const bps = shareFor(Number(typed), now);
+    if (!bps) throw new Error(`Not enough ${name}. You have ${usd(now)}.`);
+    return bps;
   };
-  const part = (pct: number) => {
+  const part = (n: number) => {
     setTyped(undefined);
-    setPctBps(pct * 100);
+    setPct(n);
   };
   const pick = (sym: string) => {
     setSymbol(sym);
@@ -107,12 +103,12 @@ export default function SellCard({
       <AssetPanel
         label="You sell"
         value={typed ?? (available > 0 ? estimate.toFixed(2) : "")}
-        onChange={type}
+        onChange={setTyped}
         disabled={locked || available <= 0}
         quick={available > 0 && <AssetQuick onPick={part} disabled={locked} />}
         unit="$"
         foot={symbol && stocks[symbol]?.nav && estimate > 0 && !more && !none ? `${(estimate / stocks[symbol].nav!).toLocaleString("en-US", { maximumSignificantDigits: 4 })} ${symbol}` : undefined}
-        right={address && <>Balance {usd(available)}</>}
+        right={address && <>Balance {loading ? "…" : usd(available)}</>}
       >
         <AssetButton
           symbol={name}
@@ -129,9 +125,9 @@ export default function SellCard({
       {sheet && (
         <AssetSheet title="Sell" onClose={() => setSheet(false)}>
           <div className="ax-list">
-            <AssetRow logo={<AssetStack symbols={legs} size={36} />} title={`All of ${basket.name}`} sub={`${legs.length} stocks`} right={address ? usd(total) : undefined} on={!symbol} onClick={() => pick("")} />
+            <AssetRow logo={<AssetStack symbols={legs} size={36} />} title={`All of ${basket.name}`} sub={`${legs.length} stocks`} right={held && usd(total)} on={!symbol} onClick={() => pick("")} />
             {legs.map((l) => (
-              <AssetRow key={l} logo={<AssetLogo symbol={l} size={36} />} title={l} sub={stocks[l]?.name} right={address ? usd(held[l] ?? 0) : undefined} on={symbol === l} onClick={() => pick(l)} />
+              <AssetRow key={l} logo={<AssetLogo symbol={l} size={36} />} title={l} sub={stocks[l]?.name} right={held && usd(held[l] ?? 0)} on={symbol === l} onClick={() => pick(l)} />
             ))}
             {onPick &&
               BASKETS.filter((o) => o.id !== basket.id).map((o) => (
@@ -158,12 +154,14 @@ export default function SellCard({
             <button
               type="button"
               aria-busy={busy || undefined}
-              onClick={() => s.sell(symbol ? { symbol } : { basket: basket.id }, pctBps, attest)}
+              onClick={() => s.sell(symbol ? { symbol } : { basket: basket.id }, typed === undefined ? pct * 100 : share, attest)}
               disabled={!attest || locked || !s.builderCodeConfigured || available <= 0 || more || none}
               className="btn btn-blue ax-cta"
             >
               {busy
                 ? (s.step ?? "Working…")
+                : loading
+                  ? "Loading…"
                 : available <= 0
                   ? `No ${name} to sell`
                   : none

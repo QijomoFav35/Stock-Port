@@ -36,7 +36,8 @@ export default function Portfolio({ stocks, pricesDown, viewAs }: { stocks: Reco
   const guard = useLoanGuard(walletClient, address);
   const pilot = useAutoPilot(walletClient, address);
   const stop = useWeekendStop(walletClient, address);
-  const [wallet, setWallet] = useState<Wallet>();
+  const [seen, setWallet] = useState<{ of: Address; is: Wallet }>();
+  const wallet = seen && seen.of === address ? seen.is : undefined;
   const [err, setErr] = useState<string>();
   const [tick, setTick] = useState(0);
 
@@ -61,7 +62,7 @@ export default function Portfolio({ stocks, pricesDown, viewAs }: { stocks: Reco
       .then(([rows, usdc, eth]) => {
         if (!live) return;
         setErr(undefined);
-        setWallet({ rows: rows.filter((r) => r.amount > 0).sort((a, b) => b.value - a.value), usdc: Number(formatUnits(usdc, 6)), eth });
+        setWallet({ of: address, is: { rows: rows.filter((r) => r.amount > 0).sort((a, b) => b.value - a.value), usdc: Number(formatUnits(usdc, 6)), eth } });
       })
       .catch(() => live && setErr("Couldn't read your wallet. Refresh to try again."));
     return () => {

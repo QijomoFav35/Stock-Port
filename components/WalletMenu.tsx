@@ -29,8 +29,9 @@ const item = {
 
 export default function WalletMenu({ address, className = "", onDisconnect }: { address: Address; className?: string; onDisconnect: () => void }) {
   const [open, setOpen] = useState(false);
-  const [bal, setBal] = useState<{ usdc: number; eth: number }>();
+  const [seen, setBal] = useState<{ of: Address; usdc: number; eth: number }>();
   const [copied, setCopied] = useState(false);
+  const bal = seen?.of === address ? seen : undefined;
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -40,7 +41,7 @@ export default function WalletMenu({ address, className = "", onDisconnect }: { 
       publicClient.readContract({ address: USDC_BASE, abi: erc20Abi, functionName: "balanceOf", args: [address] }),
       publicClient.getBalance({ address }),
     ])
-      .then(([u, e]) => live && setBal({ usdc: Number(formatUnits(u, 6)), eth: Number(formatUnits(e, 18)) }))
+      .then(([u, e]) => live && setBal({ of: address, usdc: Number(formatUnits(u, 6)), eth: Number(formatUnits(e, 18)) }))
       .catch(() => undefined);
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     const onDown = (e: PointerEvent) => {

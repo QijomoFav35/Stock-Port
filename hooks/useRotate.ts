@@ -5,7 +5,7 @@
  * (and nothing moves if any leg fails). Otherwise sequential txs, waiting for each receipt.
  * Every call is checked by lib/txGuard.ts before the wallet opens.
  */
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { encodeFunctionData, erc20Abi, formatUnits, type Address, type Hash, type Hex, type WalletClient } from "viem";
 import { base } from "viem/chains";
 import { DATA_SUFFIX, requireDataSuffix, withBuilderCode } from "@/lib/attribution";
@@ -40,6 +40,10 @@ export function useRotate(signer: WalletClient | undefined, account: Address | u
   const [quote, setQuote] = useState<RotateQuote>();
   const [result, setResult] = useState<RotateResult>();
   const decideRef = useRef<(ok: boolean) => void>(undefined);
+  const who = useRef(account);
+  useEffect(() => {
+    who.current = account;
+  }, [account]);
   const confirm = useCallback(() => decideRef.current?.(true), []);
   const cancel = useCallback(() => decideRef.current?.(false), []);
 
@@ -104,6 +108,7 @@ export function useRotate(signer: WalletClient | undefined, account: Address | u
               }
             : (vq ?? wq)!;
 
+        if (who.current !== account) throw new Error("Your wallet changed while this rotation was priced. Nothing was sent.");
         setQuote(q);
         setStatus("review");
         setStep("Review and confirm");
