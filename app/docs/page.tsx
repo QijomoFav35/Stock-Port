@@ -380,7 +380,7 @@ export default async function DocsPage() {
               <li>Company filings from the SEC, also for any change of CEO, and rate statements from the Federal Reserve.</li>
               <li>Official release dates of US reports from the BEA, the BLS and the Fed. A card goes when its event has passed.</li>
               <li>Prices: Coinbase&apos;s tokenized stock data and Chainlink closing prices.</li>
-              <li>Net flows and whale trades ($10K+): swaps in each stock&apos;s main pool on Base over 24 hours.</li>
+              <li>Net flows and whale trades ($100K+): swaps in each stock&apos;s main pool on Base over 24 hours.</li>
             </ul>
             <p>
               Each stock page also shows a bull case and a bear case: what could go right for the company and what could go wrong. Both sides

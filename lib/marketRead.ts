@@ -25,7 +25,7 @@ import { marketClosed } from "@/lib/marketClock";
 import { longBreak } from "@/lib/marketSession";
 import { companyName, marketStory, nextHint, sessionMoves, ticker, whyMoving, type Moves } from "@/lib/insights";
 import { hasThesis } from "@/lib/thesis";
-import { inOrder, intradayCard, leanOf, onchainCard, topLeans } from "@/lib/onchainCards";
+import { inOrder, intradayCard, leanOf, onchainCard, topLeans, whyText } from "@/lib/onchainCards";
 import { onchainWhy } from "@/lib/onchainWhy";
 import { inTerms } from "@/lib/terms";
 import { inLine } from "@/lib/sense";
@@ -74,12 +74,12 @@ async function mainPools(): Promise<PoolRef[]> {
   });
 }
 
-type Flow = { symbol: string; net: number; big: number; usd: number };
+type Flow = { symbol: string; net: number; usd: number };
 /** Net money in and out of every stock on Base, most bought first. */
 function moneyFlow(): Flow[] {
   return UNIVERSE.flatMap((symbol) => {
     const f = stockFlow(symbol);
-    return f ? [{ symbol, net: f.buyUsd - f.sellUsd, big: f.largeBuyUsd - f.largeSellUsd, usd: f.usd }] : [];
+    return f ? [{ symbol, net: f.buyUsd - f.sellUsd, usd: f.usd }] : [];
   }).sort((a, b) => b.net - a.net);
 }
 
@@ -216,7 +216,8 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
 
   // 2 · Which way whales lean on Base, around the clock. The stock's price there counts while the reference stands still.
   const shut = marketClosed(now);
-  for (const l of topLeans(UNIVERSE.map((s) => leanOf(s, stockFlow(s), stockFlow(s, 4))))) {
+  const leans = topLeans(UNIVERSE.map((s) => leanOf(s, stockFlow(s), stockFlow(s, 4))));
+  for (const l of leans) {
     const pct = shut ? agent?.drift?.find((d) => d.symbol === l.symbol)?.pct : undefined;
     cards.push(onchainCard(l, companyName(l.symbol), tick(l.symbol), session, pct, await onchainWhy(l)));
   }
@@ -228,21 +229,21 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
   if (lead) {
     const total = flow.reduce((s, f) => s + f.usd, 0);
     const second = outOf && flow.filter((f) => f.net <= -10_000 && f.symbol !== outOf.symbol).at(-1);
-    // Whales and retail on opposite sides is the part worth knowing.
-    const split = flow.filter((f) => Math.abs(f.big) >= 50_000 && Math.sign(f.big) !== Math.sign(f.net)).sort((a, b) => Math.abs(b.big) - Math.abs(a.big))[0];
+    // Without a whale to explain, the catalyst behind the leading flow is what people come for.
+    const why = leans.length ? undefined : await onchainWhy({ symbol: lead.symbol, side: lead.net > 0 ? "buy" : "sell" });
     const line = [
       into && outOf
         ? `${companyName(into.symbol)} leads with a net inflow of ${usd(into.net)} over 24 hours. ${companyName(outOf.symbol)} has the largest net outflow, ${usd(-outOf.net)}${second ? `, then ${companyName(second.symbol)} with ${usd(-second.net)}` : ""}.`
         : into
           ? `${companyName(into.symbol)} has the largest net inflow over 24 hours, ${usd(into.net)}.`
           : `Net outflows across the board over 24 hours. ${companyName(outOf!.symbol)} leads with ${usd(-outOf!.net)}.`,
-      split ? `Whales and retail are split on ${companyName(split.symbol)}: whale trades ($10K+) net ${split.big > 0 ? "bought" : "sold"} ${usd(Math.abs(split.big))} while retail ${split.big > 0 ? "sold" : "bought"}.` : "",
       `24h volume: ${usd(total)}.`,
+      ...(why ? [`${companyName(lead.symbol)}. ${whyText(why).filter(Boolean).join(" ")}`.replace(". Likely catalyst:", ", likely catalyst:")] : []),
     ]
       .filter(Boolean)
       .join(" ");
     const headline = into && outOf ? `Rotation on Base: out of ${companyName(outOf.symbol)}, into ${companyName(into.symbol)}` : into ? `${companyName(into.symbol)} leads net inflows on Base` : `Risk-off on Base: ${companyName(outOf!.symbol)} leads net outflows`;
-    cards.push({ id: "flow", kind: "flow", tone: "blue", tag: "Net flows, 24h", headline, line, source: "Every swap in the main pools", share: `${headline}. ${short(line)}`, cta: buy(lead.symbol) });
+    cards.push({ id: "flow", kind: "flow", tone: "blue", tag: "Net flows, 24h", headline, line, source: "Every swap in the main pools", sources: why?.sources, share: `${headline}. ${short(line)}`, cta: buy(lead.symbol) });
   }
 
   // 3 · What usually happens next, from past sessions.

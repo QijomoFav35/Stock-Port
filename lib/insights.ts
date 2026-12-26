@@ -120,13 +120,13 @@ export function flowText(symbol: string): string | undefined {
   const f = stockFlow(symbol);
   if (!f || f.usd < 10_000) return undefined;
   const net = f.buyUsd - f.sellUsd;
-  const big = f.largeBuyUsd - f.largeSellUsd;
+  const big = f.whaleBuyUsd - f.whaleSellUsd;
   const now = stockFlow(symbol, 4);
   const late = now ? now.buyUsd - now.sellUsd : 0;
   const side = (x: number) => (x < 0 ? "sold" : "bought");
   return (
     `On Base in 24 hours, ${companyName(symbol)} had a net ${net < 0 ? "outflow" : "inflow"} of ${usd(Math.abs(net))}.` +
-    (Math.abs(big) >= 20_000 ? ` Whales (trades of $10K or more) net ${side(big)} ${usd(Math.abs(big))}.` : " Almost all of it was retail trades.") +
+    (big ? ` Whales (trades of $100K or more) net ${side(big)} ${usd(Math.abs(big))}.` : " There were no whale trades ($100K or more).") +
     (Math.abs(late) >= 5_000 ? ` In the last 4 hours the net ${late < 0 ? "outflow" : "inflow"} was ${usd(Math.abs(late))}.` : "")
   );
 }

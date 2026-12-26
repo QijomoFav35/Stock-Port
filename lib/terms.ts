@@ -28,7 +28,7 @@ export const inTerms = (s: string) => SWAPS.reduce((t, [from, to]) => t.replace(
 export const offTerm = (s: string) => SWAPS.map(([from]) => s.match(from)?.[0]).find(Boolean);
 
 export const GLOSSARY = `Use the words traders use on stock and crypto desks, never homemade ones:
-- who: whales (trades of $10K or more on Base), retail, bulls, bears, longs, shorts, holders
+- who: whales (trades of $100K or more on Base), retail, bulls, bears, longs, shorts, holders
 - flows: net inflow, net outflow, accumulation, distribution, buy-side, sell-side, order flow, volume, rotation, profit-taking, positioning
 - price: rally, sell-off, pullback, breakout, gap up, gap down, premium, discount, all-time high, volatility, momentum, support, resistance
 - drivers: catalyst, tailwind, headwind, guidance, earnings beat, earnings miss, margins, risk-on, risk-off, rate cut, rate hike, sentiment, exposure

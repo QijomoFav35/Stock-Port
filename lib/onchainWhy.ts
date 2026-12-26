@@ -1,5 +1,5 @@
 /**
- * The likely reason behind a clear lean of whales (lib/onchainCards.ts). Nobody can see why a wallet trades, so
+ * The likely reason behind a one-sided flow, a whale's or the whole market's. Nobody can see why a wallet trades, so
  * the card says "likely" and the reason itself is only ever a reported event: written by one model from news and
  * filings, then proven line by line by another (lib/factCheck.ts). Without a proven event the card shows the numbers alone.
  *
@@ -22,15 +22,16 @@ import { complete, insightProviders, llmConfigured } from "@/lib/terminalLLM";
 
 const AGAIN = 6 * 3600_000;
 const KEEP_TEXT = 12 * 3600_000;
+type Side = Pick<Lean, "symbol" | "side">;
 type Kept = { at: number; checked?: number; why?: Why };
 const g = globalThis as unknown as { __onchainWhy?: Map<string, Kept>; __onchainBusy?: Set<string> };
 const kept = (g.__onchainWhy ??= new Map());
 const busy = (g.__onchainBusy ??= new Set());
 
-const SYSTEM = `You are a market analyst at a trading desk. Whales have been net buying or net selling one stock. You get numbered evidence: news articles, SEC filings and official report dates. Find the one reported event from the last few days that would most plausibly give them a reason.
+const SYSTEM = `You are a market analyst at a trading desk. Order flow in one stock has been net buying or net selling. You get numbered evidence: news articles, SEC filings and official report dates. Find the one reported event from the last few days that would most plausibly give them a reason.
 
 Write:
-- "reason": one sentence, 60 to 200 characters: what happened and how it matters for the company. It must fit the direction: something good for buying, something bad for selling. Do not mention whales, buying or selling.
+- "reason": one sentence, 60 to 200 characters: what happened and how it matters for the company. It must fit the direction: something good for buying, something bad for selling. Do not mention whales, flows, buying or selling.
 - "ahead": one sentence, at most 160 characters, on a dated event still to come that could move the stock. Leave it "" when the evidence gives none.
 - "uses": ids of the evidence you used.
 
@@ -67,7 +68,7 @@ export function readWhy(raw: string, evidence: Evidence[], now = Date.now()): { 
   return { ok: { reason: end(reason), sources: evidence.filter((e) => e.label && uses.includes(e.id)).map((e) => ({ label: e.label!, url: e.url })).slice(0, 3), ...(ahead.length >= 20 && ahead.length <= 200 && !wrong(ahead) && { ahead: end(ahead) }) } };
 }
 
-async function look(l: Lean, key: string, before: Kept | undefined) {
+async function look(l: Side, key: string, before: Kept | undefined) {
   const t = ticker(l.symbol);
   const { name, news } = COMPANY[l.symbol] ?? { name: t, news: t };
   const next: Kept = { at: Date.now() };
@@ -80,7 +81,7 @@ async function look(l: Lean, key: string, before: Kept | undefined) {
         leadEvidence(name, t),
       ]);
       const evidence: Evidence[] = [
-        { id: "task", text: `Today is ${today()}. Whales have been net ${l.side === "buy" ? "buying" : "selling"} ${name} (${t}).` },
+        { id: "task", text: `Today is ${today()}. Order flow on Base has been net ${l.side === "buy" ? "buying" : "selling"} ${name} (${t}).` },
         { id: "dates", text: calendarText(Date.now()) },
         ...lead,
         ...filings.slice(0, 3).map((f) => ({ id: `sec-${f.id}`, text: `${name} ${f.what} in an SEC filing on ${new Date(f.at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" })}.`, label: `SEC ${f.form}`, url: f.url })),
@@ -97,8 +98,8 @@ async function look(l: Lean, key: string, before: Kept | undefined) {
           const c = await factCheck([{ id: "reason", text: a.ok.reason, cause: true }, ...(a.ok.ahead ? [{ id: "ahead", text: a.ok.ahead }] : [])], evidence, today(), r.provider);
           if (c?.get("reason")?.verdict === "supported") {
             const buying = l.side === "buy";
-            const ctx = `Whales have been net ${buying ? "buying" : "selling"} ${name} for 24 hours. The card gives this as the likely catalyst.\n${context(await getCloses(l.symbol).catch(() => []))}`;
-            const off = await deskCheck({ headline: `Whales are ${buying ? "accumulating" : "distributing"} ${name}`, line: a.ok.reason }, ctx, r.provider);
+            const ctx = `Order flow on Base has been net ${buying ? "buying" : "selling"} ${name} for 24 hours. The card gives this as the likely catalyst.\n${context(await getCloses(l.symbol).catch(() => []))}`;
+            const off = await deskCheck({ headline: `Net ${buying ? "inflow into" : "outflow from"} ${name}`, line: a.ok.reason }, ctx, r.provider);
             if (off) note(`onchain ${t}: held back by the desk check, ${off}`);
             else {
               next.why = { reason: a.ok.reason, sources: a.ok.sources, ...(c.get("ahead")?.verdict === "supported" && { ahead: a.ok.ahead }) };
@@ -122,7 +123,7 @@ async function look(l: Lean, key: string, before: Kept | undefined) {
 }
 
 /** What is known now. A missing or old reason is looked up in the background, nobody waits for it. */
-export async function onchainWhy(l: Lean): Promise<Why | undefined> {
+export async function onchainWhy(l: Side): Promise<Why | undefined> {
   const key = `${ticker(l.symbol).toLowerCase()}-${l.side}`;
   if (!kept.has(key)) {
     const old = await recall<Kept>(`stockport:onchain-why:v1:${key}`);

@@ -6,11 +6,12 @@ import { findPattern } from "../lib/patterns.ts";
 import { pastCloses } from "../lib/marketSession.ts";
 import { checkAnswer, checkCases } from "../lib/answerCheck.ts";
 import { carry } from "../lib/carryCards.ts";
+import { readFileSync } from "node:fs";
+import { addSwaps } from "../lib/flowSlots.ts";
 import { inOrder, intradayCard, leanOf, onchainCard, topLeans } from "../lib/onchainCards.ts";
 import { calendarText, dateInUrl, lastAndNext, REPORTS, staleClaim } from "../lib/reportDates.ts";
 import { inLine, readEditor, soundsOff } from "../lib/sense.ts";
 import { inTerms, offTerm } from "../lib/terms.ts";
-import { readFileSync } from "node:fs";
 import { settle } from "../lib/factCheck.ts";
 import { leadershipText } from "../lib/secFilings.ts";
 
@@ -157,19 +158,22 @@ ok("fact check: a skipped line or a broken answer fails", run(cut, []) === "unsu
 ok("a card from before the fact check isn't kept", carry([{ ...card("market", "market", xmas - H), checked: undefined }], [], xmas, { agent: false }).length === 0);
 ok("reads the date in an address", new Date(dateInUrl("https://x.com/premarket-brief-dec-23-2026-pce")).toISOString().startsWith("2026-12-23") && new Date(dateInUrl("https://x.com/2026/12/22/story")).toISOString().startsWith("2026-12-22") && dateInUrl("https://x.com/story-14208") === undefined);
 ok("reads the people part of a filing", leadershipText("<p>Item&#160;5.02. Compensatory Arrangements of Certain Officers.</p><p>On November 22, 2026, the Board reinstated Mr. Huang as CEO. His salary is $1.</p><p>Item 9.01. Exhibits</p>") === "On November 22, 2026, the Board reinstated Mr. Huang as CEO.");
-// Whales on Base: only a clear lean gets a card. The numbers are real ones from Dec 26, 2026.
-const day = (b, nb, s, ns, all = b - s) => ({ buyUsd: Math.max(all, 0), sellUsd: Math.max(-all, 0), largeBuyUsd: b, largeBuys: nb, largeSellUsd: s, largeSells: ns });
-const metaLean = leanOf("METAc", day(411e3, 28, 289e3, 20), day(0, 0, 10e3, 1));
-ok("clear buying is a lean", metaLean?.side === "buy" && metaLean.net === 122e3);
-ok("two-way volume is not", leanOf("NVDAc", day(1923e3, 124, 2087e3, 140), undefined) === undefined);
-ok("one big trade is not", leanOf("AAPLc", day(90e3, 1, 0, 0), undefined) === undefined);
-const amd = leanOf("AMDc", day(178e3, 14, 284e3, 14), day(13e3, 1, 100e3, 6));
-const sndk = leanOf("SNDKc", day(355e3, 24, 492e3, 30), day(10e3, 1, 34e3, 2));
-ok("shows the clearest buying and the clearest selling", topLeans([amd, metaLean, sndk, undefined]).map((l) => l.symbol).join() === "METAc,SNDKc");
+// Whales on Base are trades of $100K or more.
+const day = (b, nb, s, ns, rest = 0) => ({ buyUsd: b + Math.max(rest, 0), sellUsd: s + Math.max(-rest, 0), whaleBuyUsd: b, whaleBuys: nb, whaleSellUsd: s, whaleSells: ns });
+const slots = new Map();
+addSwaps(slots, [{ symbol: "NVDAc", tx: "a", slot: 1, usd: -109_806 }, { symbol: "NVDAc", tx: "b", slot: 1, usd: 99_999 }, { symbol: "NVDAc", tx: "c", slot: 1, usd: 60_000 }, { symbol: "NVDAc", tx: "c", slot: 1, usd: 40_000 }]);
+const nv = slots.get("1|NVDAc");
+ok("$100K is a whale, $99,999 isn't, and one transaction counts as one trade", nv.whaleSells === 1 && nv.whaleBuys === 1 && nv.whaleBuyUsd === 100_000);
+ok("no whale trade, no card", leanOf("METAc", day(0, 0, 0, 0, 500e3), undefined) === undefined);
+ok("whales on both sides are no lean", leanOf("ANTc", day(500e3, 3, 450e3, 3), undefined) === undefined);
+const solo = onchainCard(leanOf("NVDAc", day(0, 0, 110e3, 1, -22e3), undefined), "Nvidia", "NVDA", "closed", -0.8);
+ok("one trade is an alert, not distribution", solo.tag === "Whale alert" && solo.headline === "A whale sold $110K of Nvidia" && !/distribut|bearish/i.test(solo.line));
+const metaLean = leanOf("METAc", day(420e3, 3, 110e3, 1), day(0, 0, 0, 0));
+const sndk = leanOf("SNDKc", day(0, 0, 350e3, 2), undefined);
+ok("shows the clearest buying and the clearest selling", topLeans([leanOf("AMDc", day(0, 0, 120e3, 1), undefined), metaLean, sndk, undefined]).map((l) => l.symbol).join() === "METAc,SNDKc");
 const plain = onchainCard(metaLean, "Meta", "META", "closed", -0.56);
-ok("without a proven reason only numbers are shown", plain.line.includes("$411K bought, $289K sold, a net inflow of $122K") && plain.line.includes("0.6% discount") && !/likely|bullish/i.test(plain.line));
+ok("without a proven reason only numbers are shown", plain.headline === "Whales are accumulating Meta" && plain.line.includes("3 buys for $420K, 1 sell for $110K. That is a net inflow of $310K") && plain.line.includes("0.6% discount") && !/likely|bullish/i.test(plain.line));
 ok("a reason is called likely, never a forecast", /Likely catalyst: .*bullish. Not a forecast/.test(onchainCard(metaLean, "Meta", "META", "closed", 0.4, { reason: "X happened." }).line));
-ok("a turn in the last hours is said", onchainCard(leanOf("METAc", day(411e3, 28, 289e3, 20), day(0, 0, 60e3, 4)), "Meta", "META", "closed").line.includes("Flow has flipped: a net outflow of $60K"));
 const kinds = (s) => inOrder(["weekend", "why", "flow", "market", "gap", "onchain", "intraday", "premarket"].map((kind) => ({ kind })), s).map((c) => c.kind);
 ok("closed: onchain comes before last session's story", kinds("closed").indexOf("onchain") < kinds("closed").indexOf("market"));
 ok("open: intraday comes first", kinds("open")[0] === "intraday" || kinds("open")[1] === "intraday");
@@ -189,9 +193,9 @@ for (const f of ["marketRead", "onchainCards", "preMarket", "insights", "onchain
 ok("an AI answer comes out in market terms", checkAnswer(JSON.stringify({ headline: "Chip export bill hits Sandisk", why: good + " Large traders sold.", uses: ["news1"] }), ev).ok?.why.includes("Whales sold"));
 
 // The desk check.
-const split = onchainCard(leanOf("METAc", day(411e3, 28, 289e3, 20, -198e3), undefined), "Meta", "META", "closed", -0.5, { reason: "X happened." }).line;
-ok("whales against retail and price reads mixed", split.includes("Retail is on the other side") && split.includes("price has not followed") && split.includes("reads mixed"));
-ok("a flip leads the headline", onchainCard(leanOf("METAc", day(411e3, 28, 289e3, 20), day(0, 0, 60e3, 4)), "Meta", "META", "closed").headline === "Whales flip to selling Meta");
+const split = onchainCard(leanOf("METAc", day(420e3, 3, 110e3, 1, -198e3), undefined), "Meta", "META", "closed", -0.5, { reason: "X happened." }).line;
+ok("whales against the market and price reads mixed", split.includes("The rest of the market is on the other side") && split.includes("price has not followed") && split.includes("reads mixed"));
+ok("a flip leads the headline", onchainCard(leanOf("METAc", day(420e3, 3, 110e3, 1), day(0, 0, 110e3, 1)), "Meta", "META", "closed").headline === "Whales flip to selling Meta");
 ok("guessing who traded is caught", !!soundsOff("Bitcoin lifts Strategy", "Retail sold $56K, suggesting whales drove the buying."));
 ok("a circular reason is caught", !!soundsOff("Nvidia rallies", "Strong buying pushed the shares higher."));
 ok("a bearish headline on a rally is caught", !!soundsOff("Export bill hits Sandisk", "Congress passed a bill.", 1) && !soundsOff("Export bill hits Sandisk", "Congress passed a bill.", -1));
