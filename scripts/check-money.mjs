@@ -1,7 +1,9 @@
-// Checks what receipts and half-finished plans say. No network. Run: npm run check-money
+// Checks what receipts and half-finished plans say, how typed amounts are read, and that a sale takes the typed dollars. No network. Run: npm run check-money
 import { encodeAbiParameters, encodeEventTopics, erc20Abi } from "viem";
 import { received } from "../lib/received.ts";
 import { stoppedAfter } from "../lib/partial.ts";
+import { readAmount } from "../lib/amount.ts";
+import { shareFor, shareOf } from "../lib/sellShare.ts";
 let bad = 0;
 const check = (name, got, want) => {
   const ok = got === want;
@@ -24,4 +26,25 @@ const plan = [{ label: "Approve NVDAc" }, { label: "Sell NVDAc" }];
 check("nothing done", stoppedAfter(plan, 0, new Error()), undefined);
 check("still pending", stoppedAfter(plan, 1, { why: "pending" }), undefined);
 check("stopped halfway", stoppedAfter(plan, 1, new Error()), "Stopped after 1 of 2 steps. Done: Approve NVDAc. Not done: Sell NVDAc. Check your balance before you try again.");
+
+for (const [typed, want] of [
+  ["1,000", "1000"], ["1.234,50", "1234.50"], ["1,234.50", "1234.50"], ["1,234,567", "1234567"], ["1.234.567", "1234567"], ["1.234.567,5", "1234567.5"],
+  ["1,5", "1.5"], ["0,125", "0.125"], ["$ 25", "25"], ["", ""], [".5", ".5"],
+  ["1,2,3", undefined], ["1,23.45", undefined], ["12.34,5", undefined], ["1,234.5.6", undefined], ["0,123,456", undefined], ["1.2.3", undefined], ["1e5", undefined], ["-5", undefined],
+  ["1,234,", ""], ["1,234,5", ""], ["1,234,56", ""],
+]) check(`reads "${typed}"`, readAmount(typed), want);
+// Every key on the way to a number must be let through, or it can't be typed.
+for (const whole of ["1,234,567.89", "12.345.678,9", "1234.56", "0,125"])
+  check(`"${whole}" can be typed`, [...whole].every((_, i) => readAmount(whole.slice(0, i + 1)) !== undefined), true);
+
+const E8 = 10n ** 8n;
+for (const held of [1_000, 10_000, 50_000, 100_000, 2_000_000])
+  for (const want of [1, 7.77, 999.5]) {
+    const sold = Number(shareOf(BigInt(held) * E8, shareFor(want, held))) / 1e8; // one token = $1
+    check(`$${want} out of $${held} sells $${want}`, Math.abs(sold - want) < 0.005, true);
+  }
+check("all of it leaves nothing behind", shareOf(123_456_789n, shareFor(100, 100.004)), 123_456_789n);
+check("a quarter by button", shareOf(1_000n, 2_500), 250n);
+check("more than held is refused", shareFor(101, 100), undefined);
+check("nothing is refused", shareFor(0, 100), undefined);
 process.exit(bad ? 1 : 0);

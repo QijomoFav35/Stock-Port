@@ -4,7 +4,7 @@
  * One EIP-5792 atomic batch when the wallet supports it, otherwise sequential txs.
  * Every call is checked by lib/txGuard.ts before the wallet opens; the USDC must come back to you.
  */
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { encodeFunctionData, erc20Abi, type Address, type Hash, type Hex, type WalletClient } from "viem";
 import { base } from "viem/chains";
 import { DATA_SUFFIX, requireDataSuffix, withBuilderCode } from "@/lib/attribution";
@@ -35,11 +35,16 @@ export function useSell(signer: WalletClient | undefined, account: Address | und
   const [quote, setQuote] = useState<SellQuote>();
   const [result, setResult] = useState<SellResult>();
   const decideRef = useRef<(ok: boolean) => void>(undefined);
+  const who = useRef(account);
+  useEffect(() => {
+    who.current = account;
+  }, [account]);
   const confirm = useCallback(() => decideRef.current?.(true), []);
   const cancel = useCallback(() => decideRef.current?.(false), []);
 
   const sell = useCallback(
-    async (target: SellTarget, pctBps: number, attestNonUS: boolean) => {
+    /** `share` in basis points, or a function that works it out from the balance at that moment. */
+    async (target: SellTarget, share: number | (() => Promise<number>), attestNonUS: boolean) => {
       setError(undefined);
       setResult(undefined);
       setQuote(undefined);
@@ -54,6 +59,7 @@ export function useSell(signer: WalletClient | undefined, account: Address | und
 
         setStatus("quoting");
         setStep("Reading your balance and pricing the sale");
+        const pctBps = typeof share === "number" ? share : await share();
         // Sell what BasketVault holds for you (one tx, no approvals) and what the wallet holds, in one go.
         type Ans = { res: Response; body: SellQuote & { error?: string; message?: string } };
         const ask = async (holder: "wallet" | "vault"): Promise<Ans> => {
@@ -96,6 +102,7 @@ export function useSell(signer: WalletClient | undefined, account: Address | und
               }
             : (vq ?? wq)!;
 
+        if (who.current !== account) throw new Error("Your wallet changed while this sale was priced. Nothing was sent.");
         setQuote(q);
         setStatus("review");
         setStep("Review and confirm");

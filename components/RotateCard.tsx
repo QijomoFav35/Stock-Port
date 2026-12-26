@@ -4,12 +4,12 @@ import BasketSheet from "@/components/BasketSheet";
 import Eligibility, { useEligible } from "@/components/Eligibility";
 import { useEffect, useMemo, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
-import { formatUnits, type Address } from "viem";
+import { formatUnits } from "viem";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import GeoBlocked from "@/components/GeoBlocked";
 import ShareButtons from "@/components/ShareButtons";
-import { totalHeld } from "@/lib/basketVault";
 import ReviewSheet from "@/components/ReviewSheet";
+import { useHeldUsd } from "@/hooks/useHeldUsd";
 import { useRotate, usdText } from "@/hooks/useRotate";
 import { BASKETS, type Basket } from "@/lib/baskets";
 import { usd } from "@/lib/format";
@@ -39,35 +39,20 @@ export default function RotateCard({
   const [attest, setAttest] = useEligible();
   const [sheet, setSheet] = useState(false);
   const [toSheet, setToSheet] = useState(false);
-  const [held, setHeld] = useState<Record<string, number>>({});
+  const { held } = useHeldUsd(address, stocks, Object.values(stocks).map((x) => x.symbol), r.result ?? r.error);
+  // Another wallet: a rotation priced for the last one is over.
+  const { cancel } = r;
+  useEffect(() => cancel(), [address, cancel]);
   const others = BASKETS.filter((b) => b.id !== to.id);
-  const [fromId, setFromId] = useState(initialFrom && others.some((o) => o.id === initialFrom) ? initialFrom : (others[0]?.id ?? ""));
-
-  // USD value of what the wallet holds per stock (balance × NAV), to show which baskets you can rotate out of.
-  useEffect(() => {
-    if (!address) return setHeld({});
-    const list = Object.values(stocks).filter((s) => s.address);
-    Promise.all(
-      list.map((s) =>
-        totalHeld(address, s.address as Address)
-          .then((b) => [s.symbol, Number(formatUnits(b, s.decimals ?? 8)) * (s.nav ?? 0)] as const)
-          .catch(() => [s.symbol, 0] as const),
-      ),
-    ).then((rows) => setHeld(Object.fromEntries(rows)));
-  }, [address, stocks, r.result, r.error]);
+  const [fromId, setFromId] = useState(initialFrom);
 
   const value = useMemo(
-    () => Object.fromEntries(BASKETS.map((b) => [b.id, b.legs.reduce((s, l) => s + (held[l.symbol] ?? 0), 0)])),
+    () => Object.fromEntries(BASKETS.map((b) => [b.id, b.legs.reduce((s, l) => s + (held?.[l.symbol] ?? 0), 0)])),
     [held],
   );
-  // Default the source to the basket you hold the most of.
-  useEffect(() => {
-    if (initialFrom) return;
-    const best = [...others].sort((a, b) => (value[b.id] ?? 0) - (value[a.id] ?? 0))[0];
-    if (best && (value[best.id] ?? 0) > 0) setFromId(best.id);
-  }, [value, to.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const from = BASKETS.find((b) => b.id === fromId) ?? others[0];
+  // Your own choice stays. Until you make one: the basket you hold the most of.
+  const most = [...others].sort((a, b) => (value[b.id] ?? 0) - (value[a.id] ?? 0))[0];
+  const from = others.find((b) => b.id === fromId) ?? most;
   const worth = from ? (value[from.id] ?? 0) : 0;
   const names = (b?: Basket) => b?.legs.map((l) => l.symbol) ?? [];
   const busy = r.status === "quoting" || r.status === "confirming" || r.status === "pending";
@@ -93,7 +78,7 @@ export default function RotateCard({
 
   return (
     <section className="card pad" aria-label={`Rotate into ${to.name}`}>
-      <AssetPanel label="You sell" value={worth > 0 ? worth.toFixed(2) : ""} unit="$" right={address && <>Balance {usd(worth)}</>}>
+      <AssetPanel label="You sell" value={worth > 0 ? worth.toFixed(2) : ""} unit="$" right={address && <>Balance {held ? usd(worth) : "…"}</>}>
         <AssetButton symbol={from?.name ?? ""} sub={`${names(from).length} stocks`} icon={<AssetStack symbols={names(from)} />} disabled={busy || r.status === "review"} onClick={() => setSheet(true)} />
       </AssetPanel>
       <AssetArrow />
@@ -110,7 +95,7 @@ export default function RotateCard({
                 logo={<AssetStack symbols={names(b)} size={36} />}
                 title={b.name}
                 sub={`${b.legs.length} stocks`}
-                right={address ? usd(value[b.id] ?? 0) : undefined}
+                right={held && usd(value[b.id] ?? 0)}
                 on={b.id === from?.id}
                 onClick={() => {
                   setFromId(b.id);
@@ -129,7 +114,7 @@ export default function RotateCard({
             </div>
           ) : (
             <button type="button" aria-busy={busy || undefined} onClick={() => from && r.rotate(from.id, to.id, attest)} disabled={!attest || busy || r.status === "review" || !from || !r.builderCodeConfigured || worth <= 0 || worth > MAX_PORT_USDC} className="btn btn-blue ax-cta">
-              {busy ? (r.step ?? "Working…") : worth <= 0 ? `No ${from?.name ?? "basket"} to rotate` : worth > MAX_PORT_USDC ? `Maximum is $${MAX_PORT_USDC}` : !attest ? "Tick the box above to continue" : "Review"}
+              {busy ? (r.step ?? "Working…") : !held ? "Loading…" : worth <= 0 ? `No ${from?.name ?? "basket"} to rotate` : worth > MAX_PORT_USDC ? `Maximum is $${MAX_PORT_USDC}` : !attest ? "Tick the box above to continue" : "Review"}
             </button>
           )}
       {r.status === "review" && r.quote && (

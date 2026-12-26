@@ -143,14 +143,20 @@ export default function AutoPilotCard({
       return toBaskets(bySym);
     }
     const list = Object.values(stocks).filter((s) => s.address);
+    let live = true;
     Promise.all(
       list.map((s) =>
         publicClient
           .readContract({ address: s.address as Address, abi: erc20Abi, functionName: "balanceOf", args: [address] })
           .then((v) => [s.symbol, Number(formatUnits(v, s.decimals ?? 8)) * (s.nav ?? 0)] as const)
-          .catch(() => [s.symbol, 0] as const),
       ),
-    ).then((rows) => toBaskets(Object.fromEntries(rows)));
+    ).then(
+      (rows) => live && toBaskets(Object.fromEntries(rows)),
+      () => {}, // Not known is not zero. It is read again with the next prices.
+    );
+    return () => {
+      live = false;
+    };
   }, [address, stocks, baskets, now, mode, ap.state, byAddr]);
 
   const lastRotate = mode === "auto" ? (pilot?.lastTrade ? pilot.lastTrade * 1000 : undefined) : lastAt;

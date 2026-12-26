@@ -3,6 +3,7 @@ import PerpsDesk from "@/components/PerpsDesk";
 import TradeTabs from "@/components/TradeTabs";
 import { GEO_HEADER, isPerpsBlocked } from "@/lib/geo";
 import { chartCandles, getPerpMarkets } from "@/lib/perpMarkets";
+import { PERP_SYMBOLS } from "@/lib/perps";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,8 @@ export default async function PerpsPage({ searchParams }: { searchParams: Promis
   // The page never waits long for the exchange: after two seconds it opens and the prices follow.
   const first = await Promise.race([getPerpMarkets().catch(() => []), new Promise<never[]>((r) => setTimeout(() => r([]), 2_000))]);
   const geoBlocked = isPerpsBlocked((await headers()).get(GEO_HEADER));
-  const initial = first.find((m) => m.symbol.toLowerCase() === want)?.symbol;
+  // From our own list, not from the answer above: a slow exchange must not open another stock than the link names.
+  const initial = PERP_SYMBOLS.find((s) => s.toLowerCase() === want);
   // Enough candles to draw the chart into the page. The rest follows.
   const candles = geoBlocked ? [] : await Promise.race([chartCandles(initial ?? "NVDAc", "60").catch(() => []), new Promise<never[]>((r) => setTimeout(() => r([]), 900))]);
   return (

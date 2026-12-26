@@ -87,7 +87,6 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
   const [wantLev, setLev] = useState(2);
   const [size, setSize] = useState("");
   const [inUsd, setInUsd] = useState(true);
-  const [part, setPart] = useState(0);
   const [limit, setLimit] = useState("");
   const [useTpSl, setUseTpSl] = useState(false);
   const [tp, setTp] = useState("");
@@ -128,13 +127,22 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
   useEffect(() => {
     if (!done) return;
     setSize("");
-    setPart(0);
   }, [done]);
 
-  const m = markets.find((x) => x.symbol === sym) ?? markets[0];
-  const markOf = useMarks(markets, [m?.symbol ?? "", ...(p.positions ?? []).map((x) => x.symbol)]);
+  const m = markets.find((x) => x.symbol === sym);
+  const { markOf, isLive } = useMarks(markets, [m?.symbol ?? "", ...(p.positions ?? []).map((x) => x.symbol)]);
   if (geoBlocked) return <GeoBlocked what="Perps trading" note="You can still see prices and insights." />;
-  if (!m) return <section className="card pad px-empty">Loading markets…</section>;
+  if (!markets.length) return <section className="card pad px-empty">Loading markets…</section>;
+  // Never another stock in its place: someone could trade the wrong one.
+  if (!m)
+    return (
+      <section className="card pad px-empty">
+        <p style={{ margin: "0 0 14px" }}>{market(sym)} isn&apos;t available right now</p>
+        <button type="button" className="btn btn-blue" onClick={() => setSym(markets[0].symbol)}>
+          Open {market(markets[0].symbol)}
+        </button>
+      </section>
+    );
 
   const name = perpTicker(m.symbol);
   const mark = markOf(m.symbol);
@@ -151,6 +159,8 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
   const feeRaw = BigInt(Math.ceil(fee * 1e6));
   const balance = usdc === undefined ? undefined : Number(usdc) / 1e6;
   const most = Math.min(balance === undefined ? 0 : balance / (1 + (type === "market" ? appFee(lev) : 0)), MAX_PORT_USDC) * lev;
+  /** The slider follows the order, whatever changed it: typing, price, balance or order type. */
+  const part = most > 0 && value > 0 ? Math.min(100, Math.round((value / most) * 100)) : 0;
   const mine = (p.positions ?? []).filter((x) => x.pair === m.pair);
   const lines: ChartLine[] = mine.flatMap((x) => [
     { label: "Entry", price: x.entry, color: "#0000ff" },
@@ -174,6 +184,8 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
         ? "Enter a size"
         : !Number.isFinite(value) || !mark
           ? "Loading…"
+          : !isLive(m.symbol)
+          ? "Waiting for a live price"
           : value < m.minSize
             ? `Minimum order is ${usd(m.minSize)}`
             : margin > MAX_PORT_USDC
@@ -190,13 +202,8 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
 
   /** The slider: a share of the most this wallet can open at this leverage. */
   const pick = (n: number) => {
-    setPart(n);
     const v = Math.floor(((most * n) / 100) * 100) / 100;
     setSize(v > 0 ? (inUsd ? String(v) : ref ? String(Number((v / ref).toFixed(5))) : "") : "");
-  };
-  const type_ = (v: string) => {
-    setSize(v);
-    setPart(0);
   };
   const run = (id: string, f: () => Promise<void>) => {
     setJob(id);
@@ -213,7 +220,7 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
   const choose = (x: PerpMarket) => {
     void chart().then((c) => c.prefetchChart(x.symbol, x.feed));
     setSym(x.symbol);
-    type_("");
+    setSize("");
     setLimit("");
     setTp("");
     setSl("");
@@ -249,7 +256,7 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
           </div>
         </AssetSheet>
       )}
-      {open === "leverage" && <LeverageSheet market={m} name={name} now={lev} onClose={() => setOpen(undefined)} onConfirm={(l) => (setLev(l), type_(""), setOpen(undefined))} />}
+      {open === "leverage" && <LeverageSheet market={m} name={name} now={lev} onClose={() => setOpen(undefined)} onConfirm={(l) => (setLev(l), setSize(""), setOpen(undefined))} />}
       {editing && (
         <TpSlSheet
           p={editing}
@@ -373,7 +380,7 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
         <Field
           label="Size"
           value={size}
-          onChange={type_}
+          onChange={setSize}
           disabled={p.busy}
           right={
             <button
@@ -382,7 +389,8 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
               disabled={p.busy}
               aria-label={`Size in ${inUsd ? "USDC" : name}. Change`}
               onClick={() => {
-                if (ref && typed > 0) setSize(inUsd ? String(Number((typed / ref).toFixed(5))) : (typed * ref).toFixed(2));
+                // Without a price there is nothing to convert with, and $100 must never turn into 100 shares.
+                setSize(ref && typed > 0 ? (inUsd ? String(Number((typed / ref).toFixed(5))) : (typed * ref).toFixed(2)) : "");
                 setInUsd(!inUsd);
               }}
             >
