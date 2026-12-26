@@ -63,6 +63,7 @@ function DeskMore({ path }: { path: string }) {
   const box = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [near, setNear] = useState<string>(); // the item under the pointer: its page is fetched before the click
   const hover = useRef(false); // opened by hovering: the click that often follows must not close it
   const show = (e: React.PointerEvent) => {
     if (e.pointerType !== "mouse") return;
@@ -129,7 +130,7 @@ function DeskMore({ path }: { path: string }) {
                 {g.items
                   .filter((i) => !i.phoneOnly)
                   .map((i) => (
-                    <Link key={i.href} href={i.href} prefetch={null} className={on === i.href ? "on" : undefined} aria-current={path === i.href ? "page" : undefined}>
+                    <Link key={i.href} href={i.href} prefetch={near === i.href ? true : null} onPointerEnter={() => setNear(i.href)} onFocus={() => setNear(i.href)} className={on === i.href ? "on" : undefined} aria-current={path === i.href ? "page" : undefined}>
                       <Icon name={i.icon} size={18} />
                       {t(i.label)}
                     </Link>

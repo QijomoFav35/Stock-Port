@@ -97,10 +97,10 @@ export default function WalletMenu({ address, className = "", onDisconnect }: { 
             <Icon name="ph-wallet" size={18} />
             Portfolio
           </Link>
-          <a role="menuitem" style={item} href="/baskets?mode=sell#trade" onClick={() => setOpen(false)}>
+          <Link role="menuitem" style={item} href="/baskets?mode=sell#trade" onClick={() => setOpen(false)}>
             <Icon name="ph-arrow-right" size={18} />
             Sell to USDC
-          </a>
+          </Link>
           <div style={{ borderTop: "1px solid var(--line)", margin: "6px 0" }} />
           <button
             role="menuitem"

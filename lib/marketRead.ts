@@ -1,6 +1,8 @@
 /**
  * Market insights: a few cards that answer a question about a stock, not counters.
  *  - market, why: what is driving the market and its biggest movers, from news, filings and Base trades (lib/insights.ts)
+ *  - onchain: which way large traders lean on Base, day and night, with the likely reason (lib/onchainCards.ts, lib/onchainWhy.ts)
+ *  - intraday: the session in progress, in numbers
  *  - flow: which stocks money is moving into and out of on Base (lib/poolFlow.ts)
  *  - hint: what the stock did in past sessions like the next one, tested on its onchain closes (lib/patterns.ts)
  *  - gap, risk, corp, weekend: things about to matter, shown only when they apply
@@ -23,12 +25,14 @@ import { marketClosed } from "@/lib/marketClock";
 import { longBreak } from "@/lib/marketSession";
 import { companyName, marketStory, nextHint, sessionMoves, ticker, whyMoving, type Moves } from "@/lib/insights";
 import { hasThesis } from "@/lib/thesis";
+import { inOrder, intradayCard, leanOf, onchainCard, topLeans } from "@/lib/onchainCards";
+import { onchainWhy } from "@/lib/onchainWhy";
 import type { Address } from "viem";
 import type { ReadCard } from "@/lib/readCards";
 
 export type MarketRead = { cards: ReadCard[]; asOf: number };
 
-const MAX_CARDS = 8;
+const MAX_CARDS = 12;
 const SLOW_MS = 5 * 60_000;
 /** Older than this is not shown: a reason for a move goes stale faster than a price. */
 const KEEP_MS = 45 * 60_000;
@@ -38,6 +42,7 @@ const slowBusy = new Map<string, Promise<unknown>>();
 async function slow<T>(key: string, read: () => Promise<T>, ms = 1500): Promise<T | undefined> {
   const hit = slowCache.get(key);
   const age = hit ? Date.now() - hit.at : Infinity;
+  if (age >= KEEP_MS) slowCache.delete(key); // yesterday's numbers never pass for new ones
   if (age >= SLOW_MS && !slowBusy.has(key)) {
     const p = read()
       .then((value) => void slowCache.set(key, { at: Date.now(), value }))
@@ -136,12 +141,13 @@ export async function getMarketRead(): Promise<MarketRead | undefined> {
 export const warmMarketRead = rebuild;
 
 async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined> {
+  const session = sessionAt(now);
   // Each pass reads the next blocks of pool trades, in the background.
   void slow<PoolRef[]>("pools", mainPools)
     .then((p) => p && readPoolFlow(p))
     .catch((e) => note(`pool trades: ${(e as Error).message.slice(0, 160)}`));
   const [moves, agent, corp] = await Promise.all([
-    slow<Moves>("moves", () => sessionMoves()),
+    slow<Moves>(`moves-${session === "open"}`, () => sessionMoves()), // the open and the close each start with fresh numbers
     slow<AgentReport>("agent", () => getAgentReport()),
     slow<CorpActionStatus[]>("corp", () => corpActionStatuses(STOCK_RESERVES.map((r) => ({ symbol: r.symbol, token: r.token })))),
   ]);
@@ -150,14 +156,17 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
   if (agent && !agent.scanReady && scan) scan.at = Math.min(scan.at, Date.now() - SLOW_MS);
   const cards: ReadCard[] = [];
   // 0 · The morning's moves, until the US market opens.
-  const early = sessionAt(now) === "pre-market" ? await slow("premarket", () => preMarketMoves()) : undefined;
+  const early = session === "pre-market" ? await slow("premarket", () => preMarketMoves()) : undefined;
   if (early) cards.push(preMarketCard(early, now));
+  const intraday = moves?.live && intradayCard(moves.list.map((m) => ({ symbol: m.symbol, name: companyName(m.symbol), ticker: tick(m.symbol), d1: m.d1 })));
+  if (intraday) cards.push(intraday);
   const p1 = (x: number) => `${(Math.abs(x) * 100).toFixed(1)}%`;
 
   // Stories wait for the first full day of Base trades (about 2 minutes after a start), so they can include them.
   const flow = moneyFlow();
   const ready = flow.length > 0 || process.uptime() > 100;
   const [market, why] = moves && ready ? await Promise.all([marketStory(moves), whyMoving(moves)]) : [undefined, []];
+  const said = moves?.live ? "intraday" : moves?.when;
   const short = (x: string) => (x.length < 170 ? x : `${x.slice(0, x.lastIndexOf(" ", 165))}…`);
 
   // 1 · What is driving the market, then its biggest movers.
@@ -166,7 +175,7 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
       id: "market",
       kind: "market",
       tone: "white",
-      tag: `The market ${moves.when}`,
+      tag: moves.live ? "Market, intraday" : `The market ${moves.when}`,
       headline: market.headline!,
       line: market.text!,
       checked: market.checked,
@@ -181,19 +190,26 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
       id: w.id,
       kind: "why",
       tone: w.d1 > 0 ? "green" : "red",
-      tag: `${tick(w.symbol)} ${signed(w.d1)} ${moves!.when}`,
+      tag: `${tick(w.symbol)} ${signed(w.d1)} ${said}`,
       headline: w.headline!,
       line: w.text!,
       checked: w.checked,
       source: "",
       sources: w.sources,
-      share: `${tick(w.symbol)} ${signed(w.d1)} ${moves!.when}: ${w.headline}. ${short(w.text!)}`,
+      share: `${tick(w.symbol)} ${signed(w.d1)} ${said}: ${w.headline}. ${short(w.text!)}`,
       cta: buy(w.symbol),
       ...(hasThesis(w.symbol) && { more: { href: `/stocks/${w.symbol.toLowerCase()}#thesis`, label: "Bull vs bear" } }),
     });
   }
 
-  // 2 · Where money is moving on Base.
+  // 2 · Which way large traders lean on Base, around the clock. The stock's price there counts while the reference stands still.
+  const shut = marketClosed(now);
+  for (const l of topLeans(UNIVERSE.map((s) => leanOf(s, stockFlow(s), stockFlow(s, 4))))) {
+    const pct = shut ? agent?.drift?.find((d) => d.symbol === l.symbol)?.pct : undefined;
+    cards.push(onchainCard(l, companyName(l.symbol), tick(l.symbol), session, pct, await onchainWhy(l)));
+  }
+
+  // 2b · Where money is moving on Base.
   const into = flow.find((f) => f.net >= 10_000);
   const outOf = [...flow].reverse().find((f) => f.net <= -10_000);
   const lead = into ?? outOf;
@@ -241,9 +257,8 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
 
   // 4 · What Base traders pay before the open: while US markets are closed the reference price stands still, the
   // pools keep trading.
-  const closedNow = marketClosed(now);
   const gapTop = agent?.drift?.[0];
-  if (closedNow && !early && gapTop && Math.abs(gapTop.pct) >= 0.5) {
+  if (shut && !early && gapTop && Math.abs(gapTop.pct) >= 0.5) {
     const sym = tick(gapTop.symbol);
     const above = gapTop.pct > 0;
     const others = (agent?.drift ?? []).slice(1).filter((d) => Math.abs(d.pct) >= 0.5).slice(0, 2).map((d) => `${tick(d.symbol)} ${d.pct > 0 ? "+" : "-"}${Math.abs(d.pct).toFixed(1)}%`);
@@ -318,20 +333,20 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
   const gapB = longBreak(now);
   const hours = Math.max(1, Math.round(((gapB.inside ? gapB.opensAt : gapB.closesAt) - now) / 3600_000));
   const when = hours >= 48 ? `${Math.round(hours / 24)} days` : `${hours} ${hours === 1 ? "hour" : "hours"}`;
-  const shut = `${gapB.days} ${gapB.days === 1 ? "day" : "days"}`;
+  const daysShut = `${gapB.days} ${gapB.days === 1 ? "day" : "days"}`;
   if (gapB.inside || hours <= 48) cards.push({
     id: "weekend",
       kind: "weekend",
     tone: "cerulean",
     tag: gapB.inside ? "Markets are closed" : gapB.holiday ? "Holiday warning" : "Weekend warning",
-    headline: gapB.inside ? `US stock markets open again in ${when}` : `US stock markets shut for ${shut} in ${when}`,
+    headline: gapB.inside ? `US stock markets open again in ${when}` : `US stock markets shut for ${daysShut} in ${when}`,
     line: gapB.inside
       ? "When they open, prices can jump up or down all at once. If you borrowed against your stocks, keep Loan Guard on until then."
       : "When they open again, prices can jump up or down all at once. If you borrowed against your stocks, turn on Loan Guard first.",
     source: "US market hours",
     share: gapB.inside
       ? `US stock markets open again in ${when}, and prices can jump at the open. My loan against tokenized stocks on @base is protected with Stock Port.`
-      : `US stock markets shut for ${shut} in ${when}. Prices can jump when they open again. Protect your loan against tokenized stocks on @base with Stock Port.`,
+      : `US stock markets shut for ${daysShut} in ${when}. Prices can jump when they open again. Protect your loan against tokenized stocks on @base with Stock Port.`,
     cta: { href: "/protect#guard", label: "Turn on Loan Guard" },
   });
 
@@ -341,8 +356,10 @@ async function buildMarketRead(now = Date.now()): Promise<MarketRead | undefined
   const all = carry(snap.__read?.r.cards ?? [], fresh, now, {
     moves: moves && Object.fromEntries(moves.list.map((m) => [tick(m.symbol), m.d1])),
     agent: !!agent?.scanReady,
+    live: session === "open",
+    flow: flow.length > 0,
   });
-  return { cards: all.slice(0, MAX_CARDS), asOf: now };
+  return { cards: inOrder(all, session).slice(0, MAX_CARDS), asOf: now };
 }
 
 export async function getReadCard(id: string): Promise<{ card: ReadCard; asOf: number } | undefined> {

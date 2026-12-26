@@ -5,7 +5,7 @@ export default function PillTabs({ label, tabs, on }: { label: string; tabs: { h
   return (
     <nav aria-label={label} className="pilltabs">
       {tabs.map((t) => (
-        <Link key={t.href} href={t.href} aria-current={t.href === on ? "page" : undefined}>
+        <Link key={t.href} href={t.href} prefetch aria-current={t.href === on ? "page" : undefined}>
           {t.label}
         </Link>
       ))}

@@ -1,5 +1,6 @@
 "use client";
 /** Open a community, join one, or leave: one small onchain tx each, with the Builder Code. */
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { gasFor } from "@/lib/gas";
 import { useAccount, useWalletClient } from "wagmi";
@@ -130,12 +131,12 @@ export default function CrewActions({ mode }: { mode: Mode }) {
       {inThis ? (
         <>
           <p style={{ fontSize: 15 }}>You&apos;re in this community.</p>
-          <a className="btn btn-blue" style={{ height: 50, display: "flex", alignItems: "center", justifyContent: "center" }} href={`/baskets?basket=${mode.basket}#trade`}>
+          <Link className="btn btn-blue" style={{ height: 50, display: "flex", alignItems: "center", justifyContent: "center" }} href={`/baskets?basket=${mode.basket}#trade`}>
             Buy the community basket from $1
-          </a>
-          <a className="btn btn-ghost" style={{ height: 50, display: "flex", alignItems: "center", justifyContent: "center" }} href="/borrow">
+          </Link>
+          <Link className="btn btn-ghost" style={{ height: 50, display: "flex", alignItems: "center", justifyContent: "center" }} href="/borrow">
             Borrow against it and switch on Loan Guard
-          </a>
+          </Link>
           <button
             className="linkish"
             style={{ fontSize: 13 }}

@@ -1,6 +1,7 @@
 "use client";
 import { AssetArrow, AssetButton, AssetLogo, AssetPanel, AssetQuick, AssetRow, AssetSheet, AssetStack } from "@/components/AssetPanel";
 import Eligibility, { useEligible } from "@/components/Eligibility";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { formatUnits, type Address } from "viem";
@@ -92,7 +93,7 @@ export default function SellCard({
       <section className="card pad" style={{ textAlign: "center" }}>
         <Success kind="sell" amount={Number(s.result.got ?? q.minUsdc) / 1e6} sub={s.result.got ? "It's in your wallet" : undefined} chips={[`${q.target.name} → USDC`]} />
         <div style={{ marginTop: 14, display: "grid", gap: 4, fontSize: 14 }}>
-          <a href="/dashboard">See your portfolio</a>
+          <Link href="/dashboard">See your portfolio</Link>
         </div>
         <button onClick={s.reset} className="btn btn-ghost" style={{ marginTop: 16 }}>
           Sell more
