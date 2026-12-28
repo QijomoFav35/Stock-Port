@@ -25,15 +25,15 @@ export type ReadCard = {
   more?: { href: string; label: string };
 };
 
-/** Warm, matte colors (Ace, Dec 28). No white and no bright brand colors here. Green still means up, clay means down. */
+/** Warm, matte colors, picked by Ace: coral, golden and navy. No white and no brown. Green still means up, coral means down. */
 export const TONES: Record<ReadTone, { bg: string; fg: string; chip: string; border?: string; button: string; buttonText: string }> = {
-  green: { bg: "#C6CEAE", fg: "#2B2118", chip: "rgba(43,33,24,0.10)", button: "#2B2118", buttonText: "#FFF8EE" },
-  red: { bg: "#DFA78D", fg: "#2B2118", chip: "rgba(43,33,24,0.10)", button: "#2B2118", buttonText: "#FFF8EE" },
-  white: { bg: "#EFE4D2", fg: "#2B2118", chip: "rgba(43,33,24,0.10)", button: "#2B2118", buttonText: "#FFF8EE" },
-  blue: { bg: "#4A3730", fg: "#FFF8EE", chip: "rgba(255,248,238,0.16)", button: "#FFF8EE", buttonText: "#2B2118" },
-  yellow: { bg: "#E3BE72", fg: "#2B2118", chip: "rgba(43,33,24,0.10)", button: "#2B2118", buttonText: "#FFF8EE" },
-  cerulean: { bg: "#DCC0B2", fg: "#2B2118", chip: "rgba(43,33,24,0.10)", button: "#2B2118", buttonText: "#FFF8EE" },
-  lime: { bg: "#DAD6A6", fg: "#2B2118", chip: "rgba(43,33,24,0.10)", button: "#2B2118", buttonText: "#FFF8EE" },
+  green: { bg: "#A3CFA0", fg: "#14161C", chip: "rgba(20,22,28,0.09)", button: "#14161C", buttonText: "#FFFFFF" },
+  red: { bg: "#F0997D", fg: "#14161C", chip: "rgba(20,22,28,0.09)", button: "#14161C", buttonText: "#FFFFFF" },
+  white: { bg: "#F6C667", fg: "#14161C", chip: "rgba(20,22,28,0.09)", button: "#14161C", buttonText: "#FFFFFF" },
+  blue: { bg: "#1D2B6B", fg: "#FFFFFF", chip: "rgba(255,255,255,0.18)", button: "#FFFFFF", buttonText: "#14161C" },
+  yellow: { bg: "#F2B04E", fg: "#14161C", chip: "rgba(20,22,28,0.09)", button: "#14161C", buttonText: "#FFFFFF" },
+  cerulean: { bg: "#AFC4F2", fg: "#14161C", chip: "rgba(20,22,28,0.09)", button: "#14161C", buttonText: "#FFFFFF" },
+  lime: { bg: "#D5DD8E", fg: "#14161C", chip: "rgba(20,22,28,0.09)", button: "#14161C", buttonText: "#FFFFFF" },
 };
 
 /** What a card id in a share link looks like. */
