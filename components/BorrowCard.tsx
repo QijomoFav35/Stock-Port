@@ -18,7 +18,7 @@ import { STOCK_LOOP, canLoop, loopSteps } from "@/lib/stockLoop";
 const GUARD_SHARE_BPS = 1500n;
 import { FEE_WALLET, LEVERAGE_FEE_BPS, MAX_PORT_USDC, MIN_PORT_USDC } from "@/lib/constants";
 import { useT } from "@/components/LangProvider";
-import { usd as usdN } from "@/lib/format";
+import { floor2, usd as usdN } from "@/lib/format";
 import Success from "@/components/Success";
 
 const qty = (raw: bigint) => Number(formatUnits(raw, 8)).toLocaleString("en-US", { maximumSignificantDigits: 5 });
@@ -64,7 +64,7 @@ function HealthBar({ h }: { h: number }) {
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "var(--g60)" }}>
         <span>{t("borrow.healthAfter")}</span>
         <span className="num" style={{ color: "var(--ink)", fontWeight: 600 }}>
-          {Number.isFinite(h) ? h.toFixed(2) : "∞"} · {label}
+          {Number.isFinite(h) ? floor2(h).toFixed(2) : "∞"} · {label}
         </span>
       </div>
       <div style={{ height: 8, borderRadius: 4, background: "var(--raised)", marginTop: 6, overflow: "hidden" }}>
@@ -178,11 +178,14 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
   );
   const balance = address && <>Balance {usdc === undefined ? "…" : usdN(Number(usdc) / 1e6)}</>;
   const partOf = (raw: bigint, p: number, d: number) => inputAmount((raw * BigInt(p)) / 100n, d);
-  const safeMax = (room: number) => (
-    <button type="button" className="linkish" disabled={busy || room <= 0} onClick={() => setAmt((Math.floor(room * 100) / 100).toFixed(2))}>
-      {t("borrow.safeMax", { amount: usdN(room) })}
-    </button>
-  );
+  const safeMax = (room: number) => {
+    const most = floor2(room);
+    return (
+      <button type="button" className="linkish" disabled={busy || most <= 0} onClick={() => setAmt(most.toFixed(2))}>
+        {t("borrow.safeMax", { amount: usdN(most) })}
+      </button>
+    );
+  };
   /** What the main button says while something is missing. */
   const wait = (missing?: string) => (busy && !closing ? (b.step ?? "Working…") : loading ? (b.loadError ? "Try again in a minute" : "Loading…") : (missing ?? (!attest ? "Tick the box above to continue" : undefined)));
   const cta = (label: string, disabled: boolean, run: () => void) => (

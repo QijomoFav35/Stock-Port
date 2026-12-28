@@ -4,7 +4,7 @@
  * "1,000" is never read as 1 and a decimal point isn't lost while typing.
  */
 import { useState, type InputHTMLAttributes } from "react";
-import { readAmount } from "@/lib/amount";
+import { readAmount, usesDecimalComma } from "@/lib/amount";
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "onBlur" | "inputMode"> & { value: string; onValue: (v: string) => void };
 
@@ -23,7 +23,7 @@ export default function AmountInput({ value, onValue, ...rest }: Props) {
       onChange={(e) => {
         const text = e.target.value;
         // Deleting always works, also when what is left isn't a number for a moment ("1,24,567").
-        const v = readAmount(text) ?? (/^[\d.,\s$_]*$/.test(text) && text.length < shown.length ? "" : undefined);
+        const v = readAmount(text, usesDecimalComma(navigator.language)) ?? (/^[\d.,\s$_]*$/.test(text) && text.length < shown.length ? "" : undefined);
         if (v === undefined) return;
         setDraft({ text });
         onValue(v);

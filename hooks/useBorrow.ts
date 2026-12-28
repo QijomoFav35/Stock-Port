@@ -186,7 +186,8 @@ export function healthAfter(a: Account, addCollUsd: number, cf: number, addDebtU
 /** Most USDC you can borrow while keeping health at or above today's floor (stricter while the market is closed). */
 export function safeBorrowUsd(a: Account, addCollUsd: number, cf: number) {
   const weighted = a.collateralUsd * a.avgCollateralFactor + addCollUsd * cf;
-  return Math.max(0, weighted / minHealthNow() - a.debtUsd);
+  // A hair less, so rounding in the division never lands just under the floor.
+  return Math.max(0, weighted / minHealthNow() - a.debtUsd - 1e-6);
 }
 
 /** Price of this stock at which the account hits health 1.0, other collateral unchanged. 0 = no risk. */

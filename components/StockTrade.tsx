@@ -27,6 +27,13 @@ export default function StockTrade({ stock, basket }: { stock: StockInfo; basket
       window.removeEventListener("popstate", read);
     };
   }, []);
+  /** Kept in the address, so a refresh opens the same side. */
+  const pick = (next: "buy" | "sell") => {
+    setSide(next);
+    const u = new URL(window.location.href);
+    u.searchParams.set("side", next);
+    window.history.replaceState(null, "", u);
+  };
   // The page is prebuilt for everyone, so the region is asked for when the box opens. The trade routes check it again.
   useEffect(() => {
     if (!side || geoBlocked !== undefined) return;
@@ -40,17 +47,17 @@ export default function StockTrade({ stock, basket }: { stock: StockInfo; basket
       {side ? (
         <div role="tablist" aria-label="Buy or sell" className="desk-tabs">
           {(["buy", "sell"] as const).map((s) => (
-            <button key={s} type="button" role="tab" aria-selected={side === s} onClick={() => setSide(s)}>
+            <button key={s} type="button" role="tab" aria-selected={side === s} onClick={() => pick(s)}>
               {s === "buy" ? "Buy" : "Sell"} {stock.symbol}
             </button>
           ))}
         </div>
       ) : (
         <div className="stk-sides">
-          <button type="button" className="btn btn-blue" onClick={() => setSide("buy")}>
+          <button type="button" className="btn btn-blue" onClick={() => pick("buy")}>
             Buy {stock.symbol}
           </button>
-          <button type="button" className="btn btn-ghost" onClick={() => setSide("sell")}>
+          <button type="button" className="btn btn-ghost" onClick={() => pick("sell")}>
             Sell
           </button>
         </div>
