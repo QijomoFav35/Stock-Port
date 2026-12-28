@@ -2,6 +2,7 @@
 /** The Market read cards, each with Save (downloads the card image) and Share (pop-up with a ready post for X). */
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { AssetSheet } from "@/components/AssetPanel";
 import { TONES, type ReadCard, type ReadKind } from "@/lib/readCards";
 
 function cardUrl(id: string) {
@@ -76,59 +77,39 @@ function ShareModal({ c, onClose }: { c: ReadCard; onClose: () => void }) {
   const [url, setUrl] = useState("");
   useEffect(() => {
     setUrl(cardUrl(c.id));
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [c.id, onClose]);
+  }, [c.id]);
   const intent = `https://x.com/intent/post?${new URLSearchParams({ text: c.share, url })}`;
   const pill = { borderRadius: 999, padding: "11px 18px", fontWeight: 600, fontSize: 14, cursor: "pointer", border: 0 } as const;
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Share this card"
-      onClick={onClose}
-      className="sheet-back"
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="sheet"
-      >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <strong style={{ fontSize: 16 }}>Share this card</strong>
-          <button type="button" onClick={onClose} aria-label="Close" style={{ border: 0, background: "transparent", fontSize: 20, cursor: "pointer", color: "var(--g60)" }}>
-            ×
-          </button>
-        </div>
-        <Card c={c} compact />
-        <div style={{ border: "1px solid var(--line)", borderRadius: 14, padding: 12, fontSize: 14, lineHeight: 1.5 }}>
-          {c.share}
-          <br />
-          <span style={{ color: "var(--blue)", wordBreak: "break-all" }}>{url}</span>
-        </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <a href={intent} target="_blank" rel="noreferrer" style={{ ...pill, background: "#0A0B0D", color: "#fff", textDecoration: "none", fontWeight: 700 }}>
-            Post on X
-          </a>
-          <button
-            type="button"
-            style={{ ...pill, background: "var(--raised)", color: "var(--ink)" }}
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(`${c.share} ${url}`);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 1800);
-              } catch {}
-            }}
-          >
-            {copied ? "Copied" : "Copy text"}
-          </button>
-          <button type="button" style={{ ...pill, background: "var(--raised)", color: "var(--ink)" }} onClick={() => saveImage(c.id)}>
-            Save image
-          </button>
-        </div>
+    <AssetSheet title="Share this card" onClose={onClose}>
+      <Card c={c} compact />
+      <div style={{ border: "1px solid var(--line)", borderRadius: 14, padding: 12, fontSize: 14, lineHeight: 1.5 }}>
+        {c.share}
+        <br />
+        <span style={{ color: "var(--blue)", wordBreak: "break-all" }}>{url}</span>
       </div>
-    </div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <a href={intent} target="_blank" rel="noreferrer" style={{ ...pill, background: "#0A0B0D", color: "#fff", textDecoration: "none", fontWeight: 700 }}>
+          Post on X
+        </a>
+        <button
+          type="button"
+          style={{ ...pill, background: "var(--raised)", color: "var(--ink)" }}
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(`${c.share} ${url}`);
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1800);
+            } catch {}
+          }}
+        >
+          {copied ? "Copied" : "Copy text"}
+        </button>
+        <button type="button" style={{ ...pill, background: "var(--raised)", color: "var(--ink)" }} onClick={() => saveImage(c.id)}>
+          Save image
+        </button>
+      </div>
+    </AssetSheet>
   );
 }
 

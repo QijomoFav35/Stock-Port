@@ -80,6 +80,7 @@ async function createO1Order(p: {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
     body: JSON.stringify({
       networkId: BASE_CHAIN_ID,
       signerAddress: p.signer,

@@ -53,9 +53,9 @@ const when = (ms?: number) => {
 const gap = (p?: PegHealth) => (p?.spreadPct === undefined ? "n/a" : signedPct(p.spreadPct, 2));
 
 /** Corporate actions for the table, renewed every minute. Trade checks read live elsewhere. */
-const corpForTable = () =>
+const corpForTable = (stocks: { symbol: string; token: `0x${string}` }[]) =>
   keep("corp", 60_000, 10 * 60_000, async () => {
-    const value = await corpActionStatuses(STOCK_RESERVES.map((r) => ({ symbol: r.symbol, token: r.token })));
+    const value = await corpActionStatuses(stocks);
     if (value.every((v) => v.state === "unknown")) throw new Error("no corporate action data");
     return value;
   });
@@ -70,7 +70,7 @@ async function load() {
   const listed = tokens.filter((t) => onAave(t.symbol) || (UNIVERSE as readonly string[]).includes(t.symbol));
   const [pegs, actions] = await Promise.all([
     pegHealthToShow(listed).catch((): PegHealth[] => []),
-    corpForTable().catch((): CorpActionStatus[] => []),
+    corpForTable(listed.map((t) => ({ symbol: t.symbol, token: t.contract_address as `0x${string}` }))).catch((): CorpActionStatus[] => []),
   ]);
   const usdc = aave.find((m) => m.symbol === "USDC");
   const rows = STOCK_RESERVES.map((r) => {
@@ -99,7 +99,7 @@ async function load() {
       live: false,
       collateral: false,
       onAave: false,
-      action: undefined as CorpActionStatus | undefined,
+      action: actions.find((a) => a.symbol === sym),
     }];
   });
   const all = [...rows, ...extra].sort((a, b) => (b.peg?.poolUsdc ?? 0) - (a.peg?.poolUsdc ?? 0));
@@ -181,6 +181,11 @@ export default async function MarketsPage() {
                         {r.peg?.status !== "healthy" && (
                           <span className="tag" style={{ ...style, fontSize: 12, padding: "2px 8px" }}>
                             {PEG_LABEL[r.peg?.status ?? "unknown"]}
+                          </span>
+                        )}
+                        {r.action?.state === "paused" && (
+                          <span className="tag" style={{ ...PEG_STYLE.paused, fontSize: 12, padding: "2px 8px" }}>
+                            Halted
                           </span>
                         )}
                       </span>

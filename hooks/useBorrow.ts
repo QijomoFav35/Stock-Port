@@ -20,9 +20,10 @@ import { base } from "viem/chains";
 import { DATA_SUFFIX, requireDataSuffix, withBuilderCode } from "@/lib/attribution";
 import { publicClient } from "@/lib/publicClient";
 import { gasFor } from "@/lib/gas";
-import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCaps";
+import { getBaseCapabilities, isUserRejection, sendBundle, shortError } from "@/lib/walletCaps";
 import { TxNotDone, waitBundle, waitMined } from "@/lib/waitMined";
 import { sendCallsCapabilities } from "@/lib/paymaster";
+import { requireOpenRegion } from "@/lib/region";
 import { USDC_BASE } from "@/lib/constants";
 import { checkApproval, checkSwapCall } from "@/lib/txGuard";
 import { decodeRouterSwaps } from "@/lib/aerodrome";
@@ -322,7 +323,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
 
   const sending = useRef(false); // set at once, so a fast second tap can't send twice
   const send = useCallback(
-    async (calls: SendCall[], attestNonUS: boolean) => {
+    async (calls: SendCall[], attestNonUS: boolean, closing = false) => {
       if (sending.current) return;
       sending.current = true;
       setError(undefined);
@@ -334,8 +335,10 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
         if (!account) throw new Error("Connect your wallet to continue.");
         const walletClient = await resolveSigner(signer);
         if (!attestNonUS) throw new Error("Please confirm you are not a US person");
-        const geo = await fetch("/api/geo").then((r) => r.json()).catch(() => ({}));
-        if (geo?.tradingBlocked) throw new Error("Borrowing is not available in your region.");
+        // A repayment is never held up by a region check that fails to load.
+        await requireOpenRegion("Borrowing is").catch((e: Error) => {
+          if (!closing || /not available/.test(e.message)) throw e;
+        });
         const suffix = requireDataSuffix();
         for (const c of calls) if (!c.checked) assertSafe(c, account);
         if ((await walletClient.getChainId()) !== base.id) await walletClient.switchChain({ id: base.id });
@@ -344,7 +347,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
         if (caps.atomic && calls.length > 1) {
           setStatus("confirming");
           setStep("Confirm in your wallet");
-          const { id } = await walletClient.sendCalls({
+          const { id } = await sendBundle(walletClient, {
             account,
             chain: base,
             forceAtomic: true,
@@ -648,7 +651,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
         setStatus("confirming");
         setStep("Planning the close");
         const calls = await closePlan(account, { stock: row.reserve.token, reserveId: row.reserve.reserveId, supplied: row.supplied, slippageBps });
-        return send(calls, attestNonUS);
+        return send(calls, attestNonUS, true);
       } catch (e) {
         setStatus(isUserRejection(e) ? "idle" : "error");
         setStep(undefined);
@@ -681,7 +684,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
         });
       }
       if (!calls.length) return;
-      return send(calls, attestNonUS);
+      return send(calls, attestNonUS, true);
     },
     [account, acct, send],
   );

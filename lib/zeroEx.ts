@@ -36,6 +36,7 @@ export async function getZeroExQuote(p: {
   const res = await fetch(`https://api.0x.org/swap/allowance-holder/quote?${q}`, {
     headers: { "0x-api-key": key, "0x-version": "v2" },
     cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`0x quote failed (${res.status}): ${JSON.stringify(body).slice(0, 300)}`);

@@ -37,7 +37,7 @@ const COPY: Record<ReceiptKind, { eyebrow: string; title: string; sub: string; t
   weekend: { eyebrow: "Weekend stop", title: "Weekend stop is set", sub: "It follows the rules you set", theme: "borrow" },
   autopilot: { eyebrow: "Autopilot", title: "Autopilot is on", sub: "Your plan runs on schedule", theme: "rotate" },
   agent: { eyebrow: "Spend agent", title: "Agent is set", sub: "It stays inside your limits", theme: "rotate" },
-  crew: { eyebrow: "Crew", title: "You're in the crew", sub: "Your deposit is in", theme: "big7" },
+  crew: { eyebrow: "Community", title: "Done", sub: "Confirmed on Base", theme: "big7" },
   withdraw: { eyebrow: "Vault", title: "Moved to your wallet", sub: "Your stocks are in your wallet now", theme: "swap" },
 };
 

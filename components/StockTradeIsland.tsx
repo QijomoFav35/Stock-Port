@@ -6,11 +6,11 @@ import SellCard from "@/components/SellCard";
 import type { Basket } from "@/lib/baskets";
 import type { StockInfo } from "@/components/BasketDesk";
 
-export default function StockTradeIsland({ side, stock, basket, geoBlocked }: { side: "buy" | "sell"; stock: StockInfo; basket: Basket; geoBlocked: boolean }) {
+export default function StockTradeIsland({ side, stock, basket, geoBlocked, halted }: { side: "buy" | "sell"; stock: StockInfo; basket: Basket; geoBlocked: boolean; halted?: boolean }) {
   return (
     <WalletContext>
       {side === "buy" ? (
-        <PortCard geoBlocked={geoBlocked} basket={basket} stock={stock.symbol} price={stock.nav} />
+        <PortCard geoBlocked={geoBlocked} basket={basket} stock={stock.symbol} price={stock.nav} halted={halted} />
       ) : (
         <SellCard geoBlocked={geoBlocked} basket={basket} stocks={{ [stock.symbol]: stock }} initialSymbol={stock.symbol} only />
       )}

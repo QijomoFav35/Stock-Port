@@ -2342,12 +2342,11 @@ main {
   }
 }
 
-/* Loader mark: the fin's three pieces pop in 1, 2, 3, hold, then start again. */
-.ldr-p { transform-box: fill-box; transform-origin: 50% 100%; opacity: 0; animation: ldr-pop 1.5s cubic-bezier(.34,1.56,.64,1) infinite; }
+/* Loader mark: the fin's three pieces come in once, 1, 2, 3, and stay. Never a loop: it reads as blinking. */
+.ldr-p { transform-box: fill-box; transform-origin: 50% 100%; opacity: 0; animation: ldr-pop .5s ease-out forwards; }
 @keyframes ldr-pop {
   0% { opacity: 0; transform: translateY(10%) scale(.6); }
-  22%, 78% { opacity: 1; transform: none; }
-  100% { opacity: 0; transform: none; }
+  100% { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { .ldr-p { animation: none; opacity: 1; } }
 

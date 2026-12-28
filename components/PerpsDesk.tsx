@@ -3,6 +3,7 @@
  * Stock perps. The layout and the words are the ones perps traders know from Hyperliquid, Phantom and OpenSea:
  * market bar, chart, order form (Market / Limit, Buy / Long, Sell / Short, Size, TP/SL), then Positions and Open Orders.
  */
+import { companyName } from "@/lib/companies";
 import { Suspense, lazy, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAccount, useWalletClient } from "wagmi";
@@ -237,7 +238,7 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
     setFind("");
   };
   const movers = [...markets].sort((a, b) => Math.abs(change(b, b.price) ?? 0) - Math.abs(change(a, a.price) ?? 0));
-  const found = markets.filter((x) => `${perpTicker(x.symbol)} ${x.symbol}`.toLowerCase().includes(find.trim().toLowerCase()));
+  const found = markets.filter((x) => `${perpTicker(x.symbol)} ${x.symbol} ${companyName(x.symbol)}`.toLowerCase().includes(find.trim().toLowerCase()));
 
   return (
     <div className="px" style={{ "--c1": c1, "--c2": c2, "--on": on, "--shade": on === "#ffffff" ? "rgba(0, 0, 0, 0.22)" : "rgba(255, 255, 255, 0.34)" } as CSSProperties}>
@@ -380,8 +381,8 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
             onChange={setLimit}
             disabled={p.busy}
             right={
-              <button type="button" className="px-unit" disabled={!mark || p.busy} onClick={() => mark && setLimit(mark.toFixed(2))}>
-                Mark
+              <button type="button" className="px-unit" disabled={!mark || p.busy} onClick={() => mark && setLimit(((side === "long" ? Math.floor(mark * 99.95) : Math.ceil(mark * 100.05)) / 100).toFixed(2))}>
+                Near mark
               </button>
             }
           />

@@ -53,11 +53,9 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "Stock Port",
-    title: TITLE,
-    description: DESCRIPTION,
     images: [{ url: "/share/image?v=2", width: 1200, height: 630, alt: "Stock Port" }],
   },
-  twitter: { card: "summary_large_image", site: "@0xStockport", title: TITLE, description: DESCRIPTION, images: ["/share/image?v=2"] },
+  twitter: { card: "summary_large_image", site: "@0xStockport", images: ["/share/image?v=2"] },
   robots: { index: true, follow: true },
 };
 

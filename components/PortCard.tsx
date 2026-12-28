@@ -20,7 +20,7 @@ import Success from "@/components/Success";
 const PRESETS = [5, 25, 100];
 
 /** Buy a basket, or one stock when `stock` is set. `price` is that stock's reference price. */
-export default function PortCard({ geoBlocked, basket, stock, price, onPick }: { geoBlocked: boolean; basket: { id: string; name: string }; stock?: string; price?: number; onPick?: (id: string) => void }) {
+export default function PortCard({ geoBlocked, basket, stock, price, halted, onPick }: { geoBlocked: boolean; basket: { id: string; name: string }; stock?: string; price?: number; /** Its issuer paused it. */ halted?: boolean; onPick?: (id: string) => void }) {
   const name = stock ?? basket.name;
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
@@ -105,12 +105,14 @@ export default function PortCard({ geoBlocked, basket, stock, price, onPick }: {
           type="button"
           aria-busy={busy || undefined}
           onClick={() => port(amount, { attestNonUS: attest, review: true, ...(stock ? { stock } : { basketId: basket.id }) }).catch(() => {})}
-          disabled={!attest || !validAmount || short || locked || !builderCodeConfigured}
+          disabled={halted || !attest || !validAmount || short || locked || !builderCodeConfigured}
           className="btn btn-blue ax-cta"
         >
           {busy
             ? (step ?? "Working…")
-            : !(n > 0)
+            : halted
+              ? "Halted by the issuer"
+              : !(n > 0)
               ? "Enter an amount"
               : (limit ?? (short ? "Not enough USDC" : !attest ? "Tick the box above to continue" : "Review"))}
         </button>

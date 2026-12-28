@@ -1,6 +1,27 @@
 import type { Address, WalletClient } from "viem";
 import { base } from "viem/chains";
 
+/** Wallets whose owner refused the smart account upgrade. They confirm step by step from then on. */
+const oneByOne = new Set<string>();
+
+/** Did the owner refuse the upgrade that a bundle needs? (EIP-5792 code 5750) */
+function refusedUpgrade(e: unknown): boolean {
+  for (let x = e as { code?: number; cause?: unknown } | undefined, i = 0; x && i < 8; x = x.cause as typeof x, i++) if (x.code === 5750) return true;
+  return false;
+}
+
+/** Send one bundle. After a refused upgrade the next try goes step by step, instead of failing the same way for good. */
+export async function sendBundle(wc: WalletClient, args: Parameters<WalletClient["sendCalls"]>[0]) {
+  try {
+    return await wc.sendCalls(args);
+  } catch (e) {
+    if (!refusedUpgrade(e)) throw e;
+    const who = args.account ?? wc.account;
+    if (who) oneByOne.add((typeof who === "string" ? who : who.address).toLowerCase());
+    throw new Error("Your wallet stays as it is. Press the button again to confirm step by step.");
+  }
+}
+
 /** EIP-5792 capabilities we care about on Base. Wallets without EIP-5792 report none. */
 export async function getBaseCapabilities(wc: WalletClient, account: Address) {
   try {
@@ -8,7 +29,7 @@ export async function getBaseCapabilities(wc: WalletClient, account: Address) {
       string,
       { status?: string; supported?: boolean } | undefined
     >;
-    const atomic = ["supported", "ready"].includes(caps?.atomic?.status ?? "");
+    const atomic = !oneByOne.has(account.toLowerCase()) && ["supported", "ready"].includes(caps?.atomic?.status ?? "");
     const dataSuffix = caps?.dataSuffix?.supported === true;
     const paymaster = caps?.paymasterService?.supported === true;
     return { atomic, dataSuffix, paymaster };

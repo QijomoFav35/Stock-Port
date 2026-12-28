@@ -19,7 +19,7 @@ function ago(ms: number) {
 const DECISION: Record<LoanView["decision"], { label: string; cls: string }> = {
   protect: { label: "Repaying", cls: "ag-protect" },
   warn: { label: "Watching", cls: "ag-warn" },
-  hold: { label: "Safe", cls: "ag-hold" },
+  hold: { label: "No action needed", cls: "ag-hold" },
 };
 
 /** The Guard Agent at work: market clock, NAV gaps, its reasoning log and the loans it is watching. */

@@ -10,7 +10,7 @@ import Eligibility, { useEligible } from "@/components/Eligibility";
 import { useUsdcBalance } from "@/hooks/useUsdcBalance";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import { useBorrow, healthAfter, liquidationPrice, safeBorrowUsd, type StockRow } from "@/hooks/useBorrow";
-import { MIN_HEALTH, minHealthNow } from "@/lib/aave";
+import { MIN_HEALTH, SAFE_HEALTH, minHealthNow } from "@/lib/aave";
 import { LOAN_GUARD } from "@/lib/loanGuard";
 import { STOCK_LOOP, canLoop, loopSteps } from "@/lib/stockLoop";
 
@@ -54,10 +54,12 @@ function Result({ b }: { b: { status: string; hashes: string[]; error?: string }
   );
 }
 
+const tooLow = (h?: number) => (h === undefined ? "Health is too low" : `Health would be ${floor2(h).toFixed(2)}, minimum ${minHealthNow().toFixed(2)}`);
+
 function HealthBar({ h }: { h: number }) {
   const t = useT();
-  const label = t(!Number.isFinite(h) ? "borrow.noLoan" : h >= 1.6 ? "borrow.safe" : h >= MIN_HEALTH ? "borrow.watch" : "borrow.atRisk");
-  const color = !Number.isFinite(h) || h >= 1.6 ? "#B6F569" : h >= MIN_HEALTH ? "#FFD12F" : "#FC401F";
+  const label = t(!Number.isFinite(h) ? "borrow.noLoan" : h >= SAFE_HEALTH ? "borrow.safe" : h >= MIN_HEALTH ? "borrow.watch" : "borrow.atRisk");
+  const color = !Number.isFinite(h) || h >= SAFE_HEALTH ? "#B6F569" : h >= MIN_HEALTH ? "#FFD12F" : "#FC401F";
   const fill = !Number.isFinite(h) ? 100 : Math.max(4, Math.min(100, (h - 1) * 100));
   return (
     <div>
@@ -309,7 +311,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
             ? connect
             : cta(
                 wait(
-                  !(spendN > 0) || amtRaw < 0n ? "Enter an amount" : spendN < MIN_PORT_USDC ? `Minimum is $${MIN_PORT_USDC}` : spendN > MAX_PORT_USDC ? `Maximum is $${MAX_PORT_USDC}` : usdc !== undefined && spendRaw > usdc ? "Not enough USDC" : amtRaw > 0n && !!buyPreview && buyPreview.h < minHealthNow() ? "Health is too low" : undefined,
+                  !(spendN > 0) || amtRaw < 0n ? "Enter an amount" : spendN < MIN_PORT_USDC ? `Minimum is $${MIN_PORT_USDC}` : spendN > MAX_PORT_USDC ? `Maximum is $${MAX_PORT_USDC}` : usdc !== undefined && spendRaw > usdc ? "Not enough USDC" : amtRaw > 0n && !!buyPreview && buyPreview.h < minHealthNow() ? tooLow(buyPreview?.h) : undefined,
                 ) ?? (amtRaw > 0n ? `Buy ${bought} and borrow ${usdN(Number(amtRaw) / 1e6)}` : `Buy ${bought} and deposit`),
                 spendRaw < 0n || amtRaw < 0n || spendN < MIN_PORT_USDC || spendN > MAX_PORT_USDC || (usdc !== undefined && spendRaw > usdc) || (amtRaw > 0n && !!buyPreview && buyPreview.h < minHealthNow()) || !b.builderCodeConfigured,
                 () => b.buyAndBorrow({ stock: basket ? undefined : sym, basketId: basket ? "big7" : undefined, spend: spendRaw, amount: amtRaw, slippageBps: BUY_SLIPPAGE_BPS, attestNonUS: attest }),
@@ -369,7 +371,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
                             : usdc !== undefined && marginRaw > usdc
                               ? "Not enough USDC"
                               : levPreview.h < minHealthNow()
-                                ? "Health is too low"
+                                ? tooLow(levPreview.h)
                                 : undefined,
                     ) ?? `Loop ${sym} ${lev / 10_000}x`),
                 !levPreview ||
@@ -453,7 +455,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
           {!address
             ? connect
             : cta(
-                wait(cf <= 0 && row ? `${sym} isn't accepted right now` : depRaw < 0n || amtRaw < 0n || (depRaw === 0n && amtRaw === 0n) ? "Enter an amount" : row && depRaw > row.wallet ? `Not enough ${sym}` : amtRaw > 0n && !!preview && preview.h < minHealthNow() ? "Health is too low" : undefined) ??
+                wait(cf <= 0 && row ? `${sym} isn't accepted right now` : depRaw < 0n || amtRaw < 0n || (depRaw === 0n && amtRaw === 0n) ? "Enter an amount" : row && depRaw > row.wallet ? `Not enough ${sym}` : amtRaw > 0n && !!preview && preview.h < minHealthNow() ? tooLow(preview?.h) : undefined) ??
                   (amtRaw > 0n ? `${depRaw > 0n ? "Deposit and borrow" : "Borrow"} ${usdN(Number(amtRaw) / 1e6)}` : "Deposit"),
                 depRaw < 0n || amtRaw < 0n || (depRaw === 0n && amtRaw === 0n) || (!!row && depRaw > row.wallet) || (cf <= 0 && depRaw > 0n) || (amtRaw > 0n && !!preview && preview.h < minHealthNow()) || !b.builderCodeConfigured,
                 () => {

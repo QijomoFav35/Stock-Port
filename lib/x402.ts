@@ -33,6 +33,7 @@ import {
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { base } from "viem/chains";
+import { oneAtATime } from "@/lib/oneAtATime";
 import { publicClient } from "@/lib/publicClient";
 import { USDC_BASE } from "@/lib/constants";
 import { BUILDER_CODE, withBuilderCode } from "@/lib/attribution";
@@ -164,7 +165,7 @@ async function lookUpPaid(m: Signed): Promise<Hash | null> {
   const used = await publicClient.readContract({ address: USDC_BASE, abi: authAbi, functionName: "authorizationState", args: [m.from, m.nonce] });
   if (!used) return null;
   const head = await publicClient.getBlockNumber();
-  const logs = await publicClient.getLogs({ address: USDC_BASE, event: usedEvent, args: { authorizer: m.from, nonce: m.nonce }, fromBlock: head - 150n, toBlock: head });
+  const logs = await publicClient.getLogs({ address: USDC_BASE, event: usedEvent, args: { authorizer: m.from, nonce: m.nonce }, fromBlock: head - 1_500n, toBlock: head });
   const tx = logs[0]?.transactionHash;
   if (!tx) return null;
   // The same nonce could have been signed twice, once to another address: only money that reached us counts.
@@ -173,6 +174,27 @@ async function lookUpPaid(m: Signed): Promise<Hash | null> {
     (l) => isAddressEqual(l.address, USDC_BASE) && isAddressEqual(l.args.from, m.from) && isAddressEqual(l.args.to, m.to) && l.args.value === m.value,
   );
   return rc.status === "success" && paid ? tx : null;
+}
+
+/** Payments that were sent but not confirmed in time, with our transaction if we sent one. Repeating the request picks them up. */
+const owed = new Map<string, Hash | null>();
+const LATE = "payment is still confirming, repeat the same request in a few seconds, you won't be charged twice";
+
+/** What became of a payment that was slow the first time. */
+async function collect(id: string, m: Signed): Promise<{ tx: Hash } | "waiting" | "failed"> {
+  const ours = owed.get(id);
+  const rc = ours ? await publicClient.getTransactionReceipt({ hash: ours }).catch(() => null) : null;
+  const tx = rc?.status === "success" ? ours! : await findPaid(m, 4_000);
+  if (tx) {
+    owed.delete(id);
+    return { tx };
+  }
+  // Failed for good, or its time ran out unused: nothing was taken.
+  if (rc || Number(m.validBefore) * 1000 + 60_000 < Date.now()) {
+    owed.delete(id);
+    return "failed";
+  }
+  return "waiting";
 }
 
 /** Authorizations being settled now, so one payment sent twice at once can't buy two answers. */
@@ -214,15 +236,20 @@ export async function settleX402(header: string, price: bigint, offer: Offer): P
   const before = BigInt(a.validBefore);
   const now = BigInt(Math.floor(Date.now() / 1000));
   if (value < price) return { ok: false, why: "amount below price", version };
-  if (after > now || before < now + 6n) return { ok: false, why: "authorization outside its time window", version };
-
   const msg = { from: getAddress(a.from), to: getAddress(a.to), value, validAfter: after, validBefore: before, nonce: a.nonce };
+  const id = `${msg.from}:${msg.nonce}`.toLowerCase();
+  if (!owed.has(id) && (after > now || before < now + 6n)) return { ok: false, why: "authorization outside its time window", version };
   const good = await verifyTypedData({ address: msg.from, domain: USDC_DOMAIN, types: TYPES, primaryType: "TransferWithAuthorization", message: msg, signature: sig }).catch(() => false);
   if (!good) return { ok: false, why: "bad signature", version };
-  const id = `${msg.from}:${msg.nonce}`.toLowerCase();
   if (busy.has(id)) return { ok: false, why: "authorization already being settled", version };
   busy.add(id);
   try {
+    if (owed.has(id)) {
+      const late = await collect(id, msg);
+      if (late === "waiting") return { ok: false, why: LATE, version };
+      if (late === "failed") return { ok: false, why: "that payment didn't go through, nothing was taken, sign a new one", version };
+      return { ok: true, payer: msg.from, tx: late.tx, version };
+    }
     const [usedNonce, bal] = await Promise.all([
       publicClient.readContract({ address: USDC_BASE, abi: authAbi, functionName: "authorizationState", args: [msg.from, msg.nonce] }),
       publicClient.readContract({ address: USDC_BASE, abi: authAbi, functionName: "balanceOf", args: [msg.from] }),
@@ -243,16 +270,19 @@ export async function settleX402(header: string, price: bigint, offer: Offer): P
       const sent = await findPaid(msg, done.kind === "unknown" ? 6_000 : 0);
       if (sent) return { ok: true, payer: msg.from, tx: sent, version };
       if (done.kind === "refused") return { ok: false, why: "payment refused by the facilitator", version };
-      if (!SELF_ON) return { ok: false, why: "payment can't be settled right now, try again", version };
+      if (!SELF_ON) {
+        owed.set(id, null);
+        return { ok: false, why: LATE, version };
+      }
     }
-    return await settleSelf(msg, sig, version);
+    return await settleSelf(id, msg, sig, version);
   } finally {
     busy.delete(id);
   }
 }
 
 /** Submit the authorization from our own wallet. */
-async function settleSelf(msg: Signed, sig: Hex, version: number): Promise<Settled> {
+async function settleSelf(id: string, msg: Signed, sig: Hex, version: number): Promise<Settled> {
   const { v, r, s, yParity } = parseSignature(sig);
   const account = privateKeyToAccount(settlerKey);
   const wallet = createWalletClient({ account, chain: base, transport: fallback([http(process.env.BASE_RPC_URL || undefined), http("https://mainnet.base.org")]) });
@@ -263,13 +293,17 @@ async function settleSelf(msg: Signed, sig: Hex, version: number): Promise<Settl
   });
   let tx: Hash;
   try {
-    tx = await wallet.sendTransaction({ to: USDC_BASE, data: withBuilderCode(data) });
+    tx = await oneAtATime(account.address, () => wallet.sendTransaction({ to: USDC_BASE, data: withBuilderCode(data) }));
   } catch (e) {
     const sent = CDP_ON ? await findPaid(msg, 4_000) : null;
     if (sent) return { ok: true, payer: msg.from, tx: sent, version };
     throw e;
   }
-  const rc = await publicClient.waitForTransactionReceipt({ hash: tx, timeout: 30_000 });
+  const rc = await publicClient.waitForTransactionReceipt({ hash: tx, timeout: 30_000 }).catch(() => null);
+  if (!rc) {
+    owed.set(id, tx);
+    return { ok: false, why: LATE, version };
+  }
   if (rc.status !== "success") {
     // Coinbase's copy got in first.
     const sent = CDP_ON ? await findPaid(msg, 4_000) : null;

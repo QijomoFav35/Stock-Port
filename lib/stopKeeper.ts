@@ -6,6 +6,7 @@
 import { createWalletClient, encodeFunctionData, fallback, http, type Address, type Hash } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { base } from "viem/chains";
+import { oneAtATime } from "@/lib/oneAtATime";
 import { publicClient } from "@/lib/publicClient";
 import { publicMessage } from "@/lib/safeError";
 import { DATA_SUFFIX, withBuilderCode } from "@/lib/attribution";
@@ -99,7 +100,7 @@ async function watch(stop: Address): Promise<StopRun> {
         const data = encodeFunctionData({ abi: weekendStopAbi, functionName: "stop", args: [users[i]] });
         // Simulate first: a step that would revert (too soon, pool moved, guard first) costs no gas.
         await publicClient.call({ account: wallet.account, to: stop, data });
-        const hash = await wallet.sendTransaction({ to: stop, data: DATA_SUFFIX ? withBuilderCode(data) : data });
+        const hash = await oneAtATime(wallet.account.address, () => wallet.sendTransaction({ to: stop, data: DATA_SUFFIX ? withBuilderCode(data) : data }));
         const r = await publicClient.waitForTransactionReceipt({ hash });
         entry.tx = hash;
         if (r.status === "success") run.stopped++;

@@ -104,5 +104,8 @@ export const RAY = 1e27;
 export const MIN_HEALTH = 1.3;
 /** Stricter floor for new loans while the US market is closed: the reference price is frozen and can gap at the open. */
 export const WEEKEND_MIN_HEALTH = 1.5;
+/** One meaning of "Safe" on every page. */
+export const SAFE_HEALTH = 1.6;
+export const healthGrade = (h: number) => (h >= SAFE_HEALTH ? "Safe" : h >= MIN_HEALTH ? "Watch" : "At risk");
 /** The health floor for a new loan right now. */
 export const minHealthNow = (ms = Date.now()) => (marketClosed(ms) ? WEEKEND_MIN_HEALTH : MIN_HEALTH);

@@ -11,7 +11,7 @@ import { base } from "viem/chains";
 import { requireDataSuffix, withBuilderCode } from "@/lib/attribution";
 import { publicClient } from "@/lib/publicClient";
 import { gasFor } from "@/lib/gas";
-import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCaps";
+import { getBaseCapabilities, isUserRejection, sendBundle, shortError } from "@/lib/walletCaps";
 import { waitBundle, waitMined } from "@/lib/waitMined";
 import { checkApproval, checkDustSell, checkSwapCall } from "@/lib/txGuard";
 import { sendCallsCapabilities } from "@/lib/paymaster";
@@ -163,7 +163,7 @@ export function useDustSweep(signer: WalletClient | undefined, account: Address 
         mode = "batch";
         setStatus("confirming");
         setStep("Confirm the sweep in your wallet");
-        const { id } = await walletClient.sendCalls({
+        const { id } = await sendBundle(walletClient, {
           account,
           chain: base,
           forceAtomic: true,

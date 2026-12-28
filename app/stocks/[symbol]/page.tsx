@@ -13,6 +13,8 @@ import StockThesis from "@/components/StockThesis";
 import WatchStar from "@/components/WatchStar";
 import StockTrade from "@/components/StockTrade";
 import { MIN_HEALTH, STOCK_RESERVES, WEEKEND_MIN_HEALTH } from "@/lib/aave";
+import { corpActionStatuses } from "@/lib/corporateActions";
+import { keep } from "@/lib/fresh";
 import { basketFor, UNIVERSE } from "@/lib/baskets";
 import { companyName, quote, ticker } from "@/lib/insights";
 import { pegHealthToShow } from "@/lib/pegHealth";
@@ -91,6 +93,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
       : undefined,
   ]);
   const onchain = token ? (await soon(pegHealthToShow([token]), []))[0]?.poolPrice : undefined;
+  const halted = token && (await soon(keep(`halt:${symbol}`, 60_000, 60_000, () => corpActionStatuses([{ symbol, token: token.contract_address as `0x${string}` }])), []))[0]?.state === "paused";
   const [c1, c2] = stockColors(symbol);
   const reserve = STOCK_RESERVES.find((r) => r.symbol === symbol);
   const basket = basketFor(symbol);
@@ -156,6 +159,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
               <StockTrade
                 stock={{ symbol, name, address: contract, decimals: token?.decimals, nav: token?.nav_price }}
                 basket={basket}
+                halted={halted}
               />
             </div>
           )}

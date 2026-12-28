@@ -11,7 +11,7 @@ import { base } from "viem/chains";
 import { DATA_SUFFIX, requireDataSuffix, withBuilderCode } from "@/lib/attribution";
 import { publicClient } from "@/lib/publicClient";
 import { gasFor } from "@/lib/gas";
-import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCaps";
+import { getBaseCapabilities, isUserRejection, sendBundle, shortError } from "@/lib/walletCaps";
 import { waitBundle, waitMined } from "@/lib/waitMined";
 import { checkApproval, checkSellApproval, checkSellCall, checkSwapCall, contractName } from "@/lib/txGuard";
 import { sendCallsCapabilities } from "@/lib/paymaster";
@@ -153,7 +153,7 @@ export function useRotate(signer: WalletClient | undefined, account: Address | u
           mode = "batch";
           setStatus("confirming");
           setStep("Confirm the rotation in your wallet");
-          const { id } = await walletClient.sendCalls({
+          const { id } = await sendBundle(walletClient, {
             account,
             chain: base,
             forceAtomic: true,
