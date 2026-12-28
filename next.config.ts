@@ -1,4 +1,6 @@
 import type { NextConfig } from "next";
+import { PHASE_PRODUCTION_SERVER } from "next/constants";
+import { fixNextRouter } from "./scripts/fix-next-router";
 
 /**
  * Base Account (@base-org/account) depends on @coinbase/cdp-sdk, which imports the optional
@@ -104,4 +106,7 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default function config(phase: string): NextConfig {
+  if (phase !== PHASE_PRODUCTION_SERVER) fixNextRouter();
+  return nextConfig;
+}
