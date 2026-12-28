@@ -2,14 +2,14 @@
 /** Text to copy, with a button that does it. */
 import { useState } from "react";
 
-export default function CopyBox({ text, mono = true }: { text: string; mono?: boolean }) {
+export default function CopyBox({ text, mono = true, main = false }: { text: string; mono?: boolean; /** The one to use first. */ main?: boolean }) {
   const [done, setDone] = useState(false);
   return (
     <div className="copybox">
       <pre className={mono ? "mono" : undefined}>{text}</pre>
       <button
         type="button"
-        className="btn btn-sm btn-blue"
+        className={`btn btn-sm ${main ? "btn-blue" : "btn-ghost"}`}
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(text);

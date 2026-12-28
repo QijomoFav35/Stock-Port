@@ -17,16 +17,13 @@ export default function StatsPage() {
           label="Onchain stats"
           title={
             <>
-              Every tx, <em>on Basescan.</em>
+              Onchain <em>stats.</em>
             </>
           }
-          sub="Only txs that carry the Stock Port Builder Code. Click any row."
+          sub="Every Stock Port transaction on Base."
         />
         <div className="card pad">
-          <div className="eyebrow">All routes</div>
-          <div style={{ marginTop: 14 }}>
-            <UsageBoard />
-          </div>
+          <UsageBoard />
         </div>
         <GuardLog titled />
       </section>

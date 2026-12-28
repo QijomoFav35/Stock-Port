@@ -44,12 +44,7 @@ export default function MyLoan({ viewAs }: { viewAs?: Address } = {}) {
   if (!address) {
     return (
       <div className="card pad" style={{ textAlign: "center" }}>
-        <p className="muted" style={{ marginTop: 0 }}>
-          Connect your wallet to see the stocks and USDC in it, money in Earn, Loan Guard and AutoPilot, any loan and its health, and to sell or cash out. Nothing is signed just by looking.
-        </p>
-        <div style={{ maxWidth: 320, margin: "16px auto 0" }}>
-          <ConnectPrompt />
-        </div>
+        <ConnectPrompt text="Connect your wallet to see your positions." />
       </div>
     );
   }

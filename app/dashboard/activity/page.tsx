@@ -18,7 +18,7 @@ export default function ActivityPage() {
           label="Dashboard"
           title={
             <>
-              Your txs, <em>onchain.</em>
+              Your <em>activity.</em>
             </>
           }
           sub="Every Stock Port tx your wallet made on Base, found by our Builder Code. Nothing self-reported."

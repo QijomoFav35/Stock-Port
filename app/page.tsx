@@ -131,7 +131,6 @@ export default async function Home() {
         <div className="wrap">
           <div className="gate-head">
             <h2 className="disp gate-title">{t("home.insights")}</h2>
-            <p className="gate-sub">{t("home.insightsSub")}</p>
           </div>
           <Suspense fallback={<div className="card skel" style={{ height: 260 }} />}>
             <MarketRead kinds={INSIGHT_KINDS} max={3} />

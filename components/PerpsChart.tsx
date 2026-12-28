@@ -214,7 +214,7 @@ export default function PerpsChart({ symbol, feed, name, price, lines, first, ca
         {c && <b className={c.close >= c.open ? "px-up" : "px-down"}>{`${move < 0 ? "−" : "+"}${Math.abs(move).toFixed(2)}%`}</b>}
         {ma && MAS.map(({ n, color }) => <b key={n} style={{ color }}>{`MA ${n}`}</b>)}
       </div>
-      <div ref={box} className="px-canvas" role="img" aria-label={`${name} price chart`}>
+      <div ref={box} className="px-canvas" role="group" aria-label={`${name} price chart`}>
         {!made && <StillCandles rows={first} />}
       </div>
       {state === "none" && (

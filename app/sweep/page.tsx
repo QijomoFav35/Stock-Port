@@ -23,7 +23,7 @@ export default async function SweepPage({ searchParams }: { searchParams: Promis
           label="Sweep"
           title={
             <>
-              Leftovers <em>into stocks.</em>
+              Sweep small balances <em>into stocks.</em>
             </>
           }
         />

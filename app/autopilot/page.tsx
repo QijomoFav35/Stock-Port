@@ -23,7 +23,7 @@ export default async function AutoPilotPage() {
           label="AutoPilot"
           title={
             <>
-              Rotate <em>by your rules.</em>
+              AutoPilot rotates <em>by your rules.</em>
             </>
           }
         />

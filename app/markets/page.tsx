@@ -137,13 +137,9 @@ export default async function MarketsPage() {
               {t("mkt.title1")}
             </>
           }
-          sub={t("mkt.sub")}
         />
 
         <MarketClock />
-        <p className="next-links" style={{ marginTop: 12 }}>
-          <Link href="/insights">Market catalysts</Link>
-        </p>
 
         <MarketTable
           head={
@@ -182,13 +178,15 @@ export default async function MarketsPage() {
                         ) : (
                           r.symbol
                         )}
-                        <span className={`tag${(r.peg?.status ?? "unknown") === "healthy" ? " mkt-adv" : ""}`} style={{ ...style, fontSize: 11, padding: "2px 8px" }}>
-                          {PEG_LABEL[r.peg?.status ?? "unknown"]}
-                        </span>
+                        {r.peg?.status !== "healthy" && (
+                          <span className="tag" style={{ ...style, fontSize: 12, padding: "2px 8px" }}>
+                            {PEG_LABEL[r.peg?.status ?? "unknown"]}
+                          </span>
+                        )}
                       </span>
                       {r.name !== r.symbol && <span className="mkt-name">{r.name}</span>}
                       {r.mismatch && (
-                        <span className="tag" style={{ fontSize: 11, padding: "2px 8px", background: "var(--yellow)", color: "var(--ink)" }}>
+                        <span className="tag" style={{ fontSize: 12, padding: "2px 8px", background: "var(--yellow)", color: "var(--ink)" }}>
                           Not the address Coinbase lists
                         </span>
                       )}
@@ -241,11 +239,11 @@ export default async function MarketsPage() {
                     ) : null;
                   })()}
                   {r.collateral ? (
-                    <Link href={`/borrow?stock=${r.symbol}#borrow`} className="btn btn-blue btn-sm mkt-wide">
+                    <Link href={`/borrow?stock=${r.symbol}#borrow`} className="btn btn-ghost btn-sm mkt-wide mkt-lend">
                       {t("mkt.borrow")}
                     </Link>
                   ) : (
-                    <span className="mkt-nolend mkt-wide">{r.onAave ? t("mkt.closedLoans") : "No loans"}</span>
+                    <span className="mkt-lend mkt-wide">{r.onAave ? t("mkt.closedLoans") : "No loans"}</span>
                   )}
                 </td>
               </tr>
@@ -254,14 +252,14 @@ export default async function MarketsPage() {
           })}
         />
 
-        <div className="mkt-stats">
-          <div className="card pad" style={{ flex: "1 1 200px" }}>
+        <div className="mkt-stats card pad">
+          <div>
             <Stat label={t("mkt.ready")} value={big(borrowable)} />
           </div>
-          <div className="card pad" style={{ flex: "1 1 200px" }}>
+          <div>
             <Stat label={t("mkt.rate")} value={borrowApy === undefined ? "n/a" : (borrowApy * 100).toFixed(2) + "% APY"} sub={t("mkt.rateSub")} />
           </div>
-          <div className="card pad" style={{ flex: "1 1 200px" }}>
+          <div>
             <Stat label={t("mkt.floor")} value={String(floor)} sub={t("mkt.floorSub", { pct: dropToLiquidation.toFixed(0) })} />
           </div>
         </div>

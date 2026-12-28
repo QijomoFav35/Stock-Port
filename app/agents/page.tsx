@@ -1,6 +1,5 @@
 import AgentTabs from "@/components/AgentTabs";
 import BankrCard from "@/components/BankrCard";
-import Link from "next/link";
 import GateHead from "@/components/GateHead";
 import CopyBox from "@/components/CopyBox";
 import { SERVICES, usdPrice } from "@/lib/agentServices";
@@ -71,7 +70,7 @@ export default function AgentsPage() {
           <p className="muted" style={{ fontSize: 14, margin: "8px 0 12px" }}>
             Paste this into any AI agent. It reads the guide, connects itself and can start right away.
           </p>
-          <CopyBox mono={false} text={`Read ${SITE}/AGENTS.md and set up Stock Port. Then tell me what Nvidia is trading at.`} />
+          <CopyBox main mono={false} text={`Read ${SITE}/AGENTS.md and set up Stock Port. Then tell me what Nvidia is trading at.`} />
           <p className="muted" style={{ fontSize: 14, margin: "20px 0 12px" }}>
             Or install it as a skill:
           </p>

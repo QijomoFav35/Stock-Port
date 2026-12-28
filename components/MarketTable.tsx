@@ -3,8 +3,8 @@
  * The table on Markets. The rows come ready from the server; this only picks and orders them. The view is kept in the
  * address, so a refresh or a shared link opens the same one.
  */
-import { useSearchParams } from "next/navigation";
-import type { ReactNode } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import type { MouseEvent, ReactNode } from "react";
 import { useWatchlist } from "@/lib/watchlist";
 
 type Row = { symbol: string; d1?: number; row: ReactNode };
@@ -30,6 +30,7 @@ function setParam(key: string, value?: string) {
 }
 
 export default function MarketTable({ head, rows }: { head: ReactNode; rows: Row[] }) {
+  const router = useRouter();
   const params = useSearchParams();
   const watched = useWatchlist();
   const view = VIEWS.find(([v]) => v === params.get("view"))?.[0] ?? "all";
@@ -43,6 +44,15 @@ export default function MarketTable({ head, rows }: { head: ReactNode; rows: Row
         : view === "watchlist"
           ? rows.filter((r) => watched.includes(r.symbol))
           : rows;
+  /** The whole row opens the stock's page. Buttons keep their own job, and selecting text doesn't count as a click. */
+  const open = (e: MouseEvent<HTMLElement>) => {
+    const el = e.target as Element;
+    if (el.closest("a, button") || window.getSelection()?.toString()) return;
+    const link = el.closest("tr")?.querySelector<HTMLAnchorElement>(".mkt-sym a");
+    if (!link) return;
+    if (e.ctrlKey || e.metaKey) window.open(link.href, "_blank", "noopener");
+    else router.push(link.pathname);
+  };
   return (
     <>
       <div className="mkt-bar">
@@ -61,7 +71,7 @@ export default function MarketTable({ head, rows }: { head: ReactNode; rows: Row
         {shown.length ? (
           <table className={`mkt${more ? "" : " mkt-simple"}`}>
             <thead>{head}</thead>
-            <tbody>{shown.map((r) => r.row)}</tbody>
+            <tbody onClick={open}>{shown.map((r) => r.row)}</tbody>
           </table>
         ) : (
           <p className="px-empty">{EMPTY[view]}</p>

@@ -31,29 +31,34 @@ const ITEMS: Item[] = [
   { tag: "Soon", title: "Open rescue market", body: "Any agent can rescue a guarded loan and earn a small fee for it, so more than our own keeper watches loans around the clock." },
 ];
 
-const TAG_STYLE: Record<Item["tag"], { background: string; color: string }> = {
-  Live: { background: "#B6F569", color: "#0A0B0D" },
-  Next: { background: "#0000FF", color: "#fff" },
-  Soon: { background: "var(--raised)", color: "#0A0B0D" },
-};
+const GROUPS: [Item["tag"], string][] = [
+  ["Next", "Next"],
+  ["Soon", "Later"],
+  ["Live", "Live now"],
+];
 
 export default function NextPage() {
   return (
     <main className="wrap sec-page" style={{ paddingBottom: 96, maxWidth: 820 }}>
-      <GateHead page label="Roadmap" help="" title={<>What&apos;s live<br /><em>and what&apos;s next.</em></>} sub="What you can use on Stock Port today, and what ships next." />
-      <div style={{ display: "grid", gap: 12, marginTop: 36 }}>
-        {ITEMS.map((i) => (
-          <div key={i.title} className="card" style={{ padding: 22, display: "flex", gap: 16, alignItems: "flex-start" }}>
-            <span style={{ ...TAG_STYLE[i.tag], fontSize: 12, fontWeight: 600, padding: "3px 10px", borderRadius: 999, flex: "none", marginTop: 2 }}>{i.tag}</span>
-            <div>
-              <div style={{ fontWeight: 700, fontSize: 17 }}>{i.title}</div>
-              <div className="muted" style={{ fontSize: 15, marginTop: 4 }}>
-                {i.body}
+      <GateHead page label="Roadmap" help="" title={<>What&apos;s live<br /><em>and what&apos;s next.</em></>} />
+      {GROUPS.map(([tag, title]) => {
+        const items = ITEMS.filter((i) => i.tag === tag);
+        return (
+          items.length > 0 && (
+            <section key={tag} className="rows-group">
+              <h2 className="card-title">{title}</h2>
+              <div className="rows">
+                {items.map((i) => (
+                  <div key={i.title}>
+                    <h3>{i.title}</h3>
+                    <p>{i.body}</p>
+                  </div>
+                ))}
               </div>
-            </div>
-          </div>
-        ))}
-      </div>
+            </section>
+          )
+        );
+      })}
     </main>
   );
 }

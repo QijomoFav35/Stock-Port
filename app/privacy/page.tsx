@@ -7,9 +7,9 @@ const UPDATED = "December 10, 2026";
 
 export default function PrivacyPage() {
   return (
-    <main className="wrap prose" style={{ paddingTop: 56, paddingBottom: 64, maxWidth: 760 }}>
+    <main className="wrap prose" style={{ paddingTop: 40, paddingBottom: 64, maxWidth: 760 }}>
       <div className="eyebrow">Privacy</div>
-      <h1 className="disp" style={{ fontSize: "clamp(34px,5vw,52px)", lineHeight: 1.05, margin: "12px 0 0" }}>
+      <h1 className="disp page-title">
         Your keys stay yours
         <br />
         <em>No tracking cookies.</em>

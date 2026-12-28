@@ -26,7 +26,7 @@ function Tile({ label, value, note, tone }: { label: string; value: string; note
       <div className="muted" style={{ fontSize: 13 }}>
         <Term label={label} />
       </div>
-      <div className="num" style={{ fontSize: "clamp(18px, 5vw, 24px)", lineHeight: 1.2, marginTop: 2, color: tone === "up" ? "#66C800" : tone === "down" ? "#FC401F" : undefined }}>
+      <div className="num" style={{ fontSize: "clamp(18px, 5vw, 24px)", lineHeight: 1.2, marginTop: 2, color: tone && `var(--${tone})` }}>
         {value}
       </div>
       <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
@@ -55,9 +55,7 @@ export default function BasketPulse({ id }: { id: string }) {
   return (
     <div style={{ marginTop: 20, paddingTop: 18, borderTop: "1px solid var(--line)" }}>
       {all === null ? (
-        <p className="muted" style={{ fontSize: 14, margin: 0 }}>
-          Reading live numbers…
-        </p>
+        <div className="skel bp-wait" role="status" aria-label="Loading live numbers" />
       ) : !p ? (
         <p className="muted" style={{ fontSize: 14, margin: 0 }}>
           Live numbers are unavailable right now. Try again in a minute.
@@ -74,7 +72,7 @@ export default function BasketPulse({ id }: { id: string }) {
               <Tile
                 label="Earn now"
                 value={`${((p.earnApy / p.earnShare) * 100).toFixed(1)}%`}
-                note={`a year in USDC${p.earnShare < 0.99 ? ` on ${Math.round(p.earnShare * 100)}%` : ""}${p.earnEnds ? `, ends ${day(p.earnEnds)}` : ""}. Deposit on Borrow, no loan needed`}
+                note={`a year in USDC${p.earnShare < 0.99 ? ` on ${Math.round(p.earnShare * 100)}%` : ""}${p.earnEnds ? `, ends ${day(p.earnEnds)}` : ""}`}
               />
             ) : (
               <Tile label="Earn now" value="None" note="No rewards on these yet" />

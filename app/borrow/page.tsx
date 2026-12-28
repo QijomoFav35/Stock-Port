@@ -47,7 +47,6 @@ export default async function BorrowPage({ searchParams }: { searchParams: Promi
           <MarketClock />
         </div>
         <p className="next-links sec-card">
-          <Link href="/protect#guard">Protect a loan with Loan Guard</Link>
           <Link href="/risks#flow">Who holds your assets</Link>
           <Link href="/agents#x">Borrow from X</Link>
         </p>

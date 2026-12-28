@@ -22,7 +22,7 @@ export default async function DashboardPage() {
           label="Dashboard"
           title={
             <>
-              Manage <em>your positions.</em>
+              Your <em>positions.</em>
             </>
           }
           sub="What you hold, where your money sits, and how to take it out."

@@ -37,14 +37,13 @@ export default function MarketClock({ guardLink = true }: { guardLink?: boolean 
     <div
       key={mounted ? "now" : "server"}
       suppressHydrationWarning
-      className="card pad"
-      style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14, justifyContent: "space-between", background: closed ? "var(--ink)" : undefined, color: closed ? "#fff" : undefined }}
+      className={closed ? "clock card pad clock-closed" : "clock"}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
         <span
           suppressHydrationWarning
           className="tag"
-          style={{ background: open ? "var(--lime)" : "var(--yellow)", color: "var(--ink)", fontSize: 11, padding: "4px 10px", whiteSpace: "nowrap" }}
+          style={{ background: open ? "var(--lime)" : "var(--yellow)", color: "var(--ink)", fontSize: 12, padding: "3px 10px", whiteSpace: "nowrap" }}
         >
           {t(badge)}
         </span>

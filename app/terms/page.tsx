@@ -9,9 +9,8 @@ const UPDATED = "December 10, 2026";
 
 export default function TermsPage() {
   return (
-    <main className="wrap prose" style={{ paddingTop: 56, paddingBottom: 64, maxWidth: 760 }}>
-      <div className="eyebrow">Terms</div>
-      <h1 className="disp" style={{ fontSize: "clamp(34px,5vw,52px)", lineHeight: 1.05, margin: "12px 0 0" }}>
+    <main className="wrap prose" style={{ paddingTop: 40, paddingBottom: 64, maxWidth: 760 }}>
+      <h1 className="disp page-title">
         Terms of use
       </h1>
       <p className="muted">Last updated {UPDATED}.</p>

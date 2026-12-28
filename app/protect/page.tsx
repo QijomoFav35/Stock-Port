@@ -25,7 +25,7 @@ export default function ProtectPage() {
           label="Loan Guard"
           title={
             <>
-              Repays part of the loan <em>before liquidation.</em>
+              Loan Guard repays part of a loan <em>before liquidation.</em>
             </>
           }
           sub="From your own USDC reserve. A higher trigger applies on weekends."
