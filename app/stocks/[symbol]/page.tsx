@@ -10,6 +10,7 @@ import JsonLd from "@/components/JsonLd";
 import StockChart from "@/components/StockChart";
 import StockPrice from "@/components/StockPrice";
 import StockThesis from "@/components/StockThesis";
+import WatchStar from "@/components/WatchStar";
 import StockTrade from "@/components/StockTrade";
 import { MIN_HEALTH, STOCK_RESERVES, WEEKEND_MIN_HEALTH } from "@/lib/aave";
 import { basketFor, UNIVERSE } from "@/lib/baskets";
@@ -135,6 +136,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
             <h1 className="disp">{companyName(symbol)}</h1>
             <div className="muted">{symbol} on Base</div>
           </div>
+          <WatchStar symbol={symbol} />
           <StockPrice symbol={symbol} quote={q} onchain={onchain} />
         </header>
 

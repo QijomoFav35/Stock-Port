@@ -323,7 +323,8 @@ input[type="checkbox"] {
 .mq-b {
   color: var(--g60);
 }
-.mq:hover .mq-track {
+.mq:hover .mq-track,
+.mq:focus-within .mq-track {
   animation-play-state: paused;
 }
 .mq-track {
@@ -2800,8 +2801,7 @@ main {
 }
 /* Narrow desktops (861-1120px): drop the Corporate actions column so the table fits inside its card */
 @media (min-width: 861px) and (max-width: 1120px) {
-  .mkt thead th:nth-child(6),
-  .mkt tbody td[data-label="Corporate actions"] {
+  .mkt .mkt-corp {
     display: none;
   }
 }
@@ -5368,4 +5368,170 @@ button.px-pill {
   padding: 0 4px 6px;
   font-size: 12px;
   color: var(--g60);
+}
+
+/* ==== Search, watchlist star and the Markets views ==== */
+.find-btn,
+.star {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--g60);
+  cursor: pointer;
+}
+.find-btn {
+  width: 44px;
+  height: 44px;
+  margin: 0 -8px;
+}
+.star {
+  width: 36px;
+  height: 36px;
+}
+.find-btn:hover,
+.star:hover {
+  color: var(--ink);
+  background: var(--raised);
+}
+.star[aria-pressed="true"] {
+  color: var(--blue);
+}
+.star:focus-visible {
+  outline: 2px solid var(--blue);
+}
+@media (pointer: coarse) {
+  .find-row .star,
+  .stk-head .star {
+    width: 44px;
+    height: 44px;
+  }
+}
+/* No room for the name, the magnifier and Connect in one row: the logo stays. */
+@media (max-width: 389px) {
+  .topbar .wordmark {
+    display: none;
+  }
+}
+.find-row {
+  display: flex;
+  align-items: center;
+}
+.find-row > .ax-item {
+  flex: 1;
+  min-width: 0;
+}
+a.ax-item,
+a.mq-i {
+  color: inherit;
+  text-decoration: none;
+}
+a.mq-i:hover {
+  color: var(--blue);
+}
+.mv.up {
+  color: #3b7500;
+}
+.mv.down {
+  color: #c4290c;
+}
+.mkt-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 20px;
+}
+.mkt-bar .pilltabs {
+  margin: 0;
+}
+.pilltabs > button {
+  flex: 1 0 auto;
+  padding: 9px clamp(10px, 3vw, 20px);
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--g60);
+  font: inherit;
+  font-weight: 600;
+  font-size: 15px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pilltabs > button[aria-pressed="true"] {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(10, 11, 13, 0.08);
+}
+.mkt-more[aria-pressed="true"] {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.mkt-stock-in > .star {
+  margin: -2px -4px 0 -8px;
+}
+.mkt-simple .mkt-adv {
+  display: none !important;
+}
+.mkt-simple th,
+.mkt-simple td {
+  vertical-align: middle;
+}
+@media (max-width: 860px) {
+  .mkt td.mkt-move {
+    display: block;
+    grid-column: 2;
+    text-align: right;
+    font-size: 13px;
+  }
+  .mkt td.mkt-move::before {
+    display: none;
+  }
+  .mkt-stock-in {
+    align-items: center;
+    gap: 8px;
+  }
+  .mkt:not(.mkt-simple) th.mkt-stock,
+  .mkt:not(.mkt-simple) td.mkt-act {
+    grid-row: 1 / span 3;
+  }
+}
+/* Advanced has every column: tighter cells, so the buttons stay inside the card. */
+@media (min-width: 861px) {
+  .mkt:not(.mkt-simple) th,
+  .mkt:not(.mkt-simple) td {
+    padding-inline: 6px;
+  }
+  .mkt:not(.mkt-simple) .mkt-stock {
+    min-width: 190px;
+  }
+  .mkt:not(.mkt-simple) .mkt-sub {
+    white-space: normal;
+  }
+}
+@media (min-width: 861px) and (max-width: 1000px) {
+  .mkt:not(.mkt-simple) .mkt-stock {
+    min-width: 150px;
+  }
+  .mkt:not(.mkt-simple) .mkt-stock .tag.mkt-adv {
+    display: none;
+  }
+}
+.mkt-id {
+  min-width: 0;
+}
+@media (min-width: 861px) and (max-width: 1000px) {
+  .mkt:not(.mkt-simple) thead th {
+    white-space: normal;
+    vertical-align: bottom;
+  }
+}
+@media (max-width: 374px) {
+  .mkt:not(.mkt-simple) .mkt-name {
+    display: none;
+  }
 }
