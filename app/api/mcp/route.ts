@@ -22,6 +22,7 @@ import { marketNow } from "@/lib/marketSession";
 import { buildAgentSell, buildStockBuy } from "@/lib/agentTrade";
 import { SITE_URL } from "@/lib/briefInfo";
 import { SERVICES, exampleUrl } from "@/lib/agentServices";
+import type { SameTools } from "@/lib/agentTools";
 import { X402_ON } from "@/lib/x402";
 import { getUsage } from "@/lib/usage";
 import { getBasketPulse } from "@/lib/basketPulse";
@@ -86,6 +87,8 @@ const TOOLS = [
   { name: "stockport_gap_brief_offer", description: "Payment details for one paid service through the Spend Agent (USDC borrowed against stocks), with a one-time memo for stockport_spend.", inputSchema: { type: "object", properties: { service: { type: "string", enum: SERVICES.map((s) => s.id), description: "Default brief" } } } },
   { name: "stockport_stats", description: "Public onchain usage of Stock Port, counted by its Builder Code: txs, wallets, by kind.", inputSchema: { type: "object", properties: {} } },
 ] as const;
+// The list in Docs and /AGENTS.md names exactly these commands.
+void (true satisfies SameTools<(typeof TOOLS)[number]["name"]>);
 
 const Addr = z.string().regex(/^0x[a-fA-F0-9]{40}$/).transform((a) => getAddress(a.toLowerCase()));
 const Money = z.string().regex(/^\d+(\.\d{1,6})?$/);

@@ -42,6 +42,14 @@ export async function middleware(req: NextRequest) {
   if (limit && Number(req.headers.get("content-length") ?? 0) > MAX_BODY) return NextResponse.json({ error: "too_large" }, { status: 413 });
 
   const { pathname } = req.nextUrl;
+  // An AI agent that asks for Markdown gets its guide instead of the page. Browsers never ask for it.
+  if (pathname === "/agents" && /\btext\/markdown\b/i.test(req.headers.get("accept") ?? "")) {
+    const guide = NextResponse.rewrite(new URL("/AGENTS.md", req.url));
+    guide.headers.append("vary", "Accept");
+    // Same address as the page, so it is never kept and shown to a person.
+    guide.headers.set("cache-control", "private, no-store");
+    return guide;
+  }
   if (/^\/stocks\/[^/]/.test(pathname)) {
     const other = stockAddress(req);
     if (other) return other;

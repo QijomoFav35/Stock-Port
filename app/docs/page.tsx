@@ -15,6 +15,8 @@ import { AUTOPILOT } from "@/lib/autopilotContract";
 import { MAX_LEVERAGE, PERPS_FEE_PCT, SLIPPAGE_PCT } from "@/lib/perps";
 import { OLD_WEEKEND_STOP, WEEKEND_STOP } from "@/lib/weekendStop";
 import { LOOP_RESERVES, LOOP_STEPS, STOCK_LOOP } from "@/lib/stockLoop";
+import { TOOL_GROUPS } from "@/lib/agentTools";
+import { SITE_URL } from "@/lib/briefInfo";
 import { SPEND_AGENT } from "@/lib/spendAgent";
 import { CREWS } from "@/lib/crews";
 import { VAULT_FACTORY } from "@/lib/crewVault";
@@ -41,6 +43,7 @@ const SECTIONS = [
   ["communities", "Communities"],
   ["insights", "Market insights"],
   ["agent", "Spend Agent"],
+  ["mcp", "AI agent commands"],
   ["x", "Borrow from X"],
   ["fees", "Fees"],
   ["risks", "Risks"],
@@ -412,6 +415,26 @@ export default async function DocsPage() {
               <b>Paid APIs.</b> Stock Port&apos;s gap brief (<code>/api/brief</code>) takes standard x402 (a signed USDC authorization, any x402
               client) or a Spend Agent payment (USDC borrowed against your stocks).
             </p>
+          </Sec>
+
+          <Sec id="mcp" title="AI agent commands">
+            <p>
+              Any AI agent can use Stock Port through a public MCP server at <code>{SITE_URL}/api/mcp</code>. Setup is on the{" "}
+              <Link href="/agents">AI Agents page</Link>.
+            </p>
+            {TOOL_GROUPS.map((g) => (
+              <div key={g.title}>
+                <h3 style={{ fontSize: 16, margin: "18px 0 0" }}>{g.title}</h3>
+                <p className="muted" style={{ margin: "2px 0 6px" }}>{g.note}</p>
+                <ul>
+                  {g.tools.map(([name, does]) => (
+                    <li key={name}>
+                      <code>{name}</code>: {does}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </Sec>
 
           <Sec id="x" title="Borrow from X">

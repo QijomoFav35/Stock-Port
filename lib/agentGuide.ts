@@ -1,6 +1,7 @@
 /** What an agent reads to set itself up: /AGENTS.md, the installable skill and /llms.txt. Built from the code. */
 import { NextResponse } from "next/server";
 import { SERVICES, exampleUrl, usdPrice } from "@/lib/agentServices";
+import { TOOL_GROUPS } from "@/lib/agentTools";
 import { BASKETS, UNIVERSE } from "@/lib/baskets";
 import { SITE_URL as SITE } from "@/lib/briefInfo";
 import { MAX_PORT_USDC, MIN_PORT_USDC } from "@/lib/constants";
@@ -38,18 +39,13 @@ To sign, you need a wallet on Base with some USDC and a little ETH for gas. Use 
 
 Tokenized stocks are not offered to US persons, or to people in the US, the UK or other restricted regions. Buying and borrowing need \`eligible: true\`. Set it only when the wallet's owner has confirmed they are 18 or older and none of that applies. If you don't know, ask. Selling, repaying and all data are open to everyone.
 
-## 3. Trade (free)
+## 3. Commands (free)
 
 | Tool | What it returns |
 | --- | --- |
-| stockport_markets | Pool price, reference price, gap and depth of every stock, and whether US markets are open |
-| stockport_scan, stockport_baskets | Baskets ranked by data, and what is in them |
-| stockport_buy_stock, stockport_buy_basket | Transactions to buy with $${MIN_PORT_USDC} to $${MAX_PORT_USDC} of USDC |
-| stockport_sell | Transactions to sell a stock or basket, 1 to 100 percent |
-| stockport_loan | Loan status, or transactions to borrow USDC against stocks, add collateral or repay |
-| stockport_loan_guard | A USDC reserve that repays a loan before liquidation |
-| stockport_spend | A payment made by borrowing against stocks, inside limits the owner set onchain |
-| stockport_paid_services | The paid data below, with prices |
+${TOOL_GROUPS.map((g) => g.tools.map(([n, d]) => `| ${n} | ${d} |`).join("\n")).join("\n")}
+
+One buy is $${MIN_PORT_USDC} to $${MAX_PORT_USDC} of USDC. Ask the server for tools/list to get every input.
 
 Buy $5 of Nvidia:
 
@@ -129,6 +125,8 @@ ${SERVICES.map((s) => `- [${s.name}](${SITE}${s.path}): ${usdPrice(s)}. ${s.desc
 
 - [Markets](${SITE}/markets): prices, gaps and pool depth
 - [Insights](${SITE}/insights): why stocks are moving
+- [Connect an agent](${SITE}/agents): setup and prices
+- [Commands](${SITE}/docs#mcp): what each MCP command does
 - [Docs](${SITE}/docs): how everything works
 - [Risks](${SITE}/risks): what can go wrong
 - [Learn](${SITE}/learn): tokenized stocks for beginners

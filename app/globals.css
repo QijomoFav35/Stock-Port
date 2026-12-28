@@ -5245,3 +5245,30 @@ p:not(.next-links):not(.home-learn) > a[target="_blank"],
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
+/* Facts in pairs: name on the left, value on the right. */
+.facts {
+  margin: 8px 0 0;
+  font-size: 14px;
+}
+.facts > div {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 2px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.facts > :first-child {
+  border-top: 0;
+}
+.facts dt {
+  color: var(--g60);
+}
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .facts > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
