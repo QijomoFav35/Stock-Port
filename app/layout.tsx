@@ -13,6 +13,8 @@ import { LangProvider } from "@/components/LangProvider";
 import { getLang, phrasesOf } from "@/lib/i18nServer";
 import { htmlLang } from "@/lib/i18n";
 import { getTr } from "@/lib/i18nServer";
+import Touch from "@/components/Touch";
+import UndoToast from "@/components/UndoToast";
 import EnglishNote from "@/components/EnglishNote";
 
 /* Fonts ship as files in app/fonts (latin subset), so builds never download from Google. */
@@ -119,6 +121,8 @@ export default async function RootLayout({
           <EnglishNote />
           {children}
           <Footer />
+          <UndoToast />
+          <Touch />
           <TerminalSlot />
           <WalletHost />
         </LangProvider>

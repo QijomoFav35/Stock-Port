@@ -19,6 +19,7 @@ import { useAutoPilot } from "@/hooks/useAutoPilot";
 import { useWeekendStop } from "@/hooks/useWeekendStop";
 import type { StockInfo } from "@/components/BasketDesk";
 import VaultCard from "@/components/VaultCard";
+import Count from "@/components/Count";
 import { useTr } from "@/components/LangProvider";
 
 type Wallet = { rows: { s: StockInfo; amount: number; value: number }[]; usdc: number; eth: bigint };
@@ -107,7 +108,7 @@ export default function Portfolio({ stocks, pricesDown, viewAs }: { stocks: Reco
       <div style={{ minWidth: 0 }}>
         <div style={{ fontWeight: 600 }}>{tr(s.symbol)}</div>
         <div className="muted num" style={{ fontSize: 13 }}>
-          {amount.toLocaleString("en-US", { maximumSignificantDigits: 4 })} · {s.nav ? usd(value) : tr("price unavailable")}
+          {amount.toLocaleString("en-US", { maximumSignificantDigits: 4 })} · {s.nav ? <Count text={usd(value)} /> : tr("price unavailable")}
         </div>
       </div>
       {!readOnly && (
@@ -128,7 +129,7 @@ export default function Portfolio({ stocks, pricesDown, viewAs }: { stocks: Reco
       <div className="card pad">
         <div className="eyebrow">{readOnly ? tr("In this wallet") : tr("In your wallet")}</div>
         <div className="disp num" style={{ fontSize: "clamp(28px, 8vw, 36px)", margin: "8px 0 12px" }}>
-          {usd(stockTotal + wallet.usdc)}
+          <Count text={usd(stockTotal + wallet.usdc)} />
         </div>
         {!readOnly && (
           <div className="quick">
@@ -144,7 +145,7 @@ export default function Portfolio({ stocks, pricesDown, viewAs }: { stocks: Reco
         <div style={row}>
           <div>
             <div style={{ fontWeight: 600 }}>{tr("USDC")}</div>
-            <div className="muted num" style={{ fontSize: 13 }}>{usd(wallet.usdc)}</div>
+            <div className="muted num" style={{ fontSize: 13 }}><Count text={usd(wallet.usdc)} /></div>
           </div>
         </div>
         <div style={row}>

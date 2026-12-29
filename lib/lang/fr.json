@@ -1085,5 +1085,9 @@
  "{0}: Pools point to {1} at the open. No guard: this loan has no automatic defense.": "{0}: les pools indiquent {1} à l'ouverture. Pas de guard : ce prêt n'a aucune défense automatique.",
  "Checked {0} Aave stock loans. Biggest NAV gap: {1} pool {2}% {3} NAV. {4} flagged.": "{0} prêts sur actions vérifiés sur Aave. Plus grand écart de NAV : pool {1}, {2} % {3} du NAV. {4} signalés.",
  "Checked {0} Aave stock loans. Biggest NAV gap: {1} pool {2}% {3} NAV. All clear.": "{0} prêts sur actions vérifiés sur Aave. Plus grand écart de NAV : pool {1}, {2} % {3} du NAV. Tout va bien.",
- "Your port of entry to tokenized stocks.": "Votre porte d'entrée vers les actions tokenisées."
+ "Your port of entry to tokenized stocks.": "Votre porte d'entrée vers les actions tokenisées.",
+ "Undo": "Annuler",
+ "Drag to reorder": "Glissez pour réorganiser",
+ "Move {0}. Use the up and down arrow keys.": "Déplacer {0}. Utilisez les flèches haut et bas.",
+ "{0} removed from your watchlist": "{0} retiré de vos favoris"
 }

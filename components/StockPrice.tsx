@@ -1,8 +1,9 @@
 "use client";
-/** The live price in a stock page's header. The number changes in place, with no color flash and no movement. */
+/** The live price in a stock page's header. The number counts to its new value in place, with no color flash. */
 import { useEffect, useState } from "react";
 import { SESSION_LABEL, sessionAt, type Session } from "@/lib/marketSession";
 import type { Quote } from "@/lib/thesisTypes";
+import Count from "@/components/Count";
 import { useTr } from "@/components/LangProvider";
 
 const usd = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -41,7 +42,7 @@ export default function StockPrice({
   const flat = q.d1 === undefined || Math.abs(q.d1) < 0.0005;
   return (
     <div className="stk-price">
-      <span className="num stk-now">{usd(q.price)}</span>
+      <span className="num stk-now"><Count text={usd(q.price)} /></span>
       {q.d1 !== undefined && (
         <span className={`num thesis-move ${flat ? "" : q.d1 < 0 ? "down" : "up"}`}>
           {flat ? tr("Unchanged") : tr(`${q.d1 < 0 ? "−" : "+"}${(Math.abs(q.d1) * 100).toFixed(1)}%`)} {tr(q.when)}

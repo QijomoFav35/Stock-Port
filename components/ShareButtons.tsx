@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { Hash } from "viem";
+import CopyIcon from "@/components/CopyIcon";
 import Icon from "@/components/Icon";
 import { shareOnXUrl, shareUrl, type ShareBasket } from "@/lib/shareLinks";
 import { useTr } from "@/components/LangProvider";
@@ -38,7 +39,7 @@ export default function ShareButtons({
         className="btn btn-ghost"
         style={{ flex: 1, height: 48, fontSize: 15, padding: "0 12px", minWidth: 0 }}
       >
-        <Icon name={copied ? "ph-check" : "ph-copy"} size={18} />
+        <CopyIcon done={copied} />
         {copied ? tr("Copied") : tr("Copy link")}
       </button>
     </div>

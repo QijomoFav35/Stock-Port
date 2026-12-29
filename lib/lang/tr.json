@@ -1102,5 +1102,9 @@
  "{0}: Pools point to {1} at the open. No guard: this loan has no automatic defense.": "{0}: havuzlar açılışta {1} gösteriyor. Guard yok: bu kredinin otomatik koruması yok.",
  "Checked {0} Aave stock loans. Biggest NAV gap: {1} pool {2}% {3} NAV. {4} flagged.": "{0} Aave hisse kredisi kontrol edildi. En büyük NAV farkı: {1} havuzu, NAV'ın %{2} {3}. {4} işaretlendi.",
  "Checked {0} Aave stock loans. Biggest NAV gap: {1} pool {2}% {3} NAV. All clear.": "{0} Aave hisse kredisi kontrol edildi. En büyük NAV farkı: {1} havuzu, NAV'ın %{2} {3}. Her şey yolunda.",
- "Your port of entry to tokenized stocks.": "Tokenize hisselere açılan kapınız."
+ "Your port of entry to tokenized stocks.": "Tokenize hisselere açılan kapınız.",
+ "Undo": "Geri al",
+ "Drag to reorder": "Sıralamak için sürükleyin",
+ "Move {0}. Use the up and down arrow keys.": "{0} taşı. Yukarı ve aşağı ok tuşlarını kullanın.",
+ "{0} removed from your watchlist": "{0} izleme listenizden çıkarıldı"
 }

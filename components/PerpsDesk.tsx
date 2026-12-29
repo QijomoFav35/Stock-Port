@@ -25,6 +25,7 @@ import { useMarks } from "@/lib/perpStream";
 import { perpStats, type PerpTrade } from "@/lib/perpTrades";
 import { stockColors, textOn } from "@/lib/stockColors";
 import { PERP_SYMBOLS, PERPS_FEE_PCT, PERPS_TERMS, SLIPPAGE_PCT, appFee, liquidationPrice, perpTicker, pnl, triggerError, type PerpMarket, type PerpPosition, type PerpSide } from "@/lib/perps";
+import Glide from "@/components/Glide";
 import { useTr } from "@/components/LangProvider";
 
 const chart = () => import("@/components/PerpsChart");
@@ -361,6 +362,7 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
           </button>
         </div>
         <div role="tablist" aria-label={tr("Order type")} className="px-types">
+          <Glide id="order" />
           {(["market", "limit"] as const).map((k) => (
             <button key={k} type="button" role="tab" aria-selected={type === k} disabled={p.busy} onClick={() => setType(k)}>
               {k === "market" ? tr("Market") : tr("Limit")}

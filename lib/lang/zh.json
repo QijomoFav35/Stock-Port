@@ -1113,5 +1113,9 @@
  "{0}: Pools point to {1} at the open. No guard: this loan has no automatic defense.": "{0}: 资金池指向开盘时 {1}。没有保护：此贷款没有自动防护。",
  "Checked {0} Aave stock loans. Biggest NAV gap: {1} pool {2}% {3} NAV. {4} flagged.": "已检查 {0} 笔 Aave 股票贷款。最大 NAV 偏差：{1} 资金池{3} NAV {2}%。{4} 笔已标记。",
  "Checked {0} Aave stock loans. Biggest NAV gap: {1} pool {2}% {3} NAV. All clear.": "已检查 {0} 笔 Aave 股票贷款。最大 NAV 偏差：{1} 资金池{3} NAV {2}%。一切正常。",
- "Your port of entry to tokenized stocks.": "通往代币化股票的入口。"
+ "Your port of entry to tokenized stocks.": "通往代币化股票的入口。",
+ "Undo": "撤销",
+ "Drag to reorder": "拖动以排序",
+ "Move {0}. Use the up and down arrow keys.": "移动 {0}。使用上下方向键。",
+ "{0} removed from your watchlist": "已将 {0} 从自选中移除"
 }

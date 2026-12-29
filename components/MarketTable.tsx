@@ -4,8 +4,11 @@
  * address, so a refresh or a shared link opens the same one.
  */
 import { useRouter, useSearchParams } from "next/navigation";
-import type { MouseEvent, ReactNode } from "react";
-import { useWatchlist } from "@/lib/watchlist";
+import { useEffect, useLayoutEffect, useMemo, useRef, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import Glide from "@/components/Glide";
+import { rowTops, settleRows } from "@/lib/motion";
+import { WatchDragContext } from "@/lib/watchDrag";
+import { beforeWatchChange, setWatchlist, watchlistNow, useWatchlist } from "@/lib/watchlist";
 import { useTr } from "@/components/LangProvider";
 
 type Row = { symbol: string; d1?: number; row: ReactNode };
@@ -44,8 +47,88 @@ export default function MarketTable({ period, head, rows }: { /** What the perce
       : view === "losers"
         ? rows.filter((r) => (r.d1 ?? 0) <= -0.0005).sort((a, b) => a.d1! - b.d1!)
         : view === "watchlist"
-          ? rows.filter((r) => watched.includes(r.symbol))
+          ? watched.flatMap((s) => rows.find((r) => r.symbol === s) ?? [])
           : rows;
+  // When the order changes, rows travel to their new place instead of jumping.
+  const body = useRef<HTMLTableSectionElement>(null);
+  const tops = useRef<ReturnType<typeof rowTops>>(undefined);
+  const snap = () => {
+    tops.current = body.current ? rowTops(body.current) : undefined;
+  };
+  useEffect(() => beforeWatchChange(snap), []);
+  const order = shown.map((r) => r.symbol).join();
+  useLayoutEffect(() => {
+    if (body.current && tops.current) settleRows(body.current, tops.current);
+    tops.current = undefined;
+  }, [order]);
+  const drag = useMemo(() => {
+    const symbols = () => order.split(",");
+    const move = (from: number, to: number) => {
+      const next = symbols();
+      next.splice(to, 0, ...next.splice(from, 1));
+      setWatchlist([...next, ...watchlistNow().filter((s) => !next.includes(s))]);
+    };
+    return {
+      key: (e: KeyboardEvent<HTMLButtonElement>, symbol: string) => {
+        const by = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+        if (!by) return;
+        e.preventDefault();
+        const from = symbols().indexOf(symbol);
+        const grip = e.currentTarget;
+        if (from + by < 0 || from + by >= symbols().length) return;
+        move(from, from + by);
+        // React may take the row out and put it back, which drops the focus.
+        requestAnimationFrame(() => grip.focus());
+      },
+      start: (e: PointerEvent<HTMLButtonElement>, symbol: string) => {
+        if (e.button || !body.current) return;
+        e.preventDefault();
+        e.currentTarget.focus();
+        const trs = [...body.current.children] as HTMLElement[];
+        const boxes = trs.map((r) => r.getBoundingClientRect());
+        const from = symbols().indexOf(symbol);
+        const row = trs[from];
+        const pointer = e.pointerId;
+        const y0 = e.clientY + window.scrollY;
+        let to = from;
+        row.classList.add("dragged");
+        const onMove = (ev: globalThis.PointerEvent) => {
+          if (ev.pointerId !== pointer) return;
+          const low = boxes[0].top - boxes[from].top;
+          const high = boxes[boxes.length - 1].bottom - boxes[from].bottom;
+          const by = Math.max(low, Math.min(high, ev.clientY + window.scrollY - y0));
+          const mid = boxes[from].top + boxes[from].height / 2 + by;
+          to = boxes.filter((b, i) => i !== from && b.top + b.height / 2 < mid).length;
+          row.style.transform = `translateY(${by}px)`;
+          trs.forEach((r, i) => {
+            if (i === from) return;
+            const shift = i > from && i <= to ? -1 : i < from && i >= to ? 1 : 0;
+            r.style.transform = shift ? `translateY(${shift * boxes[from].height}px)` : "";
+          });
+        };
+        const end = (keep: boolean) => {
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", drop);
+          window.removeEventListener("pointercancel", stop);
+          window.removeEventListener("keydown", esc);
+          const was = body.current ? rowTops(body.current) : undefined;
+          for (const r of trs) r.style.transform = "";
+          row.classList.remove("dragged");
+          if (keep && to !== from) {
+            move(from, to);
+            tops.current = was;
+          } else if (was && body.current) settleRows(body.current, was);
+        };
+        const drop = (ev: globalThis.PointerEvent) => ev.pointerId === pointer && end(true);
+        const stop = (ev: globalThis.PointerEvent) => ev.pointerId === pointer && end(false);
+        const esc = (ev: globalThis.KeyboardEvent) => ev.key === "Escape" && end(false);
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", drop);
+        window.addEventListener("pointercancel", stop);
+        window.addEventListener("keydown", esc);
+      },
+    };
+  }, [order]);
   /** The whole row opens the stock's page. Buttons keep their own job, and selecting text doesn't count as a click. */
   const open = (e: MouseEvent<HTMLElement>) => {
     const el = e.target as Element;
@@ -59,8 +142,12 @@ export default function MarketTable({ period, head, rows }: { /** What the perce
     <>
       <div className="mkt-bar">
         <div role="group" aria-label={tr("Show")} className="pilltabs">
+          <Glide id="markets" slide={false} />
           {VIEWS.map(([v, name]) => (
-            <button key={v} type="button" aria-pressed={v === view} onClick={() => setParam("view", v === "all" ? undefined : v)}>
+            <button key={v} type="button" aria-pressed={v === view} onClick={() => {
+                snap();
+                setParam("view", v === "all" ? undefined : v);
+              }}>
               {tr(name)}
             </button>
           ))}
@@ -73,7 +160,9 @@ export default function MarketTable({ period, head, rows }: { /** What the perce
           <p className="mkt-period">{tr.rich("Price change: {0}", period.toLowerCase())}</p>
           <table className={`mkt${more ? "" : " mkt-simple"}`}>
             <thead>{tr(head)}</thead>
-            <tbody onClick={open}>{shown.map((r) => r.row)}</tbody>
+            <tbody ref={body} onClick={open}>
+              <WatchDragContext.Provider value={view === "watchlist" && shown.length > 1 ? drag : undefined}>{shown.map((r) => r.row)}</WatchDragContext.Provider>
+            </tbody>
           </table>
           </>
         ) : (

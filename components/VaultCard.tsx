@@ -16,6 +16,7 @@ import { reportTxs } from "@/lib/reportTx";
 import { usd } from "@/lib/format";
 import type { StockInfo } from "@/components/BasketDesk";
 import Success from "@/components/Success";
+import Count from "@/components/Count";
 import { useTr } from "@/components/LangProvider";
 
 type Row = { s: StockInfo; raw: bigint; amount: number; value: number };
@@ -97,7 +98,7 @@ export default function VaultCard({
     <div className="card pad">
       <div className="eyebrow">{tr("In the basket vault")}</div>
       <div className="disp num" style={{ fontSize: "clamp(24px, 7vw, 30px)", margin: "8px 0 4px" }}>
-        {usd(total)}
+        <Count text={usd(total)} />
       </div>
       <p className="muted" style={{ margin: "0 0 10px", fontSize: 13 }}>{tr("Held under your address so selling or switching a basket is one transaction. No owner can touch it. Only you can sell or withdraw it.")}</p>
       {rows.map(({ s, amount, value }) => (

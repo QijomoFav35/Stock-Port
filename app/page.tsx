@@ -91,7 +91,7 @@ export default async function Home() {
         </p>
         <TerminalHeroBar />
         <div style={{ display: "flex", justifyContent: "center", marginTop: 20 }}>
-          <ReadyLink href="/markets" className="btn btn-blue">
+          <ReadyLink href="/markets" className="btn btn-blue magnet">
             {t("home.cta1")}
           </ReadyLink>
         </div>
@@ -110,7 +110,7 @@ export default async function Home() {
             <MarketRead kinds={INSIGHT_KINDS} max={3} />
           </Suspense>
           <p style={{ textAlign: "center", marginTop: 24 }}>
-            <Link href="/insights" className="glide">
+            <Link href="/insights" className="glide magnet">
               <span>{t("home.insightsAll")}</span>
             </Link>
           </p>

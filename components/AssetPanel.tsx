@@ -9,6 +9,8 @@ import AmountInput from "@/components/AmountInput";
 import Icon from "@/components/Icon";
 import EthLogo from "@/components/EthLogo";
 import { stockIcon } from "@/lib/stockIcons";
+import Glide from "@/components/Glide";
+import Count from "@/components/Count";
 import { useTr } from "@/components/LangProvider";
 
 /** A token's logo with its network in the corner. Tokens without a logo show their first letter. */
@@ -104,7 +106,7 @@ export function AssetPanel({ label, quick, right, value, onChange, disabled, pen
           <AmountInput className={`ax-amt num${size((unit ?? "") + value)}`} placeholder="0" aria-label={tr(label)} value={value} disabled={disabled} onValue={onChange} />
         ) : (
           <output className={`ax-amt num${size((unit ?? "") + value)}${pending ? " ax-wait" : ""}${value ? "" : " ax-zero"}`} aria-label={tr(label)} aria-busy={pending || undefined}>
-            {tr(value) || "0"}
+            <Count text={value || "0"} />
           </output>
         )}
         {children}
@@ -160,6 +162,7 @@ export function AssetTabs<T extends string>({ label, tabs, on, onChange, disable
   const tr = useTr();
   return (
     <div role="tablist" aria-label={tr(label)} className="ax-tabs">
+      <Glide id={label} />
       {tabs.map(([k, name]) => (
         <button key={k} type="button" role="tab" aria-selected={on === k} disabled={disabled} onClick={() => onChange(k)}>
           {tr(name)}

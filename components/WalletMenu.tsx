@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { erc20Abi, formatUnits, type Address } from "viem";
+import CopyIcon from "@/components/CopyIcon";
 import Icon from "@/components/Icon";
 import { publicClient } from "@/lib/publicClient";
 import { USDC_BASE } from "@/lib/constants";
@@ -87,7 +88,7 @@ export default function WalletMenu({ address, className = "", onDisconnect }: { 
               )
             }
           >
-            <Icon name="ph-copy" size={18} />
+            <CopyIcon done={copied} />
             {copied ? tr("Copied") : tr("Copy address")}
           </button>
           <a role="menuitem" style={item} href={`https://basescan.org/address/${address}`} target="_blank" rel="noreferrer">

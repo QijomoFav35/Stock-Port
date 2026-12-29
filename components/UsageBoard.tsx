@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { UsageSummary } from "@/lib/usage";
 import TxFeed from "@/components/TxFeed";
 import { notDust } from "@/lib/txDust";
+import Count from "@/components/Count";
 import { useTr } from "@/components/LangProvider";
 
 /** Live usage, read onchain and verified by Builder Code. Refreshes every minute and keeps catching up after a restart. */
@@ -58,7 +59,7 @@ export default function UsageBoard() {
         ].map(([k, v]) => (
           <div key={k} className="soft stat">
             <div className="stat-k">{tr(k)}</div>
-            <div className="num stat-v">{tr(v)}</div>
+            <div className="num stat-v"><Count text={v} /></div>
           </div>
         ))}
       </div>

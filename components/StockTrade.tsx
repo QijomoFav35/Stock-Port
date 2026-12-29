@@ -3,9 +3,11 @@
  * Buy and Sell on a stock's own page. The page stays light: wallet code loads when someone taps Buy or Sell, or arrives
  * from a link that already says so (/stocks/nvdac?side=sell#trade).
  */
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { Basket } from "@/lib/baskets";
+import Glide from "@/components/Glide";
+import { resize } from "@/lib/motion";
 import type { StockInfo } from "@/components/BasketDesk";
 import { useTr } from "@/components/LangProvider";
 
@@ -13,6 +15,9 @@ const Island = dynamic(() => import("@/components/StockTradeIsland"), { ssr: fal
 
 export default function StockTrade({ stock, basket, halted }: { stock: StockInfo; basket: Basket; halted?: boolean }) {
   const tr = useTr();
+  // The first tap on Buy or Sell opens the box from its closed height.
+  const box = useRef<HTMLDivElement>(null);
+  const closed = useRef<number>(undefined);
   const [side, setSide] = useState<"buy" | "sell">();
   const [geoBlocked, setGeoBlocked] = useState<boolean>();
   const [regionError, setRegionError] = useState(false);
@@ -30,8 +35,13 @@ export default function StockTrade({ stock, basket, halted }: { stock: StockInfo
       window.removeEventListener("popstate", read);
     };
   }, []);
+  useLayoutEffect(() => {
+    if (side && closed.current && box.current) resize(box.current, "height", closed.current);
+    closed.current = undefined;
+  }, [side]);
   /** Kept in the address, so a refresh opens the same side. */
   const pick = (next: "buy" | "sell") => {
+    if (!side) closed.current = box.current?.offsetHeight;
     setSide(next);
     const u = new URL(window.location.href);
     u.searchParams.set("side", next);
@@ -46,12 +56,13 @@ export default function StockTrade({ stock, basket, halted }: { stock: StockInfo
       .catch(() => setRegionError(true));
   }, [side, geoBlocked, regionError]);
   return (
-    <div id="trade" className="card desk-trade">
+    <div ref={box} id="trade" className="card desk-trade">
       {halted && (
         <p className="err" role="status" style={{ margin: "20px 24px 0" }}>{tr.rich("{0} is halted by the issuer. Buying opens again when it resumes.", stock.symbol)}</p>
       )}
       {side ? (
         <div role="tablist" aria-label={tr("Buy or sell")} className="desk-tabs">
+          <Glide id="stock" />
           {(["buy", "sell"] as const).map((s) => (
             <button key={s} type="button" role="tab" aria-selected={side === s} onClick={() => pick(s)}>
               {s === "buy" ? tr("Buy") : tr("Sell")} {tr(stock.symbol)}
