@@ -69,6 +69,9 @@ export default async function RootLayout({
     <html lang={htmlLang(lang)}>
       <body className={`${montserrat.variable} ${inter.variable} ${plexMono.variable}`}>
         <LangProvider lang={lang}>
+          <a href="#content" className="skip">
+            Skip to main content
+          </a>
           <Navbar />
           <NavProgress />
           <ExactSpot />
@@ -81,6 +84,7 @@ export default async function RootLayout({
               ],
             }}
           />
+          <span id="content" tabIndex={-1} />
           {children}
           <Footer />
           <TerminalSlot />

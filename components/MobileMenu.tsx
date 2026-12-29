@@ -15,22 +15,33 @@ export default function MobileMenu({ path }: { path: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const on = menuHref(path);
 
   useEffect(() => setOpen(false), [path]);
   useEffect(() => {
     if (!open) return;
-    const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setOpen(false);
-      btn.current?.focus();
+    // The keyboard goes into the menu and stays there until it closes, never to the page behind it.
+    const stops = () => [...(box.current?.querySelectorAll<HTMLElement>("a[href], button") ?? [])];
+    stops()[0]?.focus({ preventScroll: true });
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        btn.current?.focus();
+      }
+      if (e.key !== "Tab") return;
+      const all = stops();
+      const at = all.indexOf(document.activeElement as HTMLElement);
+      const next = e.shiftKey ? (at <= 0 ? all.length - 1 : at - 1) : (at + 1) % all.length;
+      e.preventDefault();
+      all[next]?.focus();
     };
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
   }, [open]);
 
   return (
-    <div className={`menu-tab${(on && !hubOf(path)) || open ? " on" : ""}${open ? " open" : ""}`}>
+    <div ref={box} {...(open && { role: "dialog", "aria-modal": true, "aria-label": t("nav.more") })} className={`menu-tab${(on && !hubOf(path)) || open ? " on" : ""}${open ? " open" : ""}`}>
       {open && <div className="menu-scrim" role="presentation" onClick={() => setOpen(false)} />}
       <div className="menu-card">
         <nav id="phone-menu" className="menu-body" aria-label={t("nav.more")}>
@@ -50,7 +61,7 @@ export default function MobileMenu({ path }: { path: string }) {
         </nav>
       </div>
       <div className="menu-pill">
-        <button ref={btn} type="button" className="menu-btn" aria-label={t("nav.more")} aria-expanded={open} aria-controls="phone-menu" onClick={() => setOpen((v) => !v)}>
+        <button ref={btn} type="button" className="menu-btn" aria-label={open ? "Close menu" : t("nav.more")} aria-expanded={open} aria-controls="phone-menu" onClick={() => setOpen((v) => !v)}>
           <span className="burger" aria-hidden="true">
             <span />
             <span />

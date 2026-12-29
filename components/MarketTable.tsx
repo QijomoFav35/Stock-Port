@@ -29,7 +29,7 @@ function setParam(key: string, value?: string) {
   window.history.replaceState(null, "", u);
 }
 
-export default function MarketTable({ head, rows }: { head: ReactNode; rows: Row[] }) {
+export default function MarketTable({ period, head, rows }: { /** What the percentages cover. */ period: string; head: ReactNode; rows: Row[] }) {
   const router = useRouter();
   const params = useSearchParams();
   const watched = useWatchlist();
@@ -69,10 +69,13 @@ export default function MarketTable({ head, rows }: { head: ReactNode; rows: Row
       </div>
       <div className="mkt-wrap card">
         {shown.length ? (
+          <>
+          <p className="mkt-period">Price change: {period.toLowerCase()}</p>
           <table className={`mkt${more ? "" : " mkt-simple"}`}>
             <thead>{head}</thead>
             <tbody onClick={open}>{shown.map((r) => r.row)}</tbody>
           </table>
+          </>
         ) : (
           <p className="px-empty">{EMPTY[view]}</p>
         )}

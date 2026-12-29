@@ -21,6 +21,7 @@ import { PEG_LABEL, PEG_STYLE, type PegHealth } from "@/lib/peg";
 import { getT } from "@/lib/i18nServer";
 import { signedPct } from "@/lib/format";
 import { corpActionStatuses, type CorpActionStatus } from "@/lib/corporateActions";
+import { COMPANY } from "@/lib/companies";
 import { UNIVERSE } from "@/lib/baskets";
 
 export const dynamic = "force-dynamic";
@@ -142,6 +143,7 @@ export default async function MarketsPage() {
         <MarketClock />
 
         <MarketTable
+          period={open ? "Today" : "Last session"}
           head={
             <tr>
               <th scope="col">Stock</th>
@@ -189,7 +191,12 @@ export default async function MarketsPage() {
                           </span>
                         )}
                       </span>
-                      {r.name !== r.symbol && <span className="mkt-name">{r.name}</span>}
+                      {r.name !== r.symbol && (
+                        <span className="mkt-name">
+                          <span className="mkt-full">{r.name}</span>
+                          <span className="mkt-short">{COMPANY[r.symbol]?.name ?? r.name}</span>
+                        </span>
+                      )}
                       {r.mismatch && (
                         <span className="tag" style={{ fontSize: 12, padding: "2px 8px", background: "var(--yellow)", color: "var(--ink)" }}>
                           Not the address Coinbase lists
