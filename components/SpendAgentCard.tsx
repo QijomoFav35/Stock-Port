@@ -17,21 +17,24 @@ import { basescanAddress, basescanTx } from "@/lib/txGuard";
 import Term from "@/components/Term";
 import { usd, shortAddr as short } from "@/lib/format";
 import Success from "@/components/Success";
+import { useTr } from "@/components/LangProvider";
 
 function Row({ k, v }: { k: string; v: ReactNode }) {
+  const tr = useTr();
   return (
     <div className="rule">
       <span>
         <Term label={k} />
       </span>
       <span className="num" style={{ textAlign: "right" }}>
-        {v}
+        {tr(v)}
       </span>
     </div>
   );
 }
 
 export default function SpendAgentCard() {
+  const tr = useTr();
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
   const s = useSpendAgent(walletClient, address);
@@ -113,20 +116,18 @@ export default function SpendAgentCard() {
   if (!s.deployed) {
     return (
       <div className="card pad">
-        <p className="muted" style={{ margin: 0 }}>Launching soon. The contract is being deployed on Base.</p>
+        <p className="muted" style={{ margin: 0 }}>{tr("Launching soon. The contract is being deployed on Base.")}</p>
       </div>
     );
   }
   if (!address) {
     return (
       <div className="card pad" style={{ display: "grid", gap: 16 }}>
-        <div className="presets" role="radiogroup" aria-label="Spend Agent presets">
+        <div className="presets" role="radiogroup" aria-label={tr("Spend Agent presets")}>
           {SPEND_PRESETS.map((p) => (
             <button key={p.id} type="button" role="radio" aria-checked={preset === p.id} className={`preset${preset === p.id ? " on" : ""}`} onClick={() => pick(p)}>
-              <span className="preset-name">{p.name}</span>
-              <span className="preset-body">
-                ${p.maxPerPay}/pay · ${p.dailyCap}/day · HF ≥ {p.minHealth.toFixed(2)}
-              </span>
+              <span className="preset-name">{tr(p.name)}</span>
+              <span className="preset-body">{tr.rich("${0}/pay · ${1}/day · HF ≥ {2}", p.maxPerPay, p.dailyCap, p.minHealth.toFixed(2))}</span>
             </button>
           ))}
         </div>
@@ -140,8 +141,8 @@ export default function SpendAgentCard() {
     );
   }
 
-  if (s.loadError) return <p className="err" role="alert">Couldn&apos;t read the Spend Agent: {s.loadError}</p>;
-  if (!st) return <div className="card pad muted">Reading your loan and rules…</div>;
+  if (s.loadError) return <p className="err" role="alert">{tr.rich("Couldn't read the Spend Agent: {0}", s.loadError)}</p>;
+  if (!st) return <div className="card pad muted">{tr("Reading your loan and rules…")}</div>;
 
   const agentOk = agent.trim() === "" || isAddress(agent.trim());
   const payeeList = payees.split(",").map((x) => x.trim()).filter(Boolean);
@@ -187,7 +188,7 @@ export default function SpendAgentCard() {
     <div style={{ display: "grid", gap: 16 }}>
       {/* 1. The live picture */}
       <div className="card pad">
-        <div className="eyebrow">Right now</div>
+        <div className="eyebrow">{tr("Right now")}</div>
         <div className="soft" style={{ padding: 18, borderRadius: 18, marginTop: 12, display: "grid", gap: 8, fontSize: 14 }}>
           <Row k="Status" v={!takerOn ? "Not available yet" : !st.rules ? "Off" : st.rules.on ? "On" : "Paused"} />
           <Row k="Collateral" v={usd(st.collateralUsd)} />
@@ -198,19 +199,17 @@ export default function SpendAgentCard() {
           <Row k="Room to borrow before the floor" v={usd(st.healthRoomUsd)} />
           <Row k="Agent can still spend today" v={usd(st.roomTodayUsd)} />
           <Row k="Borrow limit left" v={usd(st.allowanceUsd)} />
-          <Row k="Loan Guard" v={st.guardArmed ? "Armed" : <Link href="/borrow">Not armed, turn it on</Link>} />
+          <Row k="Loan Guard" v={st.guardArmed ? "Armed" : <Link href="/borrow">{tr("Not armed, turn it on")}</Link>} />
         </div>
         {noCollateral && (
-          <p className="muted" style={{ fontSize: 14, marginTop: 12 }}>
-            No stocks deposited yet. <Link href="/borrow">Deposit stocks on Borrow</Link> first.
-          </p>
+          <p className="muted" style={{ fontSize: 14, marginTop: 12 }}>{tr.rich("No stocks deposited yet. {0} first.", <Link href="/borrow">{tr("Deposit stocks on Borrow")}</Link>)}</p>
         )}
       </div>
 
       {/* 2. What a price drop does */}
       {st.dropTest.length > 0 && (
         <div className="card pad">
-          <div className="eyebrow">If stocks fall</div>
+          <div className="eyebrow">{tr("If stocks fall")}</div>
           <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
             {st.dropTest.map((d) => (
               <div key={d.dropPct} style={{ borderTop: "1px solid var(--line)", paddingTop: 10, fontSize: 14 }}>
@@ -218,80 +217,59 @@ export default function SpendAgentCard() {
                   <span className="num disp" style={{ fontSize: 18 }}>
                     −{d.dropPct}%
                   </span>
-                  <span className="num">Health {d.health.toFixed(2)}</span>
+                  <span className="num">{tr.rich("Health {0}", d.health.toFixed(2))}</span>
                 </div>
-                <div className="muted" style={{ marginTop: 4 }}>
-                  {d.liquidated ? "Liquidation range. " : ""}
-                  Spending: {d.spending === "paused" ? "paused, every payment is refused under your floor" : "still allowed"}. Loan Guard: {d.guard}.
-                </div>
+                <div className="muted" style={{ marginTop: 4 }}>{tr.rich("{0}Spending: {1}. Loan Guard: {2}.", d.liquidated ? "Liquidation range. " : "", d.spending === "paused" ? "paused, every payment is refused under your floor" : "still allowed", d.guard)}</div>
               </div>
             ))}
           </div>
-          <p style={{ fontSize: 12, color: "var(--g60)", marginTop: 12 }}>
-            The agent never sells to fix this. It simply stops borrowing, and Loan Guard repays from your own reserve.
-          </p>
+          <p style={{ fontSize: 12, color: "var(--g60)", marginTop: 12 }}>{tr("The agent never sells to fix this. It simply stops borrowing, and Loan Guard repays from your own reserve.")}</p>
         </div>
       )}
 
       {/* 3. Rules */}
       <div className="card pad">
-        <div className="eyebrow">Your rules</div>
+        <div className="eyebrow">{tr("Your rules")}</div>
         {!takerOn ? (
-          <p className="err" role="alert" style={{ marginTop: 12 }}>
-            Agent borrowing isn&apos;t switched on for this market yet. Your stocks are untouched.
-          </p>
+          <p className="err" role="alert" style={{ marginTop: 12 }}>{tr("Agent borrowing isn't switched on for this market yet. Your stocks are untouched.")}</p>
         ) : (
           <>
-            <div className="presets" role="radiogroup" aria-label="Spend Agent rules">
+            <div className="presets" role="radiogroup" aria-label={tr("Spend Agent rules")}>
               {SPEND_PRESETS.map((p) => (
                 <button key={p.id} type="button" role="radio" aria-checked={preset === p.id} className={`preset${preset === p.id ? " on" : ""}`} disabled={busy} onClick={() => pick(p)}>
-                  <span className="preset-name">{p.name}</span>
-                  <span className="preset-body">
-                    Up to ${p.maxPerPay} a payment, ${p.dailyCap} per UTC day, ${p.allowance} in total. Health stays at or above {p.minHealth.toFixed(2)}.
-                  </span>
+                  <span className="preset-name">{tr(p.name)}</span>
+                  <span className="preset-body">{tr.rich("Up to ${0} a payment, ${1} per UTC day, ${2} in total. Health stays at or above {3}.", p.maxPerPay, p.dailyCap, p.allowance, p.minHealth.toFixed(2))}</span>
                 </button>
               ))}
             </div>
             <div className="grid-3" style={{ marginTop: 12 }}>
-              <label className="field">
-                Lowest health
-                <AmountInput className="input num" value={minHealth} onValue={(v) => {
+              <label className="field">{tr("Lowest health")}<AmountInput className="input num" value={minHealth} onValue={(v) => {
                   setMinHealth(v);
                   setPreset(undefined);
                 }} disabled={busy} />
               </label>
-              <label className="field">
-                Max per payment ($)
-                <AmountInput className="input num" value={maxPerPay} onValue={(v) => {
+              <label className="field">{tr("Max per payment ($)")}<AmountInput className="input num" value={maxPerPay} onValue={(v) => {
                   setMaxPerPay(v);
                   setPreset(undefined);
                 }} disabled={busy} />
               </label>
-              <label className="field">
-                Daily limit, per UTC day ($)
-                <AmountInput className="input num" value={dailyCap} onValue={(v) => {
+              <label className="field">{tr("Daily limit, per UTC day ($)")}<AmountInput className="input num" value={dailyCap} onValue={(v) => {
                   setDailyCap(v);
                   setPreset(undefined);
                 }} disabled={busy} />
               </label>
             </div>
-            <label className="field" style={{ display: "block", marginTop: 12 }}>
-              Total borrow limit ($)
-              <AmountInput className="input num" value={allowance} onValue={(v) => {
+            <label className="field" style={{ display: "block", marginTop: 12 }}>{tr("Total borrow limit ($)")}<AmountInput className="input num" value={allowance} onValue={(v) => {
                   setAllowance(v);
                   setAllowanceTouched(true);
                   setPreset(undefined);
                 }} disabled={busy} />
             </label>
-            <label className="field" style={{ display: "block", marginTop: 12 }}>
-              Agent address (who may pay for you). Leave empty to use this wallet, for example from Bankr.
-              <input className="input num" placeholder={address} value={agent} onChange={(e) => setAgent(e.target.value)} disabled={busy} />
+            <label className="field" style={{ display: "block", marginTop: 12 }}>{tr("Agent address (who may pay for you). Leave empty to use this wallet, for example from Bankr.")}<input className="input num" placeholder={tr(address)} value={agent} onChange={(e) => setAgent(e.target.value)} disabled={busy} />
             </label>
-            <label className="field" style={{ display: "block", marginTop: 12 }}>
-              Approved payees, separated by commas. Your own wallet is always allowed.
-              <input className="input num" placeholder="0x…, 0x…" value={payees} onChange={(e) => setPayees(e.target.value)} disabled={busy} />
+            <label className="field" style={{ display: "block", marginTop: 12 }}>{tr("Approved payees, separated by commas. Your own wallet is always allowed.")}<input className="input num" placeholder="0x…, 0x…" value={payees} onChange={(e) => setPayees(e.target.value)} disabled={busy} />
             </label>
-            {!formOk && <p className="err" role="alert">Lowest health 1.30 to 10, daily and total limits at least the max per payment, and valid 0x addresses.</p>}
+            {!formOk && <p className="err" role="alert">{tr("Lowest health 1.30 to 10, daily and total limits at least the max per payment, and valid 0x addresses.")}</p>}
             <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
               <button aria-busy={Boolean(busy) || undefined}
                 className="btn btn-blue"
@@ -299,22 +277,16 @@ export default function SpendAgentCard() {
                 disabled={!formOk || busy || noCollateral}
                 onClick={() => setup(st.rules ? st.rules.on : true)}
               >
-                {busy ? s.step ?? "Working…" : !st.rules ? "Switch on Spend Agent" : st.rules.on ? "Save rules" : "Save rules (stays paused)"}
+                {busy ? tr(s.step) ?? tr("Working…") : !st.rules ? tr("Switch on Spend Agent") : st.rules.on ? tr("Save rules") : tr("Save rules (stays paused)")}
               </button>
               {st.rules && !st.rules.on && (
-                <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={!formOk || busy || noCollateral} onClick={() => setup(true)}>
-                  Switch the agent back on
-                </button>
+                <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={!formOk || busy || noCollateral} onClick={() => setup(true)}>{tr("Switch the agent back on")}</button>
               )}
               {st.rules && (st.rules.on || st.allowanceUsd > 0) && (
-                <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={busy} onClick={() => stopAll(false)}>
-                  Stop the agent and set its limit to $0
-                </button>
+                <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={busy} onClick={() => stopAll(false)}>{tr("Stop the agent and set its limit to $0")}</button>
               )}
               {st.ready.userApproved && (
-                <button type="button" className="linkish" style={{ fontSize: 13 }} disabled={busy} onClick={() => stopAll(true)}>
-                  Stop everything and revoke its permission
-                </button>
+                <button type="button" className="linkish" style={{ fontSize: 13 }} disabled={busy} onClick={() => stopAll(true)}>{tr("Stop everything and revoke its permission")}</button>
               )}
             </div>
           </>
@@ -324,43 +296,24 @@ export default function SpendAgentCard() {
       {/* 4. Test payment, only when this wallet is its own agent */}
       {st.rules?.on && youAreAgent && (
         <div className="card pad">
-          <div className="eyebrow">Make a payment</div>
-          <p className="muted" style={{ fontSize: 14, marginTop: 8 }}>
-            This is exactly what your agent does: borrow the amount against your stocks and pay it, in one transaction.
-          </p>
-          <div className="soft" style={{ padding: 14, borderRadius: 14, marginTop: 10, fontSize: 14 }}>
-            <b>Try a paid API.</b> The Monday gap brief answers <span className="num">402 Payment Required</span>. Your agent pays it from
-            this loan, then gets the data.{" "}
-            <button type="button" className="linkish" disabled={busy} onClick={askBrief}>
-              Get the brief
-            </button>
-            {offer && (
-              <p style={{ margin: "8px 0 0" }}>
-                Price {usd(offer.amountUsd)} to <span className="mono">{short(offer.payTo)}</span>. The form below is filled in. Add this payee to your approved list first if it isn&apos;t there.
-              </p>
-            )}
-            {brief && (
+          <div className="eyebrow">{tr("Make a payment")}</div>
+          <p className="muted" style={{ fontSize: 14, marginTop: 8 }}>{tr("This is exactly what your agent does: borrow the amount against your stocks and pay it, in one transaction.")}</p>
+          <div className="soft" style={{ padding: 14, borderRadius: 14, marginTop: 10, fontSize: 14 }}>{tr.rich("{0} The Monday gap brief answers {1}. Your agent pays it from this loan, then gets the data. {2}{3}{4}{5}", <b>{tr("Try a paid API.")}</b>, <span className="num">{tr("402 Payment Required")}</span>, <button type="button" className="linkish" disabled={busy} onClick={askBrief}>{tr("Get the brief")}</button>, offer && (
+              <p style={{ margin: "8px 0 0" }}>{tr.rich("Price {0} to {1}. The form below is filled in. Add this payee to your approved list first if it isn't there.", usd(offer.amountUsd), <span className="mono">{short(offer.payTo)}</span>)}</p>
+            ), brief && (
               <div style={{ marginTop: 8 }}>
-                <b>{brief.headline}</b>
+                <b>{tr(brief.headline)}</b>
                 <div className="num" style={{ fontSize: 13, marginTop: 4 }}>
-                  {brief.stocks.slice(0, 6).map((x) => `${x.symbol} ${x.gapPct > 0 ? "+" : ""}${x.gapPct}%`).join(" · ")}
+                  {tr(brief.stocks.slice(0, 6).map((x) => `${x.symbol} ${x.gapPct > 0 ? "+" : ""}${x.gapPct}%`).join(" · "))}
                 </div>
               </div>
-            )}
-            {briefErr && <p className="err" role="alert" style={{ margin: "8px 0 0" }}>{briefErr}</p>}
-          </div>
+            ), briefErr && <p className="err" role="alert" style={{ margin: "8px 0 0" }}>{tr(briefErr)}</p>)}</div>
           <div className="grid-3" style={{ marginTop: 10 }}>
-            <label className="field">
-              Pay to
-              <input className="input num" placeholder={address} value={payTo} onChange={(e) => setPayTo(e.target.value)} disabled={busy} />
+            <label className="field">{tr("Pay to")}<input className="input num" placeholder={tr(address)} value={payTo} onChange={(e) => setPayTo(e.target.value)} disabled={busy} />
             </label>
-            <label className="field">
-              Amount ($)
-              <AmountInput className="input num" value={payAmt} onValue={setPayAmt} disabled={busy} />
+            <label className="field">{tr("Amount ($)")}<AmountInput className="input num" value={payAmt} onValue={setPayAmt} disabled={busy} />
             </label>
-            <label className="field">
-              What for
-              <input className="input" maxLength={31} value={memo} onChange={(e) => setMemo(e.target.value)} disabled={busy} />
+            <label className="field">{tr("What for")}<input className="input" maxLength={31} value={memo} onChange={(e) => setMemo(e.target.value)} disabled={busy} />
             </label>
           </div>
           <button aria-busy={Boolean(busy) || undefined}
@@ -377,7 +330,7 @@ export default function SpendAgentCard() {
               });
             }}
           >
-            {busy ? s.step ?? "Working…" : `Borrow and pay ${payAmt ? "$" + payAmt : ""}`}
+            {busy ? tr(s.step) ?? tr("Working…") : tr(`Borrow and pay ${payAmt ? "$" + payAmt : ""}`)}
           </button>
         </div>
       )}
@@ -385,47 +338,35 @@ export default function SpendAgentCard() {
       {s.busy === "success" && (
         <Success kind="agent" />
       )}
-      {s.error && <p className="err" role="alert">{s.error}</p>}
+      {s.error && <p className="err" role="alert">{tr(s.error)}</p>}
 
       {/* 5. Payments */}
       <div className="card pad">
-        <div className="eyebrow">Payments and the loans that funded them</div>
+        <div className="eyebrow">{tr("Payments and the loans that funded them")}</div>
         {st.payments.length === 0 ? (
-          <p className="muted" style={{ fontSize: 14, marginTop: 10 }}>{st.paymentsNote ?? "No payments yet."}</p>
+          <p className="muted" style={{ fontSize: 14, marginTop: 10 }}>{tr(st.paymentsNote) ?? tr("No payments yet.")}</p>
         ) : (
           <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
             {st.payments.map((p) => (
               <div key={p.tx} style={{ borderTop: "1px solid var(--line)", paddingTop: 10, fontSize: 14, display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
                 <div>
-                  <div className="num" style={{ fontWeight: 600 }}>
-                    {usd(p.amountUsd)} to {short(p.payee)}
-                  </div>
-                  <div className="muted" style={{ fontSize: 13 }}>
-                    {p.memo || "payment"} · borrowed against your stocks · health {p.healthBefore === null ? "no loan" : p.healthBefore.toFixed(2)} → {p.healthAfter.toFixed(2)}
-                  </div>
+                  <div className="num" style={{ fontWeight: 600 }}>{tr.rich("{0} to {1}", usd(p.amountUsd), short(p.payee))}</div>
+                  <div className="muted" style={{ fontSize: 13 }}>{tr.rich("{0} · borrowed against your stocks · health {1} → {2}", p.memo || "payment", p.healthBefore === null ? "no loan" : p.healthBefore.toFixed(2), p.healthAfter.toFixed(2))}</div>
                 </div>
-                <a href={basescanTx(p.tx)} target="_blank" rel="noreferrer" style={{ fontSize: 13 }}>
-                  View tx
-                </a>
+                <a href={basescanTx(p.tx)} target="_blank" rel="noreferrer" style={{ fontSize: 13 }}>{tr("View tx")}</a>
               </div>
             ))}
           </div>
         )}
       </div>
 
-      <p style={{ fontSize: 12, color: "var(--g60)" }}>
-        It can only borrow USDC and pay you or your approved payees. Never sign a withdraw permit you didn&apos;t ask for.
-        {SPEND_AGENT && (
+      <p style={{ fontSize: 12, color: "var(--g60)" }}>{tr.rich("It can only borrow USDC and pay you or your approved payees. Never sign a withdraw permit you didn't ask for.{0} Borrowing costs interest.", SPEND_AGENT && (
           <>
             {" "}
-            <a href={basescanAddress(SPEND_AGENT)} target="_blank" rel="noreferrer">
-              View the Spend Agent on Basescan
-            </a>
+            <a href={basescanAddress(SPEND_AGENT)} target="_blank" rel="noreferrer">{tr("View the Spend Agent on Basescan")}</a>
             .
           </>
-        )}{" "}
-        Borrowing costs interest.
-      </p>
+        ))}</p>
     </div>
   );
 }

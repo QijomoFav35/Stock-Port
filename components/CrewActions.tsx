@@ -35,7 +35,7 @@ function useCrewTx() {
       if (!address) throw new Error("Connect your wallet to continue.");
       const walletClient = await resolveSigner(signer);
       if ((await walletClient.getChainId()) !== base.id) await walletClient.switchChain({ id: base.id });
-      if (!leaving) await requireOpenRegion("Communities are");
+      if (!leaving) await requireOpenRegion("This");
       setSaid(title);
       setStep("Confirm in your wallet");
       const h = await walletClient.sendTransaction({ account: address, chain: base, ...(await gasFor(address, { to: CREWS, data })), to: CREWS, data: withBuilderCode(data) });

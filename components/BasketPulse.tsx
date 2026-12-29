@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { BasketPulse as Pulse } from "@/lib/basketPulse";
 import Term from "@/components/Term";
+import { useTr } from "@/components/LangProvider";
 
 const pct = (x: number, d = 1) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(d)}%`;
 const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "");
@@ -21,22 +22,24 @@ const load = () => {
 };
 
 function Tile({ label, value, note, tone }: { label: string; value: string; note: string; tone?: "up" | "down" }) {
+  const tr = useTr();
   return (
     <div style={{ minWidth: 0 }}>
       <div className="muted" style={{ fontSize: 13 }}>
         <Term label={label} />
       </div>
       <div className="num" style={{ fontSize: "clamp(18px, 5vw, 24px)", lineHeight: 1.2, marginTop: 2, color: tone && `var(--${tone})` }}>
-        {value}
+        {tr(value)}
       </div>
       <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
-        {note}
+        {tr(note)}
       </div>
     </div>
   );
 }
 
 export default function BasketPulse({ id }: { id: string }) {
+  const tr = useTr();
   const [all, setAll] = useState<Pulse[] | null>(null);
   useEffect(() => {
     let dead = false;
@@ -55,11 +58,9 @@ export default function BasketPulse({ id }: { id: string }) {
   return (
     <div style={{ marginTop: 20, paddingTop: 18, borderTop: "1px solid var(--line)" }}>
       {all === null ? (
-        <div className="skel bp-wait" role="status" aria-label="Loading live numbers" />
+        <div className="skel bp-wait" role="status" aria-label={tr("Loading live numbers")} />
       ) : !p ? (
-        <p className="muted" style={{ fontSize: 14, margin: 0 }}>
-          Live numbers are unavailable right now. Try again in a minute.
-        </p>
+        <p className="muted" style={{ fontSize: 14, margin: 0 }}>{tr("Live numbers are unavailable right now. Try again in a minute.")}</p>
       ) : (
         <>
           <div className="bp-metrics">

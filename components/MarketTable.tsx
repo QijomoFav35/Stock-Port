@@ -6,6 +6,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import type { MouseEvent, ReactNode } from "react";
 import { useWatchlist } from "@/lib/watchlist";
+import { useTr } from "@/components/LangProvider";
 
 type Row = { symbol: string; d1?: number; row: ReactNode };
 const VIEWS = [
@@ -30,6 +31,7 @@ function setParam(key: string, value?: string) {
 }
 
 export default function MarketTable({ period, head, rows }: { /** What the percentages cover. */ period: string; head: ReactNode; rows: Row[] }) {
+  const tr = useTr();
   const router = useRouter();
   const params = useSearchParams();
   const watched = useWatchlist();
@@ -56,28 +58,26 @@ export default function MarketTable({ period, head, rows }: { /** What the perce
   return (
     <>
       <div className="mkt-bar">
-        <div role="group" aria-label="Show" className="pilltabs">
+        <div role="group" aria-label={tr("Show")} className="pilltabs">
           {VIEWS.map(([v, name]) => (
             <button key={v} type="button" aria-pressed={v === view} onClick={() => setParam("view", v === "all" ? undefined : v)}>
-              {name}
+              {tr(name)}
             </button>
           ))}
         </div>
-        <button type="button" className="btn btn-ghost btn-sm mkt-more" aria-pressed={more} onClick={() => setParam("advanced", more ? undefined : "1")}>
-          Advanced
-        </button>
+        <button type="button" className="btn btn-ghost btn-sm mkt-more" aria-pressed={more} onClick={() => setParam("advanced", more ? undefined : "1")}>{tr("Advanced")}</button>
       </div>
       <div className="mkt-wrap card">
         {shown.length ? (
           <>
-          <p className="mkt-period">Price change: {period.toLowerCase()}</p>
+          <p className="mkt-period">{tr.rich("Price change: {0}", period.toLowerCase())}</p>
           <table className={`mkt${more ? "" : " mkt-simple"}`}>
-            <thead>{head}</thead>
+            <thead>{tr(head)}</thead>
             <tbody onClick={open}>{shown.map((r) => r.row)}</tbody>
           </table>
           </>
         ) : (
-          <p className="px-empty">{EMPTY[view]}</p>
+          <p className="px-empty">{tr(EMPTY[view])}</p>
         )}
       </div>
     </>

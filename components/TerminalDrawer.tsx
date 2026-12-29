@@ -18,6 +18,7 @@ import { usePathname } from "next/navigation";
 import { TERMINAL_OPEN, TERMINAL_SHOWN, signInMessage } from "@/lib/terminalBus";
 import TerminalAction from "@/components/TerminalActions";
 import type { TerminalBlock } from "@/lib/terminalTools";
+import { useTr } from "@/components/LangProvider";
 
 type Turn = { role: "user"; text: string } | { role: "assistant"; blocks: TerminalBlock[]; followUps?: string[] };
 
@@ -26,6 +27,7 @@ const asText = (t: Turn) => (t.role === "user" ? t.text : t.blocks.map((b) => [b
 
 /** Mounted by TerminalSlot the first time it is opened, so it starts open. `openWith` is what was typed. */
 export default function TerminalDrawer({ openWith }: { openWith?: string }) {
+  const tr = useTr();
   const [mode, setMode] = useState<"closed" | "open" | "min">("open");
   const panel = useRef<HTMLDivElement>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -214,21 +216,19 @@ export default function TerminalDrawer({ openWith }: { openWith?: string }) {
   return (
     <>
       {mode === "min" && (
-        <button ref={bubble} type="button" className="term-bubble" data-term-keep onClick={() => setMode("open")} aria-label="Open Stock Port Terminal">
-          <span className="term-bubble-dot" aria-hidden="true" />
-          Terminal
-        </button>
+        <button ref={bubble} type="button" className="term-bubble" data-term-keep onClick={() => setMode("open")} aria-label={tr("Open Stock Port Terminal")}>
+          <span className="term-bubble-dot" aria-hidden="true" />{tr("Terminal")}</button>
       )}
-      <div ref={panel} className="term-panel" role="dialog" aria-modal="false" aria-label="Stock Port Terminal" hidden={mode !== "open"}>
+      <div ref={panel} className="term-panel" role="dialog" aria-modal="false" aria-label={tr("Stock Port Terminal")} hidden={mode !== "open"}>
         <div className="term-head">
-          <span>Stock Port Terminal</span>
+          <span>{tr("Stock Port Terminal")}</span>
           <span className="term-head-btns">
-            <button type="button" onClick={() => setMode("min")} aria-label="Minimize" title="Minimize">
+            <button type="button" onClick={() => setMode("min")} aria-label={tr("Minimize")} title={tr("Minimize")}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path d="M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
               </svg>
             </button>
-            <button type="button" onClick={close} aria-label="Close and clear" title="Close and clear">
+            <button type="button" onClick={close} aria-label={tr("Close and clear")} title={tr("Close and clear")}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
               </svg>
@@ -239,49 +239,45 @@ export default function TerminalDrawer({ openWith }: { openWith?: string }) {
           <div className="term-gate">
             {!address ? (
               <p className="term-text">
-                <button type="button" className="term-link" onClick={() => privyLogin()}>
-                  Connect a wallet
-                </button>{" "}
-                or sign in with email to continue.
-              </p>
+                <button type="button" className="term-link" onClick={() => privyLogin()}>{tr("Connect a wallet")}</button>{" "}{tr("or sign in with email to continue.")}</p>
             ) : session === undefined ? (
-              <p className="term-text">Checking…</p>
+              <p className="term-text">{tr("Checking…")}</p>
             ) : (
               <>
-                <p className="term-text">Sign once to verify this wallet. Free, no transaction.</p>
+                <p className="term-text">{tr("Sign once to verify this wallet. Free, no transaction.")}</p>
                 <button className="btn btn-blue term-btn" onClick={signIn} disabled={signing} aria-busy={signing || undefined}>
-                  {signing ? "Confirm in wallet…" : "Sign in"}
+                  {signing ? tr("Confirm in wallet…") : tr("Sign in")}
                 </button>
               </>
             )}
-            {gateErr && <p className="err term-err">{gateErr}</p>}
-            {pending.current && <p className="term-sub">Your request runs after you sign in.</p>}
+            {gateErr && <p className="err term-err">{tr(gateErr)}</p>}
+            {pending.current && <p className="term-sub">{tr("Your request runs after you sign in.")}</p>}
           </div>
         ) : (
         <>
         <div className="term-log" aria-live="polite">
-          {turns.length === 0 && <p className="term-empty">Ask about prices or your portfolio, or type a trade like “Buy $20 of Big 7”.</p>}
+          {turns.length === 0 && <p className="term-empty">{tr("Ask about prices or your portfolio, or type a trade like “Buy $20 of Big 7”.")}</p>}
           {turns.map((t, i) =>
             t.role === "user" ? (
               <div key={i} className="term-q">
-                {t.text}
+                {tr(t.text)}
               </div>
             ) : (
               <div key={i} className="term-a">
                 {t.blocks.map((b, j) => (
                   <div key={j} className="term-block">
-                    {b.text && <p className="term-text">{b.text}</p>}
+                    {b.text && <p className="term-text">{tr(b.text)}</p>}
                     {b.rows && (
                       <div className="term-rows">
-                        {b.title && <div className="term-rows-h">{b.title}</div>}
+                        {b.title && <div className="term-rows-h">{tr(b.title)}</div>}
                         {b.rows.map((r, k) => (
                           <div key={k} className="term-row">
                             <span>
-                              {r.label}
-                              {r.sub && <span className="term-sub"> · {r.sub}</span>}
+                              {tr(r.label)}
+                              {r.sub && <span className="term-sub"> · {tr(r.sub)}</span>}
                             </span>
                             <span className="num">
-                              {r.value}
+                              {tr(r.value)}
                               {r.delta !== undefined && <span className={`term-d ${r.delta >= 0 ? "up" : "down"}`}>{pct(r.delta)}</span>}
                             </span>
                           </div>
@@ -296,7 +292,7 @@ export default function TerminalDrawer({ openWith }: { openWith?: string }) {
                   <div className="term-follow">
                     {t.followUps.map((f) => (
                       <button key={f} type="button" onClick={() => void ask(f)}>
-                        {f}
+                        {tr(f)}
                       </button>
                     ))}
                   </div>
@@ -304,7 +300,7 @@ export default function TerminalDrawer({ openWith }: { openWith?: string }) {
               </div>
             ),
           )}
-          {busy && <div className="term-thinking">Thinking…</div>}
+          {busy && <div className="term-thinking">{tr("Thinking…")}</div>}
           <div ref={end} />
         </div>
         <form
@@ -318,13 +314,13 @@ export default function TerminalDrawer({ openWith }: { openWith?: string }) {
             ref={input}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder={turns.length ? "Ask a follow-up…" : "Ask Stock Port or type a trade…"}
-            aria-label="Ask Stock Port"
+            placeholder={turns.length ? tr("Ask a follow-up…") : tr("Ask Stock Port or type a trade…")}
+            aria-label={tr("Ask Stock Port")}
             maxLength={200}
             autoComplete="off"
             enterKeyHint="send"
           />
-          <button type="submit" className="term-go" aria-label="Send" disabled={busy || !q.trim()}>
+          <button type="submit" className="term-go" aria-label={tr("Send")} disabled={busy || !q.trim()}>
             <SendIcon />
           </button>
         </form>

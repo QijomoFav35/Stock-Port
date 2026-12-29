@@ -1,8 +1,10 @@
 "use client";
 /** Search box for /docs: hides the sections that don't mention what you typed. */
 import { useEffect, useState } from "react";
+import { useTr } from "@/components/LangProvider";
 
 export default function DocsSearch() {
+  const tr = useTr();
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<number>();
 
@@ -24,14 +26,14 @@ export default function DocsSearch() {
       <input
         className="input"
         type="search"
-        aria-label="Search the docs"
-        placeholder="Search docs (e.g. liquidation, fees)"
+        aria-label={tr("Search the docs")}
+        placeholder={tr("Search docs (e.g. liquidation, fees)")}
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
       {hits !== undefined && (
         <p className="muted" role="status" style={{ fontSize: 13, margin: "8px 0 0" }}>
-          {hits === 0 ? "Nothing matches. Try another word, or read the FAQ." : `${hits} section${hits === 1 ? "" : "s"} match.`}
+          {hits === 0 ? tr("Nothing matches. Try another word, or read the FAQ.") : tr(`${hits} section${hits === 1 ? "" : "s"} match.`)}
         </p>
       )}
     </div>

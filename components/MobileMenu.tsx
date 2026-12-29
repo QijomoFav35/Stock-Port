@@ -10,8 +10,10 @@ import Icon from "@/components/Icon";
 import { useT } from "@/components/LangProvider";
 import { hubOf } from "@/lib/hubs";
 import { MENU, menuHref } from "@/lib/menu";
+import { useTr } from "@/components/LangProvider";
 
 export default function MobileMenu({ path }: { path: string }) {
+  const tr = useTr();
   const t = useT();
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
@@ -61,7 +63,7 @@ export default function MobileMenu({ path }: { path: string }) {
         </nav>
       </div>
       <div className="menu-pill">
-        <button ref={btn} type="button" className="menu-btn" aria-label={open ? "Close menu" : t("nav.more")} aria-expanded={open} aria-controls="phone-menu" onClick={() => setOpen((v) => !v)}>
+        <button ref={btn} type="button" className="menu-btn" aria-label={open ? tr("Close menu") : t("nav.more")} aria-expanded={open} aria-controls="phone-menu" onClick={() => setOpen((v) => !v)}>
           <span className="burger" aria-hidden="true">
             <span />
             <span />

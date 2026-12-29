@@ -9,12 +9,14 @@ import GeoBlocked from "@/components/GeoBlocked";
 import { useDustSweep } from "@/hooks/useDustSweep";
 import type { DustToken } from "@/lib/dust";
 import Success from "@/components/Success";
+import { useTr } from "@/components/LangProvider";
 
 const LIMITS = [1, 10, 100, 1000];
 const MAX_TOKENS = 10;
 const usd = (n: number) => (n < 0.01 ? "<$0.01" : `$${n.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`);
 
 function TokenBadge({ t }: { t: DustToken }) {
+  const tr = useTr();
   const [broken, setBroken] = useState(false);
   if (t.icon && !broken) {
     // eslint-disable-next-line @next/next/no-img-element
@@ -22,12 +24,13 @@ function TokenBadge({ t }: { t: DustToken }) {
   }
   return (
     <span aria-hidden style={{ width: 32, height: 32, borderRadius: 16, flex: "none", background: "var(--raised)", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700 }}>
-      {t.symbol.slice(0, 3).toUpperCase()}
+      {tr(t.symbol.slice(0, 3).toUpperCase())}
     </span>
   );
 }
 
 export default function SweepCard({ geoBlocked, basket }: { geoBlocked: boolean; basket: { id: string; name: string } }) {
+  const tr = useTr();
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
   const { scan, review, sweep, cancel, status, step, error, tokens, hidden, enabled, legs, quote, result } = useDustSweep(walletClient, address);
@@ -70,18 +73,16 @@ export default function SweepCard({ geoBlocked, basket }: { geoBlocked: boolean;
         </div>
       ) : (
         <>
-          <div role="radiogroup" aria-label="Dust under" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <div role="radiogroup" aria-label={tr("Dust under")} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {LIMITS.map((l) => (
-              <button key={l} role="radio" aria-checked={limit === l} className={`amt ${limit === l ? "on" : ""}`} onClick={() => { setLimit(l); cancel(); }} disabled={busy}>
-                Under ${l.toLocaleString("en-US")}
-              </button>
+              <button key={l} role="radio" aria-checked={limit === l} className={`amt ${limit === l ? "on" : ""}`} onClick={() => { setLimit(l); cancel(); }} disabled={busy}>{tr.rich("Under ${0}", l.toLocaleString("en-US"))}</button>
             ))}
           </div>
 
           <div style={{ marginTop: 16, display: "grid", gap: 2 }}>
-            {status === "scanning" && <p className="muted" style={{ fontSize: 14 }}>Looking for dust…</p>}
+            {status === "scanning" && <p className="muted" style={{ fontSize: 14 }}>{tr("Looking for dust…")}</p>}
             {tokens && under.length === 0 && status !== "scanning" && (
-              <p className="muted" style={{ fontSize: 14 }}>No dust under ${limit.toLocaleString("en-US")} in this wallet.</p>
+              <p className="muted" style={{ fontSize: 14 }}>{tr.rich("No dust under ${0} in this wallet.", limit.toLocaleString("en-US"))}</p>
             )}
             {under.map((t) => {
               const isPicked = picked.some((p) => p.token === t.token);
@@ -102,10 +103,10 @@ export default function SweepCard({ geoBlocked, basket }: { geoBlocked: boolean;
                   />
                   <TokenBadge t={t} />
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: "block", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.symbol}</span>
+                    <span style={{ display: "block", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tr(t.symbol)}</span>
                     {leg && (
                       <span style={{ display: "block", fontSize: 13, color: leg.status === "ok" ? "var(--g60)" : "var(--red, #c00)" }}>
-                        {leg.status === "ok" ? `Sells for ${usd(Number(leg.buyAmount) / 1e6)}` : `Skipped: ${leg.reason}`}
+                        {leg.status === "ok" ? tr(`Sells for ${usd(Number(leg.buyAmount) / 1e6)}`) : tr(`Skipped: ${leg.reason}`)}
                       </span>
                     )}
                   </span>
@@ -113,18 +114,18 @@ export default function SweepCard({ geoBlocked, basket }: { geoBlocked: boolean;
                 </label>
               );
             })}
-            {hidden > 0 && <p style={{ fontSize: 13, color: "var(--g60)", marginTop: 6 }}>Spam · hidden ({hidden})</p>}
-            {under.length > MAX_TOKENS && <p style={{ fontSize: 13, color: "var(--g60)" }}>Up to {MAX_TOKENS} tokens per sweep.</p>}
+            {hidden > 0 && <p style={{ fontSize: 13, color: "var(--g60)", marginTop: 6 }}>{tr.rich("Spam · hidden ({0})", hidden)}</p>}
+            {under.length > MAX_TOKENS && <p style={{ fontSize: 13, color: "var(--g60)" }}>{tr.rich("Up to {0} tokens per sweep.", MAX_TOKENS)}</p>}
           </div>
 
           <div style={{ marginTop: 18, display: "grid", gap: 10, fontSize: 15, color: "var(--g60)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-              <span>Dust picked</span>
-              <span className="num" style={{ color: "var(--ink)" }}>{picked.length} tokens · {usd(pickedUsd)}</span>
+              <span>{tr("Dust picked")}</span>
+              <span className="num" style={{ color: "var(--ink)" }}>{tr.rich("{0} tokens · {1}", picked.length, usd(pickedUsd))}</span>
             </div>
             {quote && (
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-                <span>Into {basket.name} (min)</span>
+                <span>{tr.rich("Into {0} (min)", basket.name)}</span>
                 <span className="num" style={{ color: "var(--ink)" }}>{usd(Number(quote.totalUsdc) / 1e6)}</span>
               </div>
             )}
@@ -134,15 +135,11 @@ export default function SweepCard({ geoBlocked, basket }: { geoBlocked: boolean;
 
           <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
             {!enabled ? (
-              <p className="muted" style={{ textAlign: "center", fontSize: 14 }}>Dust Sweep is switching on soon.</p>
+              <p className="muted" style={{ textAlign: "center", fontSize: 14 }}>{tr("Dust Sweep is switching on soon.")}</p>
             ) : status === "review" && quote ? (
               <>
-                <button className="btn btn-blue" style={{ width: "100%", minHeight: 58, fontSize: 17, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} onClick={() => sweep()}>
-                  Sweep {quote.legs.filter((l) => l.status === "ok").length} tokens
-                </button>
-                <button className="btn btn-ghost" style={{ width: "100%", height: 48 }} onClick={cancel}>
-                  Change
-                </button>
+                <button className="btn btn-blue" style={{ width: "100%", minHeight: 58, fontSize: 17, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} onClick={() => sweep()}>{tr.rich("Sweep {0} tokens", quote.legs.filter((l) => l.status === "ok").length)}</button>
+                <button className="btn btn-ghost" style={{ width: "100%", height: 48 }} onClick={cancel}>{tr("Change")}</button>
               </>
             ) : (
               <button
@@ -152,13 +149,13 @@ export default function SweepCard({ geoBlocked, basket }: { geoBlocked: boolean;
                 disabled={!attest || picked.length === 0 || busy}
                 onClick={() => review(picked, basket.id)}
               >
-                {busy ? step ?? "Working…" : !attest ? "Tick the box above to continue" : `Review ${usd(pickedUsd)}`}
+                {busy ? tr(step) ?? tr("Working…") : !attest ? tr("Tick the box above to continue") : tr(`Review ${usd(pickedUsd)}`)}
               </button>
             )}
           </div>
         </>
       )}
-      {error && <p className="err" role="alert">{error}</p>}
+      {error && <p className="err" role="alert">{tr(error)}</p>}
     </section>
   );
 }

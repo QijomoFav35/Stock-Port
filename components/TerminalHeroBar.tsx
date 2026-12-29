@@ -12,9 +12,11 @@ import { useTerminalSuggest } from "@/hooks/useTerminalSuggest";
 import { companyName, ticker } from "@/lib/companies";
 import { find, meant } from "@/lib/find";
 import { TERMINAL_OPEN, TERMINAL_SHOWN, openTerminal } from "@/lib/terminalBus";
+import { useTr } from "@/components/LangProvider";
 
 /** Typed into the empty box one after another, so visitors see that this is where they write. */
-const EXAMPLES = ["Search a stock or ask anything", "Buy $20 of Big 7", "What is Nvidia trading at?", "How is my portfolio doing?", "Sell half of my TSLAc"];
+const HINT = "Search a stock or ask anything";
+const EXAMPLES = ["Buy $20 of Big 7", "What is Nvidia trading at?", "How is my portfolio doing?", "Sell half of my TSLAc"];
 
 type Choice = { key: string; stock?: string; basket?: { name: string; legs: string[] }; href?: string; ask?: string };
 
@@ -30,11 +32,12 @@ function choices(q: string, asks: string[], clear?: string): Choice[] {
 }
 
 /** The text to show in the empty box right now. Types, waits, clears, moves on. Still text when motion is unwanted. */
-function useTyping(on: boolean): string {
+function useTyping(on: boolean, hint: string): string {
   const [text, setText] = useState("");
   useEffect(() => {
+    const lines = [hint, ...EXAMPLES];
     if (!on || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setText(EXAMPLES[0]);
+      setText(hint);
       return;
     }
     let line = 0;
@@ -42,7 +45,7 @@ function useTyping(on: boolean): string {
     let back = false;
     let timer = 0;
     const step = () => {
-      const full = EXAMPLES[line];
+      const full = lines[line];
       n += back ? -1 : 1;
       setText(`${full.slice(0, n)}|`);
       let wait = back ? 22 : 55 + Math.random() * 45;
@@ -51,7 +54,7 @@ function useTyping(on: boolean): string {
         wait = 2200;
       } else if (back && n === 0) {
         back = false;
-        line = (line + 1) % EXAMPLES.length;
+        line = (line + 1) % lines.length;
         wait = 350;
       }
       timer = window.setTimeout(step, wait);
@@ -59,17 +62,18 @@ function useTyping(on: boolean): string {
     setText("|");
     timer = window.setTimeout(step, 600);
     return () => window.clearTimeout(timer);
-  }, [on]);
+  }, [on, hint]);
   return text;
 }
 
 export default function TerminalHeroBar() {
+  const tr = useTr();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [picked, setSel] = useState<number>(); // undefined: nothing moved yet, so a clear match is ready for Enter
   const router = useRouter();
   const [focused, setFocused] = useState(false);
-  const typing = useTyping(!focused && !q);
+  const typing = useTyping(!focused && !q, tr(HINT));
   const clear = meant(q);
   const list = choices(q, useTerminalSuggest(q, open), clear);
   const sel = Math.min(picked ?? list.findIndex((c) => (clear ? c.stock === clear : c.basket?.name.toLowerCase() === q.trim().toLowerCase())), list.length - 1);
@@ -162,7 +166,7 @@ export default function TerminalHeroBar() {
             }
           }}
           placeholder={typing}
-          aria-label="Search a stock or ask Stock Port"
+          aria-label={tr("Search a stock or ask Stock Port")}
           role="combobox"
           aria-expanded={open && list.length > 0}
           aria-controls={id}
@@ -172,7 +176,7 @@ export default function TerminalHeroBar() {
           enterKeyHint="go"
           maxLength={200}
         />
-        <button type="submit" className="term-go" aria-label="Send">
+        <button type="submit" className="term-go" aria-label={tr("Send")}>
           <SendIcon />
         </button>
       </form>
@@ -184,12 +188,12 @@ export default function TerminalHeroBar() {
                 {c.stock ? (
                   <>
                     <AssetLogo symbol={c.stock} size={28} />
-                    {companyName(c.stock)} <span className="muted">{ticker(c.stock)}</span>
+                    {tr(companyName(c.stock))} <span className="muted">{tr(ticker(c.stock))}</span>
                   </>
                 ) : c.basket ? (
                   <>
                     <AssetStack symbols={c.basket.legs} size={28} />
-                    {c.basket.name} <span className="muted">Basket</span>
+                    {tr(c.basket.name)} <span className="muted">{tr("Basket")}</span>
                   </>
                 ) : (
                   c.ask

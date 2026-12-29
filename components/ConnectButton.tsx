@@ -11,8 +11,10 @@ import Icon from "@/components/Icon";
 import WalletMenu from "@/components/WalletMenu";
 import { hadSession, noteConnected, noteGone } from "@/lib/walletBus";
 import { warmSignIn } from "@/lib/walletWarm";
+import { useTr } from "@/components/LangProvider";
 
 export default function ConnectButton({ className = "", full = false }: { className?: string; full?: boolean }) {
+  const tr = useTr();
   const { address, isConnected } = useAccount();
   // After a refresh a saved wallet takes a moment to come back: say so. Don't use wagmi's own status for this, it
   // reads "connecting" for people who never connected. In the top bar this only renders in the browser.
@@ -48,9 +50,7 @@ export default function ConnectButton({ className = "", full = false }: { classN
   if (!full && !settled && !opening && !away && hadWallet) {
     return (
       <div className={className}>
-        <button className="btn btn-ghost btn-sm" style={{ whiteSpace: "nowrap" }} disabled aria-busy="true">
-          Reconnecting…
-        </button>
+        <button className="btn btn-ghost btn-sm" style={{ whiteSpace: "nowrap" }} disabled aria-busy="true">{tr("Reconnecting…")}</button>
       </div>
     );
   }
@@ -64,7 +64,7 @@ export default function ConnectButton({ className = "", full = false }: { classN
         style={{ width: full ? "100%" : undefined }}
       >
         <Icon name="ph-wallet" size={18} />
-        {opening ? "Opening…" : authenticated && !settled && !away ? "Connecting…" : "Connect"}
+        {opening ? tr("Opening…") : authenticated && !settled && !away ? tr("Connecting…") : tr("Connect")}
       </button>
     </div>
   );

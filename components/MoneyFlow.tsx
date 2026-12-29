@@ -5,6 +5,7 @@
 import { AAVE_SPOKE } from "@/lib/aave";
 import { LOAN_GUARD } from "@/lib/loanGuard";
 import { WEEKEND_STOP } from "@/lib/weekendStop";
+import { getTr } from "@/lib/i18nServer";
 
 type Layer = { name: string; tag?: string; body: string; contract?: string };
 
@@ -42,26 +43,27 @@ const LAYERS: Layer[] = [
 
 const short = (a: string) => `${a.slice(0, 6)}...${a.slice(-4)}`;
 
-export default function MoneyFlow() {
+export default async function MoneyFlow() {
+  const tr = await getTr();
   return (
-    <ol className="flow" aria-label="Where your money goes in a Stock Port loan">
+    <ol className="flow" aria-label={tr("Where your money goes in a Stock Port loan")}>
       {/* An optional layer whose contract isn't set on this site isn't live here, so it isn't shown. */}
       {LAYERS.filter((l) => !l.tag || l.contract).map((l) => (
         <li key={l.name} className="card flow-layer">
           <div className="flow-head">
-            <span className="flow-name">{l.name}</span>
+            <span className="flow-name">{tr(l.name)}</span>
             {l.tag && (
               <span className="tag" style={{ fontSize: 11, padding: "3px 9px" }}>
-                {l.tag}
+                {tr(l.tag)}
               </span>
             )}
             {l.contract && (
-              <a href={`https://basescan.org/address/${l.contract}`} target="_blank" rel="noreferrer" className="mono flow-addr" title={l.contract}>
+              <a href={`https://basescan.org/address/${l.contract}`} target="_blank" rel="noreferrer" className="mono flow-addr" title={tr(l.contract)}>
                 {short(l.contract)}
               </a>
             )}
           </div>
-          <p className="flow-body">{l.body}</p>
+          <p className="flow-body">{tr(l.body)}</p>
         </li>
       ))}
     </ol>

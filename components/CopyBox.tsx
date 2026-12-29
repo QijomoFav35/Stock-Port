@@ -1,12 +1,14 @@
 "use client";
 /** Text to copy, with a button that does it. */
 import { useState } from "react";
+import { useTr } from "@/components/LangProvider";
 
 export default function CopyBox({ text, mono = true, main = false }: { text: string; mono?: boolean; /** The one to use first. */ main?: boolean }) {
+  const tr = useTr();
   const [done, setDone] = useState(false);
   return (
     <div className="copybox">
-      <pre className={mono ? "mono" : undefined}>{text}</pre>
+      <pre className={mono ? "mono" : undefined}>{tr(text)}</pre>
       <button
         type="button"
         className={`btn btn-sm ${main ? "btn-blue" : "btn-ghost"}`}
@@ -18,7 +20,7 @@ export default function CopyBox({ text, mono = true, main = false }: { text: str
           } catch {}
         }}
       >
-        {done ? "Copied" : "Copy"}
+        {done ? tr("Copied") : tr("Copy")}
       </button>
     </div>
   );

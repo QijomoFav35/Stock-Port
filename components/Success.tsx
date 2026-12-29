@@ -6,6 +6,7 @@
  * Facts are moments from the stock's own market history, never about a person.
  */
 import { findBasket } from "@/lib/baskets";
+import { useTr } from "@/components/LangProvider";
 
 export function SuccessCheck({ size = 26 }: { size?: number }) {
   return (
@@ -85,14 +86,15 @@ export default function Success({
   sub?: string;
   chips?: string[];
 }) {
+  const tr = useTr();
   if (!kind) {
     return (
       <div className={`ok-box${center ? " ok-center" : ""}`} role="status">
         <div className="ok-head">
           <SuccessCheck />
-          <span>Successful</span>
+          <span>{tr("Successful")}</span>
         </div>
-        {line && <div className="ok-line">{line}</div>}
+        {line && <div className="ok-line">{tr(line)}</div>}
       </div>
     );
   }
@@ -111,33 +113,33 @@ export default function Success({
   return (
     <div className={`rc rc-${theme}`} role="status">
       <div className="rc-top">
-        <span>Stock Port</span>
-        <span>{c.eyebrow}</span>
+        <span>{tr("Stock Port")}</span>
+        <span>{tr(c.eyebrow)}</span>
       </div>
       <div className="rc-ok">
         <SuccessCheck size={18} />
-        <span>Successful</span>
+        <span>{tr("Successful")}</span>
       </div>
-      <div className="rc-title">{heading}</div>
-      <div className="rc-sub">{sub ?? (kind === "buy" && bt ? bt.sub : c.sub)}</div>
+      <div className="rc-title">{tr(heading)}</div>
+      <div className="rc-sub">{tr(sub) ?? (kind === "buy" && bt ? tr(bt.sub) : tr(c.sub))}</div>
       {amount !== undefined && <div className="rc-amt">${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>}
       {syms.length > 0 && (
         <div className="rc-chips">
           {syms.slice(0, 8).map((s) => (
-            <span key={s}>{s}</span>
+            <span key={s}>{tr(s)}</span>
           ))}
         </div>
       )}
-      {line && <div className="rc-line">{line}</div>}
+      {line && <div className="rc-line">{tr(line)}</div>}
       {fact && (
         <div className="rc-fact">
-          <b>Did you know</b>
-          {fact}
+          <b>{tr("Did you know")}</b>
+          {tr(fact)}
         </div>
       )}
       <div className="rc-foot">
-        <span>{date}</span>
-        <span>Base</span>
+        <span>{tr(date)}</span>
+        <span>{tr("Base")}</span>
       </div>
     </div>
   );

@@ -4,6 +4,7 @@ import TradeTabs from "@/components/TradeTabs";
 import { GEO_HEADER, isPerpsBlocked } from "@/lib/geo";
 import { chartCandles, getPerpMarkets } from "@/lib/perpMarkets";
 import { PERP_SYMBOLS } from "@/lib/perps";
+import { getTr } from "@/lib/i18nServer";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,7 @@ export const metadata = {
 };
 
 export default async function PerpsPage({ searchParams }: { searchParams: Promise<{ stock?: string | string[] }> }) {
+  const tr = await getTr();
   const raw = (await searchParams).stock;
   const want = (Array.isArray(raw) ? raw[0] : raw)?.toLowerCase();
   // The page never waits long for the exchange: after two seconds it opens and the prices follow.
@@ -26,7 +28,7 @@ export default async function PerpsPage({ searchParams }: { searchParams: Promis
     <main className="glowbg px-page">
       <section className="wrap sec-page" style={{ paddingBottom: 64 }}>
         <TradeTabs />
-        <h1 className="sr-only">Stock perps</h1>
+        <h1 className="sr-only">{tr("Stock perps")}</h1>
         <PerpsDesk geoBlocked={geoBlocked} initial={initial} first={first} candles={candles.slice(-180).map(({ time, open, high, low, close }) => ({ time, open, high, low, close }))} />
       </section>
     </main>

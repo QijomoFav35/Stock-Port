@@ -22,6 +22,7 @@ import { usd } from "@/lib/format";
 import { privyFund } from "@/lib/privyBus";
 import { publicClient } from "@/lib/publicClient";
 import { isUserRejection } from "@/lib/walletCaps";
+import { useTr } from "@/components/LangProvider";
 
 type Token = BridgeBalance;
 
@@ -70,6 +71,7 @@ const TokenButton = ({ t, disabled, onClick }: { t: Token; disabled: boolean; on
 };
 
 function TokenSheet({ title, tokens, now, note, onPick, onClose }: { title: string; tokens: Token[]; now: Token; note?: string; onPick: (t: Token) => void; onClose: () => void }) {
+  const tr = useTr();
   const [q, setQ] = useState("");
   const [net, setNet] = useState<number>();
   const find = q.trim().toLowerCase();
@@ -79,16 +81,14 @@ function TokenSheet({ title, tokens, now, note, onPick, onClose }: { title: stri
     <AssetSheet title={title} onClose={onClose}>
       {nets.length > 1 && (
         <>
-          <input className="input" style={{ marginTop: 0, flex: "none" }} placeholder="Search token or network" aria-label="Search token or network" value={q} onChange={(e) => setQ(e.target.value)} />
-          <div className="ax-nets" role="group" aria-label="Network">
-            <button type="button" className={net ? "" : "on"} aria-pressed={!net} onClick={() => setNet(undefined)}>
-              All networks
-            </button>
+          <input className="input" style={{ marginTop: 0, flex: "none" }} placeholder={tr("Search token or network")} aria-label={tr("Search token or network")} value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="ax-nets" role="group" aria-label={tr("Network")}>
+            <button type="button" className={net ? "" : "on"} aria-pressed={!net} onClick={() => setNet(undefined)}>{tr("All networks")}</button>
             {nets.map((x) => (
               <button key={x.id} type="button" className={net === x.id ? "on" : ""} aria-pressed={net === x.id} onClick={() => setNet(x.id)}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={x.logo} alt="" width={20} height={20} loading="lazy" />
-                {x.name}
+                {tr(x.name)}
               </button>
             ))}
           </div>
@@ -110,14 +110,15 @@ function TokenSheet({ title, tokens, now, note, onPick, onClose }: { title: stri
             />
           );
         })}
-        {!list.length && <p className="ax-note">No match</p>}
+        {!list.length && <p className="ax-note">{tr("No match")}</p>}
       </div>
-      {note && <p className="ax-note" style={{ margin: 0 }}>{note}</p>}
+      {note && <p className="ax-note" style={{ margin: 0 }}>{tr(note)}</p>}
     </AssetSheet>
   );
 }
 
 export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
+  const tr = useTr();
   const { address, connector } = useAccount();
   const { data: walletClient } = useWalletClient();
   // Email wallets live on Base only. Another wallet in this browser can pay from other networks for them.
@@ -312,15 +313,13 @@ export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
     const x = bridgeChain(bridge.pending.chainId)!;
     const y = bridgeChain(bridge.pending.toChainId)!;
     return (
-      <section className="card pad" aria-label="Swap and bridge">
+      <section className="card pad" aria-label={tr("Swap and bridge")}>
         <ol className="ax-steps" role="status">
           <li>
             <AssetLogo symbol={x.name} logo={x.logo} />
             <span className="ax-name">
-              <b>Sent on {x.name}</b>
-              <a style={{ fontSize: 13 }} href={`${x.explorer}/tx/${bridge.pending.tx}`} target="_blank" rel="noopener noreferrer">
-                View transaction
-              </a>
+              <b>{tr.rich("Sent on {0}", x.name)}</b>
+              <a style={{ fontSize: 13 }} href={`${x.explorer}/tx/${bridge.pending.tx}`} target="_blank" rel="noopener noreferrer">{tr("View transaction")}</a>
             </span>
             <span className="ax-state">
               <SuccessCheck size={22} />
@@ -329,29 +328,23 @@ export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
           <li>
             <AssetLogo symbol={y.name} logo={y.logo} />
             <span className="ax-name">
-              <b>Arriving on {y.name}</b>
-              <small>You can leave this page</small>
+              <b>{tr.rich("Arriving on {0}", y.name)}</b>
+              <small>{tr("You can leave this page")}</small>
             </span>
-            <span className="ax-state">Pending</span>
+            <span className="ax-state">{tr("Pending")}</span>
           </li>
         </ol>
-        <button type="button" className="btn btn-ghost ax-cta" onClick={again}>
-          New swap
-        </button>
+        <button type="button" className="btn btn-ghost ax-cta" onClick={again}>{tr("New swap")}</button>
       </section>
     );
   }
   if (address && (bridge.status === "success" || swap.status === "success")) {
     const r = bridge.status === "success" ? bridge.received : undefined;
     return (
-      <section className="card pad" aria-label="Swap and bridge">
+      <section className="card pad" aria-label={tr("Swap and bridge")}>
         {r ? <Success kind="bridge" title={`Landed on ${bridgeChain(r.toChainId)?.name}`} line={r.amount && r.symbol ? `${show(Number(r.amount), r.symbol)} ${r.symbol}` : undefined} /> : <Success kind="swap" />}
-        <Link href="/baskets" className="btn btn-blue ax-cta">
-          Buy stocks
-        </Link>
-        <button type="button" className="btn btn-ghost ax-cta" style={{ marginTop: 8 }} onClick={again}>
-          New swap
-        </button>
+        <Link href="/baskets" className="btn btn-blue ax-cta">{tr("Buy stocks")}</Link>
+        <button type="button" className="btn btn-ghost ax-cta" style={{ marginTop: 8 }} onClick={again}>{tr("New swap")}</button>
       </section>
     );
   }
@@ -371,20 +364,18 @@ export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
     );
   else if (!payer)
     cta = (
-      <button type="button" className="btn btn-blue ax-cta" onClick={() => setSheet("payer")}>
-        Choose a wallet to pay from
-      </button>
+      <button type="button" className="btn btn-blue ax-cta" onClick={() => setSheet("payer")}>{tr("Choose a wallet to pay from")}</button>
     );
   else
     cta = (
       <button type="button" className="btn btn-blue ax-cta" disabled={!price || short || sending} aria-busy={sending || pricing || undefined} onClick={() => void (cross ? bridge.send() : swap.swap())}>
-        {sending ? (step ?? "Confirm in your wallet") : !want ? "Enter an amount" : short ? `Not enough ${sell.symbol}` : pricing ? "Getting a price…" : cross && sell.symbol === buy.symbol ? `Bridge to ${to.name}` : "Swap"}
+        {sending ? (tr(step) ?? tr("Confirm in your wallet")) : !want ? tr("Enter an amount") : short ? tr(`Not enough ${sell.symbol}`) : pricing ? tr("Getting a price…") : cross && sell.symbol === buy.symbol ? tr(`Bridge to ${to.name}`) : tr("Swap")}
       </button>
     );
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
-      <section className="card pad" aria-label="Swap and bridge">
+      <section className="card pad" aria-label={tr("Swap and bridge")}>
         <AssetPanel
           label="Sell"
           value={amount}
@@ -392,7 +383,7 @@ export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
           disabled={sending}
           foot={usd(price?.inUsd ?? 0)}
           quick={have > 0n && <AssetQuick onPick={part} disabled={sending} />}
-          right={payer && <>Balance {known ? nice(num(have, sell.decimals)) : "…"}</>}
+          right={payer && <>{tr.rich("Balance {0}", known ? nice(num(have, sell.decimals)) : "…")}</>}
         >
           <TokenButton t={sell} disabled={sending} onClick={() => setSheet("sell")} />
         </AssetPanel>
@@ -415,38 +406,26 @@ export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
           />
         )}
         {embedded && other && !onBase(sell) && (
-          <p className="ax-note">
-            Paying from {other.name}.{" "}
-            <button type="button" className="linkish" disabled={sending} onClick={() => setSheet("payer")}>
-              Change
-            </button>
-          </p>
+          <p className="ax-note">{tr.rich("Paying from {0}. {1}", other.name, <button type="button" className="linkish" disabled={sending} onClick={() => setSheet("payer")}>{tr("Change")}</button>)}</p>
         )}
         {noGas && (
-          <p className="ax-note">
-            No {from.coin} on {from.name} for the network fee.
-          </p>
+          <p className="ax-note">{tr.rich("No {0} on {1} for the network fee.", from.coin, from.name)}</p>
         )}
         {lowEth && (
-          <p className="ax-note">
-            No ETH on Base for gas.{" "}
-            <button type="button" className="linkish" disabled={sending} onClick={() => setBuyPick(BASE_ETH)}>
-              Buy ETH
-            </button>
+          <p className="ax-note">{tr("No ETH on Base for gas.")}{" "}
+            <button type="button" className="linkish" disabled={sending} onClick={() => setBuyPick(BASE_ETH)}>{tr("Buy ETH")}</button>
           </p>
         )}
         {cta}
         {error && (
           <p className="err" role="alert">
-            {error}
+            {tr(error)}
           </p>
         )}
       </section>
 
       {address && (
-        <button type="button" className="btn btn-ghost" onClick={() => privyFund({ address, amount: "25" })}>
-          Add funds
-        </button>
+        <button type="button" className="btn btn-ghost" onClick={() => privyFund({ address, amount: "25" })}>{tr("Add funds")}</button>
       )}
 
       {sheet === "sell" && <TokenSheet title="Sell" tokens={all} now={sell} onPick={(t) => choose("sell", t)} onClose={() => setSheet(undefined)} />}
@@ -482,7 +461,7 @@ export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
           </div>
           {otherError && (
             <p className="err" role="alert">
-              {otherError}
+              {tr(otherError)}
             </p>
           )}
         </AssetSheet>

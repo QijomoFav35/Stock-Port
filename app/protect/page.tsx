@@ -7,6 +7,7 @@ import LendTabs from "@/components/LendTabs";
 import MarketRead from "@/components/MarketRead";
 import { LOAN_KINDS } from "@/lib/readCards";
 import WeekendStopCard from "@/components/WeekendStopCard";
+import { getTr } from "@/lib/i18nServer";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,8 @@ export const metadata = {
   description: "Loan Guard repays part of your loan before liquidation, from your own USDC reserve. Weekend Stop acts before US markets close.",
 };
 
-export default function ProtectPage() {
+export default async function ProtectPage() {
+  const tr = await getTr();
   return (
     <main className="glowbg">
       <section className="wrap sec-page" style={{ paddingBottom: 64 }}>
@@ -24,8 +26,7 @@ export default function ProtectPage() {
           tabs={<LendTabs on="/protect" />}
           label="Loan Guard"
           title={
-            <>
-              Loan Guard repays part of a loan <em>before liquidation.</em>
+            <>{tr("Loan Guard repays part of a loan")}{" "}<em>{tr("before liquidation.")}</em>
             </>
           }
           sub="From your own USDC reserve. A higher trigger applies on weekends."

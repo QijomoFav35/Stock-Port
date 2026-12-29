@@ -4,5 +4,5 @@ export async function requireOpenRegion(what: string) {
     .then((r) => (r.ok ? (r.json() as Promise<{ tradingBlocked?: boolean }>) : undefined))
     .catch(() => undefined);
   if (typeof geo?.tradingBlocked !== "boolean") throw new Error("We couldn't check your region. Try again in a moment.");
-  if (geo.tradingBlocked) throw new Error(`${what} not available in your region.`);
+  if (geo.tradingBlocked) throw new Error(`${what} isn't available in your region.`);
 }

@@ -4,6 +4,7 @@ import GateHead from "@/components/GateHead";
 import EarnCard, { type EarnRates } from "@/components/EarnCard";
 import LendTabs from "@/components/LendTabs";
 import { getAaveYield } from "@/lib/aaveYield";
+import { getTr } from "@/lib/i18nServer";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,7 @@ export const metadata = {
 };
 
 export default async function EarnPage() {
+  const tr = await getTr();
   const geoBlocked = isTradingBlocked((await headers()).get(GEO_HEADER));
   const y = await getAaveYield().catch(() => undefined);
   const rates: EarnRates | undefined = y ? { base: y.usdcSupplyApy, reward: y.usdcSupplyReward, rewardEnds: y.usdcRewardEnds } : undefined;
@@ -25,10 +27,8 @@ export default async function EarnPage() {
           gate="A1"
           label="Lending"
           title={
-            <>
-              Lend USDC
-              <br />
-              <em>Earn from stock loans.</em>
+            <>{tr("Lend USDC")}<br />
+              <em>{tr("Earn from stock loans.")}</em>
             </>
           }
           sub="Your USDC earns a variable rate from borrowers who post tokenized stocks on Aave."

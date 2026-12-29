@@ -1,6 +1,7 @@
 import Icon from "@/components/Icon";
 import type { IconName } from "@/lib/icons";
 import { DRIFT_GUARD_ON, NAV_DRIFT_MAX_PCT } from "@/lib/peg";
+import { getTr } from "@/lib/i18nServer";
 
 /** Only rules the code enforces today are listed, so none needs a status badge. */
 const RULES: { icon: IconName; title: string; body: string; live: boolean }[] = [
@@ -15,10 +16,11 @@ const RULES: { icon: IconName; title: string; body: string; live: boolean }[] = 
   { icon: "ph-eye", title: "Verified contracts only", body: "Every call is checked against an allowlist before your wallet opens.", live: true },
 ];
 
-export default function Guardrails() {
+export default async function Guardrails() {
+  const tr = await getTr();
   return (
     <div className="card pad">
-      <div className="card-title">Guardrails</div>
+      <div className="card-title">{tr("Guardrails")}</div>
       <div style={{ display: "grid", gap: 14, columnGap: 32, marginTop: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))" }}>
         {RULES.filter((r) => r.live).map((r) => (
           <div key={r.title} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
@@ -26,8 +28,8 @@ export default function Guardrails() {
               <Icon name={r.icon} size={20} />
             </span>
             <div style={{ flex: 1 }}>
-              <div style={{ fontWeight: 600 }}>{r.title}</div>
-              <div style={{ fontSize: 14, color: "var(--g60)", marginTop: 2 }}>{r.body}</div>
+              <div style={{ fontWeight: 600 }}>{tr(r.title)}</div>
+              <div style={{ fontSize: 14, color: "var(--g60)", marginTop: 2 }}>{tr(r.body)}</div>
             </div>
           </div>
         ))}

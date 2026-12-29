@@ -7,6 +7,7 @@ import ConnectPrompt from "@/components/ConnectPrompt";
 import { useLoanGuard, type GuardState, guardStatus, GUARD_STATUS_LABEL } from "@/hooks/useLoanGuard";
 import { GUARD_PRESETS, GUARD_PREVIEW, type GuardPreset } from "@/lib/loanGuard";
 import Success from "@/components/Success";
+import { useTr } from "@/components/LangProvider";
 
 const usd = (raw: bigint) => "$" + Number(formatUnits(raw, 6)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const num = (v: string) => (v.trim() && Number.isFinite(Number(v)) ? Number(v) : NaN);
@@ -29,6 +30,7 @@ const SAMPLE: GuardState = {
 
 /** Route A2: Loan Guard. A USDC reserve that repays your Aave loan before liquidation. */
 export default function GuardCard() {
+  const tr = useTr();
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
   const live = useLoanGuard(walletClient, address);
@@ -98,11 +100,9 @@ export default function GuardCard() {
   return (
     <section className="card pad">
       {/* The Guard Agent's log sits next to this card on /borrow; onchain totals are on /stats. */}
-      <div className="card-title">Your guard</div>
+      <div className="card-title">{tr("Your guard")}</div>
       {!g.deployed ? (
-        <p className="muted" style={{ marginTop: 10, fontSize: 14 }}>
-          Launching soon. The contract is being deployed on Base.
-        </p>
+        <p className="muted" style={{ marginTop: 10, fontSize: 14 }}>{tr("Launching soon. The contract is being deployed on Base.")}</p>
       ) : !address && !GUARD_PREVIEW ? (
         <div style={{ marginTop: 12 }}>
           <ConnectPrompt />
@@ -112,32 +112,30 @@ export default function GuardCard() {
           {g.state && (
             <div className="soft" style={{ padding: 18, borderRadius: 18, marginTop: 12, display: "grid", gap: 8, fontSize: 14 }}>
               <div className="rule">
-                <span>Status</span>
-                <span style={{ fontWeight: 600 }}>{GUARD_STATUS_LABEL[gs]}</span>
+                <span>{tr("Status")}</span>
+                <span style={{ fontWeight: 600 }}>{tr(GUARD_STATUS_LABEL[gs])}</span>
               </div>
               {hasDebt && health !== undefined && (
                 <div className="rule">
-                  <span>Your loan now</span>
-                  <span>
-                    Health <span className="num">{health.toFixed(2)}</span> · a <span className="num">{cushion(health)}%</span> drop liquidates
-                  </span>
+                  <span>{tr("Your loan now")}</span>
+                  <span>{tr.rich("Health {0} · a {1} drop liquidates", <span className="num">{health.toFixed(2)}</span>, <span className="num">{cushion(health)}%</span>)}</span>
                 </div>
               )}
               <div className="rule">
-                <span>Reserve</span>
+                <span>{tr("Reserve")}</span>
                 <span className="num">{usd(g.state.reserve)}</span>
               </div>
               {g.state.lastProtect > 0 && (
                 <div className="rule">
-                  <span>Last top-up</span>
+                  <span>{tr("Last top-up")}</span>
                   <span className="num">{mounted ? new Date(g.state.lastProtect * 1000).toLocaleString("en-US") : "…"}</span>
                 </div>
               )}
             </div>
           )}
 
-          <div style={{ fontSize: 14, fontWeight: 600, marginTop: 18 }}>How early should it step in?</div>
-          <div className="presets" role="radiogroup" aria-label="Loan Guard setting">
+          <div style={{ fontSize: 14, fontWeight: 600, marginTop: 18 }}>{tr("How early should it step in?")}</div>
+          <div className="presets" role="radiogroup" aria-label={tr("Loan Guard setting")}>
             {PRESETS.map((p) => (
               <button
                 key={p.id}
@@ -148,21 +146,17 @@ export default function GuardCard() {
                 disabled={busy}
                 onClick={() => pick(p)}
               >
-                <span className="preset-name">{p.name}</span>
-                <span className="preset-body">
-                  Repays at {cushion(p.trigger)}% from liquidation
-                </span>
+                <span className="preset-name">{tr(p.name)}</span>
+                <span className="preset-body">{tr.rich("Repays at {0}% from liquidation", cushion(p.trigger))}</span>
               </button>
             ))}
           </div>
           <button type="button" className="linkish" style={{ marginTop: 6, fontSize: 13 }} onClick={() => setAdvanced((a) => !a)} aria-expanded={advanced}>
-            {advanced ? "Hide advanced" : "Advanced"}
+            {advanced ? tr("Hide advanced") : tr("Advanced")}
           </button>
           {advanced && (
             <div className="grid-3" style={{ marginTop: 10 }}>
-              <label className="field">
-                Trigger
-                <AmountInput
+              <label className="field">{tr("Trigger")}<AmountInput
                   className="input num"
                   value={trigger}
                   onValue={(v) => {
@@ -172,9 +166,7 @@ export default function GuardCard() {
                   disabled={busy}
                 />
               </label>
-              <label className="field">
-                Target
-                <AmountInput
+              <label className="field">{tr("Target")}<AmountInput
                   className="input num"
                   value={target}
                   onValue={(v) => {
@@ -184,9 +176,7 @@ export default function GuardCard() {
                   disabled={busy}
                 />
               </label>
-              <label className="field">
-                Weekend
-                <AmountInput
+              <label className="field">{tr("Weekend")}<AmountInput
                   className="input num"
                   placeholder="off"
                   value={weekend}
@@ -200,12 +190,10 @@ export default function GuardCard() {
             </div>
           )}
 
-          <label className="field" style={{ display: "block", marginTop: 14 }}>
-            Add USDC to the reserve
-            <AmountInput className="input num" placeholder="0" value={fund} onValue={setFund} disabled={busy} />
+          <label className="field" style={{ display: "block", marginTop: 14 }}>{tr("Add USDC to the reserve")}<AmountInput className="input num" placeholder="0" value={fund} onValue={setFund} disabled={busy} />
           </label>
-          {!rulesOk && <p className="err" role="alert">Trigger must be at least 1.02, target above trigger (max 3), weekend between them.</p>}
-          {rulesOk && !reserveOk && <p className="err" role="alert">Add at least 1 USDC to the reserve so the Guard Agent can repay for you.</p>}
+          {!rulesOk && <p className="err" role="alert">{tr("Trigger must be at least 1.02, target above trigger (max 3), weekend between them.")}</p>}
+          {rulesOk && !reserveOk && <p className="err" role="alert">{tr("Add at least 1 USDC to the reserve so the Guard Agent can repay for you.")}</p>}
 
           <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
             <button aria-busy={Boolean(busy) || undefined}
@@ -214,23 +202,19 @@ export default function GuardCard() {
               disabled={!valid || busy || !g.builderCodeConfigured}
               onClick={() => g.arm(t, tg, w, fundRaw)}
             >
-              {busy ? g.step ?? "Working…" : armed ? "Update guard" : "Turn on Loan Guard"}
+              {busy ? tr(g.step) ?? tr("Working…") : armed ? tr("Update guard") : tr("Turn on Loan Guard")}
             </button>
             {g.state && g.state.reserve > 0n && (
-              <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={busy} onClick={() => g.withdrawReserve(g.state!.reserve)}>
-                Withdraw {usd(g.state.reserve)} reserve
-              </button>
+              <button aria-busy={Boolean(busy) || undefined} className="btn btn-ghost" disabled={busy} onClick={() => g.withdrawReserve(g.state!.reserve)}>{tr.rich("Withdraw {0} reserve", usd(g.state.reserve))}</button>
             )}
           </div>
           {previewNote && (
-            <p className="muted" style={{ fontSize: 14, marginTop: 12 }}>
-              Preview mode: nothing was sent. This button opens your wallet once the contract is live.
-            </p>
+            <p className="muted" style={{ fontSize: 14, marginTop: 12 }}>{tr("Preview mode: nothing was sent. This button opens your wallet once the contract is live.")}</p>
           )}
           {g.status === "success" && (
             <Success kind="guard" />
           )}
-          {g.error && <p className="err" role="alert">{g.error}</p>}
+          {g.error && <p className="err" role="alert">{tr(g.error)}</p>}
         </>
       )}
     </section>

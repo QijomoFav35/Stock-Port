@@ -17,6 +17,7 @@ import type { StockInfo } from "@/components/BasketDesk";
 import Term from "@/components/Term";
 import { usd } from "@/lib/format";
 import Success from "@/components/Success";
+import { useTr } from "@/components/LangProvider";
 
 const RULES_KEY = (a: string) => `sp_autopilot_rules_${a.toLowerCase()}`;
 const LAST_KEY = (a: string) => `sp_autopilot_last_${a.toLowerCase()}`;
@@ -51,6 +52,7 @@ export default function AutoPilotCard({
   geoBlocked: boolean;
   onApprove: (from: string, to: string) => void;
 }) {
+  const tr = useTr();
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
   const ap = useAutoPilot(walletClient, address);
@@ -214,28 +216,21 @@ export default function AutoPilotCard({
 
   return (
     <div className="card pad ap">
-      <div role="tablist" aria-label="AutoPilot mode" className="ap-modes">
+      <div role="tablist" aria-label={tr("AutoPilot mode")} className="ap-modes">
         {(["tap", "auto"] as const).map((m) => (
           <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? "on" : ""} onClick={() => setMode(m)}>
-            {m === "tap" ? "Tap to approve" : "Auto"}
+            {m === "tap" ? tr("Tap to approve") : tr("Auto")}
           </button>
         ))}
       </div>
       <div className="ap-rules">
         <label className="ap-rule">
           <input type="checkbox" checked={rules.autoRotate} onChange={(e) => update({ autoRotate: e.target.checked })} />
-          <span>
-            Rotate into the 7-day leader when it beats my basket by
-            <AmountInput className="input num ap-num" value={String(rules.minEdgePct)} onValue={(v) => v && update({ minEdgePct: Number(v) || 0 })} />
-            pts
-          </span>
+          <span>{tr.rich("Rotate into the 7-day leader when it beats my basket by{0}pts", <AmountInput className="input num ap-num" value={String(rules.minEdgePct)} onValue={(v) => v && update({ minEdgePct: Number(v) || 0 })} />)}</span>
         </label>
         <label className="ap-rule">
           <input type="checkbox" checked={rules.cutLosers} onChange={(e) => update({ cutLosers: e.target.checked })} />
-          <span>
-            Cut a losing basket when it&apos;s down
-            <AmountInput className="input num ap-num" value={String(Math.abs(rules.cutAtPct))} onValue={(v) => v && update({ cutAtPct: -Math.min(90, Number(v) || 0) })} />% over 7 days
-          </span>
+          <span>{tr.rich("Cut a losing basket when it's down{0}% over 7 days", <AmountInput className="input num ap-num" value={String(Math.abs(rules.cutAtPct))} onValue={(v) => v && update({ cutAtPct: -Math.min(90, Number(v) || 0) })} />)}</span>
         </label>
         <label className="ap-rule">
           <input
@@ -244,25 +239,21 @@ export default function AutoPilotCard({
             disabled={mode === "auto"}
             onChange={(e) => update({ weekendPause: e.target.checked })}
           />
-          <span>Pause while markets are closed </span>
+          <span>{tr("Pause while markets are closed")}{" "}</span>
         </label>
         <label className="ap-rule">
-          <span style={{ marginLeft: 26 }}>
-            At most one move every
-            <input className="input num ap-num" inputMode="numeric" value={rules.cadenceDays} onChange={(e) => update({ cadenceDays: Math.max(0, Math.round(Number(e.target.value) || 0)) })} />
-            days
-          </span>
+          <span style={{ marginLeft: 26 }}>{tr.rich("At most one move every{0}days", <input className="input num ap-num" inputMode="numeric" value={rules.cadenceDays} onChange={(e) => update({ cadenceDays: Math.max(0, Math.round(Number(e.target.value) || 0)) })} />)}</span>
         </label>
         {mode === "auto" && (
           <label className="ap-rule">
             <span style={{ marginLeft: 26 }}>
-              <Term label="Max slippage">Max slippage vs NAV</Term>
+              <Term label="Max slippage">{tr("Max slippage vs NAV")}</Term>
               <AmountInput className="input num ap-num" value={slippage} onValue={setSlippage} />%
             </span>
           </label>
         )}
       </div>
-      {mode === "auto" && rules.cadenceDays < 1 && <p className="muted" style={{ fontSize: 13 }}>Auto moves at most once a day, so 0 days is saved as 1.</p>}
+      {mode === "auto" && rules.cadenceDays < 1 && <p className="muted" style={{ fontSize: 13 }}>{tr("Auto moves at most once a day, so 0 days is saved as 1.")}</p>}
 
       {!address ? (
         <div style={{ marginTop: 14 }}>
@@ -272,44 +263,40 @@ export default function AutoPilotCard({
         <div className="ap-decision">
           {mode === "auto" && (
             <div style={{ marginBottom: 14 }}>
-              <div className="eyebrow">Your AutoPilot</div>
+              <div className="eyebrow">{tr("Your AutoPilot")}</div>
               {!apAddr ? (
-                <p className="ap-soon">Auto mode turns on once the AutoPilot contract is live. Until then, use Tap to approve.</p>
+                <p className="ap-soon">{tr("Auto mode turns on once the AutoPilot contract is live. Until then, use Tap to approve.")}</p>
               ) : (
                 <>
                   <div className="ap-stats">
                     <div>
-                      <span className="muted">Status</span>
-                      <strong>{isOn ? "On" : pilot?.on ? "On, other agent" : "Off"}</strong>
+                      <span className="muted">{tr("Status")}</span>
+                      <strong>{isOn ? tr("On") : pilot?.on ? tr("On, other agent") : tr("Off")}</strong>
                     </div>
                     <div>
-                      <span className="muted">Inside AutoPilot</span>
+                      <span className="muted">{tr("Inside AutoPilot")}</span>
                       <strong className="num">{usd(insideUsd)}</strong>
                     </div>
                     <div>
-                      <span className="muted">In your wallet</span>
-                      <strong className="num">{usd(Number(formatUnits(ap.state?.walletUsdc ?? 0n, 6)))} USDC</strong>
+                      <span className="muted">{tr("In your wallet")}</span>
+                      <strong className="num">{tr.rich("{0} USDC", usd(Number(formatUnits(ap.state?.walletUsdc ?? 0n, 6))))}</strong>
                     </div>
                   </div>
                   <label className="ap-rule" style={{ marginTop: 12 }}>
-                    <span>
-                      Add
-                      <AmountInput className="input num ap-num" style={{ width: 90 }} placeholder="0" value={deposit} onValue={setDeposit} />
-                      USDC {insideUsd < AP_MIN_DEPOSIT_USDC ? `(at least ${AP_MIN_DEPOSIT_USDC} to start)` : "(optional)"}
-                    </span>
+                    <span>{tr.rich("Add{0}USDC {1}", <AmountInput className="input num ap-num" style={{ width: 90 }} placeholder="0" value={deposit} onValue={setDeposit} />, insideUsd < AP_MIN_DEPOSIT_USDC ? `(at least ${AP_MIN_DEPOSIT_USDC} to start)` : "(optional)")}</span>
                   </label>
-                  {geoBlocked && <p className="err" role="alert">Trading isn&apos;t available in your region.</p>}
-                  {!agentAddr && <p className="err" role="alert">The agent isn&apos;t running yet. Try again soon.</p>}
-                  {depositRaw < 0n && <p className="err" role="alert">Enter a valid USDC amount.</p>}
-                  {depositRaw > (ap.state?.walletUsdc ?? 0n) && <p className="err" role="alert">That&apos;s more USDC than your wallet holds.</p>}
-                  {!slipOk && <p className="err" role="alert">Slippage must be between 0.1% and {AP_MAX_SLIPPAGE_PCT}%.</p>}
+                  {geoBlocked && <p className="err" role="alert">{tr("Trading isn't available in your region.")}</p>}
+                  {!agentAddr && <p className="err" role="alert">{tr("The agent isn't running yet. Try again soon.")}</p>}
+                  {depositRaw < 0n && <p className="err" role="alert">{tr("Enter a valid USDC amount.")}</p>}
+                  {depositRaw > (ap.state?.walletUsdc ?? 0n) && <p className="err" role="alert">{tr("That's more USDC than your wallet holds.")}</p>}
+                  {!slipOk && <p className="err" role="alert">{tr.rich("Slippage must be between 0.1% and {0}%.", AP_MAX_SLIPPAGE_PCT)}</p>}
                   <button
                     className="btn btn-blue"
                     style={{ width: "100%", marginTop: 12 }}
                     disabled={!canSave}
                     onClick={() => agentAddr && ap.save({ agent: agentAddr, on: true, rules, slippagePct: slip, deposit: depositRaw > 0n ? depositRaw : 0n }).then(() => setDeposit(""))}
                   >
-                    {busy ? ap.step ?? "Working…" : isOn ? (changed ? "Save new rules onchain" : "Add USDC") : "Turn on Auto with these rules"}
+                    {busy ? tr(ap.step) ?? tr("Working…") : isOn ? (changed ? tr("Save new rules onchain") : tr("Add USDC")) : tr("Turn on Auto with these rules")}
                   </button>
                   {isOn && (
                     <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
@@ -318,60 +305,46 @@ export default function AutoPilotCard({
                         style={{ flex: 1 }}
                         disabled={busy || !slipOk}
                         onClick={() => agentAddr && ap.save({ agent: agentAddr, on: false, rules, slippagePct: slip, deposit: 0n })}
-                      >
-                        Pause agent
-                      </button>
-                      <button aria-busy={Boolean(busy) || undefined} className="btn" style={{ flex: 1 }} disabled={busy || insideUsd <= 0} onClick={() => ap.exit()}>
-                        Withdraw everything
-                      </button>
+                      >{tr("Pause agent")}</button>
+                      <button aria-busy={Boolean(busy) || undefined} className="btn" style={{ flex: 1 }} disabled={busy || insideUsd <= 0} onClick={() => ap.exit()}>{tr("Withdraw everything")}</button>
                     </div>
                   )}
                   {!isOn && insideUsd > 0 && (
-                    <button aria-busy={Boolean(busy) || undefined} className="btn" style={{ width: "100%", marginTop: 8 }} disabled={busy} onClick={() => ap.exit()}>
-                      Withdraw everything
-                    </button>
+                    <button aria-busy={Boolean(busy) || undefined} className="btn" style={{ width: "100%", marginTop: 8 }} disabled={busy} onClick={() => ap.exit()}>{tr("Withdraw everything")}</button>
                   )}
-                  {ap.error && <p className="err" role="alert">{ap.error}</p>}
+                  {ap.error && <p className="err" role="alert">{tr(ap.error)}</p>}
                   {ap.status === "success" && ap.hashes[0] && (
                     <Success kind="autopilot" />
                   )}
-                  <p className="muted" style={{ fontSize: 12, marginTop: 10 }}>
-                    Contract:{" "}
+                  <p className="muted" style={{ fontSize: 12, marginTop: 10 }}>{tr("Contract:")}{" "}
                     <a href={basescanAddress(apAddr)} target="_blank" rel="noreferrer" className="mono">
                       {apAddr.slice(0, 6)}…{apAddr.slice(-4)}
                     </a>
                     {agentAddr && (
-                      <>
-                        {" · "}Agent:{" "}
-                        <a href={basescanAddress(agentAddr)} target="_blank" rel="noreferrer" className="mono">
+                      <>{tr.rich("{0}Agent: {1}", " · ", <a href={basescanAddress(agentAddr)} target="_blank" rel="noreferrer" className="mono">
                           {agentAddr.slice(0, 6)}…{agentAddr.slice(-4)}
-                        </a>
-                      </>
+                        </a>)}</>
                     )}
-                    {typeof agent?.rebalances === "number" && ` · ${agent.rebalances} agent moves onchain`}
+                    {typeof agent?.rebalances === "number" && tr(` · ${agent.rebalances} agent moves onchain`)}
                   </p>
                 </>
               )}
             </div>
           )}
 
-          <div className="eyebrow">{mode === "auto" ? "What the agent sees now" : "Agent decision"}</div>
-          {!decision && <p className="muted">Reading the 7-day NAV board…</p>}
+          <div className="eyebrow">{mode === "auto" ? tr("What the agent sees now") : tr("Agent decision")}</div>
+          {!decision && <p className="muted">{tr("Reading the 7-day NAV board…")}</p>}
           {decision && (
             <>
               <p style={{ margin: "8px 0 0", fontWeight: 600 }}>
-                {decision.action === "rotate" ? `Rotate ${name(decision.from)} → ${name(decision.to)}` : decision.action === "buy" ? `Buy ${name(decision.to)}` : "Hold"}
+                {decision.action === "rotate" ? tr(`Rotate ${name(decision.from)} → ${name(decision.to)}`) : decision.action === "buy" ? tr(`Buy ${name(decision.to)}`) : tr("Hold")}
               </p>
-              <p className="muted" style={{ fontSize: 14, marginTop: 4 }}>{decision.reason}</p>
+              <p className="muted" style={{ fontSize: 14, marginTop: 4 }}>{tr(decision.reason)}</p>
               {mode === "tap" && decision.action === "rotate" && (
-                <button className="btn btn-blue" style={{ width: "100%", marginTop: 12 }} onClick={() => approve(decision.from, decision.to)}>
-                  Review and approve
-                </button>
+                <button className="btn btn-blue" style={{ width: "100%", marginTop: 12 }} onClick={() => approve(decision.from, decision.to)}>{tr("Review and approve")}</button>
               )}
               {mode === "tap" && decision.action === "buy" && (
-                <button className="btn btn-blue" style={{ width: "100%", marginTop: 12 }} onClick={() => onApprove("", decision.to)}>
-                  Buy {name(decision.to)}
-                </button>
+                <button className="btn btn-blue" style={{ width: "100%", marginTop: 12 }} onClick={() => onApprove("", decision.to)}>{tr.rich("Buy {0}", name(decision.to))}</button>
               )}
             </>
           )}
@@ -380,8 +353,8 @@ export default function AutoPilotCard({
             <div className="ag-log" style={{ marginTop: 12 }}>
               {log.map((l) => (
                 <div key={l.at + l.text} className="ag-line">
-                  <span className="num ag-time">{new Date(l.at).toISOString().slice(11, 16)} UTC</span>
-                  <span>{l.text}</span>
+                  <span className="num ag-time">{tr.rich("{0} UTC", new Date(l.at).toISOString().slice(11, 16))}</span>
+                  <span>{tr(l.text)}</span>
                 </div>
               ))}
             </div>
@@ -391,21 +364,19 @@ export default function AutoPilotCard({
               {!agent?.entries?.length && (
                 <div className="ag-line">
                   <span className="num ag-time">--:--</span>
-                  <span>{isOn ? "Waiting for the agent's next check." : "Turn on Auto and the agent's moves show up here."}</span>
+                  <span>{isOn ? tr("Waiting for the agent's next check.") : tr("Turn on Auto and the agent's moves show up here.")}</span>
                 </div>
               )}
               {agent?.entries?.map((l) => (
                 <div key={l.at + l.text} className="ag-line">
-                  <span className="num ag-time">{new Date(l.at).toISOString().slice(11, 16)} UTC</span>
+                  <span className="num ag-time">{tr.rich("{0} UTC", new Date(l.at).toISOString().slice(11, 16))}</span>
                   <span>
-                    {l.action === "rotate" || l.action === "buy" ? (l.error ? "Tried: " : "Moved: ") : ""}
-                    {l.text}
+                    {l.action === "rotate" || l.action === "buy" ? (l.error ? tr("Tried: ") : tr("Moved: ")) : ""}
+                    {tr(l.text)}
                     {l.tx && (
                       <>
                         {" "}
-                        <a href={basescanTx(l.tx)} target="_blank" rel="noreferrer">
-                          tx
-                        </a>
+                        <a href={basescanTx(l.tx)} target="_blank" rel="noreferrer">{tr("tx")}</a>
                       </>
                     )}
                   </span>

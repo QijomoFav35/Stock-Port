@@ -16,11 +16,13 @@ import { findBasket } from "@/lib/baskets";
 import { usd } from "@/lib/format";
 import { MAX_PORT_USDC, MIN_PORT_USDC } from "@/lib/constants";
 import Success from "@/components/Success";
+import { useTr } from "@/components/LangProvider";
 
 const PRESETS = [5, 25, 100];
 
 /** Buy a basket, or one stock when `stock` is set. `price` is that stock's reference price. */
 export default function PortCard({ geoBlocked, basket, stock, price, halted, onPick }: { geoBlocked: boolean; basket: { id: string; name: string }; stock?: string; price?: number; /** Its issuer paused it. */ halted?: boolean; onPick?: (id: string) => void }) {
+  const tr = useTr();
   const name = stock ?? basket.name;
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
@@ -50,33 +52,29 @@ export default function PortCard({ geoBlocked, basket, stock, price, halted, onP
       <section className="card pad" style={{ textAlign: "center" }}>
         {stock ? <Success kind="buy" amount={spent} chips={[stock.replace(/c$/, "")]} /> : <Success kind="buy" basket={basket.id} amount={spent} />}
         <ShareButtons hashes={result.txHashes} spent={spent} basket={stock ? undefined : basket} />
-        <Link href="/borrow" className="btn btn-ghost" style={{ marginTop: 14, width: "100%" }}>
-          Borrow against it
-        </Link>
-        <Link href="/dashboard" className="btn btn-ghost" style={{ marginTop: 8, width: "100%" }}>
-          View portfolio
-        </Link>
+        <Link href="/borrow" className="btn btn-ghost" style={{ marginTop: 14, width: "100%" }}>{tr("Borrow against it")}</Link>
+        <Link href="/dashboard" className="btn btn-ghost" style={{ marginTop: 8, width: "100%" }}>{tr("View portfolio")}</Link>
       </section>
     );
   }
 
   const locked = busy || status === "review";
   return (
-    <section id="port" className="card pad" aria-label={`Buy ${name}`}>
+    <section id="port" className="card pad" aria-label={tr(`Buy ${name}`)}>
       <AssetPanel
         label="You pay"
         value={amount}
         onChange={setAmount}
         disabled={locked}
         quick={<AssetQuick dollars={PRESETS} onPick={(p) => setAmount(String(p))} disabled={locked} />}
-        right={address && <>Balance {wallet === undefined ? "…" : usd(Number(wallet) / 1e6)}</>}
+        right={address && <>{tr.rich("Balance {0}", wallet === undefined ? "…" : usd(Number(wallet) / 1e6))}</>}
       >
         <AssetButton symbol="USDC" sub="Base" network="/networks/base.svg" />
       </AssetPanel>
       {/* With a wallet the button below says it. */}
       {!address && limit && (
         <p className="err" role="status">
-          {limit}
+          {tr(limit)}
         </p>
       )}
       <AssetArrow />
@@ -91,9 +89,7 @@ export default function PortCard({ geoBlocked, basket, stock, price, halted, onP
       {sheet && onPick && <BasketSheet title="Buy" on={basket.id} onPick={onPick} onClose={() => setSheet(false)} />}
       <Eligibility ok={attest} onChange={setAttest} />
       {!builderCodeConfigured && (
-        <p className="err" role="alert">
-          Buying is paused right now.
-        </p>
+        <p className="err" role="alert">{tr("Buying is paused right now.")}</p>
       )}
 
       {!address ? (
@@ -109,18 +105,18 @@ export default function PortCard({ geoBlocked, basket, stock, price, halted, onP
           className="btn btn-blue ax-cta"
         >
           {busy
-            ? (step ?? "Working…")
+            ? (tr(step) ?? tr("Working…"))
             : halted
-              ? "Halted by the issuer"
+              ? tr("Halted by the issuer")
               : !(n > 0)
-              ? "Enter an amount"
-              : (limit ?? (short ? "Not enough USDC" : !attest ? "Tick the box above to continue" : "Review"))}
+              ? tr("Enter an amount")
+              : (tr(limit) ?? (short ? tr("Not enough USDC") : !attest ? tr("Tick the box above to continue") : tr("Review")))}
         </button>
       )}
 
       {error && (
         <p className="err" role="alert">
-          {error}
+          {tr(error)}
         </p>
       )}
       {status === "review" && plan && (
@@ -136,7 +132,7 @@ export default function PortCard({ geoBlocked, basket, stock, price, halted, onP
             .filter((b) => b.peg && b.peg.status !== "healthy" && b.peg.status !== "unknown")
             .map((b) => (
               <div key={b.token} className="ax-row" style={{ fontSize: 14 }}>
-                <span>{b.symbol}</span>
+                <span>{tr(b.symbol)}</span>
                 <PegChip peg={b.peg} compact />
               </div>
             ))}

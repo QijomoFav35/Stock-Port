@@ -1,19 +1,32 @@
-/** Server side: read the visitor's language from the sp_lang cookie. */
-import { cookies } from "next/headers";
-import { LANG_COOKIE, isLang, makeT, type Lang } from "@/lib/i18n";
+/** Server side: the visitor's language, from the sp_lang cookie or else the browser. */
+import { cookies, headers } from "next/headers";
+import { LANG_COOKIE, browserLang, isLang, makeT, makeTr, type Lang, type Phrases, type Tr } from "@/lib/i18n";
+import es from "@/lib/lang/es.json";
+import fr from "@/lib/lang/fr.json";
+import pt from "@/lib/lang/pt.json";
+import tr from "@/lib/lang/tr.json";
+import zh from "@/lib/lang/zh.json";
 
-/**
- * Only the nav and footer are translated so far, so the switcher is hidden and every page renders in English.
- * Set I18N_ON=1 (server env) to bring the switcher and the cookie back once full pages are translated.
- */
-export const I18N_ON = process.env.I18N_ON === "1";
+const PHRASES: Record<Exclude<Lang, "en">, Phrases> = { es, fr, pt, tr, zh };
+const made = new Map<Lang, Tr>();
 
 export async function getLang(): Promise<Lang> {
-  if (!I18N_ON) return "en";
-  const v = (await cookies()).get(LANG_COOKIE)?.value;
-  return isLang(v) ? v : "en";
+  const chosen = (await cookies()).get(LANG_COOKIE)?.value;
+  return isLang(chosen) ? chosen : browserLang((await headers()).get("accept-language"));
+}
+
+/** All translations of a language, for the browser. None for English. */
+export const phrasesOf = (lang: Lang): Phrases | undefined => (lang === "en" ? undefined : PHRASES[lang]);
+
+export async function getTr(): Promise<Tr> {
+  const lang = await getLang();
+  const old = made.get(lang);
+  if (old) return old;
+  const fresh = makeTr(phrasesOf(lang));
+  made.set(lang, fresh);
+  return fresh;
 }
 
 export async function getT() {
-  return makeT(await getLang());
+  return makeT(await getTr());
 }

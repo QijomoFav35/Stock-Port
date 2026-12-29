@@ -11,10 +11,12 @@ import { AssetRow, AssetSheet } from "@/components/AssetPanel";
 import Icon from "@/components/Icon";
 import { useOtherWallets, type OtherWallet } from "@/lib/bridgeClient";
 import { setPrivyState, usePrivyState } from "@/lib/privyBus";
+import { useTr } from "@/components/LangProvider";
 
 const WAIT_MS = 12_000;
 
 export default function WalletFallback() {
+  const tr = useTr();
   const { ready, opening } = usePrivyState();
   const { isConnected } = useAccount();
   const [show, setShow] = useState(false);
@@ -63,15 +65,10 @@ export default function WalletFallback() {
       </div>
       {error && (
         <p className="err" role="alert">
-          {error}
+          {tr(error)}
         </p>
       )}
-      <p style={{ margin: 0, fontSize: 13, color: "var(--g60)" }}>
-        {wallets.length ? "Email sign-in didn't load." : "The sign-in didn't load."} An ad blocker or a weak connection can cause this.{" "}
-        <button type="button" className="linkish" onClick={() => window.location.reload()}>
-          Refresh the page
-        </button>
-      </p>
+      <p style={{ margin: 0, fontSize: 13, color: "var(--g60)" }}>{tr.rich("{0} An ad blocker or a weak connection can cause this. {1}", wallets.length ? "Email sign-in didn't load." : "The sign-in didn't load.", <button type="button" className="linkish" onClick={() => window.location.reload()}>{tr("Refresh the page")}</button>)}</p>
     </AssetSheet>
   );
 }

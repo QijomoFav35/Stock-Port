@@ -11,6 +11,7 @@ import { BASKETS } from "@/lib/baskets";
 import type { PegHealth } from "@/lib/peg";
 import { usd } from "@/lib/format";
 import { stockIcon } from "@/lib/stockIcons";
+import { useTr } from "@/components/LangProvider";
 
 export type StockInfo = { symbol: string; name: string; icon?: string; nav?: number; address?: string; decimals?: number };
 
@@ -51,6 +52,7 @@ export default function BasketDesk({
   peg: Record<string, PegHealth>;
   geoBlocked: boolean;
 }) {
+  const tr = useTr();
   const params = useSearchParams();
   const mode = tradeMode(params.get("mode"));
   const from = known(params.get("from"));
@@ -76,7 +78,7 @@ export default function BasketDesk({
 
   return (
     <div id="desk" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 0 }}>
-      <div role="tablist" aria-label="Baskets" className="desk-chips">
+      <div role="tablist" aria-label={tr("Baskets")} className="desk-chips">
         {BASKETS.map((b) => {
           const on = b.id === basket.id;
           return (
@@ -93,7 +95,7 @@ export default function BasketDesk({
                 boxShadow: "none",
               }}
             >
-              {b.name}
+              {tr(b.name)}
             </button>
           );
         })}
@@ -104,10 +106,10 @@ export default function BasketDesk({
       >
         <div className="card pad">
           <h2 className="card-title" style={{ margin: 0 }}>
-            {basket.name}
+            {tr(basket.name)}
           </h2>
           <p className="muted" style={{ margin: "4px 0 0", fontSize: 15 }}>
-            {basket.thesis}
+            {tr(basket.thesis)}
           </p>
 
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12, marginTop: 16, paddingTop: 16, borderTop: "1px solid var(--line)" }}>
@@ -118,12 +120,12 @@ export default function BasketDesk({
                   <Logo s={s ?? { symbol: l.symbol, name: l.symbol }} size={36} color={LEG_COLORS[i % LEG_COLORS.length]} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontWeight: 600 }}>
-                      <span>{l.symbol}</span>
+                      <span>{tr(l.symbol)}</span>
                       <span className="num">{s?.nav ? usd(s.nav) : "n/a"}</span>
                     </div>
                     <div style={{ display: "flex", justifyContent: "space-between", gap: "4px 8px", fontSize: 13, color: "var(--g60)", alignItems: "center", flexWrap: "wrap" }}>
                       <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0, flex: "1 1 140px" }}>
-                        {(l.weightBps / 100).toFixed(l.weightBps % 100 ? 1 : 0)}% · {s?.name ?? ""}
+                        {(l.weightBps / 100).toFixed(l.weightBps % 100 ? 1 : 0)}% · {tr(s?.name) ?? ""}
                       </span>
                       <PegChip peg={peg[l.symbol]} compact />
                     </div>

@@ -36,6 +36,9 @@ html {
   color-scheme: light;
 }
 body {
+  --font-montserrat: var(--montserrat-tr), var(--montserrat-latin);
+  --font-inter: var(--inter-tr), var(--inter-latin);
+  --font-plex-mono: var(--plex-tr), var(--plex-latin);
   margin: 0;
   background: var(--bg);
   color: var(--ink);
@@ -1186,7 +1189,6 @@ body {
     color: var(--blue);
   }
   .menu-label {
-    margin-top: auto;
     line-height: 1.15;
   }
   .menu-pill {

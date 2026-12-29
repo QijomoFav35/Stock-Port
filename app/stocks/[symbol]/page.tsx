@@ -25,6 +25,7 @@ import { getThesis, view } from "@/lib/thesis";
 import { getMetadata, listTokenizedStocks } from "@/lib/tokenizedStocks";
 import { basescanAddress } from "@/lib/txGuard";
 import { stockIcon } from "@/lib/stockIcons";
+import { getTr } from "@/lib/i18nServer";
 
 export const revalidate = 300;
 export const dynamicParams = true; // any casing (/stocks/NVDAc) resolves; unknown symbols still 404
@@ -74,6 +75,7 @@ const usd = (n?: number) =>
     : "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export default async function StockPage({ params }: { params: Promise<{ symbol: string }> }) {
+  const tr = await getTr();
   const symbol = resolve((await params).symbol);
   if (!symbol) notFound();
   const perp = PERP_SYMBOLS.find((s) => s === symbol);
@@ -136,8 +138,8 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
             <img src={icon} width={56} height={56} alt="" />
           )}
           <div>
-            <h1 className="disp">{companyName(symbol)}</h1>
-            <div className="muted">{symbol} on Base</div>
+            <h1 className="disp">{tr(companyName(symbol))}</h1>
+            <div className="muted">{tr.rich("{0} on Base", symbol)}</div>
           </div>
           <WatchStar symbol={symbol} />
           <StockPrice symbol={symbol} quote={q} onchain={onchain} />
@@ -168,22 +170,22 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
           </div>
           <div className="card pad stk-d" style={{ display: "grid", gap: 14, fontSize: 15, alignContent: "start" }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-              <span className="muted">Reference price (NAV)</span>
+              <span className="muted">{tr("Reference price (NAV)")}</span>
               <span className="num">{usd(token?.nav_price)}</span>
             </div>
             {onchain && (
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-                <span className="muted">Pool price on Base</span>
+                <span className="muted">{tr("Pool price on Base")}</span>
                 <span className="num">{usd(onchain)}</span>
               </div>
             )}
             <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-              <span className="muted">Borrow on Aave V4</span>
-              <span>{reserve ? `Yes, up to ${Math.round(reserve.collateralFactor * 100)}%` : "Not yet"}</span>
+              <span className="muted">{tr("Borrow on Aave V4")}</span>
+              <span>{reserve ? tr(`Yes, up to ${Math.round(reserve.collateralFactor * 100)}%`) : tr("Not yet")}</span>
             </div>
             {contract && (
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-                <span className="muted">Contract</span>
+                <span className="muted">{tr("Contract")}</span>
                 <a className="mono" href={basescanAddress(contract as `0x${string}`)} target="_blank" rel="noreferrer">
                   {contract.slice(0, 6)}…{contract.slice(-4)}
                 </a>
@@ -191,45 +193,34 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
             )}
             {meta?.prospectus_url && (
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-                <span className="muted">Prospectus</span>
-                <a href={meta.prospectus_url} target="_blank" rel="noreferrer">
-                  Read it
-                </a>
+                <span className="muted">{tr("Prospectus")}</span>
+                <a href={meta.prospectus_url} target="_blank" rel="noreferrer">{tr("Read it")}</a>
               </div>
             )}
             <div style={{ display: "grid", gap: 10, marginTop: 6 }}>
               {basket && (
-                <Link href={`/baskets?basket=${basket.id}#trade`} className="btn btn-ghost">
-                  Buy it in {basket.name}
-                </Link>
+                <Link href={`/baskets?basket=${basket.id}#trade`} className="btn btn-ghost">{tr.rich("Buy it in {0}", basket.name)}</Link>
               )}
               {reserve && (
-                <Link href={`/borrow?stock=${symbol}#borrow`} className="btn btn-ghost">
-                  Borrow against {symbol}
-                </Link>
+                <Link href={`/borrow?stock=${symbol}#borrow`} className="btn btn-ghost">{tr.rich("Borrow against {0}", symbol)}</Link>
               )}
-              <Link href={`/perps?stock=${symbol}`} className="btn btn-ghost">
-                Long or short {ticker(symbol)}
-              </Link>
+              <Link href={`/perps?stock=${symbol}`} className="btn btn-ghost">{tr.rich("Long or short {0}", ticker(symbol))}</Link>
             </div>
           </div>
         </div>
 
-        <h2 style={{ marginTop: 40, fontSize: 22, fontWeight: 600 }}>Questions</h2>
+        <h2 style={{ marginTop: 40, fontSize: 22, fontWeight: 600 }}>{tr("Questions")}</h2>
         <div style={{ display: "grid", gap: 18, maxWidth: 720, marginTop: 14 }}>
           {faq.map(([q, a]) => (
             <div key={q}>
-              <div style={{ fontWeight: 600 }}>{q}</div>
+              <div style={{ fontWeight: 600 }}>{tr(q)}</div>
               <p className="muted" style={{ margin: "6px 0 0" }}>
-                {a}
+                {tr(a)}
               </p>
             </div>
           ))}
         </div>
-        <p className="muted" style={{ fontSize: 12, marginTop: 32 }}>
-          Not investment advice. Check the contract address against{" "}
-          <a href="https://www.base.org/assets">base.org/assets</a> before you buy.
-        </p>
+        <p className="muted" style={{ fontSize: 12, marginTop: 32 }}>{tr.rich("Not investment advice. Check the contract address against {0} before you buy.", <a href="https://www.base.org/assets">{tr("base.org/assets")}</a>)}</p>
       </section>
       <JsonLd data={jsonLd} />
     </main>

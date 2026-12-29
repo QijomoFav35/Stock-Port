@@ -16,6 +16,7 @@ import { usd } from "@/lib/format";
 import { shareFor } from "@/lib/sellShare";
 import type { StockInfo } from "@/components/BasketDesk";
 import Success from "@/components/Success";
+import { useTr } from "@/components/LangProvider";
 
 const qty = (raw: string, dec: number) => Number(formatUnits(BigInt(raw), dec)).toLocaleString("en-US", { maximumSignificantDigits: 4 });
 
@@ -37,6 +38,7 @@ export default function SellCard({
   /** Trade: move to another basket. */
   onPick?: (id: string) => void;
 }) {
+  const tr = useTr();
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
   const s = useSell(walletClient, address);
@@ -89,17 +91,15 @@ export default function SellCard({
       <section className="card pad" style={{ textAlign: "center" }}>
         <Success kind="sell" amount={Number(s.result.got ?? q.minUsdc) / 1e6} sub={s.result.got ? "It's in your wallet" : undefined} chips={[`${q.target.name} → USDC`]} />
         <div style={{ marginTop: 14, display: "grid", gap: 4, fontSize: 14 }}>
-          <Link href="/dashboard">See your portfolio</Link>
+          <Link href="/dashboard">{tr("See your portfolio")}</Link>
         </div>
-        <button onClick={s.reset} className="btn btn-ghost" style={{ marginTop: 16 }}>
-          Sell more
-        </button>
+        <button onClick={s.reset} className="btn btn-ghost" style={{ marginTop: 16 }}>{tr("Sell more")}</button>
       </section>
     );
   }
 
   return (
-    <section className="card pad" aria-label={`Sell ${name}`}>
+    <section className="card pad" aria-label={tr(`Sell ${name}`)}>
       <AssetPanel
         label="You sell"
         value={typed ?? (available > 0 ? estimate.toFixed(2) : "")}
@@ -108,7 +108,7 @@ export default function SellCard({
         quick={available > 0 && <AssetQuick onPick={part} disabled={locked} />}
         unit="$"
         foot={symbol && stocks[symbol]?.nav && estimate > 0 && !more && !none ? `${(estimate / stocks[symbol].nav!).toLocaleString("en-US", { maximumSignificantDigits: 4 })} ${symbol}` : undefined}
-        right={address && <>Balance {loading ? "…" : usd(available)}</>}
+        right={address && <>{tr.rich("Balance {0}", loading ? "…" : usd(available))}</>}
       >
         <AssetButton
           symbol={name}
@@ -159,18 +159,18 @@ export default function SellCard({
               className="btn btn-blue ax-cta"
             >
               {busy
-                ? (s.step ?? "Working…")
+                ? (tr(s.step) ?? tr("Working…"))
                 : loading
-                  ? "Loading…"
+                  ? tr("Loading…")
                 : available <= 0
-                  ? `No ${name} to sell`
+                  ? tr(`No ${name} to sell`)
                   : none
-                    ? "Enter an amount"
+                    ? tr("Enter an amount")
                     : more
-                      ? `Not enough ${name}`
+                      ? tr(`Not enough ${name}`)
                       : !attest
-                        ? "Tick the box above to continue"
-                        : "Review"}
+                        ? tr("Tick the box above to continue")
+                        : tr("Review")}
             </button>
           )}
       {s.status === "review" && s.quote && (
@@ -185,7 +185,7 @@ export default function SellCard({
           onClose={s.cancel}
         />
       )}
-      {s.error && <p className="err" role="alert">{s.error}</p>}
+      {s.error && <p className="err" role="alert">{tr(s.error)}</p>}
     </section>
   );
 }

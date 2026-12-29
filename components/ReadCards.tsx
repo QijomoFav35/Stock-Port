@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AssetSheet } from "@/components/AssetPanel";
 import { TONES, type ReadCard, type ReadKind } from "@/lib/readCards";
+import { useTr } from "@/components/LangProvider";
 
 function cardUrl(id: string) {
   return `${window.location.origin}/read/${id}`;
@@ -27,6 +28,7 @@ async function saveImage(id: string) {
 }
 
 function Card({ c, onShare, compact = false }: { c: ReadCard; onShare?: () => void; compact?: boolean }) {
+  const tr = useTr();
   const t = TONES[c.tone];
   const btn = { font: "600 13px var(--font-inter), system-ui, sans-serif", borderRadius: 999, padding: "7px 13px", cursor: "pointer" } as const;
   return (
@@ -43,7 +45,7 @@ function Card({ c, onShare, compact = false }: { c: ReadCard; onShare?: () => vo
         minHeight: compact ? 0 : 230,
       }}
     >
-      <span style={{ alignSelf: "flex-start", fontWeight: 700, fontSize: 12, padding: "5px 10px", borderRadius: 999, background: t.chip }}>{c.tag}</span>
+      <span style={{ alignSelf: "flex-start", fontWeight: 700, fontSize: 12, padding: "5px 10px", borderRadius: 999, background: t.chip }}>{tr(c.tag)}</span>
       <div style={{ fontWeight: 600, fontSize: compact ? 22 : 26, lineHeight: 1.15, letterSpacing: -0.5 }}>{c.headline}</div>
       {!compact && <div style={{ fontSize: 14, lineHeight: 1.45, opacity: 0.92 }}>{c.line}</div>}
       {!compact && (
@@ -51,20 +53,16 @@ function Card({ c, onShare, compact = false }: { c: ReadCard; onShare?: () => vo
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {c.cta && (
               <Link href={c.cta.href} style={{ ...btn, border: `1.5px solid ${t.button}`, background: t.button, color: t.buttonText, textDecoration: "none" }}>
-                {c.cta.label}
+                {tr(c.cta.label)}
               </Link>
             )}
             {c.more && (
               <Link href={c.more.href} style={{ ...btn, border: "1.5px solid currentColor", color: "inherit", textDecoration: "none" }}>
-                {c.more.label}
+                {tr(c.more.label)}
               </Link>
             )}
-            <button type="button" onClick={() => saveImage(c.id)} style={{ ...btn, border: "1.5px solid currentColor", background: "transparent", color: "inherit" }}>
-              Save
-            </button>
-            <button type="button" onClick={onShare} style={{ ...btn, border: "1.5px solid currentColor", background: "transparent", color: "inherit" }}>
-              Share
-            </button>
+            <button type="button" onClick={() => saveImage(c.id)} style={{ ...btn, border: "1.5px solid currentColor", background: "transparent", color: "inherit" }}>{tr("Save")}</button>
+            <button type="button" onClick={onShare} style={{ ...btn, border: "1.5px solid currentColor", background: "transparent", color: "inherit" }}>{tr("Share")}</button>
           </div>
         </div>
       )}
@@ -73,6 +71,7 @@ function Card({ c, onShare, compact = false }: { c: ReadCard; onShare?: () => vo
 }
 
 function ShareModal({ c, onClose }: { c: ReadCard; onClose: () => void }) {
+  const tr = useTr();
   const [copied, setCopied] = useState(false);
   const [url, setUrl] = useState("");
   useEffect(() => {
@@ -86,12 +85,10 @@ function ShareModal({ c, onClose }: { c: ReadCard; onClose: () => void }) {
       <div style={{ border: "1px solid var(--line)", borderRadius: 14, padding: 12, fontSize: 14, lineHeight: 1.5 }}>
         {c.share}
         <br />
-        <span style={{ color: "var(--blue)", wordBreak: "break-all" }}>{url}</span>
+        <span style={{ color: "var(--blue)", wordBreak: "break-all" }}>{tr(url)}</span>
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <a href={intent} target="_blank" rel="noreferrer" style={{ ...pill, background: "#0A0B0D", color: "#fff", textDecoration: "none", fontWeight: 700 }}>
-          Post on X
-        </a>
+        <a href={intent} target="_blank" rel="noreferrer" style={{ ...pill, background: "#0A0B0D", color: "#fff", textDecoration: "none", fontWeight: 700 }}>{tr("Post on X")}</a>
         <button
           type="button"
           style={{ ...pill, background: "var(--raised)", color: "var(--ink)" }}
@@ -103,17 +100,16 @@ function ShareModal({ c, onClose }: { c: ReadCard; onClose: () => void }) {
             } catch {}
           }}
         >
-          {copied ? "Copied" : "Copy text"}
+          {copied ? tr("Copied") : tr("Copy text")}
         </button>
-        <button type="button" style={{ ...pill, background: "var(--raised)", color: "var(--ink)" }} onClick={() => saveImage(c.id)}>
-          Save image
-        </button>
+        <button type="button" style={{ ...pill, background: "var(--raised)", color: "var(--ink)" }} onClick={() => saveImage(c.id)}>{tr("Save image")}</button>
       </div>
     </AssetSheet>
   );
 }
 
 export default function ReadCards({ cards: first, kinds, max, quiet = false }: { cards: ReadCard[]; kinds: ReadKind[]; max?: number; /** Show nothing instead of a loading state. */ quiet?: boolean }) {
+  const tr = useTr();
   const [open, setOpen] = useState<ReadCard | null>(null);
   const [cards, setCards] = useState(first);
   const wanted = kinds.join();
@@ -139,9 +135,7 @@ export default function ReadCards({ cards: first, kinds, max, quiet = false }: {
   if (!some)
     return quiet ? null : (
       <div role="status">
-        <p className="muted" style={{ textAlign: "center", margin: "0 0 16px", fontSize: 14 }}>
-          Getting today&apos;s insights…
-        </p>
+        <p className="muted" style={{ textAlign: "center", margin: "0 0 16px", fontSize: 14 }}>{tr("Getting today's insights…")}</p>
         <div className="readgrid" aria-hidden="true">
           {[0, 1, 2].slice(0, max).map((i) => (
             <div key={i} className="readwait" />

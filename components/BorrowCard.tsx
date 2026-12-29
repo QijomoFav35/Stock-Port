@@ -20,6 +20,7 @@ import { FEE_WALLET, LEVERAGE_FEE_BPS, MAX_PORT_USDC, MIN_PORT_USDC } from "@/li
 import { useT } from "@/components/LangProvider";
 import { floor2, usd as usdN } from "@/lib/format";
 import Success from "@/components/Success";
+import { useTr } from "@/components/LangProvider";
 
 const qty = (raw: bigint) => Number(formatUnits(raw, 8)).toLocaleString("en-US", { maximumSignificantDigits: 5 });
 const pct = (x?: number) => (x !== undefined && Number.isFinite(x) ? (x * 100).toFixed(2) + "%" : "n/a");
@@ -35,21 +36,17 @@ const BUY_SLIPPAGE_BPS = 100;
 const BIG7 = ["AAPLc", "MSFTc", "GOOGLc", "AMZNc", "METAc", "NVDAc", "TSLAc"];
 
 function Result({ b }: { b: { status: string; hashes: string[]; error?: string } }) {
+  const tr = useTr();
   return (
     <>
       {b.status === "success" && <Success kind="borrow" />}
       {/* A multi-step action that stopped halfway keeps its links, so you can see what went through. */}
       {b.status !== "success" && b.hashes.length > 0 && (
-        <div style={{ marginTop: 12, fontSize: 14 }}>
-          Sent so far:{" "}
-          {b.hashes.map((h) => (
-            <a key={h} href={`https://basescan.org/tx/${h}`} target="_blank" rel="noreferrer" style={{ marginRight: 8 }}>
-              View tx
-            </a>
-          ))}
-        </div>
+        <div style={{ marginTop: 12, fontSize: 14 }}>{tr.rich("Sent so far: {0}", b.hashes.map((h) => (
+            <a key={h} href={`https://basescan.org/tx/${h}`} target="_blank" rel="noreferrer" style={{ marginRight: 8 }}>{tr("View tx")}</a>
+          )))}</div>
       )}
-      {b.error && <p className="err" role="alert">{b.error}</p>}
+      {b.error && <p className="err" role="alert">{tr(b.error)}</p>}
     </>
   );
 }
@@ -57,6 +54,7 @@ function Result({ b }: { b: { status: string; hashes: string[]; error?: string }
 const tooLow = (h?: number) => (h === undefined ? "Health is too low" : `Health would be ${floor2(h).toFixed(2)}, minimum ${minHealthNow().toFixed(2)}`);
 
 function HealthBar({ h }: { h: number }) {
+  const tr = useTr();
   const t = useT();
   const label = t(!Number.isFinite(h) ? "borrow.noLoan" : h >= SAFE_HEALTH ? "borrow.safe" : h >= MIN_HEALTH ? "borrow.watch" : "borrow.atRisk");
   const color = !Number.isFinite(h) || h >= SAFE_HEALTH ? "#B6F569" : h >= MIN_HEALTH ? "#FFD12F" : "#FC401F";
@@ -66,7 +64,7 @@ function HealthBar({ h }: { h: number }) {
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "var(--g60)" }}>
         <span>{t("borrow.healthAfter")}</span>
         <span className="num" style={{ color: "var(--ink)", fontWeight: 600 }}>
-          {Number.isFinite(h) ? floor2(h).toFixed(2) : "∞"} · {label}
+          {Number.isFinite(h) ? floor2(h).toFixed(2) : "∞"} · {tr(label)}
         </span>
       </div>
       <div style={{ height: 8, borderRadius: 4, background: "var(--raised)", marginTop: 6, overflow: "hidden" }}>
@@ -78,6 +76,7 @@ function HealthBar({ h }: { h: number }) {
 
 /** Borrow USDC against a tokenized stock on Aave V4, without selling it. */
 export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { geoBlocked: boolean; initial?: string; mode?: "lev" }) {
+  const tr = useTr();
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
   const b = useBorrow(walletClient, address);
@@ -178,7 +177,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
   ) : (
     <AssetButton symbol={sym} sub={row ? ltv : "Base"} disabled={busy} onClick={() => setSheet(true)} />
   );
-  const balance = address && <>Balance {usdc === undefined ? "…" : usdN(Number(usdc) / 1e6)}</>;
+  const balance = address && <>{tr.rich("Balance {0}", usdc === undefined ? "…" : usdN(Number(usdc) / 1e6))}</>;
   const partOf = (raw: bigint, p: number, d: number) => inputAmount((raw * BigInt(p)) / 100n, d);
   const safeMax = (room: number) => {
     const most = floor2(room);
@@ -201,7 +200,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
         run();
       }}
     >
-      {label}
+      {tr(label)}
     </button>
   );
   const connect = (
@@ -387,8 +386,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
               )}
           {address && b.acct && row && b.acct.debtRaw > 0n && row.supplied > 0n && row.usingAsCollateral && (
             <div className="soft" style={{ padding: 16, borderRadius: 18, marginTop: 14, display: "grid", gap: 8 }}>
-              <div style={{ fontSize: 14 }}>
-                Loan <b className="num">{usdN(b.acct.debtUsd)}</b>
+              <div style={{ fontSize: 14 }}>{tr("Loan")}{" "}<b className="num">{usdN(b.acct.debtUsd)}</b>
               </div>
               <button
                 type="button"
@@ -400,7 +398,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
                   b.closePosition(row, BUY_SLIPPAGE_BPS, attest);
                 }}
               >
-                {busy && closing ? (b.step ?? "Working…") : `Close position with ${sym}`}
+                {busy && closing ? (tr(b.step) ?? tr("Working…")) : tr(`Close position with ${sym}`)}
               </button>
             </div>
           )}
@@ -416,7 +414,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
             disabled={busy}
             quick={!!row && row.wallet > 0n && <AssetQuick onPick={(p) => setDep(partOf(row.wallet, p, 8))} disabled={busy} />}
             foot={row && depRaw > 0n ? usdN((Number(depRaw) / 1e8) * row.price) : undefined}
-            right={address && <>Balance {row ? qty(row.wallet) : "…"}</>}
+            right={address && <>{tr.rich("Balance {0}", row ? qty(row.wallet) : "…")}</>}
           >
             {stockButton}
           </AssetPanel>
@@ -446,9 +444,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
           {LOAN_GUARD && amtRaw > 0n && (
             <label className="ax-check">
               <input type="checkbox" checked={guardOn} onChange={(e) => setGuardOn(e.target.checked)} disabled={busy} />
-              <span>
-                Keep {usdN(Number((amtRaw * GUARD_SHARE_BPS) / 10_000n) / 1e6)} in Loan Guard
-              </span>
+              <span>{tr.rich("Keep {0} in Loan Guard", usdN(Number((amtRaw * GUARD_SHARE_BPS) / 10_000n) / 1e6))}</span>
             </label>
           )}
           <Eligibility ok={attest} onChange={setAttest} />
@@ -483,9 +479,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
               () => b.repayAndWithdraw(row, attest),
             )
           ) : (
-            <button type="button" className="btn btn-blue ax-cta" disabled>
-              No {sym} deposited
-            </button>
+            <button type="button" className="btn btn-blue ax-cta" disabled>{tr.rich("No {0} deposited", sym)}</button>
           )}
           {b.acct.debtRaw > 0n && row.supplied > 0n && row.usingAsCollateral && canLoop(sym) && (
             <button
@@ -499,16 +493,14 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
                 b.closePosition(row, BUY_SLIPPAGE_BPS, attest);
               }}
             >
-              {busy && closing ? (b.step ?? "Working…") : `No USDC? Repay with ${sym}`}
+              {busy && closing ? (tr(b.step) ?? tr("Working…")) : tr(`No USDC? Repay with ${sym}`)}
             </button>
           )}
         </>
       )}
 
       {b.loadError && (
-        <p className="err" role="alert">
-          Couldn&apos;t load the market: {b.loadError}
-        </p>
+        <p className="err" role="alert">{tr.rich("Couldn't load the market: {0}", b.loadError)}</p>
       )}
       <Result b={b} />
     </section>

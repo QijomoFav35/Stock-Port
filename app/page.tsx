@@ -17,6 +17,7 @@ import ReadyLink from "@/components/ReadyLink";
 import MarketRead from "@/components/MarketRead";
 import { INSIGHT_KINDS } from "@/lib/readCards";
 import WorldMap from "@/components/WorldMap";
+import { getTr } from "@/lib/i18nServer";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +42,7 @@ function TokenLogo({ symbol, size = 40 }: { symbol: string; size?: number }) {
 }
 
 export default async function Home() {
+  const tr = await getTr();
   const t = await getT();
   // The home page only needs the stock list for the ticker. Feature pages load their own data.
   let all: TokenizedStock[] = [];
@@ -57,32 +59,22 @@ export default async function Home() {
     ...legs.map((l) => (
       <Link key={l.symbol} href={`/stocks/${l.symbol.toLowerCase()}`} prefetch={false} className="mq-i" tabIndex={repeat ? -1 : undefined}>
         <TokenLogo symbol={l.symbol} size={34} />
-        {l.symbol}
+        {tr(l.symbol)}
         {l.token?.nav_price ? <span className="num">${l.token.nav_price.toFixed(2)}</span> : null}
       </Link>
     )),
     <span key="tag" className="mq-i">
-      <Icon name="ph-sparkle" size={18} />
-      Stock Port · your port of entry to Tokenized Stocks
-    </span>,
+      <Icon name="ph-sparkle" size={18} />{tr("Stock Port · your port of entry to Tokenized Stocks")}</span>,
   ];
   const infoItems = [
     <span key="a" className="mq-i">
-      <Icon name="ph-shield-check" size={20} />
-      No unlimited approvals
-    </span>,
+      <Icon name="ph-shield-check" size={20} />{tr("No unlimited approvals")}</span>,
     <span key="b" className="mq-i">
-      <Icon name="ph-shield-check" size={20} />
-      Live health and liquidation price on every loan
-    </span>,
+      <Icon name="ph-shield-check" size={20} />{tr("Live health and liquidation price on every loan")}</span>,
     <span key="c" className="mq-i">
-      <Icon name="ph-lightning" size={20} />
-      Loop a stock in one transaction
-    </span>,
+      <Icon name="ph-lightning" size={20} />{tr("Loop a stock in one transaction")}</span>,
     <span key="e" className="mq-i">
-      <Icon name="net-base" size={18} />
-      Built on Base · every tx verifiable onchain
-    </span>,
+      <Icon name="net-base" size={18} />{tr("Built on Base · every tx verifiable onchain")}</span>,
   ];
 
   return (
@@ -91,8 +83,8 @@ export default async function Home() {
       <div className="glowbg">
       <header className="wrap" style={{ position: "relative", textAlign: "center", paddingTop: "clamp(40px, 7vw, 80px)", paddingBottom: 48 }}>
         <PerpsPill max={MAX_LEVERAGE} />
-        <h1 className="disp" style={{ fontSize: "clamp(38px,7.4vw,84px)", lineHeight: 1.04, margin: 0 }}>
-          {t("home.title1")} {t("home.title2")}
+        <h1 className="disp" style={{ fontSize: "clamp(38px,7.4vw,84px)", lineHeight: 1.04, margin: 0, textWrap: "balance" }}>
+          {t("home.title")}
         </h1>
         <p className="muted" style={{ maxWidth: 620, margin: "20px auto 0", fontSize: 19 }}>
           {t("home.sub")}
@@ -153,8 +145,8 @@ export default async function Home() {
               <div className="step-icon">
                 <Icon name={icon} size={22} />
               </div>
-              <div className="step-title">{title}</div>
-              <div className="step-body">{body}</div>
+              <div className="step-title">{tr(title)}</div>
+              <div className="step-body">{tr(body)}</div>
             </div>
           ))}
         </div>
@@ -162,16 +154,14 @@ export default async function Home() {
           <span>{t("home.worksWith")}</span>
           <span style={{ display: "inline-flex", gap: 8 }}>
             {WALLETS.map(([icon, name]) => (
-              <span key={name} title={name} role="img" aria-label={name} className="wallet-chip">
+              <span key={name} title={tr(name)} role="img" aria-label={tr(name)} className="wallet-chip">
                 <Icon name={icon} size={22} />
               </span>
             ))}
           </span>
         </div>
         <p style={{ marginTop: 16, textAlign: "center" }}>
-          <Link href="/learn" className="gate-help">
-            New to stocks? Start with Learn
-          </Link>
+          <Link href="/learn" className="gate-help">{tr("New to stocks? Start with Learn")}</Link>
         </p>
       </section>
 

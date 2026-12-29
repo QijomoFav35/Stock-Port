@@ -4,6 +4,7 @@
  * Labels without a glossary entry render as plain text, so it's safe to wrap any label.
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useTr } from "@/components/LangProvider";
 
 const GLOSSARY: Record<string, string> = {
   health:
@@ -33,6 +34,7 @@ export function explain(label: string): string | undefined {
 }
 
 export default function Term({ label, children }: { label: string; children?: ReactNode }) {
+  const tr = useTr();
   const text = explain(label);
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -51,14 +53,14 @@ export default function Term({ label, children }: { label: string; children?: Re
     };
   }, [open]);
 
-  if (!text) return <>{children ?? label}</>;
+  if (!text) return <>{children ?? tr(label)}</>;
   return (
     <span ref={ref} className="term">
-      {children ?? label}
+      {children ?? tr(label)}
       <button
         type="button"
         className="term-i"
-        aria-label={`What is ${label}?`}
+        aria-label={tr(`What is ${label}?`)}
         aria-expanded={open}
         aria-controls={id}
         onClick={(e) => {
@@ -71,7 +73,7 @@ export default function Term({ label, children }: { label: string; children?: Re
       </button>
       {open && (
         <span id={id} role="tooltip" className="term-pop">
-          {text}
+          {tr(text)}
         </span>
       )}
     </span>

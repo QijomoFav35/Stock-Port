@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useAccount } from "wagmi";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import type { UsageKind, WalletActivity } from "@/lib/usage";
+import { useTr } from "@/components/LangProvider";
 
 const LABEL: Record<UsageKind, string> = { trade: "Buy or switch", borrow: "Loan", guard: "Loan Guard", autopilot: "AutoPilot", spend: "Spend Agent", crew: "Community" };
 
@@ -16,6 +17,7 @@ function ago(ms: number) {
 }
 
 export default function MyActivity() {
+  const tr = useTr();
   const { address } = useAccount();
   const [data, setData] = useState<WalletActivity | null>(null);
   const [err, setErr] = useState(false);
@@ -53,9 +55,9 @@ export default function MyActivity() {
       </div>
     );
   }
-  if (err && !data) return <p className="err" role="alert">Couldn&apos;t read your activity right now. Try again in a minute.</p>;
-  if (!data) return <div className="card pad muted">Reading your txs on Base…</div>;
-  if (!data.configured) return <div className="card pad muted">Activity isn&apos;t available on this server yet.</div>;
+  if (err && !data) return <p className="err" role="alert">{tr("Couldn't read your activity right now. Try again in a minute.")}</p>;
+  if (!data) return <div className="card pad muted">{tr("Reading your txs on Base…")}</div>;
+  if (!data.configured) return <div className="card pad muted">{tr("Activity isn't available on this server yet.")}</div>;
 
   const total = data.txs.length;
   return (
@@ -64,7 +66,7 @@ export default function MyActivity() {
         {(Object.keys(LABEL) as UsageKind[]).map((k) => (
           <div key={k}>
             <div className="muted" style={{ fontSize: 13 }}>
-              {LABEL[k]}
+              {tr(LABEL[k])}
             </div>
             <div className="num" style={{ fontSize: 24 }}>
               {data.byKind[k]}
@@ -74,9 +76,7 @@ export default function MyActivity() {
       </div>
       <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid var(--line)" }}>
         {total === 0 ? (
-          <p className="muted" style={{ margin: 0, fontSize: 14 }}>
-            No Stock Port txs from this wallet yet.{data.behind > 300 ? " We're still reading older blocks, so check back in a minute." : ""}
-          </p>
+          <p className="muted" style={{ margin: 0, fontSize: 14 }}>{tr.rich("No Stock Port txs from this wallet yet.{0}", data.behind > 300 ? " We're still reading older blocks, so check back in a minute." : "")}</p>
         ) : (
           <div style={{ display: "grid", gap: 10 }}>
             {data.txs.map((t) => (
@@ -87,18 +87,16 @@ export default function MyActivity() {
                 rel="noopener noreferrer"
                 style={{ display: "flex", justifyContent: "space-between", gap: "4px 12px", flexWrap: "wrap", fontSize: 14, color: "var(--ink)", padding: "6px 0" }}
               >
-                <span style={{ fontWeight: 600 }}>{LABEL[t.kind]}</span>
+                <span style={{ fontWeight: 600 }}>{tr(LABEL[t.kind])}</span>
                 <span className="num muted">
-                  {t.hash.slice(0, 8)}…{t.hash.slice(-4)} · {ago(t.ago)}
+                  {t.hash.slice(0, 8)}…{t.hash.slice(-4)} · {tr(ago(t.ago))}
                 </span>
               </a>
             ))}
           </div>
         )}
       </div>
-      <p className="muted" style={{ fontSize: 12, margin: "12px 0 0" }}>
-        Every row opens on Basescan.
-      </p>
+      <p className="muted" style={{ fontSize: 12, margin: "12px 0 0" }}>{tr("Every row opens on Basescan.")}</p>
     </div>
   );
 }

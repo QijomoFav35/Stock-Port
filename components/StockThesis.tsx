@@ -4,10 +4,12 @@
  */
 import { useEffect, useState } from "react";
 import type { Quote, ThesisView } from "@/lib/thesisTypes";
+import { useTr } from "@/components/LangProvider";
 
 /** Both points together must stay under the 280 characters of a post. */
 const brief = (s: string) => (s.length <= 95 ? s : `${s.slice(0, s.lastIndexOf(" ", 94)).replace(/[,.;:]$/, "")}…`);
 export default function StockThesis({ symbol, ticker, thesis }: { symbol: string; ticker: string; thesis?: ThesisView }) {
+  const tr = useTr();
   const [t, setT] = useState(thesis);
   useEffect(() => {
     let dead = false;
@@ -32,7 +34,7 @@ export default function StockThesis({ symbol, ticker, thesis }: { symbol: string
   const link = `https://www.stockport.pro/stocks/${symbol.toLowerCase()}#thesis`;
   const post = `https://x.com/intent/post?text=${encodeURIComponent(`$${ticker}: bull vs bear\n\nBull: ${brief(t.bull[0])}\n\nBear: ${brief(t.bear[0])}\n\nWhich side are you on?`)}&url=${encodeURIComponent(link)}`;
   return (
-    <section id="thesis" className="card pad thesis" aria-label={`${ticker} bull and bear case`}>
+    <section id="thesis" className="card pad thesis" aria-label={tr(`${ticker} bull and bear case`)}>
       <>
           <div className="thesis-sides">
             <Side title="Bull case" tone="bull" points={t.bull} />
@@ -40,16 +42,12 @@ export default function StockThesis({ symbol, ticker, thesis }: { symbol: string
           </div>
           {t.watch && (
             <p className="thesis-watch">
-              <b>What to watch:</b> {t.watch}
+              <b>{tr("What to watch:")}</b> {tr(t.watch)}
             </p>
           )}
           <div className="thesis-foot">
-              <a className="btn btn-ghost" href={`/stocks/${symbol.toLowerCase()}/image`} download={`${ticker}-bull-vs-bear.png`}>
-                Save
-              </a>
-              <a className="btn btn-ghost" href={post} target="_blank" rel="noreferrer">
-                Share
-              </a>
+              <a className="btn btn-ghost" href={`/stocks/${symbol.toLowerCase()}/image`} download={`${ticker}-bull-vs-bear.png`}>{tr("Save")}</a>
+              <a className="btn btn-ghost" href={post} target="_blank" rel="noreferrer">{tr("Share")}</a>
           </div>
       </>
     </section>
@@ -57,12 +55,13 @@ export default function StockThesis({ symbol, ticker, thesis }: { symbol: string
 }
 
 function Side({ title, tone, points }: { title: string; tone: "bull" | "bear"; points: string[] }) {
+  const tr = useTr();
   return (
     <div className={`thesis-side ${tone}`}>
-      <h2>{title}</h2>
+      <h2>{tr(title)}</h2>
       <ul>
         {points.map((p) => (
-          <li key={p}>{p}</li>
+          <li key={p}>{tr(p)}</li>
         ))}
       </ul>
     </div>
