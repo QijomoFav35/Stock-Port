@@ -257,16 +257,12 @@ export async function marketStory(m: Moves): Promise<Story | undefined> {
       findArticles({ query: `Why are US stocks and tech stocks moving ${m.when}? Market news ${day(Date.now())} ${new Date().getUTCFullYear()}`, names: [], since: m.since, keep: { key: `market-${m.since}`, ms: 45 * 60_000 } }, "market"),
       fedStatement(m.since).catch(() => undefined),
     ]);
-    const flows = UNIVERSE.flatMap((s) => {
-      const f = stockFlow(s);
-      return f ? [{ s, net: f.buyUsd - f.sellUsd }] : [];
-    }).sort((a, b) => b.net - a.net);
     const evidence: Evidence[] = [
       { id: "task", text: `Today is ${today()}. Explain what is driving the market ${m.when}. The stocks this app lists: ${moved(m)}.` },
       { id: "dates", text: calendarText(Date.now()) },
       ...(fed ? [{ id: "fed", text: `The Federal Reserve published its interest rate statement on ${day(fed.at)}.`, label: "Federal Reserve", url: fed.url }] : []),
       ...asEvidence(found.list),
-      ...(flows.length ? [{ id: "base", text: `Net flows on Base in 24 hours: ${flows.map((f) => `${companyName(f.s)} ${f.net < 0 ? "outflow" : "inflow"} ${usd(Math.abs(f.net))}`).join(", ")}.`, label: "Base pool trades" }] : []),
+      // No net flows here: this text stays up for hours or days, and the live flow card would soon say something else.
     ];
     return { evidence, ctx: `The market ${m.when}: ${moved(m)}.\n${context()}` };
   });

@@ -2,7 +2,8 @@ import Link from "next/link";
 import Icon from "@/components/Icon";
 import FeedbackBox from "@/components/FeedbackBox";
 import LangSelect from "@/components/LangSelect";
-import { getT } from "@/lib/i18nServer";
+import ThemePick from "@/components/ThemePick";
+import { getT, getTheme } from "@/lib/i18nServer";
 import { getTr } from "@/lib/i18nServer";
 
 /** Link columns, as on base.org, then the disclaimer. */
@@ -74,7 +75,10 @@ export default async function Footer() {
         <div className="foot-extra">
           {/* Hidden until FEEDBACK_WEBHOOK_URL is set on the server */}
           {process.env.FEEDBACK_WEBHOOK_URL && <FeedbackBox />}
-          <LangSelect />
+          <div className="foot-picks">
+            <LangSelect />
+            <ThemePick first={await getTheme()} />
+          </div>
         </div>
       </div>
     </footer>

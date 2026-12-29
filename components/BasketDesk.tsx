@@ -89,7 +89,7 @@ export default function BasketDesk({
               onClick={() => pick(b.id)}
               className="btn btn-sm"
               style={{
-                background: on ? b.color : "#fff",
+                background: on ? b.color : "var(--paper)",
                 color: on ? b.ink : "var(--ink)",
                 border: on ? `1px solid ${b.color}` : "1px solid var(--line-hi)",
                 boxShadow: "none",

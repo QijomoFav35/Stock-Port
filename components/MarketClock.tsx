@@ -43,7 +43,7 @@ export default function MarketClock({ guardLink = true }: { guardLink?: boolean 
         <span
           suppressHydrationWarning
           className="tag"
-          style={{ background: open ? "var(--lime)" : "var(--yellow)", color: "var(--ink)", fontSize: 12, padding: "3px 10px", whiteSpace: "nowrap" }}
+          style={{ background: open ? "var(--lime)" : "var(--yellow)", color: "var(--on-bright)", fontSize: 12, padding: "3px 10px", whiteSpace: "nowrap" }}
         >
           {t(badge)}
         </span>

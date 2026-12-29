@@ -1117,5 +1117,6 @@
  "Undo": "撤销",
  "Drag to reorder": "拖动以重新排序",
  "Move {0}. Use the up and down arrow keys.": "移动 {0}。使用上下方向键。",
- "{0} removed from your watchlist": "已将 {0} 从关注列表中移除"
+ "{0} removed from your watchlist": "已将 {0} 从关注列表中移除",
+ "Theme": "主题"
 }

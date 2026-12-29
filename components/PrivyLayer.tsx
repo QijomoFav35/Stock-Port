@@ -9,6 +9,7 @@ import { PrivyProvider, useConnectWallet, useFundWallet, useLogin, useLogout, us
 import { WagmiProvider } from "@privy-io/wagmi";
 import { base } from "viem/chains";
 import { config, PRIVY_APP_ID, WC_PROJECT_ID } from "@/lib/wagmi";
+import { useTheme } from "@/lib/useTheme";
 import { noteGone } from "@/lib/walletBus";
 import { PRIVY_FUND, PRIVY_LOGIN, PRIVY_LOGOUT, setPrivyState, type FundRequest } from "@/lib/privyBus";
 
@@ -99,14 +100,15 @@ function Bridge() {
 }
 
 export default function PrivyLayer() {
+  const theme = useTheme();
   return (
     <PrivyProvider
       appId={PRIVY_APP_ID}
       config={{
         loginMethods: ["email", "wallet"],
         appearance: {
-          theme: "light",
-          accentColor: "#0000FF",
+          theme: theme === "night" ? "#1c2937" : "light",
+          accentColor: theme === "night" ? "#2f55ff" : "#0000FF",
           logo: "https://www.stockport.pro/icon.svg",
           showWalletLoginFirst: false,
           walletChainType: "ethereum-only",

@@ -12,7 +12,7 @@
  * THESIS_NEWS_MAX searches (18) and THESIS_LLM_MAX model calls (36), so it can't use up what the insights need.
  */
 import { GLOSSARY } from "@/lib/terms";
-import { checkCases, type Evidence, type Point } from "@/lib/answerCheck";
+import { checkCases, hollow, type Evidence, type Point } from "@/lib/answerCheck";
 import { calendarText, staleClaim } from "@/lib/reportDates";
 import { UNIVERSE } from "@/lib/baskets";
 import { spend } from "@/lib/dailyCap";
@@ -67,7 +67,7 @@ function current(symbol: string, now = Date.now()): Thesis | undefined {
   const t = have.get(symbol);
   if (!t || t.v !== 3 || now - t.at >= MAX_AGE) return undefined;
   // Lines on results are written by code only. Older ones by a model could name the wrong period.
-  const holds = (p: Point) => !staleClaim(p.text, now) && !p.uses.every((u) => u === "fin");
+  const holds = (p: Point) => !hollow(p.text) && !staleClaim(p.text, now) && !p.uses.every((u) => u === "fin");
   const bull = t.bull.filter(holds);
   const bear = t.bear.filter(holds);
   const n = Math.min(bull.length, bear.length);
@@ -206,7 +206,7 @@ async function write(symbol: string, fresh = false): Promise<void> {
   const fallBack = async () => {
     await recheck();
     const b = have.get(symbol);
-    const holds = (p: Point) => !p.uses.includes(RESULTS_ID) && !p.uses.every((u) => u === "fin") && !staleClaim(p.text, now);
+    const holds = (p: Point) => !p.uses.includes(RESULTS_ID) && !p.uses.every((u) => u === "fin") && !hollow(p.text) && !staleClaim(p.text, now);
     const mine = b?.v === 3 && now - b.at < MAX_AGE ? { bull: b.bull.filter(holds), bear: b.bear.filter(holds) } : { bull: [], bear: [] };
     // Proven news lines keep the date they were written, so they don't stay up longer than they should.
     const at = mine.bull.length + mine.bear.length ? b!.at : undefined;
@@ -261,7 +261,7 @@ async function write(symbol: string, fresh = false): Promise<void> {
   // Points proven earlier that nothing newer overturns fill the places that are still free.
   const before = have.get(symbol);
   const kept = before?.v === 3 && now - before.at < MAX_AGE ? before : undefined;
-  const early = kept ? [...kept.bull.map((p: Point, i: number) => ({ id: `bull-old${i}`, p })), ...kept.bear.map((p: Point, i: number) => ({ id: `bear-old${i}`, p }))].filter(({ p }: { p: Point }) => !staleClaim(p.text, now) && !p.uses.includes(RESULTS_ID) && !p.uses.every((u) => u === "fin")) : [];
+  const early = kept ? [...kept.bull.map((p: Point, i: number) => ({ id: `bull-old${i}`, p })), ...kept.bear.map((p: Point, i: number) => ({ id: `bear-old${i}`, p }))].filter(({ p }: { p: Point }) => !hollow(p.text) && !staleClaim(p.text, now) && !p.uses.includes(RESULTS_ID) && !p.uses.every((u) => u === "fin")) : [];
   const again = early.length ? await factCheck(early.map(({ id, p }) => ({ id, text: p.text })), evidence, today(), r.provider) : undefined;
   const proven = (side: string) => lines.filter((l) => l.id.startsWith(side) && c.get(l.id)?.verdict === "supported").map((l) => l.p);
   const side = (s: "bull" | "bear") => {

@@ -1089,5 +1089,6 @@
  "Undo": "Annuler",
  "Drag to reorder": "Faites glisser pour réorganiser",
  "Move {0}. Use the up and down arrow keys.": "Déplacer {0}. Utilisez les flèches haut et bas.",
- "{0} removed from your watchlist": "{0} supprimé de votre liste de suivi"
+ "{0} removed from your watchlist": "{0} supprimé de votre liste de suivi",
+ "Theme": "Thème"
 }

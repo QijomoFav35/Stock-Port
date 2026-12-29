@@ -41,10 +41,12 @@ export function soundsOff(headline: string, line: string, dir?: number): string 
 export function inLine(cards: ReadCard[], log: (s: string) => void = () => {}): ReadCard[] {
   const heads = new Set<string>();
   const side = new Map<string, string>();
+  const liveFlow = cards.some((c) => c.kind === "flow");
   return cards.filter((c) => {
     const drop = (why: string) => (log(`${c.id} held back: ${why}`), false);
     const off = soundsOff(c.headline, c.line, c.kind === "why" ? (c.tone === "green" ? 1 : -1) : undefined);
     if (off) return drop(off);
+    if (liveFlow && c.kind === "market" && /\b(?:in|out)flows?\b|\border flow\b/i.test(`${c.headline} ${c.line}`)) return drop("quotes older money flows next to the live ones");
     if (heads.has(c.headline.toLowerCase())) return drop("the same headline is already up");
     heads.add(c.headline.toLowerCase());
     if (c.kind === "onchain") {

@@ -25,7 +25,7 @@ export default async function LoaderMark({ size = 56 }: { size?: number }) {
       </defs>
       <g mask="url(#ldr-cut)">
         {PIECES.map((_, i) => (
-          <path key={i} className={`ldr-p ldr-p${i}`} d={FIN} fill="#0000FF" clipPath={`url(#ldr-p${i})`} />
+          <path key={i} className={`ldr-p ldr-p${i}`} d={FIN} style={{ fill: "var(--logo)" }} clipPath={`url(#ldr-p${i})`} />
         ))}
       </g>
     </svg>

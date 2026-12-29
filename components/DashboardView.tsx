@@ -95,7 +95,7 @@ export default function DashboardView({ stocks, pricesDown }: { stocks: Record<s
             onChange={(e) => setInput(e.target.value)}
             spellCheck={false}
             autoComplete="off"
-            style={{ flex: 1, minWidth: 0 }}
+            style={{ flex: 1, minWidth: 0, marginTop: 0 }}
           />
           <button className="btn btn-blue" type="submit" disabled={busy || !input.trim()} aria-busy={busy || undefined}>
             {busy ? tr("Looking…") : tr("View")}

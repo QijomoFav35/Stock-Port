@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import type { CandlestickData, IChartApi, IPriceLine, ISeriesApi, UTCTimestamp } from "lightweight-charts";
 import { StillCandles } from "@/components/PerpsStill";
 import { REACH, perpCandles, type Candle, type Interval } from "@/lib/perpMarkets";
+import type { Theme } from "@/lib/theme";
+import { useTheme } from "@/lib/useTheme";
 import { useTr } from "@/components/LangProvider";
 
 const TIMES: [Interval, string][] = [
@@ -16,8 +18,19 @@ const TIMES: [Interval, string][] = [
 const STEP: Record<Interval, number> = { "5": 300, "15": 900, "60": 3_600, "240": 14_400, D: 86_400 };
 const MAS = [
   { n: 20, color: "#f59e0b" },
-  { n: 50, color: "#0000ff" },
+  { n: 50, color: "#4d7cff" },
 ] as const;
+/** Lines and small text of the chart. It is drawn on a canvas, so the page's styles don't reach it. */
+const LOOK = {
+  day: { text: "#5b616e", grid: "#eef0f3", edge: "#dee1e7" },
+  night: { text: "#a3b5c6", grid: "#263646", edge: "#34465a" },
+};
+const look = (t: Theme) => ({
+  layout: { textColor: LOOK[t].text },
+  grid: { vertLines: { color: LOOK[t].grid }, horzLines: { color: LOOK[t].grid } },
+  rightPriceScale: { borderColor: LOOK[t].edge },
+  timeScale: { borderColor: LOOK[t].edge },
+});
 const average = (rows: Candle[], n: number, i: number) => {
   let s = 0;
   for (let k = i - n + 1; k <= i; k++) s += rows[k].close;
@@ -85,10 +98,8 @@ export default function PerpsChart({ symbol, feed, name, price, lines, first, ca
       if (dead || !box.current) return;
       const c = k.createChart(box.current, {
         autoSize: true,
-        layout: { background: { color: "transparent" }, textColor: "#5b616e", fontFamily: "var(--font-inter), system-ui, sans-serif", fontSize: 11 },
-        grid: { vertLines: { color: "#eef0f3" }, horzLines: { color: "#eef0f3" } },
-        rightPriceScale: { borderColor: "#dee1e7" },
-        timeScale: { borderColor: "#dee1e7", timeVisible: true, secondsVisible: false, rightOffset: 4 },
+        layout: { background: { color: "transparent" }, fontFamily: "var(--font-inter), system-ui, sans-serif", fontSize: 11 },
+        timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 4 },
         // The page scrolls normally when a finger starts on the chart.
         handleScroll: { vertTouchDrag: false },
       });
@@ -113,6 +124,11 @@ export default function PerpsChart({ symbol, feed, name, price, lines, first, ca
       series.current = null;
     };
   }, []);
+
+  const theme = useTheme();
+  useEffect(() => {
+    if (made) chart.current?.applyOptions(look(theme));
+  }, [made, theme]);
 
   useEffect(() => {
     if (!made || !feed) return;

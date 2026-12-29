@@ -183,7 +183,7 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
   const part = most > 0 && value > 0 ? Math.min(100, Math.round((value / most) * 100)) : 0;
   const mine = (p.positions ?? []).filter((x) => x.pair === m.pair);
   const lines: ChartLine[] = mine.flatMap((x) => [
-    { label: "Entry", price: x.entry, color: "#0000ff" },
+    { label: "Entry", price: x.entry, color: "#4d7cff" },
     { label: "Liq.", price: x.liq, color: "#dc2626" },
     ...(x.tp ? [{ label: "TP", price: x.tp, color: "#16a34a" }] : []),
     ...(x.sl ? [{ label: "SL", price: x.sl, color: "#b45309" }] : []),

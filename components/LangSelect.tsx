@@ -23,7 +23,7 @@ export default function LangSelect() {
           document.cookie = `${LANG_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
           start(() => router.refresh());
         }}
-        style={{ font: "inherit", color: "var(--ink)", background: "#fff", border: "1px solid var(--line)", borderRadius: 999, padding: "6px 12px" }}
+        style={{ font: "inherit", color: "var(--ink)", background: "var(--paper)", border: "1px solid var(--line)", borderRadius: 999, padding: "6px 12px" }}
       >
         {LANGS.map((l) => (
           <option key={l.code} value={l.code}>
