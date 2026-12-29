@@ -2675,6 +2675,16 @@ main {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.term-tray button.term-page {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-block: 7px;
+  font-weight: 600;
+}
+.term-page .muted {
+  font-weight: 400;
+}
 .term-tray button:hover,
 .term-tray button.on {
   background: #f4f5f7;

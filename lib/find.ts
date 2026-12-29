@@ -22,3 +22,10 @@ export function find(typed: string): { stocks: string[]; baskets: Basket[] } {
   const holds = q.length < 3 ? [] : BASKETS.filter((b) => !named.includes(b) && b.legs.some((l) => stocks.includes(l.symbol)));
   return { stocks, baskets: [...named, ...holds] };
 }
+
+/** The stock someone clearly means: a ticker or name typed in full, or its first three letters or more. */
+export function meant(typed: string): string | undefined {
+  const q = plain(typed);
+  const names = (s: string) => [ticker(s), s, companyName(s), COMPANY[s]?.news ?? ""].map(plain);
+  return UNIVERSE.find((s) => q && names(s).includes(q)) ?? UNIVERSE.find((s) => q.length > 2 && names(s).some((n) => n.startsWith(q)));
+}

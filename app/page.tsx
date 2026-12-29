@@ -91,35 +91,17 @@ export default async function Home() {
       <div className="glowbg">
       <header className="wrap" style={{ position: "relative", textAlign: "center", paddingTop: "clamp(40px, 7vw, 80px)", paddingBottom: 48 }}>
         <PerpsPill max={MAX_LEVERAGE} />
-        <h1 className="disp" style={{ fontSize: "clamp(46px,7.4vw,84px)", lineHeight: 1.02, margin: 0 }}>
+        <h1 className="disp" style={{ fontSize: "clamp(38px,7.4vw,84px)", lineHeight: 1.04, margin: 0 }}>
           {t("home.title1")} {t("home.title2")}
         </h1>
         <p className="muted" style={{ maxWidth: 620, margin: "20px auto 0", fontSize: 19 }}>
           {t("home.sub")}
         </p>
-        <div style={{ display: "flex", gap: 12, justifyContent: "center", marginTop: 32, flexWrap: "wrap" }}>
-          <ReadyLink href="/baskets" className="btn btn-blue">
+        <TerminalHeroBar />
+        <div style={{ display: "flex", justifyContent: "center", marginTop: 20 }}>
+          <ReadyLink href="/markets" className="btn btn-blue">
             {t("home.cta1")}
           </ReadyLink>
-          <ReadyLink href="/borrow" className="btn btn-ghost">
-            {t("home.cta2")}
-          </ReadyLink>
-        </div>
-        <TerminalHeroBar />
-        <p style={{ marginTop: 16 }}>
-          <Link href="/learn" className="gate-help">
-            New to stocks? Start with Learn
-          </Link>
-        </p>
-        <div className="wallets">
-          <span>{t("home.worksWith")}</span>
-          <span style={{ display: "inline-flex", gap: 8 }}>
-            {WALLETS.map(([icon, name]) => (
-              <span key={name} title={name} role="img" aria-label={name} className="wallet-chip">
-                <Icon name={icon} size={22} />
-              </span>
-            ))}
-          </span>
         </div>
       </header>
       </div>
@@ -176,6 +158,21 @@ export default async function Home() {
             </div>
           ))}
         </div>
+        <div className="wallets">
+          <span>{t("home.worksWith")}</span>
+          <span style={{ display: "inline-flex", gap: 8 }}>
+            {WALLETS.map(([icon, name]) => (
+              <span key={name} title={name} role="img" aria-label={name} className="wallet-chip">
+                <Icon name={icon} size={22} />
+              </span>
+            ))}
+          </span>
+        </div>
+        <p style={{ marginTop: 16, textAlign: "center" }}>
+          <Link href="/learn" className="gate-help">
+            New to stocks? Start with Learn
+          </Link>
+        </p>
       </section>
 
       <Faq />
