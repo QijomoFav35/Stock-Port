@@ -6,7 +6,7 @@ import { resultsPoints } from "../lib/resultsPoints.ts";
 import { trusted } from "../lib/newsSites.ts";
 import { findPattern } from "../lib/patterns.ts";
 import { pastCloses } from "../lib/marketSession.ts";
-import { checkAnswer, checkCases } from "../lib/answerCheck.ts";
+import { checkAnswer, checkCases, hollow } from "../lib/answerCheck.ts";
 import { carry } from "../lib/carryCards.ts";
 import { readFileSync } from "node:fs";
 import { addSwaps } from "../lib/flowSlots.ts";
@@ -86,6 +86,8 @@ ok("a point without a source is left out", !cases([pt("Everyone agrees that this
 ok("price alone can't carry a point", !cases([up1, up2], [pt("The price fell 4.0% in 30 days, which shows weak interest.", "price")]).ok);
 ok("a made-up number is left out", !cases([pt("Profit margins reached 75% on its newest products this year.", "fin")], [dn1, dn2]).ok);
 ok("ratings and targets are left out", !cases([pt("Analysts gave it a buy rating after the last quarter.", "news1")], [dn1, dn2]).ok);
+ok("a line that only says the price moved is left out", !cases([up1, up2], [pt("Shares dropped in recent trading, signaling negative momentum for the stock.", "news1")]).ok && hollow("Analysts rate Sandisk with an average recommendation of Buy, reflecting positive sentiment."));
+ok("a move with its reason stays", !hollow("ServiceNow shares fell 27% after management disclosed that early contract renewals would hurt growth."));
 ok("an empty answer shows nothing", !cases([], []).ok);
 ok("a bad watch line is dropped, the cases stay", cases([up1, up2], [dn1, dn2], pt("The price target of 200 dollars is the next test.", "news1")).ok?.watch === undefined);
 
@@ -207,6 +209,7 @@ ok("a missing number is caught", !!soundsOff("Meta", "Volume was $NaN."));
 ok("good text passes", !soundsOff("Chip export bill hits Sandisk", good, -1));
 const mini = (id, headline) => ({ id, kind: "flow", tone: "blue", tag: "", headline, line: "Volume was $5M.", source: "", share: "" });
 ok("no headline twice", inLine([mini("a", "Same"), mini("b", "Same")]).length === 1);
+ok("a kept market story can't quote old flows next to the live card", inLine([{ ...mini("m", "Chip curbs hit tech"), kind: "market", line: "Base order flow shows net outflows from most tech stocks." }, mini("f", "Rotation")]).map((c) => c.id).join() === "f");
 ok("the editor's no counts, and no answer isn't a yes", readEditor('{"pass":false,"problem":"Old news."}') === "Old news." && !!readEditor("") && readEditor('{"pass":true,"problem":""}') === undefined);
 
 {

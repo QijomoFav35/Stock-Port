@@ -1103,5 +1103,6 @@
  "Undo": "Deshacer",
  "Drag to reorder": "Arrastra para reordenar",
  "Move {0}. Use the up and down arrow keys.": "Mover {0}. Usa las flechas arriba y abajo.",
- "{0} removed from your watchlist": "{0} se eliminó de tu lista de valores"
+ "{0} removed from your watchlist": "{0} se eliminó de tu lista de valores",
+ "Theme": "Tema"
 }

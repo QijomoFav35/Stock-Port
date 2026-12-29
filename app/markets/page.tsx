@@ -199,7 +199,7 @@ export default async function MarketsPage() {
                         </span>
                       )}
                       {r.mismatch && (
-                        <span className="tag" style={{ fontSize: 12, padding: "2px 8px", background: "var(--yellow)", color: "var(--ink)" }}>{tr("Not the address Coinbase lists")}</span>
+                        <span className="tag" style={{ fontSize: 12, padding: "2px 8px", background: "var(--yellow)", color: "var(--on-bright)" }}>{tr("Not the address Coinbase lists")}</span>
                       )}
                     </span>
                   </div>

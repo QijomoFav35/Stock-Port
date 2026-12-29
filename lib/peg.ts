@@ -47,8 +47,8 @@ export const PEG_STYLE: Record<PegStatus, { background: string; color: string }>
   healthy: { background: "#B6F569", color: "#0A0B0D" },
   watch: { background: "#FFD12F", color: "#0A0B0D" },
   paused: { background: "#FC401F", color: "#FFFFFF" },
-  stale: { background: "#EEF0F3", color: "#5B616E" },
-  unknown: { background: "#EEF0F3", color: "#5B616E" },
+  stale: { background: "var(--raised)", color: "var(--g60)" },
+  unknown: { background: "var(--raised)", color: "var(--g60)" },
 };
 
 /** "+0.3% vs NAV", or "" when there's no spread. */

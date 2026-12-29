@@ -96,6 +96,10 @@ export type Cases = { bull: Point[]; bear: Point[]; watch?: Point };
 /** The reader weighs the two cases, so no verdicts, ratings or targets, not even an analyst's. */
 const VERDICT = /\b(price targets?|target price|(buy|sell|hold|outperform|overweight|underweight) rating|rated? (a )?(buy|sell|hold|outperform)|(over|under)valued|bargain|no[- ]brainer|must[- ](buy|own)|to the moon)\b/i;
 
+/** A line that gives no reason: only that the price moved, or what analysts feel on average. Also asked each time a saved line is shown. */
+const HOLLOW = /\b(?:shares|stock)\b[^.]*\b(?:dropped|fell|declined|slid|rose|gained|climbed|jumped)\b[^.]*\brecent (?:trading|sessions|days)\b|\b(?:signal|reflect|indicat|suggest|show)\w* (?:\w+ )?(?:positive|negative|bullish|bearish) (?:momentum|sentiment)\b|\b(?:average|consensus) (?:recommendation|rating)\b/i;
+export const hollow = (text: string) => HOLLOW.test(text);
+
 /** Both cases of a stock. Weak points are left out, and both sides end up with the same number, 2 or 3. */
 export function checkCases(raw: string, evidence: Evidence[], now = Date.now()): { ok: Cases } | { bad: string } {
   let j: Record<string, unknown>;
@@ -116,6 +120,8 @@ export function checkCases(raw: string, evidence: Evidence[], now = Date.now()):
         ? "a point must have 60 to 180 characters"
         : VERDICT.test(text)
           ? "a rating, price target or verdict"
+          : hollow(text)
+          ? "a point only says that the price moved or how analysts feel"
           : !uses.some((u) => /^(news|sec|fin)/.test(u))
             ? "a point has no news, filing or results behind it"
             : leaderClaim(text) && !uses.includes(LEAD_ID)

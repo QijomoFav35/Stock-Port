@@ -26,7 +26,7 @@ export function LogoMark({ size = 30, inverted = false }: { size?: number; inver
           <path d="M70 200 L160 0" stroke="#000" strokeWidth="7" />
         </mask>
       </defs>
-      <path d="M34 176 L62 128 L76 140 L102 90 L114 100 L136 30 H172 L146 176 Z" fill={inverted ? "#fff" : "#0000FF"} mask={`url(#fin${id})`} />
+      <path d="M34 176 L62 128 L76 140 L102 90 L114 100 L136 30 H172 L146 176 Z" style={{ fill: inverted ? "#fff" : "var(--logo)" }} mask={`url(#fin${id})`} />
     </svg>
   );
 }

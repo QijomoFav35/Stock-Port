@@ -1106,5 +1106,6 @@
  "Undo": "Geri al",
  "Drag to reorder": "Sırayı değiştirmek için sürükleyin",
  "Move {0}. Use the up and down arrow keys.": "{0} taşı. Yukarı ve aşağı ok tuşlarını kullanın.",
- "{0} removed from your watchlist": "{0} takip listenizden silindi"
+ "{0} removed from your watchlist": "{0} takip listenizden silindi",
+ "Theme": "Tema"
 }

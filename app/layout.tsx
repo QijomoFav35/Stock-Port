@@ -10,7 +10,8 @@ import WalletHost from "@/components/WalletHost";
 import Footer from "@/components/Footer";
 import Analytics from "@/components/Analytics";
 import { LangProvider } from "@/components/LangProvider";
-import { getLang, phrasesOf } from "@/lib/i18nServer";
+import { getLang, getTheme, phrasesOf } from "@/lib/i18nServer";
+import { PAGE_COLOR } from "@/lib/theme";
 import { htmlLang } from "@/lib/i18n";
 import { getTr } from "@/lib/i18nServer";
 import Touch from "@/components/Touch";
@@ -100,8 +101,13 @@ export default async function RootLayout({
 }>) {
   const tr = await getTr();
   const lang = await getLang();
+  const theme = await getTheme();
   return (
-    <html lang={htmlLang(lang)}>
+    <html lang={htmlLang(lang)} data-theme={theme}>
+      <head>
+        {/* Here and not in the page details: those are kept from before a switch, and would turn a phone's bar white again. */}
+        <meta name="theme-color" content={PAGE_COLOR[theme]} />
+      </head>
       <body className={`${montserrat.variable} ${inter.variable} ${plexMono.variable} ${montserratTr.variable} ${interTr.variable} ${plexMonoTr.variable}`}>
         <LangProvider lang={lang} phrases={phrasesOf(lang)}>
           <a href="#content" className="skip">{tr("Skip to main content")}</a>
