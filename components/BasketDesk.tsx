@@ -25,7 +25,7 @@ function Logo({ s, size = 40, color = "#0000FF" }: { s?: StockInfo; size?: numbe
   const icon = s?.icon ?? (s?.symbol ? stockIcon(s.symbol) : undefined);
   const light = color === "#FFD12F" || color === "#B6F569";
   return (
-    <span className="logo" style={{ width: size, height: size, flex: "none", background: icon && !broken ? "#fff" : color, border: "1px solid var(--line)" }}>
+    <span className="logo" style={{ width: size, height: size, flex: "none", background: icon && !broken ? "transparent" : color, border: "1px solid var(--line)" }}>
       {icon && !broken ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={icon} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} />
@@ -89,7 +89,7 @@ export default function BasketDesk({
               onClick={() => pick(b.id)}
               className="btn btn-sm"
               style={{
-                background: on ? b.color : "var(--paper)",
+                background: on ? (b.color === "#0000FF" ? "var(--blue-fill)" : b.color) : "var(--paper)",
                 color: on ? b.ink : "var(--ink)",
                 border: on ? `1px solid ${b.color}` : "1px solid var(--line-hi)",
                 boxShadow: "none",

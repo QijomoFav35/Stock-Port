@@ -3,12 +3,12 @@ import { useSyncExternalStore } from "react";
 import { PAGE_COLOR, THEME_COOKIE, type Theme } from "@/lib/theme";
 
 const CHANGED = "sp-theme";
-const read = (): Theme => (document.documentElement.dataset.theme === "night" ? "night" : "day");
+const read = (): Theme => (document.documentElement.dataset.theme === "day" ? "day" : "night");
 function subscribe(f: () => void) {
   window.addEventListener(CHANGED, f);
   return () => window.removeEventListener(CHANGED, f);
 }
-export const useTheme = (first: Theme = "day") => useSyncExternalStore(subscribe, read, () => first);
+export const useTheme = (first: Theme = "night") => useSyncExternalStore(subscribe, read, () => first);
 
 export function setTheme(to: Theme) {
   document.cookie = `${THEME_COOKIE}=${to}; path=/; max-age=31536000; samesite=lax`;

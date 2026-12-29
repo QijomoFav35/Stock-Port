@@ -29,6 +29,8 @@
   --soft: #f4f5f7;
   --knob: #ffffff;
   --disc-paper: #ffffff;
+  /* White behind a logo that has see-through parts. A pixel smaller than the logo, so no white shows around its edge. */
+  --disc: radial-gradient(closest-side, #fff calc(100% - 1.5px), transparent calc(100% - 1px));
   /* A blue or black area with white text on it. --blue and --ink are for text and lines. */
   --blue-fill: #0000ff;
   --blue-press: #0000d6;
@@ -48,7 +50,7 @@
   --ink: #f2f5f8;
   --g80: #cdd6df;
   --g60: #a3b5c6;
-  --g30: #5a6f85;
+  --g30: #7189a1;
   --blue: #93b4ff;
   --glow: rgba(120, 160, 255, 0.28);
   --up: #7fd65a;
@@ -3854,7 +3856,7 @@ button.ax-pick:hover {
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  background: #fff;
+  background: var(--disc);
   object-fit: cover;
 }
 .ax-img svg {
@@ -3862,18 +3864,24 @@ button.ax-pick:hover {
 }
 /* The USDC drawing has a margin inside its box. */
 .ax-usdc {
-  overflow: hidden;
+  background: none;
 }
 .ax-usdc > * {
-  transform: scale(1.33);
+  transform: scale(1.3334);
 }
 .ax-net {
   position: absolute;
-  right: -3px;
-  bottom: -3px;
+  right: -5px;
+  bottom: -5px;
+  box-sizing: content-box;
+  border: 2px solid var(--paper);
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 0 2px var(--paper);
+  background: var(--disc) padding-box, var(--paper) border-box;
+}
+/* The first letter is only for a token without a logo: behind one, it would show around the edge. */
+.ax-logo:has(.ax-img:not([style*="none"])) .ax-letter,
+.tk-logo:has(img) .tk-badge {
+  visibility: hidden;
 }
 .ax-stack {
   display: inline-flex;
@@ -3884,7 +3892,13 @@ button.ax-pick:hover {
   margin-left: -9px;
 }
 .ax-stack .ax-img {
-  box-shadow: 0 0 0 1.5px var(--paper);
+  inset: -2px;
+  box-sizing: border-box;
+  max-width: none;
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
+  border: 2px solid var(--paper);
+  background: var(--paper);
 }
 .ax-tabs {
   display: flex;
@@ -4165,10 +4179,13 @@ button.ax-arrow::after {
   padding: 0 14px;
   border-radius: 999px;
   border: 1px solid var(--line-hi);
-  background: #fff;
+  background: var(--paper);
   color: var(--ink);
   font: 500 14px var(--font-inter), system-ui, sans-serif;
   cursor: pointer;
+}
+[data-theme="night"] .ax-nets button {
+  background: var(--raised);
 }
 .ax-nets button.on {
   border-color: var(--blue);
@@ -4176,6 +4193,12 @@ button.ax-arrow::after {
 }
 .ax-nets img {
   border-radius: 50%;
+  background: var(--disc);
+}
+.ax-nets,
+.ax-list {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-hi) transparent;
 }
 .ax-list {
   display: grid;
@@ -4577,7 +4600,7 @@ button.ax-arrow::after {
   padding: 0 13px 0 8px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: #fff;
+  background: var(--paper);
   color: var(--ink);
   font: 600 13px var(--font-inter), system-ui, sans-serif;
   cursor: pointer;
@@ -4927,7 +4950,7 @@ button.px-pill {
 }
 .stk-head img {
   border-radius: 999px;
-  background: #fff;
+  background: var(--disc);
 }
 .stk-head h1 {
   margin: 0;
@@ -5554,12 +5577,18 @@ button,
 }
 
 /* ---- Night: the few places where changing the named colors is not enough ---- */
-[data-theme="night"] :is(.mkt-stock img, .disc-card img, .term-tray img) {
-  border-radius: 50%;
-  background: #fff;
+/* The Base square on dark: in a white circle, like the other networks. */
+[data-theme="night"] :is(.ax-net, .ax-nets img, .ax-img)[src$="/networks/base.svg"] {
+  content: url("/networks/base-night.svg");
 }
-[data-theme="night"] .ax-net {
-  background: var(--paper);
+/* In day the running line shows logos inside a white chip. On dark that is a white ring, so the logo is the chip. */
+[data-theme="night"] .mq-i .tk-logo {
+  border: 0;
+  background: none;
+}
+[data-theme="night"] .mq-i .tk-logo img {
+  width: 100%;
+  height: 100%;
 }
 [data-theme="night"] .thesis-side.bull {
   background: #20382f;
