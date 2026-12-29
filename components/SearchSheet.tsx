@@ -11,12 +11,14 @@ import { companyName, ticker } from "@/lib/companies";
 import { find } from "@/lib/find";
 import { usd } from "@/lib/format";
 import { useWatchlist } from "@/lib/watchlist";
+import { useTr } from "@/components/LangProvider";
 
 type Quote = { symbol: string; price?: number; d1?: number };
 const stockHref = (s: string) => `/stocks/${s.toLowerCase()}`;
 const basketHref = (id: string) => `/baskets?basket=${id}`;
 
 export default function SearchSheet({ onClose }: { onClose: () => void }) {
+  const tr = useTr();
   const router = useRouter();
   const [typed, setTyped] = useState("");
   const [quotes, setQuotes] = useState<Record<string, Quote>>({});
@@ -45,8 +47,8 @@ export default function SearchSheet({ onClose }: { onClose: () => void }) {
       <Link href={stockHref(s)} prefetch={false} className="ax-item" onClick={onClose}>
         <AssetLogo symbol={s} size={36} />
         <span className="ax-name">
-          <b>{companyName(s)}</b>
-          <small>{ticker(s)}</small>
+          <b>{tr(companyName(s))}</b>
+          <small>{tr(ticker(s))}</small>
         </span>
         {quotes[s]?.price !== undefined && (
           <span className="ax-name ax-end num">
@@ -62,8 +64,8 @@ export default function SearchSheet({ onClose }: { onClose: () => void }) {
   );
   const group = (title: string, items: ReactNode[]) =>
     items.length > 0 && (
-      <div role="group" aria-label={title}>
-        <div className="menu-title">{title}</div>
+      <div role="group" aria-label={tr(title)}>
+        <div className="menu-title">{tr(title)}</div>
         {items}
       </div>
     );
@@ -80,7 +82,7 @@ export default function SearchSheet({ onClose }: { onClose: () => void }) {
           router.push(to);
         }}
       >
-        <input ref={input} className="px-find" type="search" placeholder="Stock or basket" aria-label="Search stocks and baskets" autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="go" maxLength={40} value={typed} onChange={(e) => setTyped(e.target.value)} />
+        <input ref={input} className="px-find" type="search" placeholder={tr("Stock or basket")} aria-label={tr("Search stocks and baskets")} autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="go" maxLength={40} value={typed} onChange={(e) => setTyped(e.target.value)} />
       </form>
       <div className="ax-list find-list">
         {group("Watchlist", mine.map(stock))}
@@ -91,13 +93,13 @@ export default function SearchSheet({ onClose }: { onClose: () => void }) {
             <Link key={b.id} href={basketHref(b.id)} prefetch={false} className="ax-item" onClick={onClose}>
               <AssetStack symbols={b.legs.map((l) => l.symbol)} size={36} />
               <span className="ax-name">
-                <b>{b.name}</b>
-                <small>{b.legs.length} stocks</small>
+                <b>{tr(b.name)}</b>
+                <small>{tr.rich("{0} stocks", b.legs.length)}</small>
               </span>
             </Link>
           )),
         )}
-        {!stocks.length && !baskets.length && <p className="px-empty">Nothing found</p>}
+        {!stocks.length && !baskets.length && <p className="px-empty">{tr("Nothing found")}</p>}
       </div>
     </AssetSheet>,
     document.body,

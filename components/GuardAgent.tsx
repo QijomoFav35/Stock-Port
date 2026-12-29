@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { AgentReport, LoanView } from "@/lib/guardAgent";
 import { signedPct } from "@/lib/format";
 import { SESSION_LABEL, sessionAt } from "@/lib/marketSession";
+import { useTr } from "@/components/LangProvider";
 
 function dur(ms: number) {
   const h = Math.floor(ms / 3600_000);
@@ -24,6 +25,7 @@ const DECISION: Record<LoanView["decision"], { label: string; cls: string }> = {
 
 /** The Guard Agent at work: market clock, NAV gaps, its reasoning log and the loans it is watching. */
 export default function GuardAgent() {
+  const tr = useTr();
   const [r, setR] = useState<AgentReport>();
   const [failed, setFailed] = useState(false);
   const [now, setNow] = useState(0);
@@ -64,17 +66,17 @@ export default function GuardAgent() {
     <div className="card pad ag">
       <div className="ag-head">
         <span className="live-dot" aria-hidden="true" />
-        <span className="card-title">Guard Agent</span>
+        <span className="card-title">{tr("Guard Agent")}</span>
         {r && (
           <span className={`ag-clock ${r.marketClosed ? "ag-closed" : ""}`}>
-            {r.marketClosed ? "NAV frozen" : SESSION_LABEL[sessionAt(now || r.at)]}
-            {r.flipInMs > 0 && now > 0 && ` · ${r.marketClosed ? "resumes" : "weekend shield"} in ${dur(Math.max(0, r.flipInMs - (now - r.at)))}`}
+            {r.marketClosed ? tr("NAV frozen") : tr(SESSION_LABEL[sessionAt(now || r.at)])}
+            {r.flipInMs > 0 && now > 0 && tr(` · ${r.marketClosed ? "resumes" : "weekend shield"} in ${dur(Math.max(0, r.flipInMs - (now - r.at)))}`)}
           </span>
         )}
       </div>
 
-      {!r && !failed && <p className="muted" style={{ marginTop: 14 }}>The agent is reading Base…</p>}
-      {!r && failed && <p className="err" role="alert">Couldn&apos;t reach the agent right now.</p>}
+      {!r && !failed && <p className="muted" style={{ marginTop: 14 }}>{tr("The agent is reading Base…")}</p>}
+      {!r && failed && <p className="err" role="alert">{tr("Couldn't reach the agent right now.")}</p>}
 
       {r && (
         <>
@@ -85,53 +87,51 @@ export default function GuardAgent() {
               ["Flagged right now", String(r.loans.filter((l) => l.decision !== "hold").length)],
             ].map(([k, v]) => [k, r.scanReady || v !== "0" ? v : "…"]).map(([k, v]) => (
               <div key={k}>
-                <div className="stat-k">{k}</div>
-                <div className="num stat-v">{v}</div>
+                <div className="stat-k">{tr(k)}</div>
+                <div className="num stat-v">{tr(v)}</div>
               </div>
             ))}
           </div>
 
           {r.loans.length > 0 && (
             <details className="fold">
-              <summary>Loans on watch ({r.loans.length})</summary>
+              <summary>{tr.rich("Loans on watch ({0})", r.loans.length)}</summary>
               <div className="ag-loans">
                 {r.loans.map((l) => (
                   <div key={l.user} className="ag-loan">
-                    <span className="num">{l.user}</span>
-                    <span className="muted ag-mix">{l.collateral.join(" · ")}</span>
+                    <span className="num">{tr(l.user)}</span>
+                    <span className="muted ag-mix">{tr(l.collateral.join(" · "))}</span>
                     <span className="num">
                       {l.health.toFixed(2)} → <b>{l.projected.toFixed(2)}</b>
                     </span>
-                    {l.guarded && <span className="live-tag">Guarded</span>}
-                    <span className={`ag-dec ${DECISION[l.decision].cls}`}>{DECISION[l.decision].label}</span>
-                    <span className="muted ag-why">{l.why}</span>
+                    {l.guarded && <span className="live-tag">{tr("Guarded")}</span>}
+                    <span className={`ag-dec ${DECISION[l.decision].cls}`}>{tr(DECISION[l.decision].label)}</span>
+                    <span className="muted ag-why">{tr(l.why)}</span>
                   </div>
                 ))}
               </div>
-              <p className="muted" style={{ fontSize: 12, margin: "12px 0 0" }}>
-                Health now, then where live prices point at the next open.
-              </p>
+              <p className="muted" style={{ fontSize: 12, margin: "12px 0 0" }}>{tr("Health now, then where live prices point at the next open.")}</p>
             </details>
           )}
           {r.drift.length > 0 && (
             <details className="fold">
-              <summary>Pool prices vs NAV</summary>
+              <summary>{tr("Pool prices vs NAV")}</summary>
               <div className="ag-drift">
                 {r.drift.slice(0, 8).map((d) => (
                   <span key={d.symbol} className="num">
-                    {d.symbol} <b>{signedPct(d.pct, 2)}</b>
+                    {tr(d.symbol)} <b>{signedPct(d.pct, 2)}</b>
                   </span>
                 ))}
               </div>
             </details>
           )}
           <details className="fold">
-            <summary>Agent log</summary>
+            <summary>{tr("Agent log")}</summary>
             <div className="ag-log">
               {r.log.slice(0, 10).map((l) => (
                 <div key={l.at + l.text} className={`ag-line${fresh.has(l.at + l.text) ? " live-new" : ""}`}>
-                  <span className="num muted ag-time">{now ? ago(now - l.at) : ""}</span>
-                  <span>{l.text}</span>
+                  <span className="num muted ag-time">{now ? tr(ago(now - l.at)) : ""}</span>
+                  <span>{tr(l.text)}</span>
                 </div>
               ))}
             </div>

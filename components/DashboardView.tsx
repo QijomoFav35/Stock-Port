@@ -11,8 +11,10 @@ import MyLoan from "@/components/MyLoan";
 import { isBasename, resolveBasename } from "@/lib/basename";
 import { shortAddr } from "@/lib/format";
 import type { StockInfo } from "@/components/BasketDesk";
+import { useTr } from "@/components/LangProvider";
 
 export default function DashboardView({ stocks, pricesDown }: { stocks: Record<string, StockInfo>; pricesDown?: boolean }) {
+  const tr = useTr();
   const [input, setInput] = useState("");
   const [viewAs, setViewAs] = useState<Address>();
   const [label, setLabel] = useState<string>();
@@ -68,12 +70,7 @@ export default function DashboardView({ stocks, pricesDown }: { stocks: Record<s
   return (
     <>
       {viewAs && (
-        <p style={{ margin: "0 0 12px", fontSize: 13 }}>
-          Viewing {label ? `${label} (${shortAddr(viewAs)})` : shortAddr(viewAs)}, read-only.{" "}
-          <button type="button" className="linkish" onClick={clear}>
-            Back to my wallet
-          </button>
-        </p>
+        <p style={{ margin: "0 0 12px", fontSize: 13 }}>{tr.rich("Viewing {0}, read-only. {1}", label ? `${label} (${shortAddr(viewAs)})` : shortAddr(viewAs), <button type="button" className="linkish" onClick={clear}>{tr("Back to my wallet")}</button>)}</p>
       )}
       <Portfolio key={viewAs ?? "me"} stocks={stocks} pricesDown={pricesDown} viewAs={viewAs} />
       <div id="loan">
@@ -88,14 +85,12 @@ export default function DashboardView({ stocks, pricesDown }: { stocks: Record<s
           void look(input);
         }}
       >
-        <label style={{ fontSize: 13, color: "var(--g60)" }} htmlFor="lookup">
-          Look up any wallet, no connection needed
-        </label>
+        <label style={{ fontSize: 13, color: "var(--g60)" }} htmlFor="lookup">{tr("Look up any wallet, no connection needed")}</label>
         <div style={{ display: "flex", gap: 8 }}>
           <input
             id="lookup"
             className="input num"
-            placeholder="0x… or name.base.eth"
+            placeholder={tr("0x… or name.base.eth")}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             spellCheck={false}
@@ -103,12 +98,12 @@ export default function DashboardView({ stocks, pricesDown }: { stocks: Record<s
             style={{ flex: 1, minWidth: 0 }}
           />
           <button className="btn btn-blue" type="submit" disabled={busy || !input.trim()} aria-busy={busy || undefined}>
-            {busy ? "Looking…" : "View"}
+            {busy ? tr("Looking…") : tr("View")}
           </button>
         </div>
         {err && (
           <p className="err" role="alert" style={{ margin: 0 }}>
-            {err}
+            {tr(err)}
           </p>
         )}
       </form>

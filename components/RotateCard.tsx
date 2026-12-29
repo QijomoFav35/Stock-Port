@@ -16,6 +16,7 @@ import { usd } from "@/lib/format";
 import { MAX_PORT_USDC } from "@/lib/constants";
 import type { StockInfo } from "@/components/BasketDesk";
 import Success from "@/components/Success";
+import { useTr } from "@/components/LangProvider";
 
 const qty = (raw: string, dec: number) => Number(formatUnits(BigInt(raw), dec)).toLocaleString("en-US", { maximumSignificantDigits: 4 });
 
@@ -33,6 +34,7 @@ export default function RotateCard({
   geoBlocked: boolean;
   onPick: (id: string) => void;
 }) {
+  const tr = useTr();
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
   const r = useRotate(walletClient, address);
@@ -69,16 +71,14 @@ export default function RotateCard({
       <section className="card pad" style={{ textAlign: "center" }}>
         <Success kind="rotate" basket={q.to.id} amount={Number(formatUnits(BigInt(q.usdcIn), 6))} title={`Now in ${q.to.name}`} sub={`Rotated out of ${q.from.name}`} />
         <ShareButtons hashes={r.result.txHashes} spent={Number(formatUnits(BigInt(q.usdcIn), 6))} basket={{ id: q.to.id, name: q.to.name }} from={{ id: q.from.id, name: q.from.name }} />
-        <button onClick={r.reset} className="btn btn-ghost" style={{ marginTop: 16 }}>
-          Rotate again
-        </button>
+        <button onClick={r.reset} className="btn btn-ghost" style={{ marginTop: 16 }}>{tr("Rotate again")}</button>
       </section>
     );
   }
 
   return (
-    <section className="card pad" aria-label={`Rotate into ${to.name}`}>
-      <AssetPanel label="You sell" value={worth > 0 ? worth.toFixed(2) : ""} unit="$" right={address && <>Balance {held ? usd(worth) : "…"}</>}>
+    <section className="card pad" aria-label={tr(`Rotate into ${to.name}`)}>
+      <AssetPanel label="You sell" value={worth > 0 ? worth.toFixed(2) : ""} unit="$" right={address && <>{tr.rich("Balance {0}", held ? usd(worth) : "…")}</>}>
         <AssetButton symbol={from?.name ?? ""} sub={`${names(from).length} stocks`} icon={<AssetStack symbols={names(from)} />} disabled={busy || r.status === "review"} onClick={() => setSheet(true)} />
       </AssetPanel>
       <AssetArrow />
@@ -114,7 +114,7 @@ export default function RotateCard({
             </div>
           ) : (
             <button type="button" aria-busy={busy || undefined} onClick={() => from && r.rotate(from.id, to.id, attest)} disabled={!attest || busy || r.status === "review" || !from || !r.builderCodeConfigured || worth <= 0 || worth > MAX_PORT_USDC} className="btn btn-blue ax-cta">
-              {busy ? (r.step ?? "Working…") : !held ? "Loading…" : worth <= 0 ? `No ${from?.name ?? "basket"} to rotate` : worth > MAX_PORT_USDC ? `Maximum is $${MAX_PORT_USDC}` : !attest ? "Tick the box above to continue" : "Review"}
+              {busy ? (tr(r.step) ?? tr("Working…")) : !held ? tr("Loading…") : worth <= 0 ? tr(`No ${from?.name ?? "basket"} to rotate`) : worth > MAX_PORT_USDC ? tr(`Maximum is $${MAX_PORT_USDC}`) : !attest ? tr("Tick the box above to continue") : tr("Review")}
             </button>
           )}
       {r.status === "review" && r.quote && (
@@ -128,7 +128,7 @@ export default function RotateCard({
           onClose={r.cancel}
         />
       )}
-      {r.error && <p className="err" role="alert">{r.error}</p>}
+      {r.error && <p className="err" role="alert">{tr(r.error)}</p>}
     </section>
   );
 }

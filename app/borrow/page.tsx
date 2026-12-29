@@ -8,6 +8,7 @@ import { getT } from "@/lib/i18nServer";
 import LendTabs from "@/components/LendTabs";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { getTr } from "@/lib/i18nServer";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,7 @@ export const metadata = {
 };
 
 export default async function BorrowPage({ searchParams }: { searchParams: Promise<{ stock?: string | string[]; tab?: string | string[] }> }) {
+  const tr = await getTr();
   const sp = await searchParams;
   const raw = sp.stock;
   const earn = (Array.isArray(sp.tab) ? sp.tab[0] : sp.tab) === "earn";
@@ -47,8 +49,8 @@ export default async function BorrowPage({ searchParams }: { searchParams: Promi
           <MarketClock />
         </div>
         <p className="next-links sec-card">
-          <Link href="/risks#flow">Who holds your assets</Link>
-          <Link href="/agents#x">Borrow from X</Link>
+          <Link href="/risks#flow">{tr("Who holds your assets")}</Link>
+          <Link href="/agents#x">{tr("Borrow from X")}</Link>
         </p>
       </section>
 

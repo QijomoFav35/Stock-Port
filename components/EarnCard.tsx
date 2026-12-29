@@ -7,6 +7,7 @@ import Eligibility, { useEligible } from "@/components/Eligibility";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import { useEarn } from "@/hooks/useEarn";
 import Success from "@/components/Success";
+import { useTr } from "@/components/LangProvider";
 
 const usd = (raw: bigint) => "$" + Number(formatUnits(raw, 6)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** Rounded as shown, so the rows add up to the total. */
@@ -17,6 +18,7 @@ export type EarnRates = { base: number; reward: number; rewardEnds?: string };
 
 /** Earn: lend USDC to stock borrowers. */
 export default function EarnCard({ rates, geoBlocked }: { rates?: EarnRates; geoBlocked: boolean }) {
+  const tr = useTr();
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
   const e = useEarn(walletClient, address);
@@ -39,9 +41,7 @@ export default function EarnCard({ rates, geoBlocked }: { rates?: EarnRates; geo
   return (
     <section className="card pad">
       {geoBlocked ? (
-        <p className="muted" style={{ marginTop: 14, fontSize: 14 }}>
-          Not available in your region.
-        </p>
+        <p className="muted" style={{ marginTop: 14, fontSize: 14 }}>{tr("Not available in your region.")}</p>
       ) : (
         <div>
           <AssetTabs
@@ -67,7 +67,7 @@ export default function EarnCard({ rates, geoBlocked }: { rates?: EarnRates; geo
             right={
               address && (
                 <>
-                  {mode === "in" ? "Balance" : "Deposited"} {e.state ? usd(max) : "…"}
+                  {mode === "in" ? tr("Balance") : tr("Deposited")} {e.state ? usd(max) : "…"}
                 </>
               )
             }
@@ -93,7 +93,7 @@ export default function EarnCard({ rates, geoBlocked }: { rates?: EarnRates; geo
             </div>
           ) : (
             <button type="button" aria-busy={busy || undefined} className="btn btn-blue ax-cta" disabled={!valid || (mode === "in" && !attest) || busy || !e.builderCodeConfigured} onClick={() => (mode === "in" ? e.deposit(raw) : e.withdraw(raw))}>
-              {busy ? (e.step ?? "Working…") : raw > max ? (mode === "in" ? "Not enough USDC" : "More than you deposited") : raw <= 0n ? "Enter an amount" : mode === "out" ? "Withdraw" : !attest ? "Tick the box above to continue" : "Deposit"}
+              {busy ? (tr(e.step) ?? tr("Working…")) : raw > max ? (mode === "in" ? tr("Not enough USDC") : tr("More than you deposited")) : raw <= 0n ? tr("Enter an amount") : mode === "out" ? tr("Withdraw") : !attest ? tr("Tick the box above to continue") : tr("Deposit")}
             </button>
           )}
 
@@ -102,7 +102,7 @@ export default function EarnCard({ rates, geoBlocked }: { rates?: EarnRates; geo
           )}
         </div>
       )}
-      {e.error && <p className="err" role="alert">{e.error}</p>}
+      {e.error && <p className="err" role="alert">{tr(e.error)}</p>}
     </section>
   );
 }

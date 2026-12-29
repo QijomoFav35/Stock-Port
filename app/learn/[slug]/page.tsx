@@ -3,6 +3,7 @@ import JsonLd from "@/components/JsonLd";
 import { notFound } from "next/navigation";
 import GateHead from "@/components/GateHead";
 import { GUIDES, guideBySlug } from "@/lib/learn";
+import { getTr } from "@/lib/i18nServer";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
@@ -20,6 +21,7 @@ export async function generateMetadata({ params }: Props) {
 }
 
 export default async function GuidePage({ params }: Props) {
+  const tr = await getTr();
   const g = guideBySlug((await params).slug);
   if (!g) notFound();
   const i = GUIDES.indexOf(g);
@@ -41,24 +43,20 @@ export default async function GuidePage({ params }: Props) {
         <div className="card pad learn-body">
           {g.sections.map((s) => (
             <section key={s.h}>
-              <h2>{s.h}</h2>
+              <h2>{tr(s.h)}</h2>
               {s.p.map((p) => (
-                <p key={p}>{p}</p>
+                <p key={p}>{tr(p)}</p>
               ))}
             </section>
           ))}
           <div className="learn-cta">
             <Link href={g.cta.href} className="btn btn-blue">
-              {g.cta.label}
+              {tr(g.cta.label)}
             </Link>
             {next ? (
-              <Link href={`/learn/${next.slug}`} className="btn btn-ghost">
-                Next: {next.title}
-              </Link>
+              <Link href={`/learn/${next.slug}`} className="btn btn-ghost">{tr.rich("Next: {0}", next.title)}</Link>
             ) : (
-              <Link href="/learn" className="btn btn-ghost">
-                All guides
-              </Link>
+              <Link href="/learn" className="btn btn-ghost">{tr("All guides")}</Link>
             )}
           </div>
         </div>

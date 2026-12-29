@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import GateHead from "@/components/GateHead";
 import { GUIDES } from "@/lib/learn";
+import { getTr } from "@/lib/i18nServer";
 
 export const metadata = {
   title: "Learn · Stock Port",
@@ -14,7 +15,8 @@ const LEVELS = [
   { name: "Advanced", tone: "learn-adv", note: "Know the risks before you go bigger." },
 ] as const;
 
-export default function LearnPage() {
+export default async function LearnPage() {
+  const tr = await getTr();
   return (
     <main className="glowbg">
       <section className="wrap sec-page" style={{ paddingBottom: 64, maxWidth: 880 }}>
@@ -24,8 +26,7 @@ export default function LearnPage() {
           label="Learn"
           help=""
           title={
-            <>
-              New to stocks? <em>Start here.</em>
+            <>{tr("New to stocks?")}{" "}<em>{tr("Start here.")}</em>
             </>
           }
         />
@@ -33,15 +34,15 @@ export default function LearnPage() {
           const guides = GUIDES.filter((g) => g.level === lvl.name);
           return (
           <div key={lvl.name} className="learn-level">
-            <h2 className="learn-lvl disp">{lvl.name}</h2>
-            <p className="muted learn-note">{lvl.note}</p>
+            <h2 className="learn-lvl disp">{tr(lvl.name)}</h2>
+            <p className="muted learn-note">{tr(lvl.note)}</p>
             <div className="learn-grid" style={{ "--n": guides.length } as CSSProperties}>
               {guides.map((g) => (
                 <Link key={g.slug} href={`/learn/${g.slug}`} className={`card learn-card ${lvl.tone}`}>
-                  <span className="learn-min">{g.minutes} min read</span>
-                  <strong className="learn-title">{g.title}</strong>
-                  <span className="learn-sum">{g.summary}</span>
-                  <span className="learn-more">Read guide →</span>
+                  <span className="learn-min">{tr.rich("{0} min read", g.minutes)}</span>
+                  <strong className="learn-title">{tr(g.title)}</strong>
+                  <span className="learn-sum">{tr(g.summary)}</span>
+                  <span className="learn-more">{tr("Read guide →")}</span>
                 </Link>
               ))}
             </div>

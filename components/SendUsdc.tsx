@@ -22,8 +22,10 @@ import { AssetButton, AssetField, AssetPanel, AssetQuick, inputAmount } from "@/
 import ReviewSheet from "@/components/ReviewSheet";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import { useUsdcBalance } from "@/hooks/useUsdcBalance";
+import { useTr } from "@/components/LangProvider";
 
 export default function SendUsdc() {
+  const tr = useTr();
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
   const [to, setTo] = useState("");
@@ -85,7 +87,7 @@ export default function SendUsdc() {
 
   if (hash && review) {
     return (
-      <section className="card pad" aria-label="Send">
+      <section className="card pad" aria-label={tr("Send")}>
         <Success kind="send" amount={Number(review.raw) / 1e6} line={`To ${review.to}`} />
         <button
           type="button"
@@ -96,9 +98,7 @@ export default function SendUsdc() {
             setAmt("");
             setTo("");
           }}
-        >
-          Send more
-        </button>
+        >{tr("Send more")}</button>
       </section>
     );
   }
@@ -106,14 +106,14 @@ export default function SendUsdc() {
   const n = Number(amt);
   const short = held !== undefined && n > Number(held) / 1e6;
   return (
-    <section className="card pad" aria-label="Send">
+    <section className="card pad" aria-label={tr("Send")}>
       <AssetPanel
         label="You send"
         value={amt}
         onChange={setAmt}
         disabled={!!review}
         quick={!!held && <AssetQuick onPick={(p) => setAmt(inputAmount((held * BigInt(p)) / 100n, 6))} disabled={!!review} />}
-        right={address && <>Balance {held === undefined ? "…" : usd(Number(held) / 1e6)}</>}
+        right={address && <>{tr.rich("Balance {0}", held === undefined ? "…" : usd(Number(held) / 1e6))}</>}
       >
         <AssetButton symbol="USDC" sub="Base" network="/networks/base.svg" />
       </AssetPanel>
@@ -125,7 +125,7 @@ export default function SendUsdc() {
         </div>
       ) : (
         <button type="button" className="btn btn-blue ax-cta" onClick={check} disabled={!(n > 0) || short || !to.trim() || !!review}>
-          {!(n > 0) ? "Enter an amount" : short ? "Not enough USDC" : !to.trim() ? "Enter an address" : "Review"}
+          {!(n > 0) ? tr("Enter an amount") : short ? tr("Not enough USDC") : !to.trim() ? tr("Enter an address") : tr("Review")}
         </button>
       )}
       {review && (
@@ -140,26 +140,24 @@ export default function SendUsdc() {
           onClose={() => !step && setReview(undefined)}
         >
           <div className="rv-side">
-            <span className="rv-label">To</span>
+            <span className="rv-label">{tr("To")}</span>
             <span className="num" style={{ wordBreak: "break-all" }}>
-              {review.to}
+              {tr(review.to)}
             </span>
           </div>
           {review.contract && (
-            <p className="err" style={{ margin: 0 }}>
-              This address is a contract, not a wallet.
-            </p>
+            <p className="err" style={{ margin: 0 }}>{tr("This address is a contract, not a wallet.")}</p>
           )}
           {error && (
             <p className="err" role="alert" style={{ margin: 0 }}>
-              {error}
+              {tr(error)}
             </p>
           )}
         </ReviewSheet>
       )}
       {error && !review && (
         <p className="err" role="alert">
-          {error}
+          {tr(error)}
         </p>
       )}
     </section>

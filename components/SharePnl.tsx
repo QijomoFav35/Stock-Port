@@ -6,11 +6,13 @@ import Icon from "@/components/Icon";
 import { perpTicker, type PerpPosition } from "@/lib/perps";
 import type { PerpTrade } from "@/lib/perpTrades";
 import { CARD_STYLES, type CardStyle } from "@/lib/pnlStyles";
+import { useTr } from "@/components/LangProvider";
 
 export type Shared = { trade: PerpTrade; position?: undefined } | { position: PerpPosition; who: string; trade?: undefined };
 const KEY = "sp_card_style";
 
 export default function SharePnl({ of, title = "Share PNL", onClose }: { of: Shared; title?: string; onClose: () => void }) {
+  const tr = useTr();
   const [style, setStyle] = useState<CardStyle>(() => {
     try {
       const k = localStorage.getItem(KEY);
@@ -80,11 +82,11 @@ export default function SharePnl({ of, title = "Share PNL", onClose }: { of: Sha
     <AssetSheet title={title} onClose={onClose}>
       <div className="pnl-card" aria-busy={!ready && !failed}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {img.url && <img src={img.url} width={1200} height={630} alt={`${what} PNL card`} style={{ opacity: ready ? 1 : 0.55 }} />}
-        {failed && <span>The card didn&apos;t load. Close this and try again.</span>}
+        {img.url && <img src={img.url} width={1200} height={630} alt={tr(`${what} PNL card`)} style={{ opacity: ready ? 1 : 0.55 }} />}
+        {failed && <span>{tr("The card didn't load. Close this and try again.")}</span>}
       </div>
       <div className="pnl-opts">
-        <div role="radiogroup" aria-label="Card style" className="pnl-styles">
+        <div role="radiogroup" aria-label={tr("Card style")} className="pnl-styles">
           {(Object.keys(CARD_STYLES) as CardStyle[]).map((k) => (
             <button
               key={k}
@@ -99,40 +101,30 @@ export default function SharePnl({ of, title = "Share PNL", onClose }: { of: Sha
               }}
             >
               <i style={{ background: CARD_STYLES[k].back }} aria-hidden="true" />
-              {CARD_STYLES[k].name}
+              {tr(CARD_STYLES[k].name)}
             </button>
           ))}
         </div>
         <label className="ax-check px-check">
           <input type="checkbox" checked={showUsd} onChange={(e) => setShowUsd(e.target.checked)} />
-          <span>Show amount in USD</span>
+          <span>{tr("Show amount in USD")}</span>
         </label>
       </div>
       <div className="pnl-send">
         {canSend ? (
-          <button type="button" className="btn btn-blue" onClick={() => navigator.share({ files: [file()!], text: `${text} ${link}` }).catch(() => {})}>
-            Share
-          </button>
+          <button type="button" className="btn btn-blue" onClick={() => navigator.share({ files: [file()!], text: `${text} ${link}` }).catch(() => {})}>{tr("Share")}</button>
         ) : (
           <a className="btn btn-blue" href={`https://x.com/intent/post?${new URLSearchParams({ text, url: link })}`} target="_blank" rel="noreferrer">
-            <Icon name="ph-x-logo" size={18} />
-            Post on X
-          </a>
+            <Icon name="ph-x-logo" size={18} />{tr("Post on X")}</a>
         )}
-        <button type="button" className="btn btn-ghost" disabled={!ready} onClick={copy}>
-          Copy image
-        </button>
-        <button type="button" className="btn btn-ghost" disabled={!ready} onClick={save}>
-          Save image
-        </button>
+        <button type="button" className="btn btn-ghost" disabled={!ready} onClick={copy}>{tr("Copy image")}</button>
+        <button type="button" className="btn btn-ghost" disabled={!ready} onClick={save}>{tr("Save image")}</button>
         {of.trade && (
-          <button type="button" className="btn btn-ghost" onClick={() => navigator.clipboard?.writeText(link).then(() => say("Link copied"), () => {})}>
-            Copy link
-          </button>
+          <button type="button" className="btn btn-ghost" onClick={() => navigator.clipboard?.writeText(link).then(() => say("Link copied"), () => {})}>{tr("Copy link")}</button>
         )}
       </div>
       <p className="px-note" role="status">
-        {said || (of.trade ? "Anyone with the link can see this trade on Base, including the wallet that made it." : "To show the card on X, copy the image and paste it into your post.")}
+        {tr(said) || (of.trade ? tr("Anyone with the link can see this trade on Base, including the wallet that made it.") : tr("To show the card on X, copy the image and paste it into your post."))}
       </p>
     </AssetSheet>
   );

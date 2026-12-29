@@ -25,6 +25,8 @@ import { useMarks } from "@/lib/perpStream";
 import { perpStats, type PerpTrade } from "@/lib/perpTrades";
 import { stockColors, textOn } from "@/lib/stockColors";
 import { PERP_SYMBOLS, PERPS_FEE_PCT, PERPS_TERMS, SLIPPAGE_PCT, appFee, liquidationPrice, perpTicker, pnl, triggerError, type PerpMarket, type PerpPosition, type PerpSide } from "@/lib/perps";
+import Glide from "@/components/Glide";
+import { useTr } from "@/components/LangProvider";
 
 const chart = () => import("@/components/PerpsChart");
 if (typeof window !== "undefined") void chart().catch(() => {}); // asked for at once, not after the page has started up
@@ -40,28 +42,37 @@ const market = (symbol: string) => `${perpTicker(symbol)}-USDC`;
 const change = (m: PerpMarket, price?: number) => (price && m.before ? ((price - m.before) / m.before) * 100 : undefined);
 const opensAt = (m: PerpMarket) => (m.nextOpen ? `Opens ${new Date(m.nextOpen * 1000).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}` : "Market closed");
 
-const Field = ({ label, value, onChange, disabled, right, id }: { label: string; value: string; onChange: (v: string) => void; disabled?: boolean; right?: ReactNode; id?: string }) => (
-  <label className="px-field">
-    <span>{label}</span>
-    <AmountInput id={id} className="num" placeholder="0" value={value} disabled={disabled} onValue={onChange} />
-    {right}
-  </label>
-);
-const Slider = ({ label, value, min = 0, max, onChange, disabled }: { label: string; value: number; min?: number; max: number; onChange: (n: number) => void; disabled?: boolean }) => (
-  <input type="range" className="px-slider" aria-label={label} min={min} max={max} step={1} value={value} disabled={disabled} style={{ ["--at" as string]: `${max > min ? ((value - min) / (max - min)) * 100 : 0}%` }} onChange={(e) => onChange(Number(e.target.value))} />
-);
+function Field({ label, value, onChange, disabled, right, id }: { label: string; value: string; onChange: (v: string) => void; disabled?: boolean; right?: ReactNode; id?: string }) {
+  const tr = useTr();
+  return (
+    <label className="px-field">
+      <span>{tr(label)}</span>
+      <AmountInput id={id} className="num" placeholder="0" value={value} disabled={disabled} onValue={onChange} />
+      {tr(right)}
+    </label>
+  );
+}
+function Slider({ label, value, min = 0, max, onChange, disabled }: { label: string; value: number; min?: number; max: number; onChange: (n: number) => void; disabled?: boolean }) {
+  const tr = useTr();
+  return (
+    <input type="range" className="px-slider" aria-label={tr(label)} min={min} max={max} step={1} value={value} disabled={disabled} style={{ ["--at" as string]: `${max > min ? ((value - min) / (max - min)) * 100 : 0}%` }} onChange={(e) => onChange(Number(e.target.value))} />
+  );
+}
 const ShareIcon = () => (
   <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
     <path d="M8 10V2m0 0L5 5m3-3 3 3M3 9v4h10V9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
 const when = (t: number) => new Date(t * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-const Stat = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="px-stat">
-    <span>{label}</span>
-    <b className="num">{children}</b>
-  </div>
-);
+function Stat({ label, children }: { label: string; children: ReactNode }) {
+  const tr = useTr();
+  return (
+    <div className="px-stat">
+      <span>{tr(label)}</span>
+      <b className="num">{children}</b>
+    </div>
+  );
+}
 
 /** Until the chart has loaded, the same candles as a drawing that is already in the page. */
 function ChartBox({ still, children }: { still?: Candle[]; children: ReactNode }) {
@@ -77,6 +88,7 @@ function ChartBox({ still, children }: { still?: Candle[]; children: ReactNode }
 }
 
 export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geoBlocked: boolean; initial?: string; first: PerpMarket[]; candles?: Candle[] }) {
+  const tr = useTr();
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
   const [markets, setMarkets] = useState(first);
@@ -142,15 +154,13 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
   const m = markets.find((x) => x.symbol === sym);
   const { markOf, isLive } = useMarks(markets, [m?.symbol ?? "", ...(p.positions ?? []).map((x) => x.symbol)]);
   if (geoBlocked) return <GeoBlocked what="Perps trading" note="You can still see prices and insights." />;
-  if (!markets.length) return <section className="card pad px-empty">Loading markets…</section>;
+  if (!markets.length) return <section className="card pad px-empty">{tr("Loading markets…")}</section>;
   // Never another stock in its place: someone could trade the wrong one.
   if (!m)
     return (
       <section className="card pad px-empty">
-        <p style={{ margin: "0 0 14px" }}>{market(sym)} isn&apos;t available right now</p>
-        <button type="button" className="btn btn-blue" onClick={() => show(markets[0].symbol)}>
-          Open {market(markets[0].symbol)}
-        </button>
+        <p style={{ margin: "0 0 14px" }}>{tr.rich("{0} isn't available right now", market(sym))}</p>
+        <button type="button" className="btn btn-blue" onClick={() => show(markets[0].symbol)}>{tr.rich("Open {0}", market(markets[0].symbol))}</button>
       </section>
     );
 
@@ -245,9 +255,9 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
       <div className="px-glow" aria-hidden="true" />
       {open === "markets" && (
         <AssetSheet title="Markets" onClose={() => (setOpen(undefined), setFind(""))}>
-          <input className="px-find" type="search" placeholder="Search" aria-label="Search markets" value={find} onChange={(e) => setFind(e.target.value)} />
+          <input className="px-find" type="search" placeholder={tr("Search")} aria-label={tr("Search markets")} value={find} onChange={(e) => setFind(e.target.value)} />
           <div className="ax-list">
-            {!found.length && <p className="px-empty">No market found</p>}
+            {!found.length && <p className="px-empty">{tr("No market found")}</p>}
             {found.map((x) => {
               const d = change(x, x.price);
               return (
@@ -297,21 +307,19 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
               run(`c${closing.id}`, () => p.close(closing));
               setClosing(undefined);
             }}
-          >
-            Market Close
-          </button>
+          >{tr("Market Close")}</button>
         </AssetSheet>
       )}
 
       {sharing && <SharePnl of={sharing.of} title={sharing.title} onClose={() => setSharing(undefined)} />}
 
-      <div className="px-movers" role="group" aria-label="Markets by change">
+      <div className="px-movers" role="group" aria-label={tr("Markets by change")}>
         {movers.map((x) => {
           const d = change(x, x.price);
           return (
             <button key={x.symbol} type="button" aria-pressed={x.symbol === m.symbol} onClick={() => choose(x)}>
               <AssetLogo symbol={x.symbol} size={20} />
-              <b>{perpTicker(x.symbol)}</b>
+              <b>{tr(perpTicker(x.symbol))}</b>
               <span className={`num ${tone(d)}`}>{d === undefined ? "…" : pct(d)}</span>
             </button>
           );
@@ -319,19 +327,19 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
       </div>
 
       <section className="card px-bar">
-        <button type="button" className="px-market" onClick={() => setOpen("markets")} aria-haspopup="dialog" aria-label={`${market(m.symbol)}. Change market`}>
+        <button type="button" className="px-market" onClick={() => setOpen("markets")} aria-haspopup="dialog" aria-label={tr(`${market(m.symbol)}. Change market`)}>
           <AssetLogo symbol={m.symbol} size={30} />
-          <b>{market(m.symbol)}</b>
+          <b>{tr(market(m.symbol))}</b>
           <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
             <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           <span className="px-tag">{m.maxLev}x</span>
-          {!m.open && <span className="px-tag">Closed</span>}
+          {!m.open && <span className="px-tag">{tr("Closed")}</span>}
         </button>
         <div className="px-stats">
           <Stat label="Mark">{mark ? usd(mark) : "…"}</Stat>
           <Stat label={m.open ? "24h Change" : "Last Session"}>
-            {day === undefined ? "…" : `${day < 0 ? "▼" : "▲"} ${pct(day)}`}
+            {day === undefined ? "…" : tr(`${day < 0 ? "▼" : "▲"} ${pct(day)}`)}
           </Stat>
           <Stat label="Open Interest">{usd(m.interest)}</Stat>
           <Stat label="Funding / 1h">
@@ -348,25 +356,22 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
 
       <section className="card px-form">
         <div className="px-two">
-          <span className="px-pill">Isolated</span>
-          <button type="button" className="px-pill" disabled={p.busy} onClick={() => setOpen("leverage")} aria-haspopup="dialog" aria-label={`Leverage ${lev}x. Change`}>
+          <span className="px-pill">{tr("Isolated")}</span>
+          <button type="button" className="px-pill" disabled={p.busy} onClick={() => setOpen("leverage")} aria-haspopup="dialog" aria-label={tr(`Leverage ${lev}x. Change`)}>
             {lev}x
           </button>
         </div>
-        <div role="tablist" aria-label="Order type" className="px-types">
+        <div role="tablist" aria-label={tr("Order type")} className="px-types">
+          <Glide id="order" />
           {(["market", "limit"] as const).map((k) => (
             <button key={k} type="button" role="tab" aria-selected={type === k} disabled={p.busy} onClick={() => setType(k)}>
-              {k === "market" ? "Market" : "Limit"}
+              {k === "market" ? tr("Market") : tr("Limit")}
             </button>
           ))}
         </div>
-        <div role="radiogroup" aria-label="Side" className="px-sides">
-          <button type="button" role="radio" aria-checked={side === "long"} disabled={p.busy} className="px-long" onClick={() => setSide("long")}>
-            Buy / Long
-          </button>
-          <button type="button" role="radio" aria-checked={side === "short"} disabled={p.busy} className="px-short" onClick={() => setSide("short")}>
-            Sell / Short
-          </button>
+        <div role="radiogroup" aria-label={tr("Side")} className="px-sides">
+          <button type="button" role="radio" aria-checked={side === "long"} disabled={p.busy} className="px-long" onClick={() => setSide("long")}>{tr("Buy / Long")}</button>
+          <button type="button" role="radio" aria-checked={side === "short"} disabled={p.busy} className="px-short" onClick={() => setSide("short")}>{tr("Sell / Short")}</button>
         </div>
         <AssetLines
           rows={[
@@ -381,9 +386,7 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
             onChange={setLimit}
             disabled={p.busy}
             right={
-              <button type="button" className="px-unit" disabled={!mark || p.busy} onClick={() => mark && setLimit(((side === "long" ? Math.floor(mark * 99.95) : Math.ceil(mark * 100.05)) / 100).toFixed(2))}>
-                Near mark
-              </button>
+              <button type="button" className="px-unit" disabled={!mark || p.busy} onClick={() => mark && setLimit(((side === "long" ? Math.floor(mark * 99.95) : Math.ceil(mark * 100.05)) / 100).toFixed(2))}>{tr("Near mark")}</button>
             }
           />
         )}
@@ -397,14 +400,14 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
               type="button"
               className="px-unit"
               disabled={p.busy}
-              aria-label={`Size in ${inUsd ? "USDC" : name}. Change`}
+              aria-label={tr(`Size in ${inUsd ? "USDC" : name}. Change`)}
               onClick={() => {
                 // Without a price there is nothing to convert with, and $100 must never turn into 100 shares.
                 setSize(ref && typed > 0 ? (inUsd ? String(Number((typed / ref).toFixed(5))) : (typed * ref).toFixed(2)) : "");
                 setInUsd(!inUsd);
               }}
             >
-              {inUsd ? "USDC" : name}
+              {inUsd ? tr("USDC") : tr(name)}
             </button>
           }
         />
@@ -417,7 +420,7 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
         </div>
         <label className="ax-check px-check">
           <input type="checkbox" checked={useTpSl} disabled={p.busy} onChange={(e) => setUseTpSl(e.target.checked)} />
-          <span>Take Profit / Stop Loss</span>
+          <span>{tr("Take Profit / Stop Loss")}</span>
         </label>
         {useTpSl && (
           <div className="px-two">
@@ -427,14 +430,12 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
         )}
         {wrong && (!address || problem !== wrong) && (
           <p className="err" role="status" style={{ margin: 0 }}>
-            {wrong}
+            {tr(wrong)}
           </p>
         )}
         <Eligibility ok={attest} onChange={setAttest} />
         {!address ? (
-          <button type="button" className="btn btn-blue ax-cta" onClick={openConnect}>
-            Connect
-          </button>
+          <button type="button" className="btn btn-blue ax-cta" onClick={openConnect}>{tr("Connect")}</button>
         ) : (
           <button
             type="button"
@@ -443,20 +444,17 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
             disabled={p.busy || !!problem || !p.builderCodeConfigured}
             onClick={() => run("order", () => (ready ? p.open(m, { side, margin: margin.toFixed(6), lev, limit: type === "limit" ? limitN : undefined, tp: tpN, sl: slN }) : p.setup(raw, feeRaw)))}
           >
-            {label("order", problem ?? (ready ? "Place Order" : p.live ? "Approve USDC" : "Enable Trading"))}
+            {tr(label("order", problem ?? (ready ? "Place Order" : p.live ? "Approve USDC" : "Enable Trading")))}
           </button>
         )}
         {address && !problem && ready === false && !p.live && (
-          <p className="px-note">
-            By enabling trading you accept{" "}
-            <a href={PERPS_TERMS} target="_blank" rel="noreferrer">
-              Veranta&apos;s terms
-            </a>
+          <p className="px-note">{tr("By enabling trading you accept")}{" "}
+            <a href={PERPS_TERMS} target="_blank" rel="noreferrer">{tr("Veranta's terms")}</a>
           </p>
         )}
         {p.error && (
           <p className="err" role="alert">
-            {p.error}
+            {tr(p.error)}
           </p>
         )}
         <AssetLines
@@ -485,19 +483,19 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
           />
           {address && p.live && (
             <button type="button" className="linkish" disabled={p.busy} onClick={() => run("off", p.turnOff)}>
-              {label("off", "Disable Trading")}
+              {tr(label("off", "Disable Trading"))}
             </button>
           )}
         </div>
         {tab === "positions" ? (
           !positions.length ? (
-            <p className="px-empty">{address && p.positions === undefined ? "Loading…" : "No open positions yet"}</p>
+            <p className="px-empty">{address && p.positions === undefined ? tr("Loading…") : tr("No open positions yet")}</p>
           ) : (
             <table className="px-table">
               <thead>
                 <tr>
                   {["Market", "Size", "Position Value", "Entry Price", "Mark Price", "PNL (ROE %)", "Liq. Price", "Margin", "Funding", "TP/SL", "Close"].map((h) => (
-                    <th key={h}>{h}</th>
+                    <th key={h}>{tr(h)}</th>
                   ))}
                 </tr>
               </thead>
@@ -509,40 +507,40 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
                   const shut = markets.find((k) => k.pair === x.pair)?.open === false;
                   return (
                     <tr key={x.id}>
-                      <td data-label="Market">
+                      <td data-label={tr("Market")}>
                         <span className="px-name">
                           <AssetLogo symbol={x.symbol} size={24} />
-                          <b>{perpTicker(x.symbol)}</b>
+                          <b>{tr(perpTicker(x.symbol))}</b>
                           <span className={x.side === "long" ? "px-up" : "px-down"}>
-                            {x.side === "long" ? "Long" : "Short"} {Number(x.lev.toFixed(1))}x
+                            {x.side === "long" ? tr("Long") : tr("Short")} {Number(x.lev.toFixed(1))}x
                           </span>
                         </span>
                       </td>
-                      <td data-label="Size" className={x.side === "long" ? "px-up" : "px-down"}>
-                        {qty(amount)} {perpTicker(x.symbol)}
+                      <td data-label={tr("Size")} className={x.side === "long" ? "px-up" : "px-down"}>
+                        {tr(qty(amount))} {tr(perpTicker(x.symbol))}
                       </td>
-                      <td data-label="Position Value">{now ? usd(amount * now) : "…"}</td>
-                      <td data-label="Entry Price">{usd(x.entry)}</td>
-                      <td data-label="Mark Price">{now ? usd(now) : "…"}</td>
-                      <td data-label="PNL (ROE %)" className={tone(gain)}>
+                      <td data-label={tr("Position Value")}>{now ? usd(amount * now) : "…"}</td>
+                      <td data-label={tr("Entry Price")}>{usd(x.entry)}</td>
+                      <td data-label={tr("Mark Price")}>{now ? usd(now) : "…"}</td>
+                      <td data-label={tr("PNL (ROE %)")} className={tone(gain)}>
                         <span className="px-gain">
-                          {gain === undefined ? "…" : `${signed(gain)} (${pct((gain / x.margin) * 100, 1)})`}
-                          <button type="button" className="px-share" aria-label={`Share PNL of ${perpTicker(x.symbol)}`} title="Share PNL" onClick={() => address && setSharing({ of: { position: x, who: address } })}>
+                          {gain === undefined ? "…" : tr(`${signed(gain)} (${pct((gain / x.margin) * 100, 1)})`)}
+                          <button type="button" className="px-share" aria-label={tr(`Share PNL of ${perpTicker(x.symbol)}`)} title={tr("Share PNL")} onClick={() => address && setSharing({ of: { position: x, who: address } })}>
                             <ShareIcon />
                           </button>
                         </span>
                       </td>
-                      <td data-label="Liq. Price">{usd(x.liq)}</td>
-                      <td data-label="Margin">{usd(x.margin)} (Isolated)</td>
-                      <td data-label="Funding">{signed(-x.cost)}</td>
-                      <td data-label="TP/SL">
-                        <button type="button" className="linkish" disabled={p.busy || !p.live} onClick={() => setEditing(x)} aria-label={`Edit take profit and stop loss for ${perpTicker(x.symbol)}`}>
-                          {label(`t${x.id}`, `${x.tp ? usd(x.tp) : "--"} / ${x.sl ? usd(x.sl) : "--"}`)}
+                      <td data-label={tr("Liq. Price")}>{usd(x.liq)}</td>
+                      <td data-label={tr("Margin")}>{tr.rich("{0} (Isolated)", usd(x.margin))}</td>
+                      <td data-label={tr("Funding")}>{signed(-x.cost)}</td>
+                      <td data-label={tr("TP/SL")}>
+                        <button type="button" className="linkish" disabled={p.busy || !p.live} onClick={() => setEditing(x)} aria-label={tr(`Edit take profit and stop loss for ${perpTicker(x.symbol)}`)}>
+                          {tr(label(`t${x.id}`, `${x.tp ? usd(x.tp) : "--"} / ${x.sl ? usd(x.sl) : "--"}`))}
                         </button>
                       </td>
-                      <td data-label="Close">
+                      <td data-label={tr("Close")}>
                         <button type="button" className="linkish" disabled={p.busy || shut} onClick={() => (p.live ? setClosing(x) : run(`c${x.id}`, () => p.setup(0n, 0n)))}>
-                          {label(`c${x.id}`, shut ? "Market closed" : p.live ? "Market" : "Enable Trading")}
+                          {tr(label(`c${x.id}`, shut ? "Market closed" : p.live ? "Market" : "Enable Trading"))}
                         </button>
                       </td>
                     </tr>
@@ -553,7 +551,7 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
           )
         ) : tab === "history" ? (
           !trades.length ? (
-            <p className="px-empty">{address && !p.trades ? "Loading…" : "No closed trades yet"}</p>
+            <p className="px-empty">{address && !p.trades ? tr("Loading…") : tr("No closed trades yet")}</p>
           ) : (
             <>
               <div className="px-stats px-sums">
@@ -573,38 +571,38 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
             </>
           )
         ) : !orders.length ? (
-          <p className="px-empty">{address && p.orders === undefined ? "Loading…" : "No open orders yet"}</p>
+          <p className="px-empty">{address && p.orders === undefined ? tr("Loading…") : tr("No open orders yet")}</p>
         ) : (
           <table className="px-table">
             <thead>
               <tr>
                 {["Market", "Type", "Direction", "Size", "Order Value", "Price", "Margin", "Cancel"].map((h) => (
-                  <th key={h}>{h}</th>
+                  <th key={h}>{tr(h)}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {orders.map((o) => (
                 <tr key={o.id}>
-                  <td data-label="Market">
+                  <td data-label={tr("Market")}>
                     <span className="px-name">
                       <AssetLogo symbol={o.symbol} size={24} />
-                      <b>{perpTicker(o.symbol)}</b>
+                      <b>{tr(perpTicker(o.symbol))}</b>
                     </span>
                   </td>
-                  <td data-label="Type">Limit</td>
-                  <td data-label="Direction" className={o.side === "long" ? "px-up" : "px-down"}>
-                    {o.side === "long" ? "Long" : "Short"}
+                  <td data-label={tr("Type")}>{tr("Limit")}</td>
+                  <td data-label={tr("Direction")} className={o.side === "long" ? "px-up" : "px-down"}>
+                    {o.side === "long" ? tr("Long") : tr("Short")}
                   </td>
-                  <td data-label="Size">
-                    {qty((o.margin * o.lev) / o.price)} {perpTicker(o.symbol)}
+                  <td data-label={tr("Size")}>
+                    {tr(qty((o.margin * o.lev) / o.price))} {tr(perpTicker(o.symbol))}
                   </td>
-                  <td data-label="Order Value">{usd(o.margin * o.lev)}</td>
-                  <td data-label="Price">{usd(o.price)}</td>
-                  <td data-label="Margin">{usd(o.margin)}</td>
-                  <td data-label="Cancel">
+                  <td data-label={tr("Order Value")}>{usd(o.margin * o.lev)}</td>
+                  <td data-label={tr("Price")}>{usd(o.price)}</td>
+                  <td data-label={tr("Margin")}>{usd(o.margin)}</td>
+                  <td data-label={tr("Cancel")}>
                     <button type="button" className="linkish" disabled={p.busy} onClick={() => run(`o${o.id}`, () => (p.live ? p.cancel(o) : p.setup(0n, 0n)))}>
-                      {label(`o${o.id}`, p.live ? "Cancel" : "Enable Trading")}
+                      {tr(label(`o${o.id}`, p.live ? "Cancel" : "Enable Trading"))}
                     </button>
                   </td>
                 </tr>
@@ -618,6 +616,7 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
 }
 
 function HistoryTable({ trades, onShare }: { trades: PerpTrade[]; onShare: (t: PerpTrade) => void }) {
+  const tr = useTr();
   const [shown, setShown] = useState(10);
   return (
     <>
@@ -625,36 +624,36 @@ function HistoryTable({ trades, onShare }: { trades: PerpTrade[]; onShare: (t: P
         <thead>
           <tr>
             {["Time", "Market", "Size", "Entry Price", "Exit Price", "PNL (ROE %)", "Closed By", "Share"].map((h) => (
-              <th key={h}>{h}</th>
+              <th key={h}>{tr(h)}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {trades.slice(0, shown).map((t) => (
             <tr key={t.id}>
-              <td data-label="Time">
+              <td data-label={tr("Time")}>
                 <a href={`https://basescan.org/tx/${t.id.slice(0, 66)}`} target="_blank" rel="noreferrer">
                   {when(t.closedAt)}
                 </a>
               </td>
-              <td data-label="Market">
+              <td data-label={tr("Market")}>
                 <span className="px-name">
                   <AssetLogo symbol={t.symbol} size={24} />
-                  <b>{perpTicker(t.symbol)}</b>
+                  <b>{tr(perpTicker(t.symbol))}</b>
                   <span className={t.side === "long" ? "px-up" : "px-down"}>
-                    {t.side === "long" ? "Long" : "Short"} {Number(t.lev.toFixed(1))}x
+                    {t.side === "long" ? tr("Long") : tr("Short")} {Number(t.lev.toFixed(1))}x
                   </span>
                 </span>
               </td>
-              <td data-label="Size">{usd(t.size)}</td>
-              <td data-label="Entry Price">{usd(t.entry)}</td>
-              <td data-label="Exit Price">{usd(t.exit)}</td>
-              <td data-label="PNL (ROE %)" className={tone(t.pnl)}>
+              <td data-label={tr("Size")}>{usd(t.size)}</td>
+              <td data-label={tr("Entry Price")}>{usd(t.entry)}</td>
+              <td data-label={tr("Exit Price")}>{usd(t.exit)}</td>
+              <td data-label={tr("PNL (ROE %)")} className={tone(t.pnl)}>
                 {signed(t.pnl)} ({pct(t.roe, 1)})
               </td>
-              <td data-label="Closed By">{t.how === "Closed" ? (t.part ? "Partial close" : "Market close") : t.how}</td>
-              <td data-label="Share">
-                <button type="button" className="px-share" aria-label={`Share PNL of ${perpTicker(t.symbol)}, ${when(t.closedAt)}`} title="Share PNL" onClick={() => onShare(t)}>
+              <td data-label={tr("Closed By")}>{t.how === "Closed" ? (t.part ? tr("Partial close") : tr("Market close")) : tr(t.how)}</td>
+              <td data-label={tr("Share")}>
+                <button type="button" className="px-share" aria-label={tr(`Share PNL of ${perpTicker(t.symbol)}, ${when(t.closedAt)}`)} title={tr("Share PNL")} onClick={() => onShare(t)}>
                   <ShareIcon />
                 </button>
               </td>
@@ -663,31 +662,27 @@ function HistoryTable({ trades, onShare }: { trades: PerpTrade[]; onShare: (t: P
         </tbody>
       </table>
       {trades.length > shown && (
-        <button type="button" className="linkish px-more" onClick={() => setShown(shown + 20)}>
-          Show more
-        </button>
+        <button type="button" className="linkish px-more" onClick={() => setShown(shown + 20)}>{tr("Show more")}</button>
       )}
     </>
   );
 }
 
 function LeverageSheet({ market: m, name, now, onClose, onConfirm }: { market: PerpMarket; name: string; now: number; onClose: () => void; onConfirm: (l: number) => void }) {
+  const tr = useTr();
   const [lev, setLev] = useState(now);
   return (
     <AssetSheet title="Adjust Leverage" onClose={onClose}>
       <div className="px-lev num">{lev}x</div>
       <Slider label="Leverage" min={m.minLev} max={m.maxLev} value={lev} onChange={setLev} />
-      <p className="px-note">
-        The maximum leverage for {name} is {m.maxLev}x. Higher leverage brings the liquidation price closer.
-      </p>
-      <button type="button" className="btn btn-blue ax-cta" style={{ flex: "none" }} onClick={() => onConfirm(lev)}>
-        Confirm
-      </button>
+      <p className="px-note">{tr.rich("The maximum leverage for {0} is {1}x. Higher leverage brings the liquidation price closer.", name, m.maxLev)}</p>
+      <button type="button" className="btn btn-blue ax-cta" style={{ flex: "none" }} onClick={() => onConfirm(lev)}>{tr("Confirm")}</button>
     </AssetSheet>
   );
 }
 
 function TpSlSheet({ p, mark, onClose, onConfirm }: { p: PerpPosition; mark?: number; onClose: () => void; onConfirm: (tp?: number, sl?: number) => void }) {
+  const tr = useTr();
   const [tp, setTp] = useState(p.tp ? p.tp.toFixed(2) : "");
   const [sl, setSl] = useState(p.sl ? p.sl.toFixed(2) : "");
   const bad = mark ? triggerError(mark, p.side, p.lev, num(tp), num(sl)) : "Loading…";
@@ -703,7 +698,7 @@ function TpSlSheet({ p, mark, onClose, onConfirm }: { p: PerpPosition; mark?: nu
       <Field label="TP Price" value={tp} onChange={setTp} />
       <Field label="SL Price" value={sl} onChange={setSl} />
       <button type="button" className="btn btn-blue ax-cta" style={{ flex: "none" }} disabled={!!bad} onClick={() => onConfirm(num(tp), num(sl))}>
-        {bad ?? "Confirm"}
+        {tr(bad) ?? tr("Confirm")}
       </button>
     </AssetSheet>
   );

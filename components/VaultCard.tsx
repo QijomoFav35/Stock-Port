@@ -16,6 +16,8 @@ import { reportTxs } from "@/lib/reportTx";
 import { usd } from "@/lib/format";
 import type { StockInfo } from "@/components/BasketDesk";
 import Success from "@/components/Success";
+import Count from "@/components/Count";
+import { useTr } from "@/components/LangProvider";
 
 type Row = { s: StockInfo; raw: bigint; amount: number; value: number };
 
@@ -34,6 +36,7 @@ export default function VaultCard({
   readOnly: boolean;
   onChange?: () => void;
 }) {
+  const tr = useTr();
   const [rows, setRows] = useState<Row[]>();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string>();
@@ -93,18 +96,16 @@ export default function VaultCard({
 
   return (
     <div className="card pad">
-      <div className="eyebrow">In the basket vault</div>
+      <div className="eyebrow">{tr("In the basket vault")}</div>
       <div className="disp num" style={{ fontSize: "clamp(24px, 7vw, 30px)", margin: "8px 0 4px" }}>
-        {usd(total)}
+        <Count text={usd(total)} />
       </div>
-      <p className="muted" style={{ margin: "0 0 10px", fontSize: 13 }}>
-        Held under your address so selling or switching a basket is one transaction. No owner can touch it. Only you can sell or withdraw it.
-      </p>
+      <p className="muted" style={{ margin: "0 0 10px", fontSize: 13 }}>{tr("Held under your address so selling or switching a basket is one transaction. No owner can touch it. Only you can sell or withdraw it.")}</p>
       {rows.map(({ s, amount, value }) => (
         <div key={s.symbol} style={row}>
-          <div style={{ fontWeight: 600 }}>{s.symbol}</div>
+          <div style={{ fontWeight: 600 }}>{tr(s.symbol)}</div>
           <div className="muted num" style={{ fontSize: 13 }}>
-            {amount.toLocaleString("en-US", { maximumSignificantDigits: 4 })} · {s.nav ? usd(value) : "price unavailable"}
+            {amount.toLocaleString("en-US", { maximumSignificantDigits: 4 })} · {s.nav ? usd(value) : tr("price unavailable")}
           </div>
         </div>
       ))}
@@ -117,12 +118,12 @@ export default function VaultCard({
             aria-busy={busy || undefined}
             onClick={withdrawAll}
           >
-            {busy ? (msg ?? "Working…") : "Withdraw all to my wallet"}
+            {busy ? (tr(msg) ?? tr("Working…")) : tr("Withdraw all to my wallet")}
           </button>
           {done && <Success kind="withdraw" />}
           {!busy && msg && (
             <p className="muted" role="status" style={{ margin: "8px 0 0", fontSize: 13 }}>
-              {msg}
+              {tr(msg)}
             </p>
           )}
         </>

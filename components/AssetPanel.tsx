@@ -9,6 +9,9 @@ import AmountInput from "@/components/AmountInput";
 import Icon from "@/components/Icon";
 import EthLogo from "@/components/EthLogo";
 import { stockIcon } from "@/lib/stockIcons";
+import Glide from "@/components/Glide";
+import Count from "@/components/Count";
+import { useTr } from "@/components/LangProvider";
 
 /** A token's logo with its network in the corner. Tokens without a logo show their first letter. */
 export function AssetLogo({ symbol, logo, network, size = 32 }: { symbol: string; logo?: string; network?: string; size?: number }) {
@@ -66,18 +69,19 @@ const Caret = () => (
 
 /** The token pill. Without onClick it only names the token. */
 export function AssetButton({ symbol, sub, icon, logo, network, onClick, disabled }: { symbol: string; sub: string; icon?: ReactNode; logo?: string; network?: string; onClick?: () => void; disabled?: boolean }) {
+  const tr = useTr();
   const inner = (
     <>
-      {icon ?? <AssetLogo symbol={symbol} logo={logo} network={network} />}
+      {tr(icon) ?? <AssetLogo symbol={symbol} logo={logo} network={network} />}
       <span className="ax-name">
-        <b>{symbol}</b>
-        <small>{sub}</small>
+        <b>{tr(symbol)}</b>
+        <small>{tr(sub)}</small>
       </span>
       {onClick && <Caret />}
     </>
   );
   return onClick ? (
-    <button type="button" className="ax-pick" onClick={onClick} disabled={disabled} aria-haspopup="dialog" aria-label={`${symbol}, ${sub}. Change`}>
+    <button type="button" className="ax-pick" onClick={onClick} disabled={disabled} aria-haspopup="dialog" aria-label={tr(`${symbol}, ${sub}. Change`)}>
       {inner}
     </button>
   ) : (
@@ -89,27 +93,28 @@ export function AssetButton({ symbol, sub, icon, logo, network, onClick, disable
 const size = (v: string) => (v.length > 10 ? " ax-xs" : v.length > 6 ? " ax-s" : "");
 
 export function AssetPanel({ label, quick, right, value, onChange, disabled, pending, foot, unit, children }: { label: string; unit?: string; quick?: ReactNode; right?: ReactNode; value: string; onChange?: (v: string) => void; disabled?: boolean; pending?: boolean; foot?: string; children: ReactNode }) {
+  const tr = useTr();
   return (
     <div className={`ax-panel${onChange ? " ax-edit" : ""}`}>
       <div className="ax-row ax-top">
-        <span>{label}</span>
-        {quick}
+        <span>{tr(label)}</span>
+        {tr(quick)}
       </div>
       <div className="ax-row">
-        {unit && <span className={`ax-unit num${size(unit + value)}${value ? "" : " ax-zero"}`}>{unit}</span>}
+        {unit && <span className={`ax-unit num${size(unit + value)}${value ? "" : " ax-zero"}`}>{tr(unit)}</span>}
         {onChange ? (
-          <AmountInput className={`ax-amt num${size((unit ?? "") + value)}`} placeholder="0" aria-label={label} value={value} disabled={disabled} onValue={onChange} />
+          <AmountInput className={`ax-amt num${size((unit ?? "") + value)}`} placeholder="0" aria-label={tr(label)} value={value} disabled={disabled} onValue={onChange} />
         ) : (
-          <output className={`ax-amt num${size((unit ?? "") + value)}${pending ? " ax-wait" : ""}${value ? "" : " ax-zero"}`} aria-label={label} aria-busy={pending || undefined}>
-            {value || "0"}
+          <output className={`ax-amt num${size((unit ?? "") + value)}${pending ? " ax-wait" : ""}${value ? "" : " ax-zero"}`} aria-label={tr(label)} aria-busy={pending || undefined}>
+            <Count text={value || "0"} />
           </output>
         )}
         {children}
       </div>
       {(foot || right) && (
         <div className="ax-row ax-foot num">
-          <span>{foot}</span>
-          <span>{right}</span>
+          <span>{tr(foot)}</span>
+          <span>{tr(right)}</span>
         </div>
       )}
     </div>
@@ -119,11 +124,12 @@ export function AssetPanel({ label, quick, right, value, onChange, disabled, pen
 const PARTS = [25, 50, 75, 100];
 /** 25%, 50%, 75% and Max of what the wallet holds. With `dollars`, those amounts instead. */
 export function AssetQuick({ onPick, disabled, dollars }: { onPick: (n: number) => void; disabled?: boolean; dollars?: number[] }) {
+  const tr = useTr();
   return (
     <span className="ax-quick">
       {(dollars ?? PARTS).map((p) => (
         <button key={p} type="button" disabled={disabled} onClick={() => onPick(p)}>
-          {dollars ? `$${p}` : p === 100 ? "Max" : `${p}%`}
+          {dollars ? tr(`$${p}`) : p === 100 ? tr("Max") : tr(`${p}%`)}
         </button>
       ))}
     </span>
@@ -132,6 +138,7 @@ export function AssetQuick({ onPick, disabled, dollars }: { onPick: (n: number) 
 
 /** Between the panels. With onClick it turns the direction around. */
 export function AssetArrow({ onClick, disabled }: { onClick?: () => void; disabled?: boolean }) {
+  const tr = useTr();
   const down = (
     <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
       <path d={onClick ? "M5.5 3v11m0 0L3 11.5M5.5 14 8 11.5M12.5 15V4m0 0L10 6.5M12.5 4 15 6.5" : "M9 3v12m0 0-4-4m4 4 4-4"} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
@@ -140,7 +147,7 @@ export function AssetArrow({ onClick, disabled }: { onClick?: () => void; disabl
   return (
     <div className="ax-mid">
       {onClick ? (
-        <button type="button" className="ax-arrow" onClick={onClick} disabled={disabled} aria-label="Switch direction">
+        <button type="button" className="ax-arrow" onClick={onClick} disabled={disabled} aria-label={tr("Switch direction")}>
           {down}
         </button>
       ) : (
@@ -152,11 +159,13 @@ export function AssetArrow({ onClick, disabled }: { onClick?: () => void; disabl
 
 /** A choice between two or three ways to use a card. */
 export function AssetTabs<T extends string>({ label, tabs, on, onChange, disabled }: { label: string; tabs: readonly (readonly [T, string])[]; on: T; onChange: (v: T) => void; disabled?: boolean }) {
+  const tr = useTr();
   return (
-    <div role="tablist" aria-label={label} className="ax-tabs">
+    <div role="tablist" aria-label={tr(label)} className="ax-tabs">
+      <Glide id={label} />
       {tabs.map(([k, name]) => (
         <button key={k} type="button" role="tab" aria-selected={on === k} disabled={disabled} onClick={() => onChange(k)}>
-          {name}
+          {tr(name)}
         </button>
       ))}
     </div>
@@ -165,21 +174,23 @@ export function AssetTabs<T extends string>({ label, tabs, on, onChange, disable
 
 /** A panel for text, like an address. */
 export function AssetField({ label, value, onChange, placeholder, disabled }: { label: string; value: string; onChange: (v: string) => void; placeholder: string; disabled?: boolean }) {
+  const tr = useTr();
   return (
     <label className="ax-panel ax-edit ax-field">
-      <span className="ax-top">{label}</span>
-      <input className="num" placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} spellCheck={false} autoComplete="off" autoCapitalize="off" />
+      <span className="ax-top">{tr(label)}</span>
+      <input className="num" placeholder={tr(placeholder)} value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} spellCheck={false} autoComplete="off" autoCapitalize="off" />
     </label>
   );
 }
 
 export function AssetLines({ rows }: { rows: [string, string][] }) {
+  const tr = useTr();
   return (
     <dl className="ax-lines">
       {rows.map(([k, v]) => (
         <div key={k}>
-          <dt>{k}</dt>
-          <dd className="num">{v}</dd>
+          <dt>{tr(k)}</dt>
+          <dd className="num">{tr(v)}</dd>
         </div>
       ))}
     </dl>
@@ -188,12 +199,12 @@ export function AssetLines({ rows }: { rows: [string, string][] }) {
 
 /** One line that says the rate, and opens to the full cost. */
 export function AssetDetails({ line, rows }: { line: string; rows: [string, string][] }) {
+  const tr = useTr();
   return (
     <details className="ax-details">
       <summary>
-        <span className="num">{line}</span>
-        <span>
-          Details <Caret />
+        <span className="num">{tr(line)}</span>
+        <span>{tr("Details")}{" "}<Caret />
         </span>
       </summary>
       <AssetLines rows={rows} />
@@ -203,6 +214,7 @@ export function AssetDetails({ line, rows }: { line: string; rows: [string, stri
 
 /** A dialog with a title: centered on desktop, from the bottom on phones. */
 export function AssetSheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const tr = useTr();
   const box = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   useEffect(() => {
@@ -236,12 +248,12 @@ export function AssetSheet({ title, onClose, children }: { title: string; onClos
   }, []);
   return (
     <div className="sheet-back" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="sheet ax-sheet" role="dialog" aria-modal="true" aria-label={title} ref={box} tabIndex={-1}>
+      <div className="sheet ax-sheet" role="dialog" aria-modal="true" aria-label={tr(title)} ref={box} tabIndex={-1}>
         <div className="ax-row">
           <span className="disp" style={{ fontSize: 20 }}>
-            {title}
+            {tr(title)}
           </span>
-          <button type="button" className="ax-close" onClick={onClose} aria-label="Close">
+          <button type="button" className="ax-close" onClick={onClose} aria-label={tr("Close")}>
             <Icon name="ph-x" size={16} />
           </button>
         </div>
@@ -253,17 +265,18 @@ export function AssetSheet({ title, onClose, children }: { title: string; onClos
 
 /** One line in a sheet: logo, two lines of text, and a value on the right. */
 export function AssetRow({ logo, title, sub, right, rightSub, on, onClick }: { logo: ReactNode; title: string; sub?: string; right?: string; rightSub?: string; on?: boolean; onClick: () => void }) {
+  const tr = useTr();
   return (
     <button type="button" className={`ax-item${on ? " on" : ""}`} aria-pressed={on} onClick={onClick}>
-      {logo}
+      {tr(logo)}
       <span className="ax-name">
-        <b>{title}</b>
-        {sub && <small>{sub}</small>}
+        <b>{tr(title)}</b>
+        {sub && <small>{tr(sub)}</small>}
       </span>
       {right && (
         <span className="ax-name ax-end num">
-          <b>{right}</b>
-          {rightSub && <small>{rightSub}</small>}
+          <b>{tr(right)}</b>
+          {rightSub && <small>{tr(rightSub)}</small>}
         </span>
       )}
     </button>

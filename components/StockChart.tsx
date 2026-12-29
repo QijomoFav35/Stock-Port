@@ -6,6 +6,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import PerpsStill from "@/components/PerpsStill";
 import type { Candle } from "@/lib/perpMarkets";
+import { useTr } from "@/components/LangProvider";
 
 const Live = lazy(() => import("@/components/PerpsChart"));
 
@@ -20,6 +21,7 @@ export default function StockChart({
   name: string;
   first: Candle[];
 }) {
+  const tr = useTr();
   const box = useRef<HTMLDivElement>(null);
   const [live, setLive] = useState(false);
   useEffect(() => {
@@ -39,7 +41,7 @@ export default function StockChart({
   const still = <PerpsStill rows={first} />;
   return (
     <div ref={box} className="card stk-chart">
-      <div className="stk-src">{name} perp price</div>
+      <div className="stk-src">{tr.rich("{0} perp price", name)}</div>
       {live ? (
         <Suspense fallback={still}>
           <Live symbol={symbol} feed={feed} name={name} first={first.length ? first : undefined} calm />

@@ -1,8 +1,10 @@
 "use client";
 import { useState } from "react";
 import type { Hash } from "viem";
+import CopyIcon from "@/components/CopyIcon";
 import Icon from "@/components/Icon";
 import { shareOnXUrl, shareUrl, type ShareBasket } from "@/lib/shareLinks";
+import { useTr } from "@/components/LangProvider";
 
 export default function ShareButtons({
   hashes,
@@ -18,6 +20,7 @@ export default function ShareButtons({
   /** Set for a rotation: the basket the user rotated out of. */
   from?: ShareBasket;
 }) {
+  const tr = useTr();
   const [copied, setCopied] = useState(false);
   if (!hashes.length) return null;
   const origin = typeof window === "undefined" ? "" : window.location.origin;
@@ -25,9 +28,7 @@ export default function ShareButtons({
   return (
     <div style={{ display: "flex", gap: 8, marginTop: 20 }}>
       <a href={shareOnXUrl(origin, hashes, spent, dust, basket, from)} target="_blank" rel="noreferrer" className="btn btn-ink" style={{ flex: 1, height: 48, fontSize: 15, padding: "0 12px", minWidth: 0 }}>
-        <Icon name="ph-x-logo" size={18} />
-        Share on X
-      </a>
+        <Icon name="ph-x-logo" size={18} />{tr("Share on X")}</a>
       <button
         onClick={() => {
           navigator.clipboard?.writeText(link).then(
@@ -38,8 +39,8 @@ export default function ShareButtons({
         className="btn btn-ghost"
         style={{ flex: 1, height: 48, fontSize: 15, padding: "0 12px", minWidth: 0 }}
       >
-        <Icon name={copied ? "ph-check" : "ph-copy"} size={18} />
-        {copied ? "Copied" : "Copy link"}
+        <CopyIcon done={copied} />
+        {copied ? tr("Copied") : tr("Copy link")}
       </button>
     </div>
   );

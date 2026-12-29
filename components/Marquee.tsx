@@ -5,10 +5,12 @@
  * - Mouse hover and keyboard focus pause both rows; prefers-reduced-motion stops them in CSS.
  */
 import { useEffect, useRef, type ReactNode } from "react";
+import { useTr } from "@/components/LangProvider";
 
 const PX_PER_SEC = 60;
 
 export default function Marquee({ top, repeat, bottom, label }: { top: ReactNode[]; /** The same row for the copies that fill the screen. */ repeat: ReactNode[]; bottom: ReactNode[]; label: string }) {
+  const tr = useTr();
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -36,7 +38,7 @@ export default function Marquee({ top, repeat, bottom, label }: { top: ReactNode
 
   return (
     <div className="mq-wrap">
-      <div ref={root} className="mq" role="marquee" aria-label={label}>
+      <div ref={root} className="mq" role="marquee" aria-label={tr(label)}>
         <div className="mq-band mq-a">
           {track(top, repeat)}
           {track(top, repeat, true)}

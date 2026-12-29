@@ -19,6 +19,8 @@ import { useAutoPilot } from "@/hooks/useAutoPilot";
 import { useWeekendStop } from "@/hooks/useWeekendStop";
 import type { StockInfo } from "@/components/BasketDesk";
 import VaultCard from "@/components/VaultCard";
+import Count from "@/components/Count";
+import { useTr } from "@/components/LangProvider";
 
 type Wallet = { rows: { s: StockInfo; amount: number; value: number }[]; usdc: number; eth: bigint };
 
@@ -26,6 +28,7 @@ const row = { display: "flex", justifyContent: "space-between", alignItems: "cen
 const h = { fontWeight: 700, fontSize: 16, margin: "0 0 6px" } as const;
 
 export default function Portfolio({ stocks, pricesDown, viewAs }: { stocks: Record<string, StockInfo>; pricesDown?: boolean; viewAs?: Address }) {
+  const tr = useTr();
   const { address: connected } = useAccount();
   const { data: connectedClient } = useWalletClient();
   // Looking up another wallet: read-only, no actions that would sign from the connected wallet.
@@ -71,15 +74,13 @@ export default function Portfolio({ stocks, pricesDown, viewAs }: { stocks: Reco
   }, [address, stocks, tick]);
 
   if (!address) return null;
-  if (err) return <p className="err" role="alert">{err}</p>;
+  if (err) return <p className="err" role="alert">{tr(err)}</p>;
   if (pricesDown) {
     return (
-      <p className="err" role="alert">
-        The stock list is unavailable right now, so your stocks can&apos;t be shown. They are still in your wallet. Try again in a minute.
-      </p>
+      <p className="err" role="alert">{tr("The stock list is unavailable right now, so your stocks can't be shown. They are still in your wallet. Try again in a minute.")}</p>
     );
   }
-  if (!wallet) return <div className="card pad muted">Reading your wallet…</div>;
+  if (!wallet) return <div className="card pad muted">{tr("Reading your wallet…")}</div>;
 
   const stockTotal = wallet.rows.reduce((s, r) => s + r.value, 0);
   const earnUsd = earn.state ? Number(formatUnits(earn.state.supplied, 6)) : 0;
@@ -105,22 +106,18 @@ export default function Portfolio({ stocks, pricesDown, viewAs }: { stocks: Reco
   const stockRow = ({ s, amount, value }: Wallet["rows"][number]) => (
     <div key={s.symbol} style={row}>
       <div style={{ minWidth: 0 }}>
-        <div style={{ fontWeight: 600 }}>{s.symbol}</div>
+        <div style={{ fontWeight: 600 }}>{tr(s.symbol)}</div>
         <div className="muted num" style={{ fontSize: 13 }}>
-          {amount.toLocaleString("en-US", { maximumSignificantDigits: 4 })} · {s.nav ? usd(value) : "price unavailable"}
+          {amount.toLocaleString("en-US", { maximumSignificantDigits: 4 })} · {s.nav ? <Count text={usd(value)} /> : tr("price unavailable")}
         </div>
       </div>
       {!readOnly && (
         <div style={{ display: "flex", gap: 6, flex: "none" }}>
           {basketFor(s.symbol) && (
-            <Link href={`/stocks/${s.symbol.toLowerCase()}?side=sell#trade`} className="btn btn-sm btn-blue">
-              Sell
-            </Link>
+            <Link href={`/stocks/${s.symbol.toLowerCase()}?side=sell#trade`} className="btn btn-sm btn-blue">{tr("Sell")}</Link>
           )}
           {STOCK_RESERVES.some((r) => r.symbol === s.symbol) && (
-            <Link href={`/borrow?stock=${s.symbol}#borrow`} className="btn btn-sm btn-ghost">
-              Borrow
-            </Link>
+            <Link href={`/borrow?stock=${s.symbol}#borrow`} className="btn btn-sm btn-ghost">{tr("Borrow")}</Link>
           )}
         </div>
       )}
@@ -130,70 +127,61 @@ export default function Portfolio({ stocks, pricesDown, viewAs }: { stocks: Reco
   return (
     <div style={{ display: "grid", gap: 16, marginBottom: 16 }}>
       <div className="card pad">
-        <div className="eyebrow">{readOnly ? "In this wallet" : "In your wallet"}</div>
+        <div className="eyebrow">{readOnly ? tr("In this wallet") : tr("In your wallet")}</div>
         <div className="disp num" style={{ fontSize: "clamp(28px, 8vw, 36px)", margin: "8px 0 12px" }}>
-          {usd(stockTotal + wallet.usdc)}
+          <Count text={usd(stockTotal + wallet.usdc)} />
         </div>
         {!readOnly && (
           <div className="quick">
-            <Link href="/baskets#trade" className="btn btn-sm btn-blue">
-              Buy
-            </Link>
-            <Link href="/swap" className="btn btn-sm btn-ghost">
-              Swap and bridge
-            </Link>
+            <Link href="/baskets#trade" className="btn btn-sm btn-blue">{tr("Buy")}</Link>
+            <Link href="/swap" className="btn btn-sm btn-ghost">{tr("Swap and bridge")}</Link>
             {wallet.usdc > 0 && (
-              <Link href="/dashboard/send" className="btn btn-sm btn-ghost">
-                Send
-              </Link>
+              <Link href="/dashboard/send" className="btn btn-sm btn-ghost">{tr("Send")}</Link>
             )}
           </div>
         )}
-        {wallet.rows.length === 0 && <p className="muted" style={{ margin: "0 0 10px" }}>No stocks in this wallet yet.</p>}
+        {wallet.rows.length === 0 && <p className="muted" style={{ margin: "0 0 10px" }}>{tr("No stocks in this wallet yet.")}</p>}
         {main.map(stockRow)}
         <div style={row}>
           <div>
-            <div style={{ fontWeight: 600 }}>USDC</div>
-            <div className="muted num" style={{ fontSize: 13 }}>{usd(wallet.usdc)}</div>
+            <div style={{ fontWeight: 600 }}>{tr("USDC")}</div>
+            <div className="muted num" style={{ fontSize: 13 }}><Count text={usd(wallet.usdc)} /></div>
           </div>
         </div>
         <div style={row}>
           <div>
-            <div style={{ fontWeight: 600 }}>ETH for gas</div>
-            <div className="muted num" style={{ fontSize: 13 }}>{Number(formatUnits(wallet.eth, 18)).toFixed(5)} ETH</div>
+            <div style={{ fontWeight: 600 }}>{tr("ETH for gas")}</div>
+            <div className="muted num" style={{ fontSize: 13 }}>{tr.rich("{0} ETH", Number(formatUnits(wallet.eth, 18)).toFixed(5))}</div>
           </div>
         </div>
         {small.length > 0 && (
           <details className="fold">
-            <summary>
-              {small.length} {small.length === 1 ? "stock" : "stocks"} under $1
-            </summary>
+            <summary>{tr.rich("{0} {1} under $1", small.length, small.length === 1 ? "stock" : "stocks")}</summary>
             {small.map(stockRow)}
             {!readOnly && (
               <p style={{ margin: "8px 0 0", fontSize: 13 }}>
-                <Link href="/sweep">Sweep them into a basket</Link>
+                <Link href="/sweep">{tr("Sweep them into a basket")}</Link>
               </p>
             )}
           </details>
         )}
         {wallet.eth === 0n && (
-          <p className="soft" style={{ fontSize: 13, margin: "8px 0 0", padding: 12, borderRadius: 12 }}>
-            No ETH on Base for gas. <Link href="/swap">Swap for ETH</Link>
+          <p className="soft" style={{ fontSize: 13, margin: "8px 0 0", padding: 12, borderRadius: 12 }}>{tr("No ETH on Base for gas.")}{" "}<Link href="/swap">{tr("Swap for ETH")}</Link>
           </p>
         )}
       </div>
       <VaultCard stocks={stocks} address={address} walletClient={walletClient} readOnly={readOnly} onChange={() => setTick((t) => t + 1)} />
 
       <div id="working" className="card pad">
-        <p style={h}>Working for you</p>
+        <p style={h}>{tr("Working for you")}</p>
         {working.map((w) => (
           <div key={w.name} style={row}>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 600 }}>{w.name}</div>
-              <div className="muted num" style={{ fontSize: 13 }}>{w.state}</div>
+              <div style={{ fontWeight: 600 }}>{tr(w.name)}</div>
+              <div className="muted num" style={{ fontSize: 13 }}>{tr(w.state)}</div>
             </div>
             <Link href={w.href} className="btn btn-sm btn-ghost">
-              {w.has ? "Manage" : "Open"}
+              {w.has ? tr("Manage") : tr("Open")}
             </Link>
           </div>
         ))}

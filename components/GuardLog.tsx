@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { basescanAddress } from "@/lib/basescan";
+import { useTr } from "@/components/LangProvider";
 
 type Stats = {
   deployed: boolean;
@@ -43,6 +44,7 @@ function sample(): Stats {
 /** Public log for Loan Guard. Totals and top-ups are read onchain; anyone can check them on Basescan. */
 /** `titled` wraps it in its own card with a heading, shown only when there is something to show. */
 export default function GuardLog({ titled = false }: { titled?: boolean }) {
+  const tr = useTr();
   const [stats, setStats] = useState<Stats>();
 
   useEffect(() => {
@@ -71,7 +73,7 @@ export default function GuardLog({ titled = false }: { titled?: boolean }) {
 
   return (
     <div className={titled ? "card pad" : undefined} style={{ marginTop: titled ? 16 : 12 }}>
-      {titled && <div className="eyebrow" style={{ marginBottom: 12 }}>Guard Agent log</div>}
+      {titled && <div className="eyebrow" style={{ marginBottom: 12 }}>{tr("Guard Agent log")}</div>}
       <div className="grid-3">
         {[
           ["Guards set up", String(stats.guarded ?? 0)],
@@ -79,30 +81,27 @@ export default function GuardLog({ titled = false }: { titled?: boolean }) {
           ["USDC repaid", usd(stats.totalRepaid ?? "0")],
         ].map(([k, v]) => (
           <div key={k} className="soft stat">
-            <div className="stat-k">{k}</div>
-            <div className="num stat-v">{v}</div>
+            <div className="stat-k">{tr(k)}</div>
+            <div className="num stat-v">{tr(v)}</div>
           </div>
         ))}
       </div>
       <div style={{ marginTop: 12, fontSize: 13, display: "grid", gap: 6 }}>
         <div className="muted">
-          {GUARD_PREVIEW ? "Agent log · sample data. " : "Agent log. "}
+          {GUARD_PREVIEW ? tr("Agent log · sample data. ") : tr("Agent log. ")}
           {stats.lastCheck
-            ? `Last check ${ago(stats.lastCheck.at)}: ${stats.lastCheck.checked} ${stats.lastCheck.checked === 1 ? "loan" : "loans"}, ${stats.lastCheck.atRisk} under trigger.`
-            : "The Guard Agent checks every guarded loan every few minutes."}
+            ? tr(`Last check ${tr(ago(stats.lastCheck.at))}. Loans: ${stats.lastCheck.checked}. Under trigger: ${stats.lastCheck.atRisk}.`)
+            : tr("The Guard Agent checks every guarded loan every few minutes.")}
         </div>
         {recent.map((r) => (
           <div key={r.user + r.at} className="rule" style={{ minHeight: 44, fontSize: 13 }}>
             <span>
-              <span className="num">{r.user}</span> topped up
-            </span>
-            <span className="num">{ago(r.at)}</span>
+              <span className="num">{tr(r.user)}</span>{" "}{tr("topped up")}</span>
+            <span className="num">{tr(ago(r.at))}</span>
           </div>
         ))}
         {stats.address && (
-          <a href={`${basescanAddress(stats.address as `0x${string}`)}#events`} target="_blank" rel="noreferrer">
-            Every top-up is a public Protected event on Basescan
-          </a>
+          <a href={`${basescanAddress(stats.address as `0x${string}`)}#events`} target="_blank" rel="noreferrer">{tr("Every top-up is a public Protected event on Basescan")}</a>
         )}
       </div>
     </div>

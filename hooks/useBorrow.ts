@@ -336,8 +336,8 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
         const walletClient = await resolveSigner(signer);
         if (!attestNonUS) throw new Error("Please confirm you are not a US person");
         // A repayment is never held up by a region check that fails to load.
-        await requireOpenRegion("Borrowing is").catch((e: Error) => {
-          if (!closing || /not available/.test(e.message)) throw e;
+        await requireOpenRegion("Borrowing").catch((e: Error) => {
+          if (!closing || /isn't available/.test(e.message)) throw e;
         });
         const suffix = requireDataSuffix();
         for (const c of calls) if (!c.checked) assertSafe(c, account);
@@ -396,7 +396,7 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
         if (done > 0 && !(e instanceof TxNotDone && e.why === "pending")) {
           setStatus("error");
           setError(
-            `Stopped after ${done} of ${plan.length} steps (${plan[done]?.label ?? "next step"} didn't go through). The first ${done} ${done === 1 ? "is" : "are"} done onchain: check your wallet below before trying again.`,
+            `Stopped after ${done} of ${plan.length} steps (${plan[done]?.label ?? "next step"} didn't go through). Steps already done onchain: ${done}. Check your wallet below before trying again.`,
           );
           refreshSoon(refresh);
           return;

@@ -102,7 +102,7 @@ export default function CrewVault({ crewId, basketId, creator }: { crewId: Hex; 
         if (!address) throw new Error("Connect your wallet to continue.");
         const walletClient = await resolveSigner(signer);
         if ((await walletClient.getChainId()) !== base.id) await walletClient.switchChain({ id: base.id });
-        if (trades) await requireOpenRegion("Communities are");
+        if (trades) await requireOpenRegion("This");
         setSaid(title);
         setStep("Confirm in your wallet");
         const h = await walletClient.sendTransaction({ account: address, chain: base, ...(await gasFor(address, { to, data })), to, data: withBuilderCode(data) });

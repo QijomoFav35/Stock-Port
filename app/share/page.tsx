@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getShareData, parseTxParam } from "@/lib/share";
+import { getTr } from "@/lib/i18nServer";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -30,33 +31,24 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 }
 
 export default async function SharePage({ searchParams }: Props) {
+  const tr = await getTr();
   const sp = await searchParams;
   const hashes = parseTxParam(sp.tx);
   const data = await getShareData(hashes).catch(() => null);
   return (
     <main className="wrap" style={{ maxWidth: 760, paddingTop: 56, paddingBottom: 48 }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={imageUrl(sp)} alt="Stock Port share card" style={{ width: "100%", borderRadius: 24, border: "1px solid var(--line)", display: "block" }} />
+      <img src={imageUrl(sp)} alt={tr("Stock Port share card")} style={{ width: "100%", borderRadius: 24, border: "1px solid var(--line)", display: "block" }} />
       {data ? (
-        <p style={{ fontSize: 14, color: "var(--g60)", marginTop: 16 }}>
-          <span className="num">
+        <p style={{ fontSize: 14, color: "var(--g60)", marginTop: 16 }}>{tr.rich("{0} spent {1} USDC on {2}. Read from Base: {3}", <span className="num">
             {data.owner.slice(0, 6)}…{data.owner.slice(-4)}
-          </span>{" "}
-          spent <span className="num">${data.spentUsdc.toFixed(2)}</span> USDC on {data.legs.map((l) => l.symbol).join(", ")}. Read from
-          Base:{" "}
-          {hashes.map((h, i) => (
-            <a key={h} href={`https://basescan.org/tx/${h}`} target="_blank" rel="noreferrer">
-              tx {i + 1}
-              {i < hashes.length - 1 ? ", " : ""}
-            </a>
-          ))}
-        </p>
+          </span>, <span className="num">${data.spentUsdc.toFixed(2)}</span>, data.legs.map((l) => l.symbol).join(", "), hashes.map((h, i) => (
+            <a key={h} href={`https://basescan.org/tx/${h}`} target="_blank" rel="noreferrer">{tr.rich("tx {0}{1}", i + 1, i < hashes.length - 1 ? ", " : "")}</a>
+          )))}</p>
       ) : (
-        <p style={{ fontSize: 14, color: "var(--g60)", marginTop: 16 }}>We couldn&apos;t read this tx from Base.</p>
+        <p style={{ fontSize: 14, color: "var(--g60)", marginTop: 16 }}>{tr("We couldn't read this tx from Base.")}</p>
       )}
-      <Link href="/baskets" className="btn btn-blue" style={{ width: "100%", marginTop: 20 }}>
-        Pick a basket from $1
-      </Link>
+      <Link href="/baskets" className="btn btn-blue" style={{ width: "100%", marginTop: 20 }}>{tr("Pick a basket from $1")}</Link>
     </main>
   );
 }

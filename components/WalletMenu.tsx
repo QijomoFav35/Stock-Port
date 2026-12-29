@@ -6,10 +6,12 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { erc20Abi, formatUnits, type Address } from "viem";
+import CopyIcon from "@/components/CopyIcon";
 import Icon from "@/components/Icon";
 import { publicClient } from "@/lib/publicClient";
 import { USDC_BASE } from "@/lib/constants";
 import { shortAddr as short, usd } from "@/lib/format";
+import { useTr } from "@/components/LangProvider";
 
 const item = {
   display: "flex",
@@ -28,6 +30,7 @@ const item = {
 } as const;
 
 export default function WalletMenu({ address, className = "", onDisconnect }: { address: Address; className?: string; onDisconnect: () => void }) {
+  const tr = useTr();
   const [open, setOpen] = useState(false);
   const [seen, setBal] = useState<{ of: Address; usdc: number; eth: number }>();
   const [copied, setCopied] = useState(false);
@@ -58,10 +61,8 @@ export default function WalletMenu({ address, className = "", onDisconnect }: { 
 
   return (
     <div ref={box} className={className} style={{ position: "relative" }}>
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" className="btn btn-ghost btn-sm" style={{ whiteSpace: "nowrap" }} title={address}>
-        <span className="live" />
-        Connected
-      </button>
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" className="btn btn-ghost btn-sm" style={{ whiteSpace: "nowrap" }} title={tr(address)}>
+        <span className="live" />{tr("Connected")}</button>
       {open && (
         <div
           role="menu"
@@ -71,7 +72,7 @@ export default function WalletMenu({ address, className = "", onDisconnect }: { 
           <div style={{ padding: "8px 12px", fontSize: 13, color: "var(--g60)" }}>
             <div className="num" style={{ color: "var(--ink)", fontWeight: 600 }}>{short(address)}</div>
             <div className="num" style={{ marginTop: 4 }}>
-              {bal ? `${usd(bal.usdc)} USDC · ${bal.eth.toFixed(5)} ETH` : "Reading balances…"}
+              {bal ? tr(`${usd(bal.usdc)} USDC · ${bal.eth.toFixed(5)} ETH`) : tr("Reading balances…")}
             </div>
           </div>
           <button
@@ -87,21 +88,15 @@ export default function WalletMenu({ address, className = "", onDisconnect }: { 
               )
             }
           >
-            <Icon name="ph-copy" size={18} />
-            {copied ? "Copied" : "Copy address"}
+            <CopyIcon done={copied} />
+            {copied ? tr("Copied") : tr("Copy address")}
           </button>
           <a role="menuitem" style={item} href={`https://basescan.org/address/${address}`} target="_blank" rel="noreferrer">
-            <Icon name="ph-arrow-up-right" size={18} />
-            View on Basescan
-          </a>
+            <Icon name="ph-arrow-up-right" size={18} />{tr("View on Basescan")}</a>
           <Link role="menuitem" style={item} href="/dashboard" onClick={() => setOpen(false)}>
-            <Icon name="ph-wallet" size={18} />
-            Portfolio
-          </Link>
+            <Icon name="ph-wallet" size={18} />{tr("Portfolio")}</Link>
           <Link role="menuitem" style={item} href="/baskets?mode=sell#trade" onClick={() => setOpen(false)}>
-            <Icon name="ph-arrow-right" size={18} />
-            Sell to USDC
-          </Link>
+            <Icon name="ph-arrow-right" size={18} />{tr("Sell to USDC")}</Link>
           <div style={{ borderTop: "1px solid var(--line)", margin: "6px 0" }} />
           <button
             role="menuitem"
@@ -110,9 +105,7 @@ export default function WalletMenu({ address, className = "", onDisconnect }: { 
               setOpen(false);
               onDisconnect();
             }}
-          >
-            Disconnect
-          </button>
+          >{tr("Disconnect")}</button>
         </div>
       )}
     </div>

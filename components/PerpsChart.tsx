@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { CandlestickData, IChartApi, IPriceLine, ISeriesApi, UTCTimestamp } from "lightweight-charts";
 import { StillCandles } from "@/components/PerpsStill";
 import { REACH, perpCandles, type Candle, type Interval } from "@/lib/perpMarkets";
+import { useTr } from "@/components/LangProvider";
 
 const TIMES: [Interval, string][] = [
   ["5", "5m"],
@@ -60,6 +61,7 @@ function candles(symbol: string, feed: string, span: Interval): Promise<Candle[]
 export const prefetchChart = (symbol: string, feed: string) => void candles(symbol, feed, "60").catch(() => {});
 
 export default function PerpsChart({ symbol, feed, name, price, lines, first, calm }: { symbol: string; feed: string; name: string; price?: number; lines?: ChartLine[]; /** One hour candles that came with the page. */ first?: Candle[]; /** Reads the other intervals only when someone taps them. */ calm?: boolean }) {
+  const tr = useTr();
   const box = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const rows_ = useRef<Candle[]>([]);
@@ -185,18 +187,16 @@ export default function PerpsChart({ symbol, feed, name, price, lines, first, ca
   const move = c ? ((c.close - c.open) / c.open) * 100 : 0;
   return (
     <div className="px-chart" ref={frame}>
-      <div className="px-times" role="group" aria-label="Chart interval">
+      <div className="px-times" role="group" aria-label={tr("Chart interval")}>
         {TIMES.map(([k, label]) => (
           <button key={k} type="button" aria-pressed={k === span} onClick={() => setSpan(k)}>
-            {label}
+            {tr(label)}
           </button>
         ))}
         <span className="px-tools">
-          <button type="button" aria-pressed={ma} title="Moving averages, 20 and 50 candles" onClick={() => setMa(!ma)}>
-            MA
-          </button>
+          <button type="button" aria-pressed={ma} title={tr("Moving averages, 20 and 50 candles")} onClick={() => setMa(!ma)}>{tr("MA")}</button>
           {canBig && (
-            <button type="button" aria-label={big ? "Leave full screen" : "Full screen"} title={big ? "Leave full screen" : "Full screen"} onClick={() => void (big ? document.exitFullscreen() : frame.current?.requestFullscreen())?.catch(() => {})}>
+            <button type="button" aria-label={big ? tr("Leave full screen") : tr("Full screen")} title={big ? tr("Leave full screen") : tr("Full screen")} onClick={() => void (big ? document.exitFullscreen() : frame.current?.requestFullscreen())?.catch(() => {})}>
               <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
                 <path d={big ? "M5 1v4H1M9 1v4h4M5 13V9H1M9 13V9h4" : "M1 5V1h4M13 5V1H9M1 9v4h4M13 9v4H9"} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
@@ -208,21 +208,18 @@ export default function PerpsChart({ symbol, feed, name, price, lines, first, ca
         {c &&
           (["open", "high", "low", "close"] as const).map((k) => (
             <span key={k}>
-              {k[0].toUpperCase()} <b className={c.close >= c.open ? "px-up" : "px-down"}>{money(c[k])}</b>
+              {tr(k[0].toUpperCase())} <b className={c.close >= c.open ? "px-up" : "px-down"}>{money(c[k])}</b>
             </span>
           ))}
-        {c && <b className={c.close >= c.open ? "px-up" : "px-down"}>{`${move < 0 ? "−" : "+"}${Math.abs(move).toFixed(2)}%`}</b>}
-        {ma && MAS.map(({ n, color }) => <b key={n} style={{ color }}>{`MA ${n}`}</b>)}
+        {c && <b className={c.close >= c.open ? "px-up" : "px-down"}>{tr(`${move < 0 ? "−" : "+"}${Math.abs(move).toFixed(2)}%`)}</b>}
+        {ma && MAS.map(({ n, color }) => <b key={n} style={{ color }}>{tr(`MA ${n}`)}</b>)}
       </div>
-      <div ref={box} className="px-canvas" role="group" aria-label={`${name} price chart`}>
+      <div ref={box} className="px-canvas" role="group" aria-label={tr(`${name} price chart`)}>
         {!made && <StillCandles rows={first} />}
       </div>
       {state === "none" && (
-        <p className="px-empty">
-          The chart didn&apos;t load.{" "}
-          <button type="button" className="linkish" onClick={() => setAgain((n) => n + 1)}>
-            Try again
-          </button>
+        <p className="px-empty">{tr("The chart didn't load.")}{" "}
+          <button type="button" className="linkish" onClick={() => setAgain((n) => n + 1)}>{tr("Try again")}</button>
         </p>
       )}
     </div>

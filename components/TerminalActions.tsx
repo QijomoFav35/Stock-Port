@@ -15,6 +15,7 @@ import ConnectButton from "@/components/ConnectButton";
 import EligibilityText from "@/components/EligibilityText";
 import type { TerminalAction } from "@/lib/terminalTools";
 import Success from "@/components/Success";
+import { useTr } from "@/components/LangProvider";
 
 const ATTEST_KEY = "sp_attest_non_us";
 const usd = (x: number) => "$" + x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -51,24 +52,26 @@ function Done(p: React.ComponentProps<typeof Success>) {
 }
 
 function Shell({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
+  const tr = useTr();
   return (
     <div className="term-card">
-      <div className="term-card-h">{title}</div>
-      {sub && <div className="term-card-sub">{sub}</div>}
+      <div className="term-card-h">{tr(title)}</div>
+      {sub && <div className="term-card-sub">{tr(sub)}</div>}
       {children}
     </div>
   );
 }
 
 function Btn({ busy, label, step, onClick, disabled }: { busy: boolean; label: string; step?: string; onClick: () => void; disabled?: boolean }) {
+  const tr = useTr();
   return (
     <>
       <button className="btn btn-blue term-btn" disabled={busy || disabled} aria-busy={busy || undefined} onClick={onClick}>
-        {busy ? "Confirm in wallet…" : label}
+        {busy ? tr("Confirm in wallet…") : tr(label)}
       </button>
       {busy && step && (
         <div className="term-step" role="status">
-          {step}
+          {tr(step)}
         </div>
       )}
     </>
@@ -76,6 +79,7 @@ function Btn({ busy, label, step, onClick, disabled }: { busy: boolean; label: s
 }
 
 function BuyAction({ a }: { a: Extract<TerminalAction, { kind: "buy" }> }) {
+  const tr = useTr();
   const { address } = useAccount();
   const { data: wc } = useWalletClient();
   const p = usePortBundle(wc, address);
@@ -99,12 +103,8 @@ function BuyAction({ a }: { a: Extract<TerminalAction, { kind: "buy" }> }) {
             ))}
           </div>
           <div className="term-actions">
-            <button className="btn btn-blue term-btn" onClick={p.confirm}>
-              Confirm
-            </button>
-            <button className="btn btn-ghost term-btn" onClick={p.cancel}>
-              Cancel
-            </button>
+            <button className="btn btn-blue term-btn" onClick={p.confirm}>{tr("Confirm")}</button>
+            <button className="btn btn-ghost term-btn" onClick={p.cancel}>{tr("Cancel")}</button>
           </div>
         </>
       ) : !address ? (
@@ -121,12 +121,13 @@ function BuyAction({ a }: { a: Extract<TerminalAction, { kind: "buy" }> }) {
           />
         </>
       )}
-      {p.error && p.status === "error" && <p className="err term-err">{p.error}</p>}
+      {p.error && p.status === "error" && <p className="err term-err">{tr(p.error)}</p>}
     </Shell>
   );
 }
 
 function SellAction({ a }: { a: Extract<TerminalAction, { kind: "sell" }> }) {
+  const tr = useTr();
   const { address } = useAccount();
   const { data: wc } = useWalletClient();
   const s = useSell(wc, address);
@@ -144,21 +145,17 @@ function SellAction({ a }: { a: Extract<TerminalAction, { kind: "sell" }> }) {
         <>
           <div className="term-rows">
             <div className="term-row">
-              <span>You get at least</span>
+              <span>{tr("You get at least")}</span>
               <span className="num">{usd(Number(formatUnits(BigInt(s.quote.minUsdc), 6)))}</span>
             </div>
             <div className="term-row">
-              <span>Value at reference price</span>
+              <span>{tr("Value at reference price")}</span>
               <span className="num">{usd(s.quote.navUsd)}</span>
             </div>
           </div>
           <div className="term-actions">
-            <button className="btn btn-blue term-btn" onClick={s.confirm}>
-              Confirm
-            </button>
-            <button className="btn btn-ghost term-btn" onClick={s.cancel}>
-              Cancel
-            </button>
+            <button className="btn btn-blue term-btn" onClick={s.confirm}>{tr("Confirm")}</button>
+            <button className="btn btn-ghost term-btn" onClick={s.cancel}>{tr("Cancel")}</button>
           </div>
         </>
       ) : !address ? (
@@ -175,12 +172,13 @@ function SellAction({ a }: { a: Extract<TerminalAction, { kind: "sell" }> }) {
           />
         </>
       )}
-      {s.error && s.status === "error" && <p className="err term-err">{s.error}</p>}
+      {s.error && s.status === "error" && <p className="err term-err">{tr(s.error)}</p>}
     </Shell>
   );
 }
 
 function SwapAction({ a }: { a: Extract<TerminalAction, { kind: "swap" }> }) {
+  const tr = useTr();
   const { address } = useAccount();
   const { data: wc } = useWalletClient();
   const w = useTokenSwap(wc, address);
@@ -199,19 +197,15 @@ function SwapAction({ a }: { a: Extract<TerminalAction, { kind: "swap" }> }) {
         <>
           <div className="term-rows">
             <div className="term-row">
-              <span>You get at least</span>
+              <span>{tr("You get at least")}</span>
               <span className="num">
-                {Number(formatUnits(BigInt(w.quote.minBuyAmount), dOut)).toLocaleString("en-US", { maximumFractionDigits: to === "ETH" ? 6 : 2 })} {to}
+                {Number(formatUnits(BigInt(w.quote.minBuyAmount), dOut)).toLocaleString("en-US", { maximumFractionDigits: to === "ETH" ? 6 : 2 })} {tr(to)}
               </span>
             </div>
           </div>
           <div className="term-actions">
-            <button className="btn btn-blue term-btn" onClick={() => void w.swap()}>
-              Confirm
-            </button>
-            <button className="btn btn-ghost term-btn" onClick={w.cancel}>
-              Cancel
-            </button>
+            <button className="btn btn-blue term-btn" onClick={() => void w.swap()}>{tr("Confirm")}</button>
+            <button className="btn btn-ghost term-btn" onClick={w.cancel}>{tr("Cancel")}</button>
           </div>
         </>
       ) : !address ? (
@@ -219,20 +213,19 @@ function SwapAction({ a }: { a: Extract<TerminalAction, { kind: "swap" }> }) {
       ) : (
         <Btn busy={busy} step={w.step} label="Get a price" onClick={() => void w.getQuote(a.from, parseUnits(a.amount, dIn))} />
       )}
-      {w.error && w.status === "error" && <p className="err term-err">{w.error}</p>}
+      {w.error && w.status === "error" && <p className="err term-err">{tr(w.error)}</p>}
     </Shell>
   );
 }
 
 export default function TerminalAction({ a, onNavigate }: { a: TerminalAction; onNavigate: () => void }) {
+  const tr = useTr();
   if (a.kind === "buy") return <BuyAction a={a} />;
   if (a.kind === "sell") return <SellAction a={a} />;
   if (a.kind === "swap") return <SwapAction a={a} />;
   return (
     <Shell title={a.label} sub={a.note}>
-      <Link href={a.href} className="btn btn-blue term-btn" onClick={onNavigate}>
-        Open
-      </Link>
+      <Link href={a.href} className="btn btn-blue term-btn" onClick={onNavigate}>{tr("Open")}</Link>
     </Shell>
   );
 }

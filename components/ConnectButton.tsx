@@ -11,8 +11,11 @@ import Icon from "@/components/Icon";
 import WalletMenu from "@/components/WalletMenu";
 import { hadSession, noteConnected, noteGone } from "@/lib/walletBus";
 import { warmSignIn } from "@/lib/walletWarm";
+import { useSmoothWidth } from "@/lib/useSmoothWidth";
+import { useTr } from "@/components/LangProvider";
 
 export default function ConnectButton({ className = "", full = false }: { className?: string; full?: boolean }) {
+  const tr = useTr();
   const { address, isConnected } = useAccount();
   // After a refresh a saved wallet takes a moment to come back: say so. Don't use wagmi's own status for this, it
   // reads "connecting" for people who never connected. In the top bar this only renders in the browser.
@@ -29,6 +32,9 @@ export default function ConnectButton({ className = "", full = false }: { classN
     noteConnected(authenticated);
     setSettled(true);
   }, [isConnected, authenticated]);
+
+  const words = opening ? tr("Opening…") : authenticated && !settled && !away ? tr("Connecting…") : tr("Connect");
+  const ref = useSmoothWidth<HTMLButtonElement>(words);
 
   if (isConnected && address) {
     return (
@@ -48,9 +54,7 @@ export default function ConnectButton({ className = "", full = false }: { classN
   if (!full && !settled && !opening && !away && hadWallet) {
     return (
       <div className={className}>
-        <button className="btn btn-ghost btn-sm" style={{ whiteSpace: "nowrap" }} disabled aria-busy="true">
-          Reconnecting…
-        </button>
+        <button className="btn btn-ghost btn-sm" style={{ whiteSpace: "nowrap" }} disabled aria-busy="true">{tr("Reconnecting…")}</button>
       </div>
     );
   }
@@ -58,13 +62,14 @@ export default function ConnectButton({ className = "", full = false }: { classN
   return (
     <div className={className} style={{ width: full ? "100%" : undefined }}>
       <button
+        ref={ref}
         onClick={() => privyLogin()}
         onPointerEnter={warmSignIn}
         className={`btn btn-blue ${full ? "" : "btn-sm"}`}
         style={{ width: full ? "100%" : undefined }}
       >
         <Icon name="ph-wallet" size={18} />
-        {opening ? "Opening…" : authenticated && !settled && !away ? "Connecting…" : "Connect"}
+        {words}
       </button>
     </div>
   );

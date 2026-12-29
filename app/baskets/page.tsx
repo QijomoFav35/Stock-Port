@@ -7,6 +7,7 @@ import { loadStockData } from "@/lib/stockData";
 import BasketDesk from "@/components/BasketDesk";
 import GateHead from "@/components/GateHead";
 import TradeTabs, { TradeTitle } from "@/components/TradeTabs";
+import { getTr } from "@/lib/i18nServer";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,7 @@ export const metadata = {
 };
 
 export default async function BasketsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const tr = await getTr();
   const geoBlocked = isTradingBlocked((await headers()).get(GEO_HEADER));
   const sp = await searchParams;
   const initial = getBasket(typeof sp.basket === "string" ? sp.basket : undefined);
@@ -36,7 +38,7 @@ export default async function BasketsPage({ searchParams }: { searchParams: Prom
           }
           sub="Buy a themed tokenized stock basket from $1 in USDC or rotate themes in one transaction."
         />
-        {error && <p className="err" role="alert">Prices are unavailable right now. Try again in a minute.</p>}
+        {error && <p className="err" role="alert">{tr("Prices are unavailable right now. Try again in a minute.")}</p>}
         <BasketDesk
           initialId={initial.id}
           stocks={stocks}
@@ -44,8 +46,8 @@ export default async function BasketsPage({ searchParams }: { searchParams: Prom
           geoBlocked={geoBlocked}
         />
         <p className="next-links">
-          <Link href="/insights">Market catalysts</Link>
-          <Link href="/risks">How we limit risk</Link>
+          <Link href="/insights">{tr("Market catalysts")}</Link>
+          <Link href="/risks">{tr("How we limit risk")}</Link>
         </p>
       </section>
 

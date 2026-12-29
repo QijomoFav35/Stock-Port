@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { basescanTx } from "@/lib/basescan";
 import type { TxAmount, UsageKind, UsageSummary } from "@/lib/usage";
 import { notDust } from "@/lib/txDust";
+import { useTr } from "@/components/LangProvider";
 
 export type FeedTx = { hash: `0x${string}`; kind: UsageKind; wallet: string; amount?: TxAmount };
 
@@ -31,6 +32,7 @@ function amountText(a?: TxAmount) {
 }
 
 export default function TxFeed({ initial }: { initial: FeedTx[] }) {
+  const tr = useTr();
   const [rows, setRows] = useState(initial);
 
   useEffect(() => {
@@ -63,19 +65,18 @@ export default function TxFeed({ initial }: { initial: FeedTx[] }) {
       tabIndex={hidden ? -1 : undefined}
       aria-hidden={hidden || undefined}
     >
-      <span className="txf-kind">{KIND[t.kind]}</span>
-      <span className="mono txf-wallet">{t.wallet}</span>
-      <span className="num txf-amt">{amountText(t.amount)}</span>
+      <span className="txf-kind">{tr(KIND[t.kind])}</span>
+      <span className="mono txf-wallet">{tr(t.wallet)}</span>
+      <span className="num txf-amt">{tr(amountText(t.amount))}</span>
     </a>
   );
 
   return (
-    <section className="txf" aria-label="Latest Stock Port transactions on Base">
+    <section className="txf" aria-label={tr("Latest Stock Port transactions on Base")}>
       <div className="txf-head">
-        <span>Latest transactions</span>
+        <span>{tr("Latest transactions")}</span>
         <span className="txf-net">
-          <span className="live" aria-hidden="true" /> Base mainnet
-        </span>
+          <span className="live" aria-hidden="true" />{" "}{tr("Base mainnet")}</span>
       </div>
       <div className={`txf-view${moving ? " txf-moving" : ""}`} style={{ height: Math.min(rows.length, VISIBLE) * 40 }}>
         <div className="txf-track" style={moving ? { animationDuration: `${rows.length * SECONDS_PER_ROW}s` } : undefined}>

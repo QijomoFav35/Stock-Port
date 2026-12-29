@@ -4,6 +4,7 @@ import GateHead from "@/components/GateHead";
 import MarketClock from "@/components/MarketClock";
 import MarketRead from "@/components/MarketRead";
 import { MORE_KINDS } from "@/lib/readCards";
+import { getTr } from "@/lib/i18nServer";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,8 @@ export const metadata = {
   description: "Whale flow, price action and catalysts for tokenized stocks on Base, day and night, with seasonality from past sessions.",
 };
 
-export default function InsightsPage() {
+export default async function InsightsPage() {
+  const tr = await getTr();
   return (
     <main className="glowbg">
       <section className="wrap sec-page" style={{ paddingBottom: 64 }}>
@@ -21,9 +23,7 @@ export default function InsightsPage() {
           label="Insights"
           help=""
           title={
-            <>
-              Market <em>catalysts.</em>
-            </>
+            tr("Market catalysts.")
           }
         />
         <div style={{ marginBottom: 20 }}>

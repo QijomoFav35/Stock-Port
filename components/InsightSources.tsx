@@ -2,25 +2,28 @@
 /** The pages behind today's market insights, listed in the docs instead of on the cards. */
 import { useEffect, useState } from "react";
 import type { ReadCard } from "@/lib/readCards";
+import { useTr } from "@/components/LangProvider";
 
 type Cases = { symbol: string; name: string; sources: { label: string; url?: string }[] };
 
 function Links({ of }: { of: { label: string; url?: string }[] }) {
+  const tr = useTr();
   return of.map((s, i) => (
     <span key={s.label + i}>
       {i ? ", " : ""}
       {s.url ? (
         <a href={s.url} target="_blank" rel="noreferrer">
-          {s.label}
+          {tr(s.label)}
         </a>
       ) : (
-        s.label
+        tr(s.label)
       )}
     </span>
   ));
 }
 
 export default function InsightSources() {
+  const tr = useTr();
   const [cases, setCases] = useState<Cases[]>([]);
   const [cards, setCards] = useState<ReadCard[]>([]);
   useEffect(() => {
@@ -38,7 +41,7 @@ export default function InsightSources() {
       {cards.length > 0 && (
         <>
       <p>
-        <b>Behind the insights showing now</b>
+        <b>{tr("Behind the insights showing now")}</b>
       </p>
       <ul>
         {cards.map((c) => (
@@ -53,12 +56,12 @@ export default function InsightSources() {
       {cases.length > 0 && (
         <>
           <p>
-            <b>Behind the bull and bear cases</b>
+            <b>{tr("Behind the bull and bear cases")}</b>
           </p>
           <ul>
             {cases.map((c) => (
               <li key={c.symbol}>
-                {c.name}: <Links of={c.sources} />
+                {tr(c.name)}: <Links of={c.sources} />
               </li>
             ))}
           </ul>

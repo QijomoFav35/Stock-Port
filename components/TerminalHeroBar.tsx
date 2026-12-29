@@ -1,23 +1,43 @@
 "use client";
 /**
- * Home: one quiet input pill under the main buttons. At rest it is just the pill. On focus or typing, a tray of
- * suggestions drops down attached to it (from the page, the US market clock, what your wallet holds and what you
- * type). Up/Down to move, Enter to run, Esc to close. Running opens the terminal (components/TerminalDrawer.tsx).
+ * Home: one box for finding a stock and for asking. At rest it is just the pill. On focus or typing, a tray drops down
+ * attached to it: matching stocks and baskets open their page, the questions under them open the terminal
+ * (components/TerminalDrawer.tsx). Up/Down to move, Enter to run, Esc to close.
  */
 import SendIcon from "@/components/SendIcon";
+import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import { AssetLogo, AssetStack } from "@/components/AssetPanel";
 import { useTerminalSuggest } from "@/hooks/useTerminalSuggest";
+import { companyName, ticker } from "@/lib/companies";
+import { find, meant } from "@/lib/find";
 import { TERMINAL_OPEN, TERMINAL_SHOWN, openTerminal } from "@/lib/terminalBus";
+import { useTr } from "@/components/LangProvider";
 
 /** Typed into the empty box one after another, so visitors see that this is where they write. */
-const EXAMPLES = ["Ask Stock Port or type a trade…", "Buy $20 of Big 7", "What is Nvidia trading at?", "How is my portfolio doing?", "Sell half of my TSLAc"];
+const HINT = "Search a stock or ask anything";
+const EXAMPLES = ["Buy $20 of Big 7", "What is Nvidia trading at?", "How is my portfolio doing?", "Sell half of my TSLAc"];
+
+type Choice = { key: string; stock?: string; basket?: { name: string; legs: string[] }; href?: string; ask?: string };
+
+/** Pages that match what is typed, then questions. Six lines at most. */
+function choices(q: string, asks: string[], clear?: string): Choice[] {
+  const hit = q.trim() ? find(q) : { stocks: [], baskets: [] };
+  const named = hit.baskets.filter((b) => b.name.toLowerCase().includes(q.trim().toLowerCase()));
+  return [
+    ...hit.stocks.slice(0, 3).map((s) => ({ key: s, stock: s, href: `/stocks/${s.toLowerCase()}` })),
+    ...named.slice(0, 2).map((b) => ({ key: b.id, basket: { name: b.name, legs: b.legs.map((l) => l.symbol as string) }, href: `/baskets?basket=${b.id}` })),
+    ...[...new Set([...(clear ? [`What is ${companyName(clear)} trading at?`] : []), ...asks])].map((a) => ({ key: a, ask: a })),
+  ].slice(0, 6);
+}
 
 /** The text to show in the empty box right now. Types, waits, clears, moves on. Still text when motion is unwanted. */
-function useTyping(on: boolean): string {
+function useTyping(on: boolean, hint: string): string {
   const [text, setText] = useState("");
   useEffect(() => {
+    const lines = [hint, ...EXAMPLES];
     if (!on || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setText(EXAMPLES[0]);
+      setText(hint);
       return;
     }
     let line = 0;
@@ -25,7 +45,7 @@ function useTyping(on: boolean): string {
     let back = false;
     let timer = 0;
     const step = () => {
-      const full = EXAMPLES[line];
+      const full = lines[line];
       n += back ? -1 : 1;
       setText(`${full.slice(0, n)}|`);
       let wait = back ? 22 : 55 + Math.random() * 45;
@@ -34,7 +54,7 @@ function useTyping(on: boolean): string {
         wait = 2200;
       } else if (back && n === 0) {
         back = false;
-        line = (line + 1) % EXAMPLES.length;
+        line = (line + 1) % lines.length;
         wait = 350;
       }
       timer = window.setTimeout(step, wait);
@@ -42,17 +62,21 @@ function useTyping(on: boolean): string {
     setText("|");
     timer = window.setTimeout(step, 600);
     return () => window.clearTimeout(timer);
-  }, [on]);
+  }, [on, hint]);
   return text;
 }
 
 export default function TerminalHeroBar() {
+  const tr = useTr();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
-  const [sel, setSel] = useState(-1);
+  const [picked, setSel] = useState<number>(); // undefined: nothing moved yet, so a clear match is ready for Enter
+  const router = useRouter();
   const [focused, setFocused] = useState(false);
-  const typing = useTyping(!focused && !q);
-  const list = useTerminalSuggest(q, open);
+  const typing = useTyping(!focused && !q, tr(HINT));
+  const clear = meant(q);
+  const list = choices(q, useTerminalSuggest(q, open), clear);
+  const sel = Math.min(picked ?? list.findIndex((c) => (clear ? c.stock === clear : c.basket?.name.toLowerCase() === q.trim().toLowerCase())), list.length - 1);
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
 
@@ -60,7 +84,7 @@ export default function TerminalHeroBar() {
   useEffect(() => {
     const roll = () => {
       setOpen(false);
-      setSel(-1);
+      setSel(undefined);
       input.current?.blur();
     };
     window.addEventListener(TERMINAL_OPEN, roll);
@@ -71,14 +95,15 @@ export default function TerminalHeroBar() {
     };
   }, []);
 
-  const run = (text: string) => {
-    const t = text.trim();
-    if (!t) return;
+  const run = (c: Choice) => {
+    const t = c.ask?.trim();
+    if (!t && !c.href) return;
     setOpen(false);
     setQ("");
-    setSel(-1);
+    setSel(undefined);
     input.current?.blur();
-    openTerminal(t);
+    if (c.href) router.push(c.href);
+    else if (t) openTerminal(t);
   };
 
   // When the tray opens, lift the page so the whole tray is in view (mobile keyboards cover the bottom half).
@@ -109,8 +134,8 @@ export default function TerminalHeroBar() {
         role="search"
         onSubmit={(e) => {
           e.preventDefault();
-          const text = sel >= 0 && list[sel] ? list[sel] : q;
-          if (text.trim()) run(text);
+          if (sel >= 0 && list[sel]) run(list[sel]);
+          else if (q.trim()) run({ key: "typed", ask: q });
           else input.current?.focus(); // nothing typed yet: put the cursor in the box
         }}
       >
@@ -119,7 +144,7 @@ export default function TerminalHeroBar() {
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
-            setSel(-1);
+            setSel(undefined);
             setOpen(true);
           }}
           onFocus={() => {
@@ -131,17 +156,17 @@ export default function TerminalHeroBar() {
             if (e.key === "ArrowDown") {
               e.preventDefault();
               setOpen(true);
-              setSel((s) => Math.min(s + 1, list.length - 1));
+              setSel(Math.min(sel + 1, list.length - 1));
             } else if (e.key === "ArrowUp") {
               e.preventDefault();
-              setSel((s) => Math.max(s - 1, -1));
+              setSel(Math.max(sel - 1, -1));
             } else if (e.key === "Escape") {
               setOpen(false);
-              setSel(-1);
+              setSel(undefined);
             }
           }}
           placeholder={typing}
-          aria-label="Ask Stock Port or type a trade"
+          aria-label={tr("Search a stock or ask Stock Port")}
           role="combobox"
           aria-expanded={open && list.length > 0}
           aria-controls={id}
@@ -151,16 +176,28 @@ export default function TerminalHeroBar() {
           enterKeyHint="go"
           maxLength={200}
         />
-        <button type="submit" className="term-go" aria-label="Send">
+        <button type="submit" className="term-go" aria-label={tr("Send")}>
           <SendIcon />
         </button>
       </form>
       {open && list.length > 0 && (
         <ul className="term-tray" id={id} role="listbox">
-          {list.map((s, i) => (
-            <li key={s} id={`${id}-${i}`} role="option" aria-selected={i === sel}>
-              <button type="button" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => run(s)} className={i === sel ? "on" : undefined}>
-                {s}
+          {list.map((c, i) => (
+            <li key={c.key} id={`${id}-${i}`} role="option" aria-selected={i === sel}>
+              <button type="button" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => run(c)} className={`${c.href ? "term-page" : ""}${i === sel ? " on" : ""}`}>
+                {c.stock ? (
+                  <>
+                    <AssetLogo symbol={c.stock} size={28} />
+                    {tr(companyName(c.stock))} <span className="muted">{tr(ticker(c.stock))}</span>
+                  </>
+                ) : c.basket ? (
+                  <>
+                    <AssetStack symbols={c.basket.legs} size={28} />
+                    {tr(c.basket.name)} <span className="muted">{tr("Basket")}</span>
+                  </>
+                ) : (
+                  c.ask
+                )}
               </button>
             </li>
           ))}

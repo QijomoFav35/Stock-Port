@@ -1,5 +1,6 @@
 /** The latest candles as a plain drawing. It is part of the page, so it shows before any script has loaded. */
 import type { Candle } from "@/lib/perpMarkets";
+import { useTr } from "@/components/LangProvider";
 
 const W = 700;
 const H = 400;
@@ -35,12 +36,13 @@ export function StillCandles({ rows }: { rows?: Candle[] }) {
 }
 
 export default function PerpsStill({ rows }: { rows?: Candle[] }) {
+  const tr = useTr();
   return (
     <div className="px-chart">
       <div className="px-times" aria-hidden="true">
         {["5m", "15m", "1h", "4h", "D"].map((t) => (
           <button key={t} type="button" tabIndex={-1} aria-pressed={t === "1h"}>
-            {t}
+            {tr(t)}
           </button>
         ))}
       </div>

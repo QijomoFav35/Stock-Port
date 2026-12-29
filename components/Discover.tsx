@@ -4,8 +4,10 @@ import StockIcon from "@/components/StockIcon";
 import { getDiscover } from "@/lib/discover";
 import { stockColors } from "@/lib/stockColors";
 import type { CSSProperties } from "react";
+import { getTr } from "@/lib/i18nServer";
 
 export default async function Discover() {
+  const tr = await getTr();
   const list = await getDiscover();
   return (
     <div className="disc">
@@ -16,8 +18,8 @@ export default async function Discover() {
               <StockIcon symbol={s.symbol} />
             </span>
             <span className="disc-name">
-              <b>{s.name}</b>
-              <span>{s.ticker}</span>
+              <b>{tr(s.name)}</b>
+              <span>{tr(s.ticker)}</span>
             </span>
             {s.price !== undefined && (
               <span className="disc-price num">
@@ -34,12 +36,12 @@ export default async function Discover() {
           {s.bull && s.bear && (
             <>
               <span className="disc-side bull">
-                <b>Bull</b>
-                <span>{s.bull}</span>
+                <b>{tr("Bull")}</b>
+                <span>{tr(s.bull)}</span>
               </span>
               <span className="disc-side bear">
-                <b>Bear</b>
-                <span>{s.bear}</span>
+                <b>{tr("Bear")}</b>
+                <span>{tr(s.bear)}</span>
               </span>
             </>
           )}

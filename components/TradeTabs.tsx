@@ -2,6 +2,7 @@
 /** Tabs at the top of Trade. Buy, Sell and Rotate share one page, so moving between them is instant. */
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import { useTr } from "@/components/LangProvider";
 
 const TABS = [
   { mode: "buy", href: "/baskets", label: "Buy" },
@@ -15,12 +16,13 @@ export type TradeMode = "buy" | "sell" | "rotate";
 export const tradeMode = (m: string | null): TradeMode => (m === "sell" || m === "rotate" ? m : "buy");
 
 export default function TradeTabs() {
+  const tr = useTr();
   const path = usePathname();
   const own = path === "/swap" ? "swap" : path === "/perps" ? "perps" : undefined;
   const params = useSearchParams();
   const on = own ?? tradeMode(params.get("mode"));
   return (
-    <nav aria-label="Trade" className="pilltabs">
+    <nav aria-label={tr("Trade")} className="pilltabs">
       {TABS.map((t) => (
         <Link
           key={t.mode}
@@ -37,7 +39,7 @@ export default function TradeTabs() {
             window.history.pushState(null, "", u);
           }}
         >
-          {t.label}
+          {tr(t.label)}
         </Link>
       ))}
     </nav>
@@ -48,5 +50,6 @@ const TITLES: Record<string, string> = { buy: "Buy stock baskets.", sell: "Sell 
 
 /** The heading follows the tab, so it always names the task. */
 export function TradeTitle() {
-  return <>{TITLES[tradeMode(useSearchParams().get("mode"))] ?? TITLES.buy}</>;
+  const tr = useTr();
+  return <>{tr(TITLES[tradeMode(useSearchParams().get("mode"))]) ?? tr(TITLES.buy)}</>;
 }

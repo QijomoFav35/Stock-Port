@@ -12,6 +12,7 @@ import type { Key } from "@/lib/i18n";
 import { hubOf } from "@/lib/hubs";
 import { MENU, menuHref } from "@/lib/menu";
 import { ahead, useReadyTabs } from "@/lib/useReadyTabs";
+import { useTr } from "@/components/LangProvider";
 
 export function LogoMark({ size = 30, inverted = false }: { size?: number; inverted?: boolean }) {
   // Stock Port tail fin: an airline tail whose front edge is a rising price line.
@@ -146,6 +147,7 @@ function DeskMore({ path }: { path: string }) {
 }
 
 export default function Navbar() {
+  const tr = useTr();
   const path = usePathname();
   const t = useT();
   const ready = useReadyTabs();
@@ -165,7 +167,7 @@ export default function Navbar() {
       <div className="wrap" style={{ height: 68, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
         <Link href="/" aria-label="Stock Port" style={{ display: "flex", alignItems: "center", gap: 12, color: "var(--ink)" }}>
           <LogoMark />
-          <span className="wordmark nowrap">Stock Port</span>
+          <span className="wordmark nowrap">{tr("Stock Port")}</span>
         </Link>
         <div className="navlinks" style={{ display: "flex", alignItems: "center", gap: 30, fontSize: 15, fontWeight: 600 }}>
           {DESK.map((l) => (
@@ -183,7 +185,7 @@ export default function Navbar() {
       </div>
     </nav>
       {/* Phones: the links above are hidden, so show them as a bottom tab bar, in thumb reach. */}
-      <nav className="mnav" aria-label="Pages">
+      <nav className="mnav" aria-label={tr("Pages")}>
         {TABS.map((l) => (
           <Link key={l.href} href={l.href} prefetch={ahead(ready, l.href)} className={isOn(path, l.href) ? "on" : undefined} aria-current={isOn(path, l.href) ? "page" : undefined}>
             <Icon name={l.icon} size={22} className={ANIM[l.icon]} />

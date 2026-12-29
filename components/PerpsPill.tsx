@@ -2,8 +2,10 @@
 /** The perps link on the home page. It waits for the country check, and stays hidden where perps are off. */
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useTr } from "@/components/LangProvider";
 
 export default function PerpsPill({ max }: { max: number }) {
+  const tr = useTr();
   const [on, setOn] = useState(false);
   useEffect(() => {
     let dead = false;
@@ -18,9 +20,7 @@ export default function PerpsPill({ max }: { max: number }) {
   return (
     <p className="new-slot">
       {on && (
-        <Link href="/perps" className="new-pill">
-          <b>New</b>Stock perps: go long or short, up to {max}x
-        </Link>
+        <Link href="/perps" className="new-pill">{tr.rich("{0}Stock perps: go long or short, up to {1}x", <b>{tr("New")}</b>, max)}</Link>
       )}
     </p>
   );

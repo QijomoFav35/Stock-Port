@@ -1,5 +1,6 @@
 /** Landing page FAQ: the questions people ask before their first tx. Native <details>, so it works without JavaScript. */
 import Link from "next/link";
+import { getTr } from "@/lib/i18nServer";
 
 export const QA: [string, string][] = [
   [
@@ -17,7 +18,7 @@ export const QA: [string, string][] = [
   ],
   [
     "How do I sell and cash out?",
-    "Open Trade and pick the Sell tab. Sell a whole basket or one stock, 25% to Max, and the USDC lands in your own wallet in one batch. The sale has a minimum set from the Chainlink reference price, so if the pool pays less, it reverts and nothing moves. To move it out, use Offramp on the Dashboard to send the USDC to another wallet or to your exchange's deposit address on Base.",
+    "Open Trade and pick the Sell tab. Sell a whole basket or one stock, 25% to Max, and the USDC lands in your own wallet in one batch. The sale has a minimum set from the Chainlink reference price, so if the pool pays less, it reverts and nothing moves. To move it out, use Send in your Portfolio to send the USDC to another wallet or to your exchange's deposit address on Base.",
   ],
   [
     "How does borrowing work?",
@@ -34,24 +35,22 @@ export const QA: [string, string][] = [
   ["What does it cost?", "Loop charges 0.3% when you open. Perps charge 0.05% on market opens and closes. Everything else has no Stock Port fee. You pay interest if you borrow, the pool fee when you buy, and gas, usually a few cents."],
 ];
 
-export default function Faq() {
+export default async function Faq() {
+  const tr = await getTr();
   return (
     <section id="faq" className="wrap sec" style={{ paddingBottom: 48, scrollMarginTop: "var(--nav-h)" }}>
       <div className="gate-head" style={{ textAlign: "center" }}>
-        <h2 className="disp gate-title">
-          Frequently asked <em>questions</em>
-        </h2>
+        <h2 className="disp gate-title">{tr("Frequently asked questions")}</h2>
       </div>
       <div className="faq">
         {QA.map(([q, a]) => (
           <details key={q}>
-            <summary>{q}</summary>
-            <p>{a}</p>
+            <summary>{tr(q)}</summary>
+            <p>{tr(a)}</p>
           </details>
         ))}
       </div>
-      <p className="muted" style={{ textAlign: "center", fontSize: 14, marginTop: 16 }}>
-        More in the <Link href="/docs">docs</Link>.
+      <p className="muted" style={{ textAlign: "center", fontSize: 14, marginTop: 16 }}>{tr("More in the")}{" "}<Link href="/docs">{tr("docs")}</Link>.
       </p>
     </section>
   );
