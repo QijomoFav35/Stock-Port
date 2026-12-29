@@ -4,7 +4,7 @@
  * also travels when each tab is a page of its own. Until it runs, the picked tab keeps its own background.
  */
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { slideIn } from "@/lib/motion";
+import { calm, slideIn } from "@/lib/motion";
 
 const PICKED = ':scope > :is([aria-current], [aria-selected="true"], [aria-pressed="true"])';
 const last = new Map<string, { x: number; w: number; n: number; at: number }>();
@@ -39,6 +39,8 @@ export default function Glide({ id, slide = true }: { id: string; /** Move what 
       dot.style.transition = "";
     }
     put(to);
+    // Long words can make the row wider than a phone: bring the picked tab fully into view.
+    if (row.scrollWidth > row.clientWidth && place.current?.n !== to.n) row.scrollTo({ left: to.x - (row.clientWidth - to.w) / 2, behavior: place.current && !calm() ? "smooth" : "instant" });
     place.current = to;
     last.set(id, { ...to, at: Date.now() });
     if (slide && from && from.n !== to.n) {
