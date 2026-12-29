@@ -16,7 +16,7 @@ export async function getLang(): Promise<Lang> {
   return isLang(chosen) ? chosen : browserLang((await headers()).get("accept-language"));
 }
 
-export const getTheme = async (): Promise<Theme> => ((await cookies()).get(THEME_COOKIE)?.value === "night" ? "night" : "day");
+export const getTheme = async (): Promise<Theme> => ((await cookies()).get(THEME_COOKIE)?.value === "day" ? "day" : "night");
 
 /** All translations of a language, for the browser. None for English. */
 export const phrasesOf = (lang: Lang): Phrases | undefined => (lang === "en" ? undefined : PHRASES[lang]);
