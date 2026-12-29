@@ -11,7 +11,7 @@ import { base } from "viem/chains";
 import { DATA_SUFFIX, requireDataSuffix, withBuilderCode } from "@/lib/attribution";
 import { publicClient } from "@/lib/publicClient";
 import { gasFor } from "@/lib/gas";
-import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCaps";
+import { getBaseCapabilities, isUserRejection, sendBundle, shortError } from "@/lib/walletCaps";
 import { waitBundle, waitMined } from "@/lib/waitMined";
 import { sendCallsCapabilities } from "@/lib/paymaster";
 import { prepareSequential, stepText } from "@/lib/permit";
@@ -179,7 +179,7 @@ export function useWeekendStop(signer: WalletClient | undefined, account: Addres
         if (caps.atomic && calls.length > 1) {
           setStatus("confirming");
           setStep("Confirm in your wallet");
-          const { id } = await walletClient.sendCalls({
+          const { id } = await sendBundle(walletClient, {
             account,
             chain: base,
             forceAtomic: true,

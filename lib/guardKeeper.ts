@@ -9,6 +9,7 @@ import { publicMessage } from "@/lib/safeError";
 import { createWalletClient, encodeFunctionData, http, type Address, type Hash, fallback } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { base } from "viem/chains";
+import { oneAtATime } from "@/lib/oneAtATime";
 import { publicClient } from "@/lib/publicClient";
 import { LOAN_GUARD, loanGuardAbi } from "@/lib/loanGuard";
 import { DATA_SUFFIX, withBuilderCode } from "@/lib/attribution";
@@ -79,7 +80,7 @@ async function keeperPass(guard: Address): Promise<KeeperRun> {
     } else {
       try {
         const data = encodeFunctionData({ abi: loanGuardAbi, functionName: "protect", args: [users[i]] });
-        const hash = await wallet.sendTransaction({ to: guard, data: DATA_SUFFIX ? withBuilderCode(data) : data });
+        const hash = await oneAtATime(wallet.account.address, () => wallet.sendTransaction({ to: guard, data: DATA_SUFFIX ? withBuilderCode(data) : data }));
         const r = await publicClient.waitForTransactionReceipt({ hash });
         entry.tx = hash;
         if (r.status === "success") run.protected++;

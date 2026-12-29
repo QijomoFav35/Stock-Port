@@ -5,7 +5,7 @@ import type { Address, EIP1193Provider, Hex } from "viem";
 import { BridgeError, getBridgeBalances, getBridgeQuote, getBridgeState, type BridgeAsk, type BridgeBalances, type BridgeQuote, type BridgeState } from "@/lib/bridge";
 
 async function backup<T>(body: object): Promise<T> {
-  const res = await fetch("/api/bridge", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const res = await fetch("/api/bridge", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new BridgeError(j.message ?? "The bridge didn't answer. Try again.");
   return j as T;

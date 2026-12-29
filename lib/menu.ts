@@ -25,7 +25,6 @@ export const MENU: { title: Key; items: MenuItem[] }[] = [
     title: "menu.do",
     items: [
       { href: "/insights", label: "nav.insights", icon: "ph-chart-line-up", phoneOnly: true },
-      { href: "/communities", label: "nav.crews", icon: "ph-sparkle" },
       { href: "/agent", label: "nav.agents", icon: "sp-agent" },
       { href: "/swap", label: "nav.swap", icon: "ph-arrows-left-right" },
       { href: "/perps", label: "nav.perps", icon: "ph-chart-line-up" },

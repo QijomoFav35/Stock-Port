@@ -43,3 +43,10 @@ export default function TradeTabs() {
     </nav>
   );
 }
+
+const TITLES: Record<string, string> = { buy: "Buy stock baskets.", sell: "Sell stocks for USDC.", rotate: "Rotate between baskets." };
+
+/** The heading follows the tab, so it always names the task. */
+export function TradeTitle() {
+  return <>{TITLES[tradeMode(useSearchParams().get("mode"))] ?? TITLES.buy}</>;
+}

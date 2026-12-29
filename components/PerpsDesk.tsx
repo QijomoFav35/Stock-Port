@@ -3,7 +3,9 @@
  * Stock perps. The layout and the words are the ones perps traders know from Hyperliquid, Phantom and OpenSea:
  * market bar, chart, order form (Market / Limit, Buy / Long, Sell / Short, Size, TP/SL), then Positions and Open Orders.
  */
+import { companyName } from "@/lib/companies";
 import { Suspense, lazy, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import { useAccount, useWalletClient } from "wagmi";
 import AmountInput from "@/components/AmountInput";
 import { AssetLines, AssetLogo, AssetQuick, AssetRow, AssetSheet, AssetTabs } from "@/components/AssetPanel";
@@ -22,7 +24,7 @@ import type { Candle } from "@/lib/perpMarkets";
 import { useMarks } from "@/lib/perpStream";
 import { perpStats, type PerpTrade } from "@/lib/perpTrades";
 import { stockColors, textOn } from "@/lib/stockColors";
-import { PERPS_FEE_PCT, PERPS_TERMS, SLIPPAGE_PCT, appFee, liquidationPrice, perpTicker, pnl, triggerError, type PerpMarket, type PerpPosition, type PerpSide } from "@/lib/perps";
+import { PERP_SYMBOLS, PERPS_FEE_PCT, PERPS_TERMS, SLIPPAGE_PCT, appFee, liquidationPrice, perpTicker, pnl, triggerError, type PerpMarket, type PerpPosition, type PerpSide } from "@/lib/perps";
 
 const chart = () => import("@/components/PerpsChart");
 if (typeof window !== "undefined") void chart().catch(() => {}); // asked for at once, not after the page has started up
@@ -81,7 +83,15 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
   const p = usePerps(walletClient, address, markets);
   const usdc = useUsdcBalance(address, p.busy);
   const [attest, setAttest] = useEligible();
-  const [sym, setSym] = useState(initial ?? "NVDAc");
+  // The address names the market, so a refresh, Back or a shared link opens the same one.
+  const inUrl = useSearchParams().get("stock")?.toLowerCase();
+  const [sym, setSym] = useState<string>(PERP_SYMBOLS.find((s) => s.toLowerCase() === inUrl) ?? initial ?? "NVDAc");
+  const show = (symbol: string) => {
+    setSym(symbol);
+    const u = new URL(window.location.href);
+    u.searchParams.set("stock", symbol);
+    window.history.replaceState(null, "", u);
+  };
   const [type, setType] = useState<"market" | "limit">("market");
   const [side, setSide] = useState<PerpSide>("long");
   const [wantLev, setLev] = useState(2);
@@ -138,7 +148,7 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
     return (
       <section className="card pad px-empty">
         <p style={{ margin: "0 0 14px" }}>{market(sym)} isn&apos;t available right now</p>
-        <button type="button" className="btn btn-blue" onClick={() => setSym(markets[0].symbol)}>
+        <button type="button" className="btn btn-blue" onClick={() => show(markets[0].symbol)}>
           Open {market(markets[0].symbol)}
         </button>
       </section>
@@ -219,7 +229,7 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
   const open_ = positions.reduce((s, x) => s + (markOf(x.symbol) ? pnl(x, markOf(x.symbol)!) : 0), 0);
   const choose = (x: PerpMarket) => {
     void chart().then((c) => c.prefetchChart(x.symbol, x.feed));
-    setSym(x.symbol);
+    show(x.symbol);
     setSize("");
     setLimit("");
     setTp("");
@@ -228,7 +238,7 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
     setFind("");
   };
   const movers = [...markets].sort((a, b) => Math.abs(change(b, b.price) ?? 0) - Math.abs(change(a, a.price) ?? 0));
-  const found = markets.filter((x) => `${perpTicker(x.symbol)} ${x.symbol}`.toLowerCase().includes(find.trim().toLowerCase()));
+  const found = markets.filter((x) => `${perpTicker(x.symbol)} ${x.symbol} ${companyName(x.symbol)}`.toLowerCase().includes(find.trim().toLowerCase()));
 
   return (
     <div className="px" style={{ "--c1": c1, "--c2": c2, "--on": on, "--shade": on === "#ffffff" ? "rgba(0, 0, 0, 0.22)" : "rgba(255, 255, 255, 0.34)" } as CSSProperties}>
@@ -371,8 +381,8 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
             onChange={setLimit}
             disabled={p.busy}
             right={
-              <button type="button" className="px-unit" disabled={!mark || p.busy} onClick={() => mark && setLimit(mark.toFixed(2))}>
-                Mark
+              <button type="button" className="px-unit" disabled={!mark || p.busy} onClick={() => mark && setLimit(((side === "long" ? Math.floor(mark * 99.95) : Math.ceil(mark * 100.05)) / 100).toFixed(2))}>
+                Near mark
               </button>
             }
           />

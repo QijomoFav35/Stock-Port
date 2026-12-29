@@ -20,6 +20,7 @@ import { CLANKER_FEE_LOCKER, VAULT_FACTORY, WETH_BASE, vaultFactoryAbi, vaultAbi
 import Term from "@/components/Term";
 import { resolveSigner } from "@/lib/signer";
 import { reportTxs } from "@/lib/reportTx";
+import { requireOpenRegion } from "@/lib/region";
 import Success from "@/components/Success";
 
 type State = {
@@ -44,6 +45,7 @@ export default function CrewVault({ crewId, basketId, creator }: { crewId: Hex; 
   const [step, setStep] = useState<string>();
   const [error, setError] = useState<string>();
   const [hash, setHash] = useState<Hash>();
+  const [said, setSaid] = useState("");
   const [loadErr, setLoadErr] = useState(false);
 
   useEffect(() => {
@@ -93,13 +95,15 @@ export default function CrewVault({ crewId, basketId, creator }: { crewId: Hex; 
   }, [crewId, tick]);
 
   const send = useCallback(
-    async (to: Address, data: Hex) => {
+    async (to: Address, data: Hex, title: string, trades = true) => {
       setError(undefined);
       setHash(undefined);
       try {
         if (!address) throw new Error("Connect your wallet to continue.");
         const walletClient = await resolveSigner(signer);
         if ((await walletClient.getChainId()) !== base.id) await walletClient.switchChain({ id: base.id });
+        if (trades) await requireOpenRegion("Communities are");
+        setSaid(title);
         setStep("Confirm in your wallet");
         const h = await walletClient.sendTransaction({ account: address, chain: base, ...(await gasFor(address, { to, data })), to, data: withBuilderCode(data) });
         setStep("Waiting for Base confirmation");
@@ -135,7 +139,7 @@ export default function CrewVault({ crewId, basketId, creator }: { crewId: Hex; 
       {step && <p className="muted" role="status" style={{ fontSize: 14 }}>{step}…</p>}
       {error && <p className="err" role="alert">{error}</p>}
       {hash && (
-        <Success kind="crew" />
+        <Success kind="crew" title={said} />
       )}
     </>
   );
@@ -184,7 +188,7 @@ export default function CrewVault({ crewId, basketId, creator }: { crewId: Hex; 
             className="btn btn-blue"
             style={{ flex: "1 1 160px" }}
             disabled={!!step || !canInvest}
-            onClick={() => send(state.treasury, encodeFunctionData({ abi: vaultAbi, functionName: "invest" }))}
+            onClick={() => send(state.treasury, encodeFunctionData({ abi: vaultAbi, functionName: "invest" }), state.debt > 0 ? "Fees repaid and invested" : "Fees invested")}
           >
             {state.debt > 0 ? "Repay and invest fees" : "Invest fees"}
           </button>
@@ -193,7 +197,7 @@ export default function CrewVault({ crewId, basketId, creator }: { crewId: Hex; 
               className="btn btn-ghost"
               style={{ flex: "1 1 160px" }}
               disabled={!!step}
-              onClick={() => send(state.treasury, encodeFunctionData({ abi: vaultAbi, functionName: "harvestWeth" }))}
+              onClick={() => send(state.treasury, encodeFunctionData({ abi: vaultAbi, functionName: "harvestWeth" }), "WETH fees swapped to USDC")}
             >
               Swap WETH fees to USDC
             </button>
@@ -203,7 +207,7 @@ export default function CrewVault({ crewId, basketId, creator }: { crewId: Hex; 
               className="btn btn-ghost"
               style={{ flex: "1 1 160px" }}
               disabled={!!step}
-              onClick={() => send(state.treasury, encodeFunctionData({ abi: vaultAbi, functionName: "claimFees", args: [CLANKER_FEE_LOCKER!, WETH_BASE] }))}
+              onClick={() => send(state.treasury, encodeFunctionData({ abi: vaultAbi, functionName: "claimFees", args: [CLANKER_FEE_LOCKER!, WETH_BASE] }), "Clanker fees claimed", false)}
             >
               Claim Clanker fees
             </button>
@@ -266,7 +270,7 @@ function StarterControls({
   floor: number;
   address: Address | undefined;
   busy: boolean;
-  send: (to: Address, data: Hex) => Promise<void>;
+  send: (to: Address, data: Hex, title: string, trades?: boolean) => Promise<void>;
 }) {
   const [amount, setAmount] = useState("");
   const [safe, setSafe] = useState("");
@@ -317,7 +321,7 @@ function StarterControls({
           className="btn btn-blue"
           style={{ flex: "1 1 140px" }}
           disabled={busy || amt === 0n}
-          onClick={() => send(treasury, encodeFunctionData({ abi: vaultAbi, functionName: "borrow", args: [amt, address!] }))}
+          onClick={() => send(treasury, encodeFunctionData({ abi: vaultAbi, functionName: "borrow", args: [amt, address!] }), "USDC borrowed")}
         >
           Borrow
         </button>
@@ -334,7 +338,7 @@ function StarterControls({
           aria-busy={busy || undefined}
           className="btn btn-ghost"
           disabled={busy || !check || check.startsWith("not") || check.startsWith("needs")}
-          onClick={() => send(treasury, encodeFunctionData({ abi: vaultAbi, functionName: "upgradeToSafe", args: [getAddress(safe)] }))}
+          onClick={() => send(treasury, encodeFunctionData({ abi: vaultAbi, functionName: "upgradeToSafe", args: [getAddress(safe)] }), "The Safe is in control", false)}
         >
           Hand control to the Safe
         </button>
@@ -400,7 +404,7 @@ function OpenTreasury({
   creator: Address;
   address: Address | undefined;
   busy: boolean;
-  send: (to: Address, data: Hex) => Promise<void>;
+  send: (to: Address, data: Hex, title: string, trades?: boolean) => Promise<void>;
   status: ReactNode;
 }) {
   const { legs, fallback } = treasuryLegs(basketId);
@@ -442,6 +446,7 @@ function OpenTreasury({
               functionName: "create",
               args: [crewId, legs.map((l) => l.token), legs.map((l) => l.weightBps)],
             }),
+            "Community vault opened",
           )
         }
       >

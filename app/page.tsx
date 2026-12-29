@@ -52,19 +52,20 @@ export default async function Home() {
   const bySymbol = new Map(all.map((t) => [t.symbol, t]));
   const legs = UNIVERSE.map((sym) => ({ symbol: sym, token: bySymbol.get(sym) }));
 
-  const tickerItems = legs.map((l) => (
-    <span key={l.symbol} className="mq-i">
-      <TokenLogo symbol={l.symbol} size={34} />
-      {l.symbol}
-      {l.token?.nav_price ? <span className="num">${l.token.nav_price.toFixed(2)}</span> : null}
-    </span>
-  ));
-  tickerItems.push(
+  /** Each stock opens its page. The row repeats itself to fill the screen: the repeats work too, but Tab skips them. */
+  const ticker = (repeat: boolean) => [
+    ...legs.map((l) => (
+      <Link key={l.symbol} href={`/stocks/${l.symbol.toLowerCase()}`} prefetch={false} className="mq-i" tabIndex={repeat ? -1 : undefined}>
+        <TokenLogo symbol={l.symbol} size={34} />
+        {l.symbol}
+        {l.token?.nav_price ? <span className="num">${l.token.nav_price.toFixed(2)}</span> : null}
+      </Link>
+    )),
     <span key="tag" className="mq-i">
       <Icon name="ph-sparkle" size={18} />
       Stock Port · your port of entry to Tokenized Stocks
     </span>,
-  );
+  ];
   const infoItems = [
     <span key="a" className="mq-i">
       <Icon name="ph-shield-check" size={20} />
@@ -123,14 +124,13 @@ export default async function Home() {
       </header>
       </div>
 
-      <Marquee top={tickerItems} bottom={infoItems} label="Basket tokens and how Stock Port works" />
+      <Marquee top={ticker(false)} repeat={ticker(true)} bottom={infoItems} label="Basket tokens and how Stock Port works" />
 
       <section id="insights" className="sec cat" style={{ paddingBottom: 8 }}>
         <div className="cat-sides" aria-hidden="true" />
         <div className="wrap">
           <div className="gate-head">
             <h2 className="disp gate-title">{t("home.insights")}</h2>
-            <p className="gate-sub">{t("home.insightsSub")}</p>
           </div>
           <Suspense fallback={<div className="card skel" style={{ height: 260 }} />}>
             <MarketRead kinds={INSIGHT_KINDS} max={3} />

@@ -19,6 +19,9 @@
   --yellow: #ffd12f;
   --pink: #fea8cd;
   --glow: rgba(0, 0, 255, 0.28);
+  /* A price that went up or down, as text. The brand green and red are too light to read on white. */
+  --up: #3b7500;
+  --down: #c4290c;
 }
 
 @theme inline {
@@ -323,7 +326,8 @@ input[type="checkbox"] {
 .mq-b {
   color: var(--g60);
 }
-.mq:hover .mq-track {
+.mq:hover .mq-track,
+.mq:focus-within .mq-track {
   animation-play-state: paused;
 }
 .mq-track {
@@ -408,9 +412,6 @@ input[type="checkbox"] {
 .mbar {
   display: none;
 }
-.mbar-pad {
-  display: none;
-}
 
 @media (max-width: 720px) {
   .wrap {
@@ -430,9 +431,6 @@ input[type="checkbox"] {
   }
   .pad {
     padding: 24px !important;
-  }
-  .hide-sm {
-    display: none !important;
   }
   .mq-wrap {
     margin-top: 24px;
@@ -456,10 +454,6 @@ input[type="checkbox"] {
   .mbar .btn {
     width: 100%;
     height: 54px;
-  }
-  .mbar-pad {
-    display: block;
-    height: 84px;
   }
 }
 
@@ -510,43 +504,6 @@ input[type="checkbox"] {
   box-shadow: 0 24px 60px rgba(10, 11, 13, 0.18);
   overflow: hidden;
 }
-.board-head,
-.board-row {
-  display: grid;
-  grid-template-columns: 56px minmax(140px, 200px) 1fr 110px;
-  gap: 16px;
-  align-items: center;
-  padding: 12px 24px;
-}
-.board-head {
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #8A919E;
-}
-.board-row {
-  color: #fff;
-  text-decoration: none;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  transition: background 0.15s;
-}
-.board-row:hover,
-.board-row:focus-visible {
-  background: var(--blue);
-  outline: none;
-}
-.board-row:hover .board-what,
-.board-row:focus-visible .board-what {
-  color: #fff;
-}
-.board-gate {
-  color: #FFD12F;
-  font-weight: 600;
-}
-.board-flap {
-  display: inline-flex;
-  gap: 2px;
-}
 .flap {
   display: inline-block;
   min-width: 0.78em;
@@ -560,25 +517,6 @@ input[type="checkbox"] {
 @keyframes flap {
   0% { transform: rotateX(90deg); opacity: 0; }
   100% { transform: rotateX(0); opacity: 1; }
-}
-.board-what {
-  color: #B1B7C3;
-  font-size: 15px;
-}
-.board-status {
-  display: inline-block;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 3px 10px;
-  border-radius: 999px;
-}
-@media (max-width: 640px) {
-  .board-head,
-  .board-row {
-    grid-template-columns: 40px 1fr 86px;
-    padding: 12px 16px;
-  }
-  .board-what { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .flap { animation: none; }
@@ -618,20 +556,6 @@ input[type="checkbox"] {
   margin: 0 auto 28px;
 }
 /* Page label above a heading: small blue sentence case, as on base.org */
-.gate-tag {
-  display: inline-flex;
-  align-items: center;
-  color: var(--blue);
-  font-size: 13px;
-  font-weight: 500;
-}
-.gate-code {
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: #32353d;
-  color: var(--yellow);
-  font-size: 12px;
-}
 .gate-title {
   font-size: clamp(32px, 4.4vw, 48px);
   line-height: 1.06;
@@ -642,13 +566,6 @@ input[type="checkbox"] {
   font-size: 17px;
   margin: 14px auto 0;
   max-width: 600px;
-}
-.grid-2 {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-  gap: 24px;
-  align-items: start;
-  margin-top: 24px;
 }
 .grid-3 {
   display: grid;
@@ -663,16 +580,6 @@ input[type="checkbox"] {
   margin: 12px 0 0;
   padding: 2px 0 2px 10px;
   border-left: 3px solid var(--red);
-}
-.err-inline::before {
-  content: "";
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 4px;
-  background: var(--red);
-  margin-right: 6px;
-  vertical-align: 1px;
 }
 
 /* Loan Guard */
@@ -730,18 +637,6 @@ input[type="checkbox"] {
   color: var(--g60);
 }
 
-/* Sweep gate link */
-.sweep-link {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  color: var(--ink);
-}
-.sweep-link:hover {
-  color: var(--ink);
-  border-color: var(--line-hi);
-}
-
 /* Closing steps */
 .steps {
   display: grid;
@@ -784,9 +679,6 @@ input[type="checkbox"] {
   }
   .stat-v {
     font-size: 16px;
-  }
-  .sweep-link .btn {
-    display: none;
   }
 }
 
@@ -857,11 +749,6 @@ input[type="checkbox"] {
   resize: vertical;
   font-size: 14px;
 }
-@media (max-width: 720px) {
-  .foot-links {
-    justify-items: start !important;
-  }
-}
 
 /* Phone navigation row under the header */
 .mnav {
@@ -897,33 +784,11 @@ input[type="checkbox"] {
 }
 
 /* Live on Base feed (home) */
-.live-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.live-win {
-  margin-left: auto;
-  font-size: 12px;
-}
 .live-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: #0000ff;
-}
-@keyframes live-pulse {
-  0% { box-shadow: 0 0 0 0 rgba(0, 0, 255, 0.45); }
-  100% { box-shadow: 0 0 0 10px rgba(0, 0, 255, 0); }
-}
-.live-agents {
-  display: grid;
-  gap: 6px;
-  margin-top: 14px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: var(--raised);
-  font-size: 13px;
 }
 .live-agent {
   display: flex;
@@ -931,63 +796,8 @@ input[type="checkbox"] {
   gap: 8px;
   flex-wrap: wrap;
 }
-.live-ok,
-.live-warn {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex: none;
-}
-.live-ok { background: #66c800; }
-.live-warn { background: #fc401f; }
-.live-rows {
-  display: grid;
-  gap: 4px;
-  margin-top: 12px;
-  max-height: 460px;
-  overflow: hidden;
-}
-.live-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  padding: 8px 12px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  color: var(--ink);
-  font-size: 14px;
-  text-decoration: none;
-}
-.live-row:hover {
-  border-color: #0000ff;
-}
-.live-port {
-  border-left: 3px solid #0000ff;
-}
 .live-new {
 }
-@keyframes live-in {
-  from { opacity: 0; transform: translateY(-8px); }
-  to { opacity: 1; transform: none; }
-}
-@keyframes live-flash {
-  from { background: rgba(0, 0, 255, 0.08); }
-  to { background: transparent; }
-}
-.live-kind {
-  font-size: 12px;
-  font-weight: 600;
-  padding: 2px 9px;
-  border-radius: 999px;
-  min-width: 58px;
-  text-align: center;
-}
-.live-buy { background: #b6f569; color: #0a0b0d; }
-.live-sell { background: #fc401f; color: #0a0b0d; }
-.live-mint { background: #0000ff; color: #fff; }
-.live-redeem { background: var(--raised); color: #0a0b0d; }
-.live-amt { font-weight: 600; }
 .live-tag {
   font-size: 11px;
   font-weight: 600;
@@ -995,14 +805,6 @@ input[type="checkbox"] {
   border: 1px solid #0000ff;
   border-radius: 999px;
   padding: 1px 8px;
-}
-.live-ago {
-  margin-left: auto;
-  font-size: 12px;
-  white-space: nowrap;
-}
-@media (max-width: 720px) {
-  .live-row { gap: 8px; font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .live-dot, .live-new { animation: none; }
@@ -1031,14 +833,6 @@ input[type="checkbox"] {
   flex-wrap: wrap;
   margin-top: 12px;
 }
-.ag-chip {
-  font-size: 12px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-}
-.ag-neg { color: #0a0b0d; background: rgba(252, 64, 31, 0.18); padding: 0 4px; border-radius: 4px; }
-.ag-pos { color: #0a0b0d; background: rgba(182, 245, 105, 0.5); padding: 0 4px; border-radius: 4px; }
 .ag-log {
   display: grid;
   gap: 4px;
@@ -1182,14 +976,6 @@ input[type="checkbox"] {
   gap: 14px;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
 }
-.chiprow {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.chiprow > * {
-  flex: none;
-}
 .sheet-back {
   position: fixed;
   inset: 0;
@@ -1213,17 +999,6 @@ input[type="checkbox"] {
   box-shadow: 0 20px 60px rgba(0, 0, 40, 0.18);
 }
 @media (max-width: 720px) {
-  /* Basket picker: one swipeable row instead of three wrapped lines. */
-  .chiprow {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    margin: 0 -16px;
-    padding: 0 16px 4px;
-    scrollbar-width: none;
-  }
-  .chiprow::-webkit-scrollbar {
-    display: none;
-  }
   /* Share opens as a bottom sheet, thumb-reachable. */
   .sheet-back {
     place-items: end stretch;
@@ -1274,11 +1049,6 @@ textarea {
   }
   .pad {
     padding: 18px !important;
-  }
-  .chiprow {
-    margin: 0 -14px;
-    padding-left: 14px;
-    padding-right: 14px;
   }
 }
 
@@ -1555,8 +1325,7 @@ body {
   body {
     padding-bottom: calc(72px + env(safe-area-inset-bottom));
   }
-  .mbar,
-  .mbar-pad {
+  .mbar {
     display: none !important;
   }
 }
@@ -1641,12 +1410,6 @@ body {
   flex-direction: column;
   align-items: center;
   text-align: center;
-}
-.gate-tag {
-  justify-content: center;
-  line-height: 1.2;
-  width: auto;
-  max-width: 100%;
 }
 .gate-title,
 .gate-sub {
@@ -1818,18 +1581,8 @@ html {
   transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
 }
 
-@keyframes tabpop {
-  0% {
-    transform: scale(0.7);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
 /* Busy buttons show a spinner, so a tap never looks ignored */
-.btn:disabled[aria-busy="true"]::before,
-.btn.is-busy::before {
+.btn:disabled[aria-busy="true"]::before {
   content: "";
   width: 16px;
   height: 16px;
@@ -1863,37 +1616,6 @@ html {
   }
   to {
     transform: scaleX(0.9);
-  }
-}
-.page-loader-inline {
-  position: static;
-  min-height: 60vh;
-  background: none;
-}
-.page-loader-mark {
-  display: grid;
-  place-items: center;
-  width: 96px;
-  height: 96px;
-  border-radius: 28px;
-  background: #fff;
-  box-shadow: 0 20px 50px -20px rgba(0, 0, 255, 0.45);
-}
-@keyframes finpulse {
-  0%,
-  100% {
-    transform: scale(0.86);
-  }
-  50% {
-    transform: scale(1.08);
-  }
-}
-@keyframes fadein {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
   }
 }
 
@@ -2107,28 +1829,9 @@ html {
 }
 
 /* Top-bar icon: Dashboard on phones (Markets is a tab there). */
-.topbar .navlinks a.dash-icon {
-  display: none;
-}
 @media (max-width: 720px) {
   .topbar .navlinks {
     gap: 8px !important;
-  }
-  .topbar .navlinks a.dash-icon {
-    display: inline-flex !important;
-    align-items: center;
-    justify-content: center;
-    flex: none;
-    width: 44px;
-    height: 44px;
-    border-radius: 999px;
-    background: var(--raised);
-    color: var(--ink);
-    text-decoration: none;
-  }
-  .topbar .navlinks a.dash-icon.on {
-    background: var(--blue);
-    color: #fff;
   }
 }
 @media (max-width: 380px) {
@@ -2143,14 +1846,6 @@ html {
   .ap-modes button,
   .desk-tabs > button {
     height: 44px;
-  }
-  .topbar .navlinks a.dash-icon {
-    position: relative;
-  }
-  .topbar .navlinks a.dash-icon::after {
-    content: "";
-    position: absolute;
-    inset: -4px;
   }
   .linkish {
     position: relative;
@@ -2233,17 +1928,6 @@ ol.steps {
   margin: 0;
   padding: 0;
 }
-.step-num {
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 14px;
-  background: var(--raised);
-  color: var(--blue);
-  font-size: 14px;
-  font-weight: 600;
-}
 
 /* /markets: one table, one row per stock; stacked rows on phones */
 .sr-only {
@@ -2310,11 +1994,6 @@ ol.steps {
 .mkt-name {
   font-size: 13px;
   color: var(--g60);
-}
-.mkt-links {
-  display: inline-flex;
-  gap: 12px;
-  font-size: 13px;
 }
 .mkt-sub {
   display: block;
@@ -2654,61 +2333,20 @@ main {
   }
 }
 /* Loop: the bolt's outline stays as is; inside it a blue and white shine sweeps through */
-.bolt {
-  position: relative;
-}
-.bolt > .ic {
-  position: relative;
-}
-.bolt-fill {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(110deg, var(--blue) 30%, #b9c8ff 48%, #ffffff 50%, #b9c8ff 52%, var(--blue) 70%);
-  background-size: 300% 100%;
-  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'><path d='M109.37,214l10.47-52.38a8,8,0,0,0-5-9.06L62,132.71l84.62-90.66L136.16,94.43a8,8,0,0,0,5,9.06l52.8,19.8Z'/></svg>")
-    center / 100% 100% no-repeat;
-  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'><path d='M109.37,214l10.47-52.38a8,8,0,0,0-5-9.06L62,132.71l84.62-90.66L136.16,94.43a8,8,0,0,0,5,9.06l52.8,19.8Z'/></svg>")
-    center / 100% 100% no-repeat;
-  animation: icon-bolt 2.8s linear infinite;
-}
-@keyframes icon-bolt {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: 0 0;
-  }
-}
 /* More menu icons: each with its own small motion */
-.anim-twinkle { animation: icon-twinkle 4s ease-in-out 0.3s infinite; }
-@keyframes icon-twinkle { 0%, 35%, 100% { transform: scale(1) rotate(0); } 15% { transform: scale(1.18) rotate(20deg); } }
-.anim-pulse { animation: icon-pulse 4s ease-in-out 0.9s infinite; }
-@keyframes icon-pulse { 0%, 35%, 100% { transform: scale(1); } 15% { transform: scale(0.86); } }
-.anim-tilt { transform-origin: 50% 90%; animation: icon-tilt 4s ease-in-out 1.2s infinite; }
-@keyframes icon-tilt { 0%, 40%, 100% { transform: rotate(0); } 12% { transform: rotate(-8deg); } 26% { transform: rotate(6deg); } }
-.anim-blink { animation: icon-blink 4s ease-in-out 1.8s infinite; }
-@keyframes icon-blink { 0%, 20%, 100% { transform: scaleY(1); } 8% { transform: scaleY(0.15); } }
 @media (prefers-reduced-motion: reduce) {
-  .anim-twinkle,
-  .anim-pulse,
-  .anim-tilt,
-  .anim-blink,
   .anim-chart,
   .anim-scales,
-  .anim-lift,
-  .bolt-fill {
+  .anim-lift {
     animation: none;
   }
 }
 
-/* Loader mark: the fin's three pieces pop in 1, 2, 3, hold, then start again. */
-.ldr-p { transform-box: fill-box; transform-origin: 50% 100%; opacity: 0; animation: ldr-pop 1.5s cubic-bezier(.34,1.56,.64,1) infinite; }
-.ldr-p1 { animation-delay: .18s; }
-.ldr-p2 { animation-delay: .36s; }
+/* Loader mark: the fin's three pieces come in once, 1, 2, 3, and stay. Never a loop: it reads as blinking. */
+.ldr-p { transform-box: fill-box; transform-origin: 50% 100%; opacity: 0; animation: ldr-pop .5s ease-out forwards; }
 @keyframes ldr-pop {
   0% { opacity: 0; transform: translateY(10%) scale(.6); }
-  22%, 78% { opacity: 1; transform: none; }
-  100% { opacity: 0; transform: none; }
+  100% { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { .ldr-p { animation: none; opacity: 1; } }
 
@@ -2777,20 +2415,6 @@ main {
 }
 
 /* Markets: the no-loans slot is a muted pill the same size as the Borrow button, so Buy and Sell line up on every row */
-.mkt-nolend {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 82px;
-  height: 36px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--raised);
-  color: var(--g60);
-  font: 500 13px var(--font-inter), system-ui, sans-serif;
-  vertical-align: middle;
-}
 .mkt-act .btn-blue.btn-sm {
   min-width: 82px;
   justify-content: center;
@@ -2800,8 +2424,7 @@ main {
 }
 /* Narrow desktops (861-1120px): drop the Corporate actions column so the table fits inside its card */
 @media (min-width: 861px) and (max-width: 1120px) {
-  .mkt thead th:nth-child(6),
-  .mkt tbody td[data-label="Corporate actions"] {
+  .mkt .mkt-corp {
     display: none;
   }
 }
@@ -3057,36 +2680,6 @@ main {
   background: #f4f5f7;
 }
 
-.ask-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 12px;
-  border-radius: 18px;
-  border: 1px solid var(--line);
-  background: #fff;
-  color: var(--g60);
-  font: 500 14px var(--font-inter), system-ui, sans-serif;
-  cursor: pointer;
-}
-.ask-pill:hover {
-  border-color: var(--line-hi);
-  color: var(--ink);
-}
-.ask-pill kbd {
-  font: 500 12px var(--font-inter), system-ui, sans-serif;
-  padding: 1px 5px;
-  border-radius: 5px;
-  background: #f1f2f4;
-  color: var(--g60);
-}
-@media (max-width: 720px) {
-  .ask-pill kbd {
-    display: none;
-  }
-}
-
 .term-panel {
   position: fixed;
   right: 20px;
@@ -3290,23 +2883,12 @@ main {
   margin: 0;
   font-size: 13px;
 }
-.term-txs {
-  display: grid;
-  gap: 4px;
-  font-size: 14px;
-}
 .term-input {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 10px 10px 10px 22px;
   border-top: 1px solid var(--line);
-}
-.term-foot {
-  text-align: center;
-  font-size: 12px;
-  color: var(--g60);
-  padding: 0 0 12px;
 }
 
 .term-gate {
@@ -3316,11 +2898,6 @@ main {
   display: grid;
   gap: 14px;
   align-content: start;
-}
-.term-gate-h {
-  margin: 0;
-  font-weight: 700;
-  font-size: 18px;
 }
 .term-link {
   padding: 0;
@@ -3702,21 +3279,11 @@ button {
   margin-bottom: 16px;
   scroll-margin-top: calc(var(--nav-h) + 16px);
 }
-.thesis-top {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-}
-.thesis-price {
-  font-size: 26px;
-  font-weight: 600;
-}
 .thesis-move.up {
-  color: #3b7500;
+  color: var(--up);
 }
 .thesis-move.down {
-  color: #c4290c;
+  color: var(--down);
 }
 .thesis-sides {
   display: grid;
@@ -3930,10 +3497,10 @@ button {
   font-size: 13px;
 }
 .disc-price .up {
-  color: #3b7500;
+  color: var(--up);
 }
 .disc-price .down {
-  color: #c4290c;
+  color: var(--down);
 }
 .disc-side {
   display: grid;
@@ -5368,4 +4935,339 @@ button.px-pill {
   padding: 0 4px 6px;
   font-size: 12px;
   color: var(--g60);
+}
+
+/* ==== Search, watchlist star and the Markets views ==== */
+.find-btn,
+.star {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--g60);
+  cursor: pointer;
+}
+.find-btn {
+  width: 44px;
+  height: 44px;
+  margin: 0 -8px;
+}
+.star {
+  width: 36px;
+  height: 36px;
+}
+.find-btn:hover,
+.star:hover {
+  color: var(--ink);
+  background: var(--raised);
+}
+.star[aria-pressed="true"] {
+  color: var(--blue);
+}
+.star:focus-visible {
+  outline: 2px solid var(--blue);
+}
+@media (pointer: coarse) {
+  .find-row .star,
+  .stk-head .star {
+    width: 44px;
+    height: 44px;
+  }
+}
+/* No room for the name, the magnifier and Connect in one row: the logo stays. */
+@media (max-width: 389px) {
+  .topbar .wordmark {
+    display: none;
+  }
+}
+.find-row {
+  display: flex;
+  align-items: center;
+}
+.find-row > .ax-item {
+  flex: 1;
+  min-width: 0;
+}
+a.ax-item,
+a.mq-i {
+  color: inherit;
+  text-decoration: none;
+}
+a.mq-i:hover {
+  color: var(--blue);
+}
+.mv.up {
+  color: var(--up);
+}
+.mv.down {
+  color: var(--down);
+}
+.mkt-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 20px;
+}
+.mkt-bar .pilltabs {
+  margin: 0;
+}
+.pilltabs > button {
+  flex: 1 0 auto;
+  padding: 9px clamp(10px, 3vw, 20px);
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--g60);
+  font: inherit;
+  font-weight: 600;
+  font-size: 15px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pilltabs > button[aria-pressed="true"] {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(10, 11, 13, 0.08);
+}
+.mkt-more[aria-pressed="true"] {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.mkt-stock-in > .star {
+  margin: -2px -4px 0 -8px;
+}
+.mkt-simple .mkt-adv {
+  display: none !important;
+}
+.mkt-simple th,
+.mkt-simple td {
+  vertical-align: middle;
+}
+@media (max-width: 860px) {
+  .mkt td.mkt-move {
+    display: block;
+    grid-column: 2;
+    text-align: right;
+    font-size: 13px;
+  }
+  .mkt td.mkt-move::before {
+    display: none;
+  }
+  .mkt-stock-in {
+    align-items: center;
+    gap: 8px;
+  }
+  .mkt:not(.mkt-simple) th.mkt-stock,
+  .mkt:not(.mkt-simple) td.mkt-act {
+    grid-row: 1 / span 3;
+  }
+}
+/* Advanced has every column: tighter cells, so the buttons stay inside the card. */
+@media (min-width: 861px) {
+  .mkt:not(.mkt-simple) th,
+  .mkt:not(.mkt-simple) td {
+    padding-inline: 6px;
+  }
+  .mkt:not(.mkt-simple) .mkt-stock {
+    min-width: 190px;
+  }
+  .mkt:not(.mkt-simple) .mkt-sub {
+    white-space: normal;
+  }
+}
+@media (min-width: 861px) and (max-width: 1000px) {
+  .mkt:not(.mkt-simple) .mkt-stock {
+    min-width: 150px;
+  }
+  .mkt:not(.mkt-simple) .mkt-stock .tag.mkt-adv {
+    display: none;
+  }
+}
+.mkt-id {
+  min-width: 0;
+}
+@media (min-width: 861px) and (max-width: 1000px) {
+  .mkt:not(.mkt-simple) thead th {
+    white-space: normal;
+    vertical-align: bottom;
+  }
+}
+@media (max-width: 374px) {
+  .mkt:not(.mkt-simple) .mkt-name {
+    display: none;
+  }
+}
+
+/* ==== One heading size, plain lists, fewer boxes ==== */
+/* Every page inside the app has the same heading. Only the home page is a landing page. */
+.gate-head-page .gate-title,
+.gate-hub.gate-head-page .gate-title,
+.page-title {
+  font-size: clamp(28px, 3.2vw, 40px);
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.page-title {
+  margin: 0 0 8px;
+}
+.sec-page .gate-head:not(.gate-head-page) .gate-title {
+  font-size: clamp(24px, 2.4vw, 30px);
+  line-height: 1.15;
+}
+.gate-head-page {
+  margin-bottom: 20px;
+}
+.gate-head-page .gate-sub {
+  font-size: 16px;
+  margin-top: 8px;
+}
+.gate-head-page .gate-help {
+  margin-top: 8px;
+}
+/* A list of things to read: a line between them, no box around each. */
+.rows > * {
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+}
+.rows > :first-child {
+  border-top: 0;
+}
+.rows h2,
+.rows h3 {
+  margin: 0;
+  font: 600 17px/1.4 var(--font-inter), system-ui, sans-serif;
+  letter-spacing: 0;
+}
+.rows p {
+  margin: 4px 0 0;
+  color: var(--g60);
+  font-size: 15px;
+}
+.rows a {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.rows-group {
+  margin-top: 32px;
+}
+.faq {
+  gap: 0;
+}
+.faq details {
+  border-width: 0 0 1px;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+}
+/* The market clock is a line. It becomes a dark card only while the reference price stands still. */
+.clock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.clock-closed {
+  background: var(--ink);
+  color: #fff;
+}
+.mkt-stats.card {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 16px 24px;
+}
+.mkt tbody tr:has(.mkt-sym a) {
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .mkt tbody tr:has(.mkt-sym a):hover {
+    background: #f7f8fa;
+  }
+}
+.mkt-lend {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 82px;
+  color: var(--g60);
+  font-size: 13px;
+}
+a.mkt-lend {
+  color: var(--ink);
+}
+.bp-wait {
+  height: 84px;
+  border-radius: 12px;
+}
+.ag .fold {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.ag .ag-loans {
+  gap: 0;
+}
+.ag .ag-loan {
+  padding: 10px 0;
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+.ag .ag-loan:first-child {
+  border-top: 0;
+}
+.ag .ag-drift {
+  gap: 6px 20px;
+  font-size: 14px;
+}
+/* Links inside a sentence are underlined: color alone is not enough to spot them. */
+.ax-check a,
+.prose p a,
+.prose li a,
+p.muted a,
+.sec-page p[style]:not(.next-links) a,
+p:not(.next-links):not(.home-learn) > a[target="_blank"],
+#x p a[rel="noreferrer"],
+#x li a[rel="noreferrer"],
+#x div > a[rel="noreferrer"]:not(.btn) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+/* The same ring on everything that can be reached with the keyboard. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+/* Facts in pairs: name on the left, value on the right. */
+.facts {
+  margin: 8px 0 0;
+  font-size: 14px;
+}
+.facts > div {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 2px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.facts > :first-child {
+  border-top: 0;
+}
+.facts dt {
+  color: var(--g60);
+}
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .facts > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

@@ -23,7 +23,7 @@ const ITEMS: Item[] = [
   { tag: "Live", title: "Loan Safety Score", body: `How far your stocks can fall before liquidation, with and without your Loan Guard. Open to any app or agent at /api/safety.` },
   { tag: process.env.NEXT_PUBLIC_SPEND_AGENT_ADDRESS ? "Live" : "Next", title: "Spend Agent", body: "Pay with your stocks without selling them. Your agent borrows the exact USDC a payment needs, inside onchain rules, with Aave's own borrow limit as a second lock." },
   { tag: "Live", title: "Sell back to USDC anytime", body: "Sell a whole basket or one stock, 25% to Max, straight back to USDC in your wallet. A minimum set from the Chainlink price protects every sale." },
-  { tag: "Live", title: "Offramp", body: "Send USDC from your dashboard to another wallet or to your exchange's deposit address on Base, with the address checked before you confirm." },
+  { tag: "Live", title: "Offramp", body: "Send USDC from your Portfolio to another wallet or to your exchange's deposit address on Base, with the address checked before you confirm." },
   { tag: "Live", title: "Sign in with email or any wallet", body: "Connect with your email, Base Account, MetaMask, Coinbase Wallet, Rainbow, Rabby, Phantom or WalletConnect." },
   { tag: "Live", title: "Stock perps", body: "Go long or short on 18 stocks, up to 5x, with USDC on Base. Market and limit orders, take profit and stop loss, trade history and PNL cards you can share." },
   { tag: "Next", title: "Telegram alerts", body: "Set a price for any of our 18 stocks and get a Telegram message when it's reached. Perps traders also get a warning when a position nears liquidation." },
@@ -31,29 +31,34 @@ const ITEMS: Item[] = [
   { tag: "Soon", title: "Open rescue market", body: "Any agent can rescue a guarded loan and earn a small fee for it, so more than our own keeper watches loans around the clock." },
 ];
 
-const TAG_STYLE: Record<Item["tag"], { background: string; color: string }> = {
-  Live: { background: "#B6F569", color: "#0A0B0D" },
-  Next: { background: "#0000FF", color: "#fff" },
-  Soon: { background: "var(--raised)", color: "#0A0B0D" },
-};
+const GROUPS: [Item["tag"], string][] = [
+  ["Next", "Next"],
+  ["Soon", "Later"],
+  ["Live", "Live now"],
+];
 
 export default function NextPage() {
   return (
     <main className="wrap sec-page" style={{ paddingBottom: 96, maxWidth: 820 }}>
-      <GateHead page label="Roadmap" help="" title={<>What&apos;s live<br /><em>and what&apos;s next.</em></>} sub="What you can use on Stock Port today, and what ships next." />
-      <div style={{ display: "grid", gap: 12, marginTop: 36 }}>
-        {ITEMS.map((i) => (
-          <div key={i.title} className="card" style={{ padding: 22, display: "flex", gap: 16, alignItems: "flex-start" }}>
-            <span style={{ ...TAG_STYLE[i.tag], fontSize: 12, fontWeight: 600, padding: "3px 10px", borderRadius: 999, flex: "none", marginTop: 2 }}>{i.tag}</span>
-            <div>
-              <div style={{ fontWeight: 700, fontSize: 17 }}>{i.title}</div>
-              <div className="muted" style={{ fontSize: 15, marginTop: 4 }}>
-                {i.body}
+      <GateHead page label="Roadmap" help="" title={<>What&apos;s live<br /><em>and what&apos;s next.</em></>} />
+      {GROUPS.map(([tag, title]) => {
+        const items = ITEMS.filter((i) => i.tag === tag);
+        return (
+          items.length > 0 && (
+            <section key={tag} className="rows-group">
+              <h2 className="card-title">{title}</h2>
+              <div className="rows">
+                {items.map((i) => (
+                  <div key={i.title}>
+                    <h3>{i.title}</h3>
+                    <p>{i.body}</p>
+                  </div>
+                ))}
               </div>
-            </div>
-          </div>
-        ))}
-      </div>
+            </section>
+          )
+        );
+      })}
     </main>
   );
 }

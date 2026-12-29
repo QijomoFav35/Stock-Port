@@ -49,10 +49,7 @@ export default function MyActivity() {
   if (!address) {
     return (
       <div className="card pad" style={{ textAlign: "center" }}>
-        <p className="muted" style={{ marginTop: 0 }}>Connect your wallet to see your own Stock Port txs. Nothing is signed on this page.</p>
-        <div style={{ maxWidth: 320, margin: "16px auto 0" }}>
-          <ConnectPrompt />
-        </div>
+        <ConnectPrompt text="Connect your wallet to see your activity." />
       </div>
     );
   }
@@ -100,7 +97,7 @@ export default function MyActivity() {
         )}
       </div>
       <p className="muted" style={{ fontSize: 12, margin: "12px 0 0" }}>
-        Found onchain by the Stock Port Builder Code. Every row opens on Basescan.
+        Every row opens on Basescan.
       </p>
     </div>
   );

@@ -46,18 +46,13 @@ export default function RisksPage() {
               Know the risks <em>before you start.</em>
             </>
           }
-          sub="What can go wrong with each feature, and how we limit it."
         />
-        <div style={{ display: "grid", gap: 12 }}>
+        <div className="rows">
           {RISKS.map((r) => (
-            <div key={r.h} className="card pad">
-              <h2 style={{ fontSize: "clamp(18px, 4.4vw, 20px)", margin: 0 }}>{r.h}</h2>
-              <p className="muted" style={{ margin: "8px 0 0" }}>{r.p}</p>
-              {r.link && (
-                <p style={{ margin: "8px 0 0", fontWeight: 600 }}>
-                  <Link href={r.link[0]}>{r.link[1]} →</Link>
-                </p>
-              )}
+            <div key={r.h}>
+              <h2>{r.h}</h2>
+              <p>{r.p}</p>
+              {r.link && <Link href={r.link[0]}>{r.link[1]} →</Link>}
             </div>
           ))}
         </div>

@@ -7,6 +7,11 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import GateHead from "@/components/GateHead";
 import MarketClock from "@/components/MarketClock";
+import MarketTable from "@/components/MarketTable";
+import Move from "@/components/Move";
+import WatchStar from "@/components/WatchStar";
+import { getDiscover } from "@/lib/discover";
+import { sessionAt } from "@/lib/marketSession";
 import { minHealthNow, STOCK_RESERVES } from "@/lib/aave";
 import { aaveMarketsReadAt, getAaveMarkets, type AaveMarket } from "@/lib/aaveMarkets";
 import { listTokenizedStocks, type TokenizedStock } from "@/lib/tokenizedStocks";
@@ -48,9 +53,9 @@ const when = (ms?: number) => {
 const gap = (p?: PegHealth) => (p?.spreadPct === undefined ? "n/a" : signedPct(p.spreadPct, 2));
 
 /** Corporate actions for the table, renewed every minute. Trade checks read live elsewhere. */
-const corpForTable = () =>
+const corpForTable = (stocks: { symbol: string; token: `0x${string}` }[]) =>
   keep("corp", 60_000, 10 * 60_000, async () => {
-    const value = await corpActionStatuses(STOCK_RESERVES.map((r) => ({ symbol: r.symbol, token: r.token })));
+    const value = await corpActionStatuses(stocks);
     if (value.every((v) => v.state === "unknown")) throw new Error("no corporate action data");
     return value;
   });
@@ -65,7 +70,7 @@ async function load() {
   const listed = tokens.filter((t) => onAave(t.symbol) || (UNIVERSE as readonly string[]).includes(t.symbol));
   const [pegs, actions] = await Promise.all([
     pegHealthToShow(listed).catch((): PegHealth[] => []),
-    corpForTable().catch((): CorpActionStatus[] => []),
+    corpForTable(listed.map((t) => ({ symbol: t.symbol, token: t.contract_address as `0x${string}` }))).catch((): CorpActionStatus[] => []),
   ]);
   const usdc = aave.find((m) => m.symbol === "USDC");
   const rows = STOCK_RESERVES.map((r) => {
@@ -94,7 +99,7 @@ async function load() {
       live: false,
       collateral: false,
       onAave: false,
-      action: undefined as CorpActionStatus | undefined,
+      action: actions.find((a) => a.symbol === sym),
     }];
   });
   const all = [...rows, ...extra].sort((a, b) => (b.peg?.poolUsdc ?? 0) - (a.peg?.poolUsdc ?? 0));
@@ -114,7 +119,9 @@ function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: Re
 }
 
 export default async function MarketsPage() {
-  const [{ rows, borrowApy, borrowable, aaveAt }, t] = await Promise.all([load(), getT()]);
+  const [{ rows, borrowApy, borrowable, aaveAt }, t, feed] = await Promise.all([load(), getT(), getDiscover()]);
+  const moves = new Map(feed.map((x) => [x.symbol, x.d1]));
+  const open = sessionAt(Date.now()) === "open";
   // Stricter while the US market is closed, the same limit the Borrow page uses.
   const floor = minHealthNow();
   const dropToLiquidation = (1 - 1 / floor) * 100;
@@ -130,22 +137,134 @@ export default async function MarketsPage() {
               {t("mkt.title1")}
             </>
           }
-          sub={t("mkt.sub")}
         />
 
         <MarketClock />
-        <p className="next-links" style={{ marginTop: 12 }}>
-          <Link href="/insights">Market catalysts</Link>
-        </p>
 
-        <div className="mkt-stats">
-          <div className="card pad" style={{ flex: "1 1 200px" }}>
+        <MarketTable
+          head={
+            <tr>
+              <th scope="col">Stock</th>
+              <th scope="col">{t("mkt.price")}</th>
+              <th scope="col">{open ? "Today" : "Last session"}</th>
+              <th scope="col" className="mkt-adv">{t("mkt.gap")}</th>
+              <th scope="col" className="mkt-adv">{t("mkt.depth")}</th>
+              <th scope="col" className="mkt-adv">{t("mkt.per100")}</th>
+              <th scope="col" className="mkt-adv mkt-corp">Corporate actions</th>
+              <th scope="col" className="mkt-act-head">Actions</th>
+            </tr>
+          }
+          rows={rows.map((r) => {
+            const style = PEG_STYLE[r.peg?.status ?? "unknown"];
+            const action = corp(r.action);
+            const d1 = moves.get(r.symbol);
+            const row = (
+              <tr key={r.symbol}>
+                <th scope="row" className="mkt-stock">
+                  <div className="mkt-stock-in">
+                    <WatchStar symbol={r.symbol} />
+                    {r.icon ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={r.icon} alt="" width={32} height={32} />
+                    ) : (
+                      <span className="mkt-noicon" />
+                    )}
+                    <span className="mkt-id">
+                      <span className="mkt-sym">
+                        {(UNIVERSE as readonly string[]).includes(r.symbol) ? (
+                          <Link href={`/stocks/${r.symbol.toLowerCase()}`} style={{ color: "inherit" }}>
+                            {r.symbol}
+                          </Link>
+                        ) : (
+                          r.symbol
+                        )}
+                        {r.peg?.status !== "healthy" && (
+                          <span className="tag" style={{ ...style, fontSize: 12, padding: "2px 8px" }}>
+                            {PEG_LABEL[r.peg?.status ?? "unknown"]}
+                          </span>
+                        )}
+                        {r.action?.state === "paused" && (
+                          <span className="tag" style={{ ...PEG_STYLE.paused, fontSize: 12, padding: "2px 8px" }}>
+                            Halted
+                          </span>
+                        )}
+                      </span>
+                      {r.name !== r.symbol && <span className="mkt-name">{r.name}</span>}
+                      {r.mismatch && (
+                        <span className="tag" style={{ fontSize: 12, padding: "2px 8px", background: "var(--yellow)", color: "var(--ink)" }}>
+                          Not the address Coinbase lists
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                </th>
+                <td className="mkt-price" data-label={t("mkt.price")}>
+                  <span className="num">{usd(r.peg?.poolPrice)}</span>
+                </td>
+                <td className="mkt-move num" data-label={open ? "Today" : "Last session"}>
+                  <Move d1={d1} />
+                </td>
+                <td className="mkt-gap mkt-adv" data-label={t("mkt.gap")}>
+                  <span className="num">
+                    {gap(r.peg)}
+                    <span className="mkt-vs"> vs NAV</span>
+                  </span>
+                  {r.peg?.refPrice !== undefined && <span className="mkt-sub">NAV {usd(r.peg.refPrice)}</span>}
+                  {r.peg?.refPrice !== undefined && when(r.peg.refUpdatedAt) && <span className="mkt-sub">as of {when(r.peg.refUpdatedAt)}</span>}
+                </td>
+                <td className="mkt-wide mkt-adv" data-label={t("mkt.depth")}>
+                  <span className="num">{big(r.peg?.poolUsdc)}</span>
+                </td>
+                <td className="mkt-wide mkt-adv" data-label={t("mkt.per100")}>
+                  {r.onAave ? (
+                    <>
+                      <span className="num">{usd(Math.floor((100 * r.cf) / floor), 0)}</span>
+                      <span className="mkt-sub">{r.live ? t("mkt.ltv", { pct: (r.cf * 100).toFixed(0) }) : "launch value, live terms unavailable"}</span>
+                    </>
+                  ) : (
+                    <span className="mkt-sub">Not on Aave</span>
+                  )}
+                </td>
+                <td className="mkt-wide mkt-adv mkt-corp" data-label="Corporate actions">
+                  <span>{action.value}</span>
+                  {action.sub && <span className="mkt-sub">{action.sub}</span>}
+                </td>
+                <td className="mkt-act">
+                  {(() => {
+                    const page = `/stocks/${r.symbol.toLowerCase()}`;
+                    return (UNIVERSE as readonly string[]).includes(r.symbol) ? (
+                      <span className="mkt-trade">
+                        <Link href={`${page}?side=buy#trade`} className="btn btn-ghost btn-sm">
+                          Buy
+                        </Link>
+                        <Link href={`${page}?side=sell#trade`} className="btn btn-ghost btn-sm mkt-wide">
+                          Sell
+                        </Link>
+                      </span>
+                    ) : null;
+                  })()}
+                  {r.collateral ? (
+                    <Link href={`/borrow?stock=${r.symbol}#borrow`} className="btn btn-ghost btn-sm mkt-wide mkt-lend">
+                      {t("mkt.borrow")}
+                    </Link>
+                  ) : (
+                    <span className="mkt-lend mkt-wide">{r.onAave ? t("mkt.closedLoans") : "No loans"}</span>
+                  )}
+                </td>
+              </tr>
+            );
+            return { symbol: r.symbol, d1, row };
+          })}
+        />
+
+        <div className="mkt-stats card pad">
+          <div>
             <Stat label={t("mkt.ready")} value={big(borrowable)} />
           </div>
-          <div className="card pad" style={{ flex: "1 1 200px" }}>
+          <div>
             <Stat label={t("mkt.rate")} value={borrowApy === undefined ? "n/a" : (borrowApy * 100).toFixed(2) + "% APY"} sub={t("mkt.rateSub")} />
           </div>
-          <div className="card pad" style={{ flex: "1 1 200px" }}>
+          <div>
             <Stat label={t("mkt.floor")} value={String(floor)} sub={t("mkt.floorSub", { pct: dropToLiquidation.toFixed(0) })} />
           </div>
         </div>
@@ -153,112 +272,6 @@ export default async function MarketsPage() {
           {when(aaveAt) ? `Aave rates as of ${when(aaveAt)}, checked every few minutes.` : "Aave rates unavailable."} Pool prices are at most 5 minutes old. NAV
           from Chainlink.
         </p>
-
-        <div className="mkt-wrap card">
-          <table className="mkt">
-            <thead>
-              <tr>
-                <th scope="col">Stock</th>
-                <th scope="col">{t("mkt.price")}</th>
-                <th scope="col">{t("mkt.gap")}</th>
-                <th scope="col">{t("mkt.depth")}</th>
-                <th scope="col">{t("mkt.per100")}</th>
-                <th scope="col">Corporate actions</th>
-                <th scope="col" className="mkt-act-head">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => {
-                const style = PEG_STYLE[r.peg?.status ?? "unknown"];
-                const action = corp(r.action);
-                return (
-                  <tr key={r.symbol}>
-                    <th scope="row" className="mkt-stock">
-                      <div className="mkt-stock-in">
-                        {r.icon ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={r.icon} alt="" width={32} height={32} />
-                        ) : (
-                          <span className="mkt-noicon" />
-                        )}
-                        <span className="mkt-id">
-                          <span className="mkt-sym">
-                            {(UNIVERSE as readonly string[]).includes(r.symbol) ? (
-                              <Link href={`/stocks/${r.symbol.toLowerCase()}`} style={{ color: "inherit" }}>
-                                {r.symbol}
-                              </Link>
-                            ) : (
-                              r.symbol
-                            )}
-                            <span className="tag" style={{ ...style, fontSize: 11, padding: "2px 8px" }}>
-                              {PEG_LABEL[r.peg?.status ?? "unknown"]}
-                            </span>
-                          </span>
-                          {r.name !== r.symbol && <span className="mkt-name">{r.name}</span>}
-                          {r.mismatch && (
-                            <span className="tag" style={{ fontSize: 11, padding: "2px 8px", background: "var(--yellow)", color: "var(--ink)" }}>
-                              Not the address Coinbase lists
-                            </span>
-                          )}
-                        </span>
-                      </div>
-                    </th>
-                    <td className="mkt-price" data-label={t("mkt.price")}>
-                      <span className="num">{usd(r.peg?.poolPrice)}</span>
-                    </td>
-                    <td className="mkt-gap" data-label={t("mkt.gap")}>
-                      <span className="num">
-                        {gap(r.peg)}
-                        <span className="mkt-vs"> vs NAV</span>
-                      </span>
-                      {r.peg?.refPrice !== undefined && <span className="mkt-sub">NAV {usd(r.peg.refPrice)}</span>}
-                      {r.peg?.refPrice !== undefined && when(r.peg.refUpdatedAt) && <span className="mkt-sub">as of {when(r.peg.refUpdatedAt)}</span>}
-                    </td>
-                    <td className="mkt-wide" data-label={t("mkt.depth")}>
-                      <span className="num">{big(r.peg?.poolUsdc)}</span>
-                    </td>
-                    <td className="mkt-wide" data-label={t("mkt.per100")}>
-                      {r.onAave ? (
-                        <>
-                          <span className="num">{usd(Math.floor((100 * r.cf) / floor), 0)}</span>
-                          <span className="mkt-sub">{r.live ? t("mkt.ltv", { pct: (r.cf * 100).toFixed(0) }) : "launch value, live terms unavailable"}</span>
-                        </>
-                      ) : (
-                        <span className="mkt-sub">Not on Aave</span>
-                      )}
-                    </td>
-                    <td className="mkt-wide" data-label="Corporate actions">
-                      <span>{action.value}</span>
-                      {action.sub && <span className="mkt-sub">{action.sub}</span>}
-                    </td>
-                    <td className="mkt-act">
-                      {(() => {
-                        const page = `/stocks/${r.symbol.toLowerCase()}`;
-                        return (UNIVERSE as readonly string[]).includes(r.symbol) ? (
-                          <span className="mkt-trade">
-                            <Link href={`${page}?side=buy#trade`} className="btn btn-ghost btn-sm">
-                              Buy
-                            </Link>
-                            <Link href={`${page}?side=sell#trade`} className="btn btn-ghost btn-sm mkt-wide">
-                              Sell
-                            </Link>
-                          </span>
-                        ) : null;
-                      })()}
-                      {r.collateral ? (
-                        <Link href={`/borrow?stock=${r.symbol}#borrow`} className="btn btn-blue btn-sm mkt-wide">
-                          {t("mkt.borrow")}
-                        </Link>
-                      ) : (
-                        <span className="mkt-nolend mkt-wide">{r.onAave ? t("mkt.closedLoans") : "No loans"}</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
 
         <p style={{ fontSize: 12, color: "var(--g60)", marginTop: 16 }}>
           {t("mkt.note", { min: floor })}

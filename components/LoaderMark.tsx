@@ -1,6 +1,6 @@
 /**
- * Loading mark: the Stock Port fin split by its two stripes into three pieces that pop in one after the other,
- * then start again. No box behind it. Stills for reduced motion (see .ldr in globals.css).
+ * Loading mark: the Stock Port fin split by its two stripes into three pieces that come in one after the other
+ * and stay. No box behind it. Stills for reduced motion (see .ldr in globals.css).
  */
 const FIN = "M34 176 L62 128 L76 140 L102 90 L114 100 L136 30 H172 L146 176 Z";
 // The three pieces: left of the first stripe, between the stripes, right of the second.

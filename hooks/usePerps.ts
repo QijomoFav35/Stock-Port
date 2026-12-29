@@ -6,7 +6,7 @@ import { base } from "viem/chains";
 import { DATA_SUFFIX, requireDataSuffix, withBuilderCode } from "@/lib/attribution";
 import { publicClient } from "@/lib/publicClient";
 import { gasFor } from "@/lib/gas";
-import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCaps";
+import { getBaseCapabilities, isUserRejection, sendBundle, shortError } from "@/lib/walletCaps";
 import { waitBundle, waitMined } from "@/lib/waitMined";
 import { sendCallsCapabilities } from "@/lib/paymaster";
 import { prepareSequential, stepText } from "@/lib/permit";
@@ -145,7 +145,7 @@ export function usePerps(signer: WalletClient | undefined, account: Address | un
     const caps = await getBaseCapabilities(wc, a);
     if (caps.atomic && calls.length > 1) {
       setStep("Confirm in your wallet");
-      const { id } = await wc.sendCalls({
+      const { id } = await sendBundle(wc, {
         account: a,
         chain: base,
         forceAtomic: true,

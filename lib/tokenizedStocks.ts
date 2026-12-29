@@ -61,6 +61,7 @@ async function get<T>(path: string, schema: z.ZodType<T>, revalidate = 300): Pro
   const res = await fetch(`${TS_API}${path}`, {
     headers: { accept: "application/json" },
     next: { revalidate },
+    signal: AbortSignal.timeout(10_000),
   } as RequestInit);
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {

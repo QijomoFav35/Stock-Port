@@ -1,4 +1,4 @@
-/** Market read cards: shared types and the color for each signal (Base palette). Client-safe, no server imports. */
+/** Market read cards: shared types and the color for each signal. Client-safe, no server imports. */
 
 export type ReadKind = "premarket" | "intraday" | "onchain" | "market" | "why" | "flow" | "hint" | "gap" | "risk" | "corp" | "weekend";
 export type ReadTone = "green" | "red" | "white" | "blue" | "yellow" | "cerulean" | "lime";
@@ -25,14 +25,15 @@ export type ReadCard = {
   more?: { href: string; label: string };
 };
 
+/** Warm, matte colors, picked by Ace: coral, golden and navy. No white and no brown. Green still means up, coral means down. */
 export const TONES: Record<ReadTone, { bg: string; fg: string; chip: string; border?: string; button: string; buttonText: string }> = {
-  green: { bg: "#66C800", fg: "#0A0B0D", chip: "rgba(10,11,13,0.10)", button: "#0A0B0D", buttonText: "#FFFFFF" },
-  red: { bg: "#FC401F", fg: "#FFFFFF", chip: "rgba(255,255,255,0.22)", button: "#FFFFFF", buttonText: "#FC401F" },
-  white: { bg: "#FFFFFF", fg: "#0A0B0D", chip: "#EEF0F3", border: "#DEE1E7", button: "#0A0B0D", buttonText: "#FFFFFF" },
-  blue: { bg: "#0000FF", fg: "#FFFFFF", chip: "rgba(255,255,255,0.22)", button: "#FFFFFF", buttonText: "#0000FF" },
-  yellow: { bg: "#FFD12F", fg: "#0A0B0D", chip: "rgba(10,11,13,0.10)", button: "#0A0B0D", buttonText: "#FFFFFF" },
-  cerulean: { bg: "#3C8AFF", fg: "#FFFFFF", chip: "rgba(255,255,255,0.24)", button: "#FFFFFF", buttonText: "#0000FF" },
-  lime: { bg: "#B6F569", fg: "#0A0B0D", chip: "rgba(10,11,13,0.10)", button: "#0A0B0D", buttonText: "#FFFFFF" },
+  green: { bg: "#A3CFA0", fg: "#14161C", chip: "rgba(20,22,28,0.09)", button: "#14161C", buttonText: "#FFFFFF" },
+  red: { bg: "#F0997D", fg: "#14161C", chip: "rgba(20,22,28,0.09)", button: "#14161C", buttonText: "#FFFFFF" },
+  white: { bg: "#F6C667", fg: "#14161C", chip: "rgba(20,22,28,0.09)", button: "#14161C", buttonText: "#FFFFFF" },
+  blue: { bg: "#1D2B6B", fg: "#FFFFFF", chip: "rgba(255,255,255,0.18)", button: "#FFFFFF", buttonText: "#14161C" },
+  yellow: { bg: "#F2B04E", fg: "#14161C", chip: "rgba(20,22,28,0.09)", button: "#14161C", buttonText: "#FFFFFF" },
+  cerulean: { bg: "#AFC4F2", fg: "#14161C", chip: "rgba(20,22,28,0.09)", button: "#14161C", buttonText: "#FFFFFF" },
+  lime: { bg: "#D5DD8E", fg: "#14161C", chip: "rgba(20,22,28,0.09)", button: "#14161C", buttonText: "#FFFFFF" },
 };
 
 /** What a card id in a share link looks like. */

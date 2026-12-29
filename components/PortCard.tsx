@@ -20,7 +20,7 @@ import Success from "@/components/Success";
 const PRESETS = [5, 25, 100];
 
 /** Buy a basket, or one stock when `stock` is set. `price` is that stock's reference price. */
-export default function PortCard({ geoBlocked, basket, stock, price, onPick }: { geoBlocked: boolean; basket: { id: string; name: string }; stock?: string; price?: number; onPick?: (id: string) => void }) {
+export default function PortCard({ geoBlocked, basket, stock, price, halted, onPick }: { geoBlocked: boolean; basket: { id: string; name: string }; stock?: string; price?: number; /** Its issuer paused it. */ halted?: boolean; onPick?: (id: string) => void }) {
   const name = stock ?? basket.name;
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
@@ -32,6 +32,7 @@ export default function PortCard({ geoBlocked, basket, stock, price, onPick }: {
 
   const n = Number(amount);
   const validAmount = n >= MIN_PORT_USDC && n <= MAX_PORT_USDC;
+  const limit = !(n > 0) || validAmount ? undefined : n < MIN_PORT_USDC ? `Minimum is $${MIN_PORT_USDC}` : `Maximum is $${MAX_PORT_USDC}`;
   const busy = status === "quoting" || status === "signing" || status === "confirming" || status === "pending";
 
   const legs = findBasket(basket.id)?.legs.map((l) => l.symbol) ?? [];
@@ -72,6 +73,12 @@ export default function PortCard({ geoBlocked, basket, stock, price, onPick }: {
       >
         <AssetButton symbol="USDC" sub="Base" network="/networks/base.svg" />
       </AssetPanel>
+      {/* With a wallet the button below says it. */}
+      {!address && limit && (
+        <p className="err" role="status">
+          {limit}
+        </p>
+      )}
       <AssetArrow />
       <AssetPanel
         label="You receive"
@@ -98,22 +105,16 @@ export default function PortCard({ geoBlocked, basket, stock, price, onPick }: {
           type="button"
           aria-busy={busy || undefined}
           onClick={() => port(amount, { attestNonUS: attest, review: true, ...(stock ? { stock } : { basketId: basket.id }) }).catch(() => {})}
-          disabled={!attest || !validAmount || short || locked || !builderCodeConfigured}
+          disabled={halted || !attest || !validAmount || short || locked || !builderCodeConfigured}
           className="btn btn-blue ax-cta"
         >
           {busy
             ? (step ?? "Working…")
-            : !(n > 0)
+            : halted
+              ? "Halted by the issuer"
+              : !(n > 0)
               ? "Enter an amount"
-              : n < MIN_PORT_USDC
-                ? `Minimum is $${MIN_PORT_USDC}`
-                : n > MAX_PORT_USDC
-                  ? `Maximum is $${MAX_PORT_USDC}`
-                  : short
-                    ? "Not enough USDC"
-                    : !attest
-                      ? "Tick the box above to continue"
-                      : "Review"}
+              : (limit ?? (short ? "Not enough USDC" : !attest ? "Tick the box above to continue" : "Review"))}
         </button>
       )}
 

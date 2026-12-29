@@ -216,7 +216,7 @@ export function AssetSheet({ title, onClose, children }: { title: string; onClos
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") return close.current();
       if (e.key !== "Tab" || !box.current) return;
-      const f = [...box.current.querySelectorAll<HTMLElement>("button:not(:disabled), input")];
+      const f = [...box.current.querySelectorAll<HTMLElement>("button:not(:disabled), input, a[href]")];
       const first = f[0];
       const last = f[f.length - 1];
       if (e.shiftKey && (document.activeElement === first || document.activeElement === box.current)) {

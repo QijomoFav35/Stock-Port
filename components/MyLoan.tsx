@@ -10,7 +10,7 @@ import ConnectPrompt from "@/components/ConnectPrompt";
 import MarketClock from "@/components/MarketClock";
 import { useBorrow, liquidationPrice } from "@/hooks/useBorrow";
 import { useLoanGuard, guardStatus, GUARD_STATUS_LABEL } from "@/hooks/useLoanGuard";
-import { AAVE_SPOKE, MIN_HEALTH } from "@/lib/aave";
+import { AAVE_SPOKE, MIN_HEALTH, SAFE_HEALTH, healthGrade } from "@/lib/aave";
 import { marketClosed } from "@/lib/marketClock";
 import { basescanAddress } from "@/lib/txGuard";
 import Term from "@/components/Term";
@@ -44,12 +44,7 @@ export default function MyLoan({ viewAs }: { viewAs?: Address } = {}) {
   if (!address) {
     return (
       <div className="card pad" style={{ textAlign: "center" }}>
-        <p className="muted" style={{ marginTop: 0 }}>
-          Connect your wallet to see the stocks and USDC in it, money in Earn, Loan Guard and AutoPilot, any loan and its health, and to sell or cash out. Nothing is signed just by looking.
-        </p>
-        <div style={{ maxWidth: 320, margin: "16px auto 0" }}>
-          <ConnectPrompt />
-        </div>
+        <ConnectPrompt text="Connect your wallet to see your positions." />
       </div>
     );
   }
@@ -73,9 +68,8 @@ export default function MyLoan({ viewAs }: { viewAs?: Address } = {}) {
     healthWithGuard = Math.max(a.health, Math.min(full, g.state.target));
   }
   const dropWithGuard = healthWithGuard && healthWithGuard > 1 ? (1 - 1 / healthWithGuard) * 100 : undefined;
-  const graded = dropWithGuard ?? drop;
-  const grade = graded === undefined ? undefined : graded >= 25 ? "Safe" : graded >= 12 ? "Watch" : "At risk";
-  const tone = !hasLoan || a.health >= 1.6 ? "var(--lime)" : a.health >= MIN_HEALTH ? "var(--yellow)" : "var(--red)";
+  const grade = drop === undefined ? undefined : healthGrade(healthWithGuard ?? a.health);
+  const tone = !hasLoan || a.health >= SAFE_HEALTH ? "var(--lime)" : a.health >= MIN_HEALTH ? "var(--yellow)" : "var(--red)";
 
   if (!hasLoan && held.length === 0) {
     return (

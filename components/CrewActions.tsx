@@ -15,6 +15,7 @@ import { CREWS, crewId, crewPortsAbi, isSlug, toSlug } from "@/lib/crews";
 import { BASKETS } from "@/lib/baskets";
 import { resolveSigner } from "@/lib/signer";
 import { reportTxs } from "@/lib/reportTx";
+import { requireOpenRegion } from "@/lib/region";
 import Success from "@/components/Success";
 
 type Mode = { kind: "create" } | { kind: "crew"; slug: string; basket: string };
@@ -25,7 +26,8 @@ function useCrewTx() {
   const [step, setStep] = useState<string>();
   const [error, setError] = useState<string>();
   const [hash, setHash] = useState<Hash>();
-  const send = async (data: Hex) => {
+  const [said, setSaid] = useState("");
+  const send = async (data: Hex, title: string, leaving = false) => {
     setError(undefined);
     setHash(undefined);
     try {
@@ -33,6 +35,8 @@ function useCrewTx() {
       if (!address) throw new Error("Connect your wallet to continue.");
       const walletClient = await resolveSigner(signer);
       if ((await walletClient.getChainId()) !== base.id) await walletClient.switchChain({ id: base.id });
+      if (!leaving) await requireOpenRegion("Communities are");
+      setSaid(title);
       setStep("Confirm in your wallet");
       const h = await walletClient.sendTransaction({ account: address, chain: base, ...(await gasFor(address, { to: CREWS, data })), to: CREWS, data: withBuilderCode(data) });
       setStep("Waiting for Base confirmation");
@@ -48,7 +52,7 @@ function useCrewTx() {
       setStep(undefined);
     }
   };
-  return { address, step, error, hash, send };
+  return { address, step, error, hash, said, send };
 }
 
 export default function CrewActions({ mode }: { mode: Mode }) {
@@ -72,7 +76,7 @@ export default function CrewActions({ mode }: { mode: Mode }) {
 
   const busy = !!tx.step;
   const done = tx.hash && (
-    <Success kind="crew" />
+    <Success kind="crew" title={tx.said} />
   );
   const err = tx.error && <p className="err" role="alert">{tx.error}</p>;
 
@@ -89,7 +93,7 @@ export default function CrewActions({ mode }: { mode: Mode }) {
         window.location.href = `/communities/${slug}`;
         return;
       }
-      if (await tx.send(encodeFunctionData({ abi: crewPortsAbi, functionName: "createCrew", args: [slug, basket] }))) {
+      if (await tx.send(encodeFunctionData({ abi: crewPortsAbi, functionName: "createCrew", args: [slug, basket] }), "Community started")) {
         window.location.href = `/communities/${slug}`;
       }
     };
@@ -141,7 +145,7 @@ export default function CrewActions({ mode }: { mode: Mode }) {
             className="linkish"
             style={{ fontSize: 13 }}
             disabled={busy}
-            onClick={async () => (await tx.send(encodeFunctionData({ abi: crewPortsAbi, functionName: "leave" }))) && setTick((t) => t + 1)}
+            onClick={async () => (await tx.send(encodeFunctionData({ abi: crewPortsAbi, functionName: "leave" }), "You left the community", true)) && setTick((t) => t + 1)}
           >
             {tx.step ?? "Leave this community"}
           </button>
@@ -152,7 +156,7 @@ export default function CrewActions({ mode }: { mode: Mode }) {
             className="btn btn-blue"
             style={{ height: 50 }}
             disabled={busy}
-            onClick={async () => (await tx.send(encodeFunctionData({ abi: crewPortsAbi, functionName: "join", args: [id] }))) && setTick((t) => t + 1)}
+            onClick={async () => (await tx.send(encodeFunctionData({ abi: crewPortsAbi, functionName: "join", args: [id] }), "You're in the community")) && setTick((t) => t + 1)}
           >
             {tx.step ?? (mine ? "Move to this community" : "Join this community")}
           </button>

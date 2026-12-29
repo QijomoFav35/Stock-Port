@@ -17,10 +17,12 @@ function span(ms: number) {
 
 export default function MarketClock({ guardLink = true }: { guardLink?: boolean }) {
   const t = useT();
-  // Rendered on the server with the server clock, so the banner is there on first paint (no empty box). The
-  // client takes over on hydration; the only possible difference is the minute count, hence suppressHydrationWarning.
+  // Rendered on the server with the server clock, so the banner is there on first paint (no empty box). That page can be
+  // minutes old, and React leaves the server's text alone on hydration, so the banner is drawn again once (`key`).
   const [now, setNow] = useState<number>(() => Date.now());
+  const [mounted, setMounted] = useState(false);
   useEffect(() => {
+    setMounted(true);
     setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(id);
@@ -33,15 +35,15 @@ export default function MarketClock({ guardLink = true }: { guardLink?: boolean 
   const badge = open ? "clock.open" : session === "pre-market" ? "clock.pre" : session === "after-hours" ? "clock.after" : "clock.closed";
   return (
     <div
+      key={mounted ? "now" : "server"}
       suppressHydrationWarning
-      className="card pad"
-      style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14, justifyContent: "space-between", background: closed ? "var(--ink)" : undefined, color: closed ? "#fff" : undefined }}
+      className={closed ? "clock card pad clock-closed" : "clock"}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
         <span
           suppressHydrationWarning
           className="tag"
-          style={{ background: open ? "var(--lime)" : "var(--yellow)", color: "var(--ink)", fontSize: 11, padding: "4px 10px", whiteSpace: "nowrap" }}
+          style={{ background: open ? "var(--lime)" : "var(--yellow)", color: "var(--ink)", fontSize: 12, padding: "3px 10px", whiteSpace: "nowrap" }}
         >
           {t(badge)}
         </span>

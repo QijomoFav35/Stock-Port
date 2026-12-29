@@ -44,7 +44,7 @@ export async function runLiveAgent(): Promise<Run> {
   try {
     if (!LIVE_AGENT_ON || !OWNER || !SPEND_AGENT) throw new Error("live agent not configured");
     const url = new URL("/api/brief", SITE).toString();
-    const first = await fetch(url, { cache: "no-store" });
+    const first = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(20_000) });
     if (first.status !== 402) throw new Error(`expected 402, got ${first.status}`);
     const req = (await first.json()) as { spendAgent?: { payTo: Address; amount: string; memo: string } };
     const sa = req.spendAgent;
@@ -64,7 +64,7 @@ export async function runLiveAgent(): Promise<Run> {
     // The receipt can take a moment to be visible to the paywall's RPC.
     let body: { headline?: string; navFrozen?: boolean; stocks?: { symbol: string; gapPct: number }[] } | undefined;
     for (let i = 0; i < 4 && !body; i++) {
-      const r = await fetch(url, { headers: { "x-payment": tx }, cache: "no-store" });
+      const r = await fetch(url, { headers: { "x-payment": tx }, cache: "no-store", signal: AbortSignal.timeout(20_000) });
       if (r.ok) body = await r.json();
       else await new Promise((res) => setTimeout(res, 2500));
     }

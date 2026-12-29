@@ -21,7 +21,7 @@ import { O1_SIGNATURE_PLACEHOLDER, type Eip712 } from "@/lib/o1";
 import type { PortCall, PortQuote } from "@/lib/basketQuote";
 import { publicClient } from "@/lib/publicClient";
 import { gasFor } from "@/lib/gas";
-import { getBaseCapabilities, shortError } from "@/lib/walletCaps";
+import { getBaseCapabilities, sendBundle, shortError } from "@/lib/walletCaps";
 import { waitBundle, waitMined } from "@/lib/waitMined";
 import { checkApproval, checkSwapCall, contractName } from "@/lib/txGuard";
 import { USDC_DECIMALS } from "@/lib/constants";
@@ -242,7 +242,7 @@ export function usePortBundle(signer: WalletClient | undefined, account: Address
           mode = "batch";
           setStatus("confirming");
           setStep("Confirm the bundle in your wallet");
-          const { id } = await walletClient.sendCalls({
+          const { id } = await sendBundle(walletClient, {
             account,
             chain: base,
             forceAtomic: true,

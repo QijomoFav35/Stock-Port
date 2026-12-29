@@ -2,11 +2,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { GEO_HEADER, isTradingBlocked } from "@/lib/geo";
-import { BASKETS, getBasket } from "@/lib/baskets";
+import { getBasket } from "@/lib/baskets";
 import { loadStockData } from "@/lib/stockData";
 import BasketDesk from "@/components/BasketDesk";
 import GateHead from "@/components/GateHead";
-import TradeTabs from "@/components/TradeTabs";
+import TradeTabs, { TradeTitle } from "@/components/TradeTabs";
 
 export const dynamic = "force-dynamic";
 
@@ -32,11 +32,7 @@ export default async function BasketsPage({ searchParams }: { searchParams: Prom
           gate="B1 · B2"
           label="Buy and rotate"
           title={
-            <>
-              {BASKETS.length} baskets
-              <br />
-              <em>Rotate anytime.</em>
-            </>
+            <TradeTitle />
           }
           sub="Buy a themed tokenized stock basket from $1 in USDC or rotate themes in one transaction."
         />

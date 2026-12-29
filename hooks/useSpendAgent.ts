@@ -10,7 +10,7 @@ import { decodeFunctionData, formatUnits, isAddressEqual, type Address, type Has
 import { base } from "viem/chains";
 import { requireDataSuffix, withBuilderCode } from "@/lib/attribution";
 import { gasFor } from "@/lib/gas";
-import { getBaseCapabilities, isUserRejection, shortError } from "@/lib/walletCaps";
+import { getBaseCapabilities, isUserRejection, sendBundle, shortError } from "@/lib/walletCaps";
 import { waitBundle, waitMined } from "@/lib/waitMined";
 import { sendCallsCapabilities } from "@/lib/paymaster";
 import { prepareSequential, stepText } from "@/lib/permit";
@@ -135,7 +135,7 @@ export function useSpendAgent(signer: WalletClient | undefined, account: Address
         const out: Hash[] = [];
         if (caps.atomic && calls.length > 1) {
           setStep("Confirm in your wallet");
-          const { id } = await walletClient.sendCalls({
+          const { id } = await sendBundle(walletClient, {
             account,
             chain: base,
             forceAtomic: true,

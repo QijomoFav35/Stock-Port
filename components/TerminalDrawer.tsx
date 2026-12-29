@@ -182,6 +182,27 @@ export default function TerminalDrawer({ openWith }: { openWith?: string }) {
     }
   };
 
+  // Closed or made small: the keyboard goes to the bubble, or back to whatever opened the chat.
+  const opener = useRef<HTMLElement | null>(null);
+  const bubble = useRef<HTMLButtonElement>(null);
+  const was = useRef(mode);
+  useEffect(() => {
+    const now = document.activeElement as HTMLElement | null;
+    const lost = !now || now === document.body || !now.isConnected || !now.getClientRects().length;
+    if (was.current === "open" && mode !== "open" && lost) (mode === "min" ? bubble.current : opener.current)?.focus();
+    was.current = mode;
+  }, [mode]);
+  useEffect(() => {
+    const keep = (e: FocusEvent) => {
+      const el = e.target as HTMLElement;
+      if (!panel.current?.contains(el) && el !== bubble.current) opener.current = el;
+    };
+    // The chat loads on first use, so what opened it had the keyboard before this ran.
+    opener.current ??= document.activeElement as HTMLElement | null;
+    document.addEventListener("focusin", keep);
+    return () => document.removeEventListener("focusin", keep);
+  }, []);
+
   const close = () => {
     setMode("closed");
     setTurns([]);
@@ -193,7 +214,7 @@ export default function TerminalDrawer({ openWith }: { openWith?: string }) {
   return (
     <>
       {mode === "min" && (
-        <button type="button" className="term-bubble" data-term-keep onClick={() => setMode("open")} aria-label="Open Stock Port Terminal">
+        <button ref={bubble} type="button" className="term-bubble" data-term-keep onClick={() => setMode("open")} aria-label="Open Stock Port Terminal">
           <span className="term-bubble-dot" aria-hidden="true" />
           Terminal
         </button>

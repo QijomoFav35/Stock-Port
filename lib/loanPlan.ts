@@ -14,6 +14,7 @@ import { publicClient } from "@/lib/publicClient";
 import { withBuilderCode } from "@/lib/attribution";
 import { USDC_BASE } from "@/lib/constants";
 import { getAaveMarkets } from "@/lib/aaveMarkets";
+import { floor2 } from "@/lib/format";
 import { AAVE_ORACLE, AAVE_SPOKE, MIN_HEALTH, RAY, STOCK_RESERVES, USDC_RESERVE, VALUE_SCALE, aaveOracleAbi, minHealthNow, spokeAbi, stockReserve } from "@/lib/aave";
 
 export type LoanAction = "borrow" | "topup" | "repay" | "status";
@@ -124,8 +125,8 @@ export async function buildLoanPlan(p: {
   if (borrow > 0n) {
     const floor = minHealthNow();
     if (hAfter < floor) {
-      const max = Math.max(0, (collateralUsd * avgCf + addWeighted) / floor - debtUsd);
-      throw new PlanError(`That would leave health at ${hAfter.toFixed(2)}, under ${floor}${floor > MIN_HEALTH ? " (stricter while the US market is closed)" : ""}. Most you can borrow now: $${max.toFixed(2)}.`);
+      const max = Math.max(0, (collateralUsd * avgCf + addWeighted) / floor - debtUsd - 1e-6);
+      throw new PlanError(`That would leave health at ${floor2(hAfter).toFixed(2)}, under ${floor}${floor > MIN_HEALTH ? " (stricter while the US market is closed)" : ""}. Most you can borrow now: $${floor2(max).toFixed(2)}.`);
     }
     push(AAVE_SPOKE, encodeFunctionData({ abi: spokeAbi, functionName: "borrow", args: [USDC_RESERVE.reserveId, borrow, wallet] }), `Borrow ${formatUnits(borrow, 6)} USDC to this wallet`);
   }

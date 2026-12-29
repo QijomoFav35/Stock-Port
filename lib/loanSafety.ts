@@ -4,7 +4,7 @@
  */
 import type { Address } from "viem";
 import { publicClient } from "@/lib/publicClient";
-import { AAVE_SPOKE, RAY, VALUE_SCALE, spokeAbi } from "@/lib/aave";
+import { AAVE_SPOKE, RAY, VALUE_SCALE, healthGrade, spokeAbi } from "@/lib/aave";
 import { GIVER, LOAN_GUARD, loanGuardAbi, positionManagerAbi } from "@/lib/loanGuard";
 import { marketClosed } from "@/lib/marketClock";
 
@@ -26,7 +26,6 @@ export type SafetyScore = {
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const buffer = (h: number) => (h <= 1 ? 0 : r2((1 - 1 / h) * 100));
-const grade = (pct: number) => (pct >= 25 ? 1 : pct >= 12 ? 2 : 3);
 
 export async function getSafetyScore(wallet: Address): Promise<SafetyScore> {
   const [acct, g, giverOk] = await Promise.all([
@@ -54,7 +53,7 @@ export async function getSafetyScore(wallet: Address): Promise<SafetyScore> {
   const dropBufferPct = buffer(health);
   const dropBufferWithGuardPct = buffer(healthWithGuard);
   return {
-    grade: GRADES[grade(guardArmed ? dropBufferWithGuardPct : dropBufferPct)],
+    grade: healthGrade(guardArmed ? healthWithGuard : health),
     marketClosed: closed,
     guardArmed,
     health: r2(health),

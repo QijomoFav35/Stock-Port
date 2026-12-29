@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import ConnectSlot from "./ConnectSlot";
 import MobileMenu from "./MobileMenu";
+import Search from "./Search";
 import Icon from "./Icon";
 import type { IconName } from "@/lib/icons";
 import { useT } from "./LangProvider";
@@ -176,6 +177,7 @@ export default function Navbar() {
           <Link href="/dashboard" prefetch={ahead(ready, "/dashboard")} className={`desk-dash${isOn(path, "/dashboard") ? " on" : ""}`} aria-current={isOn(path, "/dashboard") ? "page" : undefined}>
             {t("nav.loan")}
           </Link>
+          <Search />
           <ConnectSlot />
         </div>
       </div>

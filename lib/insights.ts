@@ -14,6 +14,7 @@
  * is closed, or after 30 minutes when the stock moved another 3 points. Daily caps: NEWS_SEARCH_MAX searches (30) and
  * INSIGHTS_LLM_MAX model calls (30). Stories are saved in Upstash, so a deploy doesn't spend them again.
  */
+import { COMPANY, companyName, ticker } from "@/lib/companies";
 import { note } from "@/lib/insightLog";
 import { checkAnswer, LEAD_ID, type Evidence } from "@/lib/answerCheck";
 import { calendarText, staleClaim } from "@/lib/reportDates";
@@ -34,29 +35,7 @@ import { nextClose, sessionAt } from "@/lib/marketSession";
 import { UNIVERSE } from "@/lib/baskets";
 import { GLOSSARY } from "@/lib/terms";
 
-/** Everyday name, and what headlines call it. */
-export const COMPANY: Record<string, { name: string; news: string }> = {
-  NVDAc: { name: "Nvidia", news: "Nvidia" },
-  AAPLc: { name: "Apple", news: "Apple" },
-  MSFTc: { name: "Microsoft", news: "Microsoft" },
-  GOOGLc: { name: "Google", news: "Alphabet" },
-  AMZNc: { name: "Amazon", news: "Amazon" },
-  METAc: { name: "Meta", news: "Meta" },
-  TSLAc: { name: "Tesla", news: "Tesla" },
-  SPCXc: { name: "SpaceX", news: "SpaceX" },
-  ANTc: { name: "Anthropic", news: "Anthropic" },
-  MSTRc: { name: "Strategy", news: "MicroStrategy" },
-  CRCLc: { name: "Circle", news: "Circle" },
-  SNDKc: { name: "Sandisk", news: "Sandisk" },
-  NFLXc: { name: "Netflix", news: "Netflix" },
-  ORCLc: { name: "Oracle", news: "Oracle" },
-  PLTRc: { name: "Palantir", news: "Palantir" },
-  AMDc: { name: "AMD", news: "AMD" },
-  NOWc: { name: "ServiceNow", news: "ServiceNow" },
-  INTCc: { name: "Intel", news: "Intel" },
-};
-export const ticker = (symbol: string) => symbol.replace(/c$/, "");
-export const companyName = (symbol: string) => COMPANY[symbol]?.name ?? ticker(symbol);
+export { COMPANY, companyName, ticker };
 
 /** One stock's move in the latest session: today against the last close while the market is open, otherwise the last session. */
 export type Move = { symbol: string; d1: number; price: number; closes: Close[] };

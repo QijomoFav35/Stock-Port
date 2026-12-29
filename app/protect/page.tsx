@@ -25,18 +25,18 @@ export default function ProtectPage() {
           label="Loan Guard"
           title={
             <>
-              Repays part of the loan <em>before liquidation.</em>
+              Loan Guard repays part of a loan <em>before liquidation.</em>
             </>
           }
           sub="From your own USDC reserve. A higher trigger applies on weekends."
         />
         <div className="sec-narrow" style={{ display: "grid", gap: 16 }}>
-          <Suspense>
-            <MarketRead kinds={LOAN_KINDS} quiet />
-          </Suspense>
           <div id="guard">
             <GuardCard />
           </div>
+          <Suspense>
+            <MarketRead kinds={LOAN_KINDS} quiet />
+          </Suspense>
           <div id="weekend">
             <WeekendStopCard />
           </div>

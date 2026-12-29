@@ -103,18 +103,14 @@ export default function BasketDesk({
         className="desk-two"
       >
         <div className="card pad">
-          <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-            <span style={{ width: 14, height: 14, borderRadius: 7, background: basket.color, flex: "none" }} />
-            <span className="muted" style={{ fontSize: 14 }}>{basket.legs.length} stocks</span>
-          </div>
-          <div className="disp" style={{ fontSize: "clamp(26px, 7vw, 34px)", marginTop: 10 }}>
+          <h2 className="card-title" style={{ margin: 0 }}>
             {basket.name}
-          </div>
-          <p className="muted" style={{ marginTop: 6, fontSize: 15 }}>
+          </h2>
+          <p className="muted" style={{ margin: "4px 0 0", fontSize: 15 }}>
             {basket.thesis}
           </p>
 
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14, marginTop: 20, paddingTop: 18, borderTop: "1px solid var(--line)" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12, marginTop: 16, paddingTop: 16, borderTop: "1px solid var(--line)" }}>
             {basket.legs.map((l, i) => {
               const s = stocks[l.symbol];
               return (

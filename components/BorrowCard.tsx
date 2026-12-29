@@ -10,7 +10,7 @@ import Eligibility, { useEligible } from "@/components/Eligibility";
 import { useUsdcBalance } from "@/hooks/useUsdcBalance";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import { useBorrow, healthAfter, liquidationPrice, safeBorrowUsd, type StockRow } from "@/hooks/useBorrow";
-import { MIN_HEALTH, minHealthNow } from "@/lib/aave";
+import { MIN_HEALTH, SAFE_HEALTH, minHealthNow } from "@/lib/aave";
 import { LOAN_GUARD } from "@/lib/loanGuard";
 import { STOCK_LOOP, canLoop, loopSteps } from "@/lib/stockLoop";
 
@@ -18,7 +18,7 @@ import { STOCK_LOOP, canLoop, loopSteps } from "@/lib/stockLoop";
 const GUARD_SHARE_BPS = 1500n;
 import { FEE_WALLET, LEVERAGE_FEE_BPS, MAX_PORT_USDC, MIN_PORT_USDC } from "@/lib/constants";
 import { useT } from "@/components/LangProvider";
-import { usd as usdN } from "@/lib/format";
+import { floor2, usd as usdN } from "@/lib/format";
 import Success from "@/components/Success";
 
 const qty = (raw: bigint) => Number(formatUnits(raw, 8)).toLocaleString("en-US", { maximumSignificantDigits: 5 });
@@ -54,17 +54,19 @@ function Result({ b }: { b: { status: string; hashes: string[]; error?: string }
   );
 }
 
+const tooLow = (h?: number) => (h === undefined ? "Health is too low" : `Health would be ${floor2(h).toFixed(2)}, minimum ${minHealthNow().toFixed(2)}`);
+
 function HealthBar({ h }: { h: number }) {
   const t = useT();
-  const label = t(!Number.isFinite(h) ? "borrow.noLoan" : h >= 1.6 ? "borrow.safe" : h >= MIN_HEALTH ? "borrow.watch" : "borrow.atRisk");
-  const color = !Number.isFinite(h) || h >= 1.6 ? "#B6F569" : h >= MIN_HEALTH ? "#FFD12F" : "#FC401F";
+  const label = t(!Number.isFinite(h) ? "borrow.noLoan" : h >= SAFE_HEALTH ? "borrow.safe" : h >= MIN_HEALTH ? "borrow.watch" : "borrow.atRisk");
+  const color = !Number.isFinite(h) || h >= SAFE_HEALTH ? "#B6F569" : h >= MIN_HEALTH ? "#FFD12F" : "#FC401F";
   const fill = !Number.isFinite(h) ? 100 : Math.max(4, Math.min(100, (h - 1) * 100));
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "var(--g60)" }}>
         <span>{t("borrow.healthAfter")}</span>
         <span className="num" style={{ color: "var(--ink)", fontWeight: 600 }}>
-          {Number.isFinite(h) ? h.toFixed(2) : "∞"} · {label}
+          {Number.isFinite(h) ? floor2(h).toFixed(2) : "∞"} · {label}
         </span>
       </div>
       <div style={{ height: 8, borderRadius: 4, background: "var(--raised)", marginTop: 6, overflow: "hidden" }}>
@@ -178,11 +180,14 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
   );
   const balance = address && <>Balance {usdc === undefined ? "…" : usdN(Number(usdc) / 1e6)}</>;
   const partOf = (raw: bigint, p: number, d: number) => inputAmount((raw * BigInt(p)) / 100n, d);
-  const safeMax = (room: number) => (
-    <button type="button" className="linkish" disabled={busy || room <= 0} onClick={() => setAmt((Math.floor(room * 100) / 100).toFixed(2))}>
-      {t("borrow.safeMax", { amount: usdN(room) })}
-    </button>
-  );
+  const safeMax = (room: number) => {
+    const most = floor2(room);
+    return (
+      <button type="button" className="linkish" disabled={busy || most <= 0} onClick={() => setAmt(most.toFixed(2))}>
+        {t("borrow.safeMax", { amount: usdN(most) })}
+      </button>
+    );
+  };
   /** What the main button says while something is missing. */
   const wait = (missing?: string) => (busy && !closing ? (b.step ?? "Working…") : loading ? (b.loadError ? "Try again in a minute" : "Loading…") : (missing ?? (!attest ? "Tick the box above to continue" : undefined)));
   const cta = (label: string, disabled: boolean, run: () => void) => (
@@ -306,7 +311,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
             ? connect
             : cta(
                 wait(
-                  !(spendN > 0) || amtRaw < 0n ? "Enter an amount" : spendN < MIN_PORT_USDC ? `Minimum is $${MIN_PORT_USDC}` : spendN > MAX_PORT_USDC ? `Maximum is $${MAX_PORT_USDC}` : usdc !== undefined && spendRaw > usdc ? "Not enough USDC" : amtRaw > 0n && !!buyPreview && buyPreview.h < minHealthNow() ? "Health is too low" : undefined,
+                  !(spendN > 0) || amtRaw < 0n ? "Enter an amount" : spendN < MIN_PORT_USDC ? `Minimum is $${MIN_PORT_USDC}` : spendN > MAX_PORT_USDC ? `Maximum is $${MAX_PORT_USDC}` : usdc !== undefined && spendRaw > usdc ? "Not enough USDC" : amtRaw > 0n && !!buyPreview && buyPreview.h < minHealthNow() ? tooLow(buyPreview?.h) : undefined,
                 ) ?? (amtRaw > 0n ? `Buy ${bought} and borrow ${usdN(Number(amtRaw) / 1e6)}` : `Buy ${bought} and deposit`),
                 spendRaw < 0n || amtRaw < 0n || spendN < MIN_PORT_USDC || spendN > MAX_PORT_USDC || (usdc !== undefined && spendRaw > usdc) || (amtRaw > 0n && !!buyPreview && buyPreview.h < minHealthNow()) || !b.builderCodeConfigured,
                 () => b.buyAndBorrow({ stock: basket ? undefined : sym, basketId: basket ? "big7" : undefined, spend: spendRaw, amount: amtRaw, slippageBps: BUY_SLIPPAGE_BPS, attestNonUS: attest }),
@@ -366,7 +371,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
                             : usdc !== undefined && marginRaw > usdc
                               ? "Not enough USDC"
                               : levPreview.h < minHealthNow()
-                                ? "Health is too low"
+                                ? tooLow(levPreview.h)
                                 : undefined,
                     ) ?? `Loop ${sym} ${lev / 10_000}x`),
                 !levPreview ||
@@ -450,7 +455,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
           {!address
             ? connect
             : cta(
-                wait(cf <= 0 && row ? `${sym} isn't accepted right now` : depRaw < 0n || amtRaw < 0n || (depRaw === 0n && amtRaw === 0n) ? "Enter an amount" : row && depRaw > row.wallet ? `Not enough ${sym}` : amtRaw > 0n && !!preview && preview.h < minHealthNow() ? "Health is too low" : undefined) ??
+                wait(cf <= 0 && row ? `${sym} isn't accepted right now` : depRaw < 0n || amtRaw < 0n || (depRaw === 0n && amtRaw === 0n) ? "Enter an amount" : row && depRaw > row.wallet ? `Not enough ${sym}` : amtRaw > 0n && !!preview && preview.h < minHealthNow() ? tooLow(preview?.h) : undefined) ??
                   (amtRaw > 0n ? `${depRaw > 0n ? "Deposit and borrow" : "Borrow"} ${usdN(Number(amtRaw) / 1e6)}` : "Deposit"),
                 depRaw < 0n || amtRaw < 0n || (depRaw === 0n && amtRaw === 0n) || (!!row && depRaw > row.wallet) || (cf <= 0 && depRaw > 0n) || (amtRaw > 0n && !!preview && preview.h < minHealthNow()) || !b.builderCodeConfigured,
                 () => {

@@ -28,7 +28,6 @@ export default function LearnPage() {
               New to stocks? <em>Start here.</em>
             </>
           }
-          sub="A few minutes each. Every guide ends with a button to try it."
         />
         {LEVELS.map((lvl) => {
           const guides = GUIDES.filter((g) => g.level === lvl.name);

@@ -11,3 +11,6 @@ export const signedPct = (v: number, digits: number) => {
 
 /** "0x1234…abcd": a shortened address for display. */
 export const shortAddr = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+
+/** Cut to two decimals, never rounded up: a limit must not promise a cent too much, and 1.299 must not read as 1.30. */
+export const floor2 = (n: number) => Math.floor(n * 100) / 100;

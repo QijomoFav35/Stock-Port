@@ -2,7 +2,8 @@
 import { encodeAbiParameters, encodeEventTopics, erc20Abi } from "viem";
 import { received } from "../lib/received.ts";
 import { stoppedAfter } from "../lib/partial.ts";
-import { readAmount } from "../lib/amount.ts";
+import { readAmount, usesDecimalComma } from "../lib/amount.ts";
+import { floor2 } from "../lib/format.ts";
 import { shareFor, shareOf } from "../lib/sellShare.ts";
 let bad = 0;
 const check = (name, got, want) => {
@@ -33,6 +34,20 @@ for (const [typed, want] of [
   ["1,2,3", undefined], ["1,23.45", undefined], ["12.34,5", undefined], ["1,234.5.6", undefined], ["0,123,456", undefined], ["1.2.3", undefined], ["1e5", undefined], ["-5", undefined],
   ["1,234,", ""], ["1,234,5", ""], ["1,234,56", ""],
 ]) check(`reads "${typed}"`, readAmount(typed), want);
+// Where a comma marks the decimals, one more zero never changes the amount.
+for (const [typed, want] of [["1,00", "1.00"], ["1,000", "1.000"], ["12,345", "12.345"], ["1.234,50", "1234.50"], ["1,234,567", "1234567"], ["1.5", "1.5"], ["1.000", "1.000"]])
+  check(`reads "${typed}" with a decimal comma`, readAmount(typed, true), want);
+for (const [language, want] of [["en-US", false], ["en-NG", false], ["en-GB", false], ["de-DE", true], ["fr-FR", true], ["pt-BR", true], ["??", false]])
+  check(`${language} decimal comma`, usesDecimalComma(language), want);
+// The safe maximum never leaves health under the floor, and health under the floor never reads as the floor.
+let over = 0;
+for (let c = 1; c < 5000; c++) {
+  const weighted = c * 0.7913;
+  const most = floor2(weighted / 1.3 - 1e-6);
+  if (most > 0 && weighted / most < 1.3) over++;
+}
+check("safe maximum keeps the floor", over, 0);
+check("1.2996 reads as 1.29", floor2(1.2996).toFixed(2), "1.29");
 // Every key on the way to a number must be let through, or it can't be typed.
 for (const whole of ["1,234,567.89", "12.345.678,9", "1234.56", "0,125"])
   check(`"${whole}" can be typed`, [...whole].every((_, i) => readAmount(whole.slice(0, i + 1)) !== undefined), true);
