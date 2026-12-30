@@ -73,7 +73,7 @@ function candles(symbol: string, feed: string, span: Interval): Promise<Candle[]
 }
 export const prefetchChart = (symbol: string, feed: string) => void candles(symbol, feed, "60").catch(() => {});
 
-export default function PerpsChart({ symbol, feed, name, price, lines, first, calm }: { symbol: string; feed: string; name: string; price?: number; lines?: ChartLine[]; /** One hour candles that came with the page. */ first?: Candle[]; /** Reads the other intervals only when someone taps them. */ calm?: boolean }) {
+export default function PerpsChart({ symbol, feed, name, price, lines, first, calm, times = 1 }: { symbol: string; feed: string; name: string; price?: number; lines?: ChartLine[]; /** One hour candles that came with the page. */ first?: Candle[]; /** Reads the other intervals only when someone taps them. */ calm?: boolean; /** Shares in one token, for a chart per token. */ times?: number }) {
   const tr = useTr();
   const box = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -134,8 +134,9 @@ export default function PerpsChart({ symbol, feed, name, price, lines, first, ca
     if (!made || !feed) return;
     let dead = false;
     last.current = null;
-    const draw = (rows: Candle[], place: boolean) => {
-      if (dead || !series.current || !rows.length) return;
+    const draw = (read: Candle[], place: boolean) => {
+      if (dead || !series.current || !read.length) return;
+      const rows = times === 1 ? read : read.map((r) => ({ time: r.time, open: r.open * times, high: r.high * times, low: r.low * times, close: r.close * times }));
       series.current.setData(rows as unknown as CandlestickData<UTCTimestamp>[]);
       if (place) chart.current?.timeScale().setVisibleLogicalRange({ from: rows.length - 70, to: rows.length + 3 });
       last.current = rows[rows.length - 1];
@@ -166,7 +167,7 @@ export default function PerpsChart({ symbol, feed, name, price, lines, first, ca
       clearTimeout(ahead);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [made, symbol, feed, span, again]);
+  }, [made, symbol, feed, span, again, times]);
 
   // Entry, liquidation and TP/SL of the open position, as on other trading screens.
   const drawn = JSON.stringify(lines ?? []);

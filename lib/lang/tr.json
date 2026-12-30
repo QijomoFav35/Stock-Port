@@ -416,6 +416,8 @@
  "Every top-up is a public Protected event on Basescan": "Her takviye Basescan'de herkese açık bir Protected olayıdır",
  "Onchain stats.": "Onchain istatistikler.",
  "{0} perp price": "{0} perp fiyatı",
+ "{0} perp price for {1} shares": "{1} hisse için {0} perp fiyatı",
+ "{0} shares": "{0} hisse",
  "Unchanged": "Değişmedi",
  "What to watch:": "İzlenecekler:",
  "{0} is halted by the issuer. Buying opens again when it resumes.": "{0} ihraççı tarafından durduruldu. Yeniden başlayınca alımlar açılır.",

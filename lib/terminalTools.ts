@@ -15,11 +15,15 @@ import { getSafetyScore } from "@/lib/loanSafety";
 import { marketNow } from "@/lib/marketSession";
 import { USDC_BASE, MIN_PORT_USDC, MAX_PORT_USDC } from "@/lib/constants";
 import { BASKET_VAULT, basketVaultAbi } from "@/lib/basketVault";
+import { companyName } from "@/lib/companies";
+import { BASKET_WORDS, doubt, howMuch, named, readOrder } from "@/lib/orderText";
 
+export type HeldStock = { symbol: string; name: string; address: string; decimals: number; nav: number };
 export type TerminalRow = { label: string; value: string; delta?: number; sub?: string };
 export type TerminalAction =
   | { kind: "buy"; basketId: string; name: string; usd: number }
-  | { kind: "sell"; basketId?: string; symbol?: string; name: string; pctBps: number }
+  /** Exactly one of `pctBps` (a part of it) and `usd` (dollars of it). `stocks` is what the browser needs to turn dollars into a share. */
+  | { kind: "sell"; basketId?: string; symbol?: string; name: string; pctBps?: number; usd?: number; stocks?: Record<string, HeldStock> }
   | { kind: "swap"; from: "ETH" | "USDC"; amount: string }
   | { kind: "link"; label: string; href: string; note: string };
 export type TerminalBlock = { text?: string; title?: string; rows?: TerminalRow[]; action?: TerminalAction };
@@ -33,16 +37,6 @@ export const NAMES = `Baskets: ${BASKETS.map((b) => b.name).join(", ")}. Stocks:
 
 // ------------------------------------------------------------------ name lookup
 
-const BASKET_WORDS: [RegExp, string][] = [
-  [/\b(big ?7|big seven|mag ?7|magnificent ?7|magnificent seven)\b/i, "big7"],
-  [/\bai ?bubble\b/i, "ai-bubble"],
-  [/\bipo ?szn\b|\bipo season\b/i, "ipo-szn"],
-  [/\bport ?elon\b|\belon\b/i, "port-elon"],
-  [/\bcrypto ?(port|bros)\b/i, "crypto-bros"],
-  [/\bchips? ?port\b/i, "chip-port"],
-  [/\bcloud ?port\b/i, "cloud-port"],
-];
-
 /** A basket named in free text, by id, name or a common nickname. */
 export function basketFromText(text: string): Basket | undefined {
   const t = text.toLowerCase();
@@ -50,17 +44,10 @@ export function basketFromText(text: string): Basket | undefined {
   return BASKETS.find((b) => t.includes(b.name.toLowerCase()) || t.includes(b.id));
 }
 
-/** A stock in our universe named in free text: "nvda", "NVDAc", "nvidia" is not matched (tickers only). */
+/** The first stock of ours named in free text, by ticker or company: "nvda", "NVDAc", "Nvidia". */
 export function symbolFromText(text: string): string | undefined {
-  const words = text.toUpperCase().match(/[A-Z]{2,6}C?/g) ?? [];
-  // "now" is a word first and ServiceNow's ticker second: only NOW in capitals inside a normal sentence, NOWc or the name count.
-  const now = /\bnowc\b|\bservice ?now\b/i.test(text) || (/\bNOW\b/.test(text) && /[a-z]/.test(text));
-  for (const w of words) {
-    if ((w === "NOW" || w === "NOWC") && !now) continue;
-    const hit = UNIVERSE.find((u) => u.toUpperCase() === w || u.toUpperCase() === w + "C");
-    if (hit) return hit;
-  }
-  return /\bservice ?now\b/i.test(text) ? "NOWc" : undefined;
+  const t = named(text).find((x) => "symbol" in x);
+  return t && "symbol" in t ? t.symbol : undefined;
 }
 
 // ------------------------------------------------------------------ read tools
@@ -147,20 +134,39 @@ export function buildBuyAction(a: { basket?: string; usd?: number }): TerminalBl
   return { action: { kind: "buy", basketId: b.id, name: b.name, usd: Math.round(usd * 100) / 100 } };
 }
 
-export function buildSellAction(a: { basket?: string; symbol?: string; percent?: number }): TerminalBlock {
-  const pct = a.percent === undefined ? 100 : Number(a.percent);
-  if (!Number.isFinite(pct) || pct <= 0 || pct > 100) return { text: "How much of it? Say a percent, like 25%, 50% or all." };
-  const pctBps = Math.round(pct * 100);
+/** One stock is bought on its own page. */
+const buyStockLink = (symbol: string): TerminalBlock => ({
+  action: { kind: "link", label: `Buy ${tick(symbol)}`, href: `/stocks/${symbol.toLowerCase()}`, note: `Buy ${companyName(symbol)} on its own page, from $${MIN_PORT_USDC}.` },
+});
+
+/** A sale needs a size: a percent or dollars, never a default. */
+export async function buildSellAction(a: { basket?: string; symbol?: string; percent?: number; usd?: number }): Promise<TerminalBlock> {
   const sym = a.symbol ? symbolFromText(a.symbol) : undefined;
-  if (sym) return { action: { kind: "sell", symbol: sym, name: tick(sym), pctBps } };
-  const b = a.basket ? findBasket(a.basket) ?? basketFromText(a.basket) : undefined;
-  if (b) return { action: { kind: "sell", basketId: b.id, name: b.name, pctBps } };
-  return { text: "Sell which basket or stock?" };
+  const b = !sym && a.basket ? findBasket(a.basket) ?? basketFromText(a.basket) : undefined;
+  if (!sym && !b) return { text: "Sell which basket or stock?" };
+  const what = sym ? { symbol: sym, name: tick(sym) } : { basketId: b!.id, name: b!.name };
+  if ((a.percent === undefined) === (a.usd === undefined)) return { text: howMuch(what.name) };
+  if (a.percent !== undefined) {
+    if (!Number.isFinite(a.percent) || a.percent <= 0 || a.percent > 100) return { text: howMuch(what.name) };
+    return { action: { kind: "sell", ...what, pctBps: Math.round(a.percent * 100) } };
+  }
+  const usd = Math.round(Number(a.usd) * 100) / 100;
+  if (!Number.isFinite(usd) || usd <= 0) return { text: howMuch(what.name) };
+  const list = await listTokenizedStocks().catch(() => []);
+  const legs = sym ? [sym] : b!.legs.map((l) => l.symbol);
+  const stocks: Record<string, HeldStock> = {};
+  for (const s of legs) {
+    const t = list.find((x) => x.symbol === s);
+    if (!t?.nav_price) return { text: `Prices aren't loading right now. Say a percent of your ${what.name}, like 50%.` };
+    stocks[s] = { symbol: s, name: t.name, address: t.contract_address, decimals: t.decimals, nav: t.nav_price };
+  }
+  return { action: { kind: "sell", ...what, usd, stocks } };
 }
 
-export function buildTokenSwapAction(a: { from?: string; amount?: number }): TerminalBlock {
+export function buildTokenSwapAction(a: { from?: string; to?: string; amount?: number }): TerminalBlock {
   const from = String(a.from ?? "").toUpperCase();
   if (from !== "ETH" && from !== "USDC") return { text: "Swap from ETH or from USDC?" };
+  if (a.to && a.to.toUpperCase() !== (from === "ETH" ? "USDC" : "ETH")) return { text: "Here I can only swap between ETH and USDC." };
   const amount = Number(a.amount);
   if (!Number.isFinite(amount) || amount <= 0 || amount > (from === "ETH" ? 1 : 2000)) {
     return { text: from === "ETH" ? "How much ETH? Up to 1 ETH here." : "How much USDC? Up to $2,000 here." };
@@ -195,7 +201,7 @@ export const TOOL_SCHEMAS = [
     type: "function",
     function: {
       name: "buy_basket",
-      description: "Prepare a basket buy for the user to review and sign. Only when the user asks to buy.",
+      description: "Prepare a basket buy for the user to review and sign. Only when the user asks to buy. Never pick a basket or an amount the user didn't name.",
       parameters: { type: "object", properties: { basket: { type: "string", description: "Basket name or id" }, usd: { type: "number", description: "USDC to spend" } }, required: ["basket", "usd"] },
     },
   },
@@ -203,10 +209,10 @@ export const TOOL_SCHEMAS = [
     type: "function",
     function: {
       name: "sell",
-      description: "Prepare a sale to USDC for the user to review and sign. Only when the user asks to sell.",
+      description: "Prepare a sale to USDC for the user to review and sign. Only when the user asks to sell. Give percent or usd, whichever the user said. If they gave neither, leave both out and they will be asked.",
       parameters: {
         type: "object",
-        properties: { basket: { type: "string" }, symbol: { type: "string", description: "Stock ticker like NVDA" }, percent: { type: "number", description: "1 to 100, default 100" } },
+        properties: { basket: { type: "string" }, symbol: { type: "string", description: "Stock ticker like NVDA" }, percent: { type: "number", description: "Part of the holding, 1 to 100. 100 only if the user said all." }, usd: { type: "number", description: "Dollars to sell" } },
       },
     },
   },
@@ -215,15 +221,30 @@ export const TOOL_SCHEMAS = [
     function: {
       name: "swap_eth_usdc",
       description: "Prepare an ETH<->USDC swap on Base for the user to review and sign.",
-      parameters: { type: "object", properties: { from: { type: "string", enum: ["ETH", "USDC"] }, amount: { type: "number" } }, required: ["from", "amount"] },
+      parameters: { type: "object", properties: { from: { type: "string", enum: ["ETH", "USDC"] }, to: { type: "string", description: "The token the user wants" }, amount: { type: "number" } }, required: ["from", "to", "amount"] },
     },
   },
   { type: "function", function: { name: "open_borrow", description: "Open the Borrow page, optionally for one stock.", parameters: { type: "object", properties: { symbol: { type: "string" } } } } },
   { type: "function", function: { name: "open_loan_guard", description: "Open Loan Guard setup." } },
 ] as const;
 
-/** Runs one AI tool call. Unknown tools and bad arguments come back as plain text, never as an action. */
-export async function runTool(name: string, rawArgs: string, wallet?: string): Promise<TerminalBlock[]> {
+/** What the person typed, oldest first, and whether they write 1.5 as 1,5. */
+export type Said = { texts: string[]; comma: boolean };
+
+/** Runs one AI tool call. A trade that the person's own words don't back becomes a question (lib/orderText.ts). */
+export async function runTool(name: string, rawArgs: string, wallet: string | undefined, said: Said): Promise<TerminalBlock[]> {
+  const blocks = await callTool(name, rawArgs, wallet);
+  const last = said.texts[said.texts.length - 1] ?? "";
+  return blocks.map((b) => {
+    if (!b.action || b.action.kind === "link") return b;
+    const why = doubt(b.action, said.texts, said.comma);
+    const sym = why && b.action.kind === "buy" ? symbolFromText(last) : undefined;
+    return sym ? buyStockLink(sym) : why ? { text: why } : b;
+  });
+}
+
+/** Unknown tools and bad arguments come back as plain text, never as an action. */
+async function callTool(name: string, rawArgs: string, wallet?: string): Promise<TerminalBlock[]> {
   let args: Record<string, unknown> = {};
   try {
     args = rawArgs ? (JSON.parse(rawArgs) as Record<string, unknown>) : {};
@@ -240,9 +261,9 @@ export async function runTool(name: string, rawArgs: string, wallet?: string): P
     case "buy_basket":
       return [buildBuyAction({ basket: s("basket"), usd: n("usd") })];
     case "sell":
-      return [buildSellAction({ basket: s("basket"), symbol: s("symbol"), percent: n("percent") })];
+      return [await buildSellAction({ basket: s("basket"), symbol: s("symbol"), percent: n("percent"), usd: n("usd") })];
     case "swap_eth_usdc":
-      return [buildTokenSwapAction({ from: s("from"), amount: n("amount") })];
+      return [buildTokenSwapAction({ from: s("from"), to: s("to"), amount: n("amount") })];
     case "open_borrow":
       return [buildLoanAction({ symbol: s("symbol") })];
     case "open_loan_guard":
@@ -254,33 +275,18 @@ export async function runTool(name: string, rawArgs: string, wallet?: string): P
 
 // ------------------------------------------------------------------ fast path (no AI)
 
-const amountIn = (t: string) => {
-  const m = t.match(/\$\s?(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s?(?:usd|usdc|dollars?|bucks)\b/i);
-  return m ? Number(m[1] ?? m[2]) : undefined;
-};
-const percentIn = (t: string) => {
-  if (/\b(all|everything|max|100 ?%)\b/i.test(t)) return 100;
-  if (/\bhalf\b/i.test(t)) return 50;
-  const m = t.match(/(\d+(?:\.\d+)?)\s?%/);
-  return m ? Number(m[1]) : undefined;
-};
-
 /** Common requests answered without any AI call. Undefined when the request needs the AI. */
-export async function parseIntent(q: string, wallet?: string): Promise<TerminalBlock[] | undefined> {
+export async function parseIntent(q: string, wallet?: string, comma = false): Promise<TerminalBlock[] | undefined> {
   const t = q.trim().toLowerCase();
   if (!t) return undefined;
-  if (/^(buy|get|invest|put|port)\b/.test(t)) {
-    const b = basketFromText(t);
-    const usd = amountIn(t);
-    if (b && usd !== undefined) return [buildBuyAction({ basket: b.id, usd })];
+  const o = readOrder(q, comma);
+  if (o?.kind === "buy") return ["symbol" in o.target ? buyStockLink(o.target.symbol) : buildBuyAction({ basket: o.target.basketId, usd: o.usd })];
+  if (o?.kind === "sell") {
+    const what = "symbol" in o.target ? { symbol: o.target.symbol } : { basket: o.target.basketId };
+    const size = !o.size ? {} : "usd" in o.size ? { usd: o.size.usd } : { percent: o.size.pctBps / 100 };
+    return [await buildSellAction({ ...what, ...size })];
   }
-  if (/^sell\b/.test(t)) {
-    const b = basketFromText(t);
-    const sym = b ? undefined : symbolFromText(q);
-    if (b || sym) return [buildSellAction({ basket: b?.id, symbol: sym, percent: percentIn(t) })];
-  }
-  const swap = t.match(/^(?:swap|convert|change)\s+(\d+(?:\.\d+)?)\s*(eth|usdc)\b/);
-  if (swap) return [buildTokenSwapAction({ from: swap[2], amount: Number(swap[1]) })];
+  if (o?.kind === "swap") return [buildTokenSwapAction(o)];
   if (/^(my )?(portfolio|holdings|positions|balance|bag)$|^what do i (own|hold|have)\??$|^show (me )?my (portfolio|holdings|stocks)$/.test(t)) {
     return getPortfolioSnapshot(wallet);
   }

@@ -15,11 +15,14 @@ export default function StockChart({
   feed,
   name,
   first,
+  shares = 1,
 }: {
   symbol: string;
   feed: string;
   name: string;
   first: Candle[];
+  /** Shares in one token. The chart follows the token, like every other price on the page. */
+  shares?: number;
 }) {
   const tr = useTr();
   const box = useRef<HTMLDivElement>(null);
@@ -41,10 +44,10 @@ export default function StockChart({
   const still = <PerpsStill rows={first} />;
   return (
     <div ref={box} className="card stk-chart">
-      <div className="stk-src">{tr.rich("{0} perp price", name)}</div>
+      <div className="stk-src">{shares === 1 ? tr.rich("{0} perp price", name) : tr.rich("{0} perp price for {1} shares", name, String(shares))}</div>
       {live ? (
         <Suspense fallback={still}>
-          <Live symbol={symbol} feed={feed} name={name} first={first.length ? first : undefined} calm />
+          <Live symbol={symbol} feed={feed} name={name} first={first.length ? first : undefined} calm times={shares} />
         </Suspense>
       ) : (
         still

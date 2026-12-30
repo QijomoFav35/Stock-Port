@@ -423,6 +423,8 @@
  "Every top-up is a public Protected event on Basescan": "每次补充都是 Basescan 上公开的 Protected 事件",
  "Onchain stats.": "链上数据。",
  "{0} perp price": "{0} 永续合约价格",
+ "{0} perp price for {1} shares": "{0} 永续合约价格（{1} 股）",
+ "{0} shares": "{0} 股",
  "Unchanged": "无变化",
  "What to watch:": "关注要点：",
  "{0} is halted by the issuer. Buying opens again when it resumes.": "{0} 已被发行方暂停。恢复后将重新开放买入。",

@@ -416,6 +416,8 @@
  "Every top-up is a public Protected event on Basescan": "Cada recarga es un evento Protected público en Basescan",
  "Onchain stats.": "Estadísticas onchain.",
  "{0} perp price": "Precio perp de {0}",
+ "{0} perp price for {1} shares": "Precio perp de {0} por {1} acciones",
+ "{0} shares": "{0} acciones",
  "Unchanged": "Sin cambios",
  "What to watch:": "Qué vigilar:",
  "{0} is halted by the issuer. Buying opens again when it resumes.": "{0} está suspendida por el emisor. Las compras se reabren cuando se reanude.",

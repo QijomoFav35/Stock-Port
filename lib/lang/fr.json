@@ -410,6 +410,8 @@
  "Every top-up is a public Protected event on Basescan": "Chaque apport est un événement Protected public sur Basescan",
  "Onchain stats.": "Statistiques onchain.",
  "{0} perp price": "Cours perp de {0}",
+ "{0} perp price for {1} shares": "Cours perp de {0} pour {1} actions",
+ "{0} shares": "{0} actions",
  "Unchanged": "Inchangé",
  "What to watch:": "À surveiller :",
  "{0} is halted by the issuer. Buying opens again when it resumes.": "{0} est suspendue par l'émetteur. Les achats rouvriront à la reprise.",

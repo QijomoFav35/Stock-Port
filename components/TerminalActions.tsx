@@ -9,14 +9,18 @@ import Link from "next/link";
 import { useAccount, useWalletClient } from "wagmi";
 import { formatUnits, parseUnits } from "viem";
 import { usePortBundle } from "@/hooks/usePortBundle";
+import { useHeldUsd } from "@/hooks/useHeldUsd";
 import { useSell } from "@/hooks/useSell";
 import { useTokenSwap } from "@/hooks/useTokenSwap";
 import ConnectButton from "@/components/ConnectButton";
 import EligibilityText from "@/components/EligibilityText";
+import { shareFor } from "@/lib/sellShare";
 import type { TerminalAction } from "@/lib/terminalTools";
 import Success from "@/components/Success";
 import { useTr } from "@/components/LangProvider";
 
+/** One object, so the balances aren't read again on every draw. */
+const NO_STOCKS = {};
 const ATTEST_KEY = "sp_attest_non_us";
 const usd = (x: number) => "$" + x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -133,7 +137,19 @@ function SellAction({ a }: { a: Extract<TerminalAction, { kind: "sell" }> }) {
   const s = useSell(wc, address);
   const [ok, setOk] = useAttest();
   const busy = ["quoting", "confirming", "pending"].includes(s.status);
-  const pct = a.pctBps === 10_000 ? "all" : `${a.pctBps / 100}%`;
+  const { read } = useHeldUsd(address, a.stocks ?? NO_STOCKS, Object.keys(a.stocks ?? NO_STOCKS));
+  const pct = a.usd !== undefined ? usd(a.usd) : a.pctBps === 10_000 ? "all" : `${(a.pctBps ?? 0) / 100}%`;
+  /** Dollars become a share of the balance at the moment of pricing, as on the Sell page. */
+  const share = async () => {
+    if (a.usd === undefined) {
+      if (!a.pctBps) throw new Error("Say how much to sell.");
+      return a.pctBps;
+    }
+    const now = Object.values(await read()).reduce((x, y) => x + y, 0);
+    const bps = shareFor(a.usd, now);
+    if (!bps) throw new Error(`Not enough ${a.name}. You have ${usd(now)}.`);
+    return bps;
+  };
   if (s.status === "success" && s.result) {
     return (
       <Done kind="sell" amount={Number(formatUnits(s.result.got ?? BigInt(s.result.quote.minUsdc), 6))} sub={s.result.got ? "It's in your wallet" : undefined} chips={[`${pct} of ${a.name} → USDC`]} />
@@ -168,7 +184,7 @@ function SellAction({ a }: { a: Extract<TerminalAction, { kind: "sell" }> }) {
             step={s.step}
             label="Review"
             disabled={!ok}
-            onClick={() => void s.sell(a.basketId ? { basket: a.basketId } : { symbol: a.symbol! }, a.pctBps, ok)}
+            onClick={() => void s.sell(a.basketId ? { basket: a.basketId } : { symbol: a.symbol! }, share, ok)}
           />
         </>
       )}
