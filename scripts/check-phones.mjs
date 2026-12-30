@@ -39,7 +39,26 @@ const shim = () => {
   Object.defineProperty(window, "visualViewport", { get: () => t, configurable: true });
   // As in a real browser: a new page size is a new view size.
   addEventListener("resize", () => t.dispatchEvent(new Event("resize")));
+  // Seen in a recording of an iPhone 15 Pro Max: with the keyboard up it puts the page back to where it was when the
+  // field was tapped, each time a script scrolls it, and says so with a scroll event. Code that answers that event by
+  // scrolling again shakes the page without end.
+  let pushy = false;
+  let own = 0;
+  addEventListener("pointerdown", () => (own = scrollY), true);
+  const by = window.scrollBy.bind(window);
+  const back = () =>
+    setTimeout(() => {
+      if (!pushy || !cut || Math.abs(scrollY - own) < 1) return;
+      by({ top: own - scrollY, behavior: "instant" });
+      setTimeout(() => t.dispatchEvent(new Event("scroll")), 40); // a frame or two later, as on the phone
+    }, 40);
+  window.scrollBy = (...x) => {
+    by(...x);
+    back();
+  };
   window.__keys = (h, over) => {
+    pushy = !!over;
+    back();
     cut = h;
     const r = document.activeElement?.getBoundingClientRect();
     // An iPhone moves the view until the field is in it.
@@ -110,6 +129,22 @@ for (const [name, engine, device, kind] of PHONES) {
   await page.tap(field);
   await page.waitForTimeout(100);
   await up();
+  // Nothing may move by itself once the keyboard is up.
+  const moves = await page.evaluate(async (sel) => {
+    await new Promise((r) => setTimeout(r, 900));
+    const el = document.querySelector(sel);
+    const tray = () => document.querySelector(".term-tray")?.getBoundingClientRect().height ?? 0;
+    let n = 0;
+    let last = `${el.getBoundingClientRect().top} ${tray()}`;
+    for (const end = performance.now() + 2000; performance.now() < end; ) {
+      await new Promise((r) => requestAnimationFrame(r));
+      const now = `${el.getBoundingClientRect().top} ${tray()}`;
+      if (now !== last) n++;
+      last = now;
+    }
+    return n;
+  }, field);
+  check("the page stands still", moves === 0, `moved ${moves} times in 2 seconds`);
   let s = await page.evaluate(look, field);
   const seen = () => s.field.top >= Math.max(s.top, s.bar.bottom) - 1 && s.field.bottom <= s.end;
   check("the box is in view above the keyboard", seen(), JSON.stringify(s));

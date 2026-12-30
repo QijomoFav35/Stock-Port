@@ -1,5 +1,9 @@
-/** Fired when the part of the page in view changes while a phone's keyboard is up (components/PhoneKeyboard.tsx). */
-export const KEYBOARD_MOVE = "sp:keyboard-move";
+/**
+ * Fired once each time a phone's keyboard has come to rest at a new height (components/PhoneKeyboard.tsx). Never while
+ * the view is moving. Don't scroll the page in answer to it, or to any event of visualViewport: an iPhone puts the page
+ * back where it wants it, and the two shake the screen without end (Dec 30, 2026).
+ */
+export const KEYBOARD_REST = "sp:keyboard-rest";
 
 const NO_KEYS = /^(?:checkbox|radio|range|button|submit|reset|file|color|image|hidden)$/;
 /** A field that brings up the keyboard. */

@@ -5,7 +5,7 @@
  * shortens only the view, and some browsers shorten the page itself. The bottom menu steps aside in all three.
  */
 import { useEffect } from "react";
-import { KEYBOARD_MOVE, isTyping } from "@/lib/phoneKeyboard";
+import { KEYBOARD_REST, isTyping } from "@/lib/phoneKeyboard";
 
 export default function PhoneKeyboard() {
   useEffect(() => {
@@ -16,6 +16,7 @@ export default function PhoneKeyboard() {
     let wide = vv.width;
     let up = false; // the keyboard was seen
     let timer = 0;
+    let rest = 0;
     let touched: EventTarget | null = null;
     let at = 0;
 
@@ -24,26 +25,44 @@ export default function PhoneKeyboard() {
       up = false;
       root.removeAttribute("data-kb");
     };
+    // Written when the keyboard has come to rest, and only when its height changed. Never on a scroll: what moves with
+    // the view would make the phone move the view again.
+    let written = 0;
+    const write = () => {
+      if (!isTyping(document.activeElement) || Math.abs(vv.height - written) < 2) return;
+      written = vv.height;
+      root.style.setProperty("--vv-top", `${Math.max(0, vv.offsetTop)}px`);
+      root.style.setProperty("--vv-h", `${vv.height}px`);
+      window.dispatchEvent(new Event(KEYBOARD_REST));
+    };
     const measure = () => {
       if (vv.width !== wide) {
         wide = vv.width; // turned on its side
         full = vv.height;
       }
       full = Math.max(full, vv.height);
-      root.style.setProperty("--vv-top", `${Math.max(0, vv.offsetTop)}px`);
-      root.style.setProperty("--vv-h", `${vv.height}px`);
       const covered = full - vv.height > 120 && vv.scale < 1.05;
       if (covered) {
         up = true;
-          }
+        if (isTyping(document.activeElement)) root.setAttribute("data-kb", "");
+      }
       // Android's back button puts the keyboard away and leaves the cursor in the field.
-      else if (up) off();
-      if (!covered || isTyping(document.activeElement)) window.dispatchEvent(new Event(KEYBOARD_MOVE));
+      else if (up) {
+        off();
+        document.querySelector<HTMLElement>("[data-pin] input:focus")?.blur(); // the home box goes back to its place
+      }
+      window.clearTimeout(rest);
+      rest = window.setTimeout(write, 250);
     };
     const into = (e: FocusEvent) => {
       if (!isTyping(e.target)) return;
       window.clearTimeout(timer);
-      measure();
+      // A first guess, so the chat's field is above the keyboard from the start and the phone has nothing to move.
+      if (!up) {
+        written = 0;
+        root.style.setProperty("--vv-top", "0px");
+        root.style.setProperty("--vv-h", `${Math.round(full * 0.5)}px`);
+      }
       // A tap in the field brings the keyboard up. When a script puts the cursor there it may stay away: wait and see.
       if (touched === e.target && Date.now() - at < 1000) root.setAttribute("data-kb", "");
     };
@@ -64,7 +83,6 @@ export default function PhoneKeyboard() {
     document.addEventListener("focusout", out);
     document.addEventListener("click", tap);
     vv.addEventListener("resize", measure);
-    vv.addEventListener("scroll", measure);
     return () => {
       off();
       document.removeEventListener("pointerdown", touch, true);
@@ -72,7 +90,7 @@ export default function PhoneKeyboard() {
       document.removeEventListener("focusout", out);
       document.removeEventListener("click", tap);
       vv.removeEventListener("resize", measure);
-      vv.removeEventListener("scroll", measure);
+      window.clearTimeout(rest);
     };
   }, []);
   return null;

@@ -14,7 +14,7 @@ import type { BoxLines } from "@/lib/liveIdeas";
 import { companyName, ticker } from "@/lib/companies";
 import { find, meant } from "@/lib/find";
 import { usePerpsOn } from "@/hooks/usePerpsOn";
-import { KEYBOARD_MOVE } from "@/lib/phoneKeyboard";
+import { KEYBOARD_REST } from "@/lib/phoneKeyboard";
 import { TURNS, ideas, type Idea } from "@/lib/promptIdeas";
 import { TERMINAL_OPEN, TERMINAL_SHOWN, openTerminal } from "@/lib/terminalBus";
 import { useTr } from "@/components/LangProvider";
@@ -160,33 +160,56 @@ export default function TerminalHeroBar({ start }: { start: BoxLines }) {
     return () => clearTimeout(t);
   }, [shown, list.length]);
 
-  // Phones: the box goes right under the top bar, and the tray ends above the keyboard. Done before the keyboard comes
-  // up, so the phone has no reason to move the page itself, and again when the keyboard has its size.
-  const place = useCallback(() => {
+  // Phones: while someone types, the box is pinned under the top bar, over a plain backdrop, and its tray ends above the
+  // keyboard. The page behind it never scrolls (see lib/phoneKeyboard.ts for why it must not).
+  const [pin, setPin] = useState(false);
+  const barBottom = () => document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0;
+  const toTop = () => {
     const el = box.current;
-    const vv = window.visualViewport;
-    if (!el || !vv || !onTouch()) return;
-    const bar = document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0;
-    const want = Math.max(bar - vv.offsetTop, 0) + 12;
-    const by = el.getBoundingClientRect().top - vv.offsetTop - want;
-    if (Math.abs(by) > 1) window.scrollBy({ top: by, behavior: "instant" });
-    const bottom = el.getBoundingClientRect().bottom - vv.offsetTop;
-    el.style.setProperty("--tray-h", `${Math.max(132, vv.height - bottom - 12)}px`);
-  }, []);
+    if (!el || !onTouch()) return;
+    const slot = el.parentElement!;
+    slot.style.height = `${el.offsetHeight}px`; // keeps its place in the page
+    slot.style.setProperty("--pin-top", `${Math.max(barBottom(), 0) + 12}px`);
+    slot.style.setProperty("--tray-h", `${Math.max(132, window.innerHeight * 0.5 - barBottom() - 96)}px`);
+    slot.setAttribute("data-pin", ""); // at once, so the phone finds the field in view before it brings up the keyboard
+    setPin(true);
+  };
   useEffect(() => {
-    if (!focused || !onTouch()) return;
-    // Until the reader scrolls: from then on the page is theirs.
-    const stop = () => window.removeEventListener(KEYBOARD_MOVE, place);
-    window.addEventListener(KEYBOARD_MOVE, place);
-    window.addEventListener("touchmove", stop, { once: true, passive: true });
-    return () => {
-      stop();
-      window.removeEventListener("touchmove", stop);
+    if (!pin) return;
+    const fit = () => {
+      const el = box.current;
+      const slot = el?.parentElement;
+      const vv = window.visualViewport;
+      if (!el || !slot || !vv) return;
+      // Some phones have moved the view a little by now. One step, and only here.
+      const top = Math.max(barBottom(), vv.offsetTop) + 12;
+      slot.style.setProperty("--pin-top", `${top}px`);
+      slot.style.setProperty("--tray-h", `${Math.max(132, vv.offsetTop + vv.height - top - el.offsetHeight - 24)}px`);
     };
-  }, [focused, place]);
+    window.addEventListener(KEYBOARD_REST, fit);
+    return () => window.removeEventListener(KEYBOARD_REST, fit);
+  }, [pin]);
+  const letGo = () => {
+    const slot = box.current?.parentElement;
+    slot?.removeAttribute("data-pin");
+    slot?.style.removeProperty("height");
+    setPin(false);
+  };
 
   return (
-    <div ref={box} data-term-keep className={`term-hero${open && list.length ? " open" : ""}`} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
+    <div
+      className="term-slot"
+      data-pin={pin ? "" : undefined}
+      onPointerDown={(e) => {
+        // A tap beside the box puts it back. An iPhone doesn't take the cursor out by itself.
+        if (pin && e.target === e.currentTarget) input.current?.blur();
+      }}
+    >
+    <div ref={box} data-term-keep className={`term-hero${open && list.length ? " open" : ""}`} onBlur={(e) => {
+        if (e.currentTarget.contains(e.relatedTarget)) return;
+        setOpen(false);
+        letGo();
+      }}>
       <form
         className="term-pill"
         role="search"
@@ -208,7 +231,7 @@ export default function TerminalHeroBar({ start }: { start: BoxLines }) {
           onFocus={() => {
             setFocused(true);
             setOpen(true);
-            place();
+            toTop();
           }}
           onBlur={() => {
             setFocused(false);
@@ -265,6 +288,7 @@ export default function TerminalHeroBar({ start }: { start: BoxLines }) {
           ))}
         </ul>
       )}
+    </div>
     </div>
   );
 }
