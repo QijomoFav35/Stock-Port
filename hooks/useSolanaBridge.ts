@@ -39,7 +39,7 @@ export function useSolanaBridge(account: Address | undefined, from?: { address: 
   const [error, setError] = useState<string>();
   const [quote, setQuote] = useState<SolanaQuote>();
   const [pending, setPending] = useState<Pending | null>(null);
-  const [received, setReceived] = useState<{ amount?: string; symbol?: string; toChainId: number }>();
+  const [received, setReceived] = useState<{ amount?: string; symbol?: string; toChainId: number; other?: boolean }>();
   const running = useRef(false);
   const latest = useRef(0);
   const quotedAt = useRef(0);
@@ -71,11 +71,11 @@ export function useSolanaBridge(account: Address | undefined, from?: { address: 
       save(account, null);
       setPending(null);
       if (s.state === "done") {
-        setReceived({ amount: s.received, symbol: s.symbol, toChainId: pending.toChainId });
+        setReceived({ amount: s.received, symbol: s.symbol, toChainId: pending.toChainId, other: s.other });
         setStatus("success");
       } else {
         setStatus("error");
-        setError(s.state === "refunded" ? "The bridge couldn't finish and sent your money back." : "The bridge didn't go through. Check the transaction in your wallet.");
+        setError(s.state === "refunded" ? "The bridge couldn't finish and sent your money back. It can come back as USDC or another token, on the network you sent from." : "The bridge didn't go through. Check the transaction in your wallet.");
       }
     };
     void look();

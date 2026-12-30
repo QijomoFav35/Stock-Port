@@ -4,8 +4,9 @@
  * whole site. When the browser can't reach LI.FI, our server asks instead (app/api/bridge). Nothing LI.FI answers is
  * trusted: checkBridgeTx reads every tx before the wallet opens.
  */
-import { decodeAbiParameters, getAddress, isAddress, isAddressEqual, toHex, zeroAddress, type Address, type Hex } from "viem";
+import { getAddress, isAddress, isAddressEqual, toHex, zeroAddress, type Address, type Hex } from "viem";
 import { BASE_CHAIN, BRIDGE_CHAINS, type BridgeChain } from "@/lib/bridgeChains";
+import { BridgeTxError, ROUTES, checkBridgeCall } from "@/lib/bridgeTx";
 
 export { BASE_CHAIN, BRIDGE_CHAINS, type BridgeChain };
 export const ALL_CHAINS = [BASE_CHAIN, ...BRIDGE_CHAINS];
@@ -35,7 +36,8 @@ export type BridgeQuote = BridgeAsk & {
   seconds: number;
   tx: { to: Address; data: Hex; value: Hex };
 };
-export type BridgeState = { state: "waiting" | "done" | "refunded" | "failed"; received?: string; symbol?: string };
+/** other: what arrived isn't the token that was asked for, or only a part of it. */
+export type BridgeState = { state: "waiting" | "done" | "refunded" | "failed"; received?: string; symbol?: string; other?: boolean };
 
 /** Something to tell the person as it is. */
 export class BridgeError extends Error {}
@@ -45,40 +47,16 @@ export class BridgeCheckError extends BridgeError {
   }
 }
 
-/** Every LI.FI bridge call starts with this struct. */
-const BRIDGE_DATA = [
-  {
-    type: "tuple",
-    components: [
-      { name: "transactionId", type: "bytes32" },
-      { name: "bridge", type: "string" },
-      { name: "integrator", type: "string" },
-      { name: "referrer", type: "address" },
-      { name: "sendingAssetId", type: "address" },
-      { name: "receiver", type: "address" },
-      { name: "minAmount", type: "uint256" },
-      { name: "destinationChainId", type: "uint256" },
-      { name: "hasSourceSwaps", type: "bool" },
-      { name: "hasDestinationCall", type: "bool" },
-    ],
-  },
-] as const;
-
-/** LI.FI's own contract, the exact amount, the right network at the end and the right wallet as receiver. */
-export function checkBridgeTx(tx: { to: Address; data: Hex; value: Hex }, want: Pick<BridgeAsk, "chainId" | "token" | "account" | "toChainId"> & { amount: bigint }) {
+/** What the call really does must match what was asked, see lib/bridgeTx.ts. */
+export function checkBridgeTx(tx: { to: Address; data: Hex; value: Hex }, want: Omit<BridgeAsk, "amount"> & { amount: bigint; minimum: bigint }) {
   const x = bridgeChain(want.chainId);
-  if (!x || !isAddressEqual(tx.to, x.contract)) throw new BridgeCheckError("the bridge pointed at an unknown contract");
-  const native = isAddressEqual(want.token, zeroAddress);
-  if (BigInt(tx.value) !== (native ? want.amount : 0n)) throw new BridgeCheckError("the bridge asked for a different amount");
-  let d;
+  if (!x) throw new BridgeCheckError("the bridge pointed at an unknown contract");
   try {
-    [d] = decodeAbiParameters(BRIDGE_DATA, `0x${tx.data.slice(10)}`);
-  } catch {
-    throw new BridgeCheckError("the bridge call can't be read");
+    checkBridgeCall(tx, { ...want, contract: x.contract });
+  } catch (e) {
+    if (e instanceof BridgeTxError) throw new BridgeCheckError(e.message);
+    throw e;
   }
-  if (d.destinationChainId !== BigInt(want.toChainId)) throw new BridgeCheckError("the bridge ends on another network");
-  if (!isAddressEqual(d.receiver, want.account)) throw new BridgeCheckError("the money would go to another address");
-  if (d.hasDestinationCall) throw new BridgeCheckError("the bridge runs extra steps on the way");
 }
 
 // LI.FI's API, the same calls from the browser and from our server.
@@ -106,6 +84,12 @@ type LifiQuote = {
   transactionRequest?: { to: Address; data: Hex; value?: string; chainId: number };
 };
 
+/**
+ * LI.FI's "smart deposits" send the money to a new address made for one order and swap it from there. Nothing in the
+ * transaction says whose address that is, so it is refused by lib/bridgeTx.ts and never asked for.
+ */
+export const NO_DEPOSITS = "smartDeposits";
+
 export async function getBridgeQuote(ask: BridgeAsk, key?: string): Promise<BridgeQuote> {
   const x = bridgeChain(ask.chainId);
   if (!x || !askOk(ask)) throw new BridgeError("That route isn't supported.");
@@ -113,11 +97,11 @@ export async function getBridgeQuote(ask: BridgeAsk, key?: string): Promise<Brid
   try {
     q = await lifi<LifiQuote>(
       "quote",
-      { fromChain: String(x.id), toChain: String(ask.toChainId), fromToken: ask.token, toToken: ask.toToken, fromAmount: ask.amount, fromAddress: ask.payer, toAddress: ask.account, slippage: "0.005", order: "FASTEST", allowDestinationCall: "false" },
+      { fromChain: String(x.id), toChain: String(ask.toChainId), fromToken: ask.token, toToken: ask.toToken, fromAmount: ask.amount, fromAddress: ask.payer, toAddress: ask.account, slippage: "0.005", order: "FASTEST", allowDestinationCall: "false", allowBridges: ROUTES.join(), denyExchanges: NO_DEPOSITS },
       { key },
     );
   } catch (e) {
-    if (e instanceof LifiError && e.status === 404) throw new BridgeError("No route for this amount right now. Try a bigger amount.");
+    if (e instanceof LifiError && e.status === 404) throw new BridgeError("No route we can check right now. Try another amount, token or network.");
     throw e;
   }
   const { action: a, estimate: e, transactionRequest: r } = q;
@@ -127,7 +111,7 @@ export async function getBridgeQuote(ask: BridgeAsk, key?: string): Promise<Brid
   if (!isAddressEqual(a.toToken.address, ask.toToken)) throw new BridgeCheckError("the route ends in another token");
   if (!isAddressEqual(ask.token, zeroAddress) && (!e.approvalAddress || !isAddressEqual(e.approvalAddress, x.contract))) throw new BridgeCheckError("approval to an unknown contract");
   const tx = { to: r.to, data: r.data, value: toHex(BigInt(r.value ?? "0")) };
-  checkBridgeTx(tx, { ...ask, amount: BigInt(ask.amount) });
+  checkBridgeTx(tx, { ...ask, amount: BigInt(ask.amount), minimum: BigInt(e.toAmountMin) });
   const inUsd = Number(e.fromAmountUSD);
   const outUsd = Number(e.toAmountUSD);
   if (!(outUsd >= inUsd * 0.9)) throw new BridgeError("Fees would take too much of this amount. Try a bigger one.");
@@ -157,15 +141,20 @@ export async function getBridgeBalances(payer: Address, key?: string): Promise<B
   return out;
 }
 
-type LifiStatus = { status?: string; substatus?: string; sending?: { txHash?: string }; receiving?: { amount?: string; token?: { symbol?: string; decimals?: number } } };
+export type LifiStatus = { status?: string; substatus?: string; sending?: { txHash?: string }; receiving?: { amount?: string; token?: { symbol?: string; decimals?: number } } };
+
+/** LI.FI's answer about a bridge that it knows. Everything it isn't sure about is still under way. */
+export function readStatus(s: LifiStatus): BridgeState {
+  // A refund is reported as done by some routes and as failed by others.
+  if (s.substatus === "REFUNDED") return { state: "refunded" };
+  if (s.status === "DONE") {
+    const t = s.receiving;
+    return { state: "done", received: t?.amount && t.token?.decimals !== undefined ? String(Number(t.amount) / 10 ** t.token.decimals) : undefined, symbol: t?.token?.symbol, other: s.substatus === "PARTIAL" || undefined };
+  }
+  return { state: s.status === "FAILED" ? "failed" : "waiting" };
+}
 
 export async function getBridgeState(tx: Hex, chainId: number, toChainId: number, key?: string): Promise<BridgeState> {
   const s = await lifi<LifiStatus>("status", { txHash: tx, fromChain: String(chainId), toChain: String(toChainId) }, { key, timeout: 10_000 });
-  if (s.sending?.txHash?.toLowerCase() !== tx.toLowerCase()) return { state: "waiting" };
-  if (s.status === "DONE" && s.substatus === "REFUNDED") return { state: "refunded" };
-  if (s.status === "DONE") {
-    const t = s.receiving;
-    return { state: "done", received: t?.amount && t.token?.decimals !== undefined ? String(Number(t.amount) / 10 ** t.token.decimals) : undefined, symbol: t?.token?.symbol };
-  }
-  return { state: s.status === "FAILED" ? "failed" : "waiting" };
+  return s.sending?.txHash?.toLowerCase() === tx.toLowerCase() ? readStatus(s) : { state: "waiting" };
 }

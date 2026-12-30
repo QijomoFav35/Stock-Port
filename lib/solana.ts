@@ -3,7 +3,7 @@
  * a node without sending it, before anyone sees a price. The other networks are in lib/bridge.ts.
  */
 import { zeroAddress, type Address } from "viem";
-import { BASE_CHAIN, BridgeCheckError, BridgeError, LifiError, bridgeChain, lifi, type BridgeState } from "@/lib/bridge";
+import { BASE_CHAIN, BridgeCheckError, BridgeError, LifiError, NO_DEPOSITS, bridgeChain, lifi, readStatus, type BridgeState, type LifiStatus } from "@/lib/bridge";
 import { SOL_CHAIN_ID, SOL_COSTS, SOL_NATIVE, SOL_USDC, SolanaCheckError, checkDryRun, checkSolanaTx, readTable, readTx, tokenAccount, type DryRun } from "@/lib/solanaTx";
 
 export const SOLANA = {
@@ -66,6 +66,7 @@ export async function getSolanaQuote(ask: SolanaAsk): Promise<SolanaQuote> {
       slippage: "0.005",
       // The one route whose transaction names the receiver, see lib/solanaTx.ts.
       allowBridges: "mayan",
+      denyExchanges: NO_DEPOSITS,
     };
     // LI.FI now and then finds no route and then does a moment later.
     q = await lifi<LifiQuote>("quote", params).catch(async (e) => {
@@ -123,7 +124,6 @@ export async function getSolanaBalances(owner: string): Promise<{ items: SolanaB
   };
 }
 
-type LifiStatus = { status?: string; substatus?: string; sending?: { txHash?: string }; receiving?: { amount?: string; token?: { symbol?: string; decimals?: number } } };
 /** A Solana transaction that isn't in a block after this time never will be: its block number ran out. */
 const LOST_MS = 4 * 60_000;
 
@@ -133,12 +133,8 @@ export async function getSolanaState(signature: string, sentAt: number): Promise
     rpc<{ value: ({ err: unknown } | null)[] }>("getSignatureStatuses", [[signature], { searchTransactionHistory: true }]).catch(() => null),
   ]);
   const known = s?.sending?.txHash === signature;
-  if (known && s?.status === "DONE") {
-    if (s.substatus === "REFUNDED") return { state: "refunded" };
-    const t = s.receiving;
-    return { state: "done", received: t?.amount && t.token?.decimals !== undefined ? String(Number(t.amount) / 10 ** t.token.decimals) : undefined, symbol: t?.token?.symbol };
-  }
-  if (known && s?.status === "FAILED") return { state: "failed" };
+  const told = known && s ? readStatus(s) : undefined;
+  if (told && told.state !== "waiting") return told;
   const st = chain?.value[0];
   if (st?.err) return { state: "failed" };
   // Only when both answered and neither has heard of it.
