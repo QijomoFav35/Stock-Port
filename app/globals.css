@@ -2723,6 +2723,11 @@ main {
   border-radius: 0 0 24px 24px;
   box-shadow: 0 12px 24px rgba(10, 11, 13, 0.08);
 }
+@media (pointer: coarse) {
+  .term-tray { max-height: var(--tray-h, 50dvh); overflow-y: auto; overscroll-behavior: contain; }
+  .term-tray button { min-height: 44px; }
+  .term-tray button:not(.term-page) { white-space: normal; }
+}
 .term-tray button {
   display: block;
   width: 100%;
@@ -2839,6 +2844,15 @@ main {
   .term-bubble {
     right: 12px;
     bottom: 80px;
+  }
+  /* The keyboard is up (components/PhoneKeyboard.tsx): the menu steps aside and the chat fills what is left in view. */
+  [data-kb] :is(.mnav, .term-bubble) {
+    visibility: hidden;
+  }
+  [data-kb] .term-panel:focus-within {
+    top: calc(var(--vv-top, 0px) + 8px);
+    bottom: auto;
+    height: calc(var(--vv-h, 70vh) - 16px);
   }
 }
 .term-log {

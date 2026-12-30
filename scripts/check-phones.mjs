@@ -1,0 +1,150 @@
+// Opens the site on iPhone and Android models with the keyboard up, and checks that people see what they type.
+// Safari's engine stands in for iPhones, Chrome for Android. The keyboard is a stand-in too: a browser on a computer has
+// none, so the three ways phones make room for it are played back here. A real phone is still worth a look.
+//   npm i --no-save playwright && npx playwright install webkit chromium
+//   npm run check-phones -- http://localhost:3000 [folder for pictures]
+let pw;
+try {
+  pw = await import(process.env.PLAYWRIGHT ?? "playwright");
+} catch {
+  console.log("Needs Playwright: npm i --no-save playwright && npx playwright install webkit chromium");
+  process.exit(1);
+}
+const { webkit, chromium, devices } = pw.default ?? pw;
+const [url = "http://localhost:3000", out] = process.argv.slice(2);
+
+// over: the page stays and the view moves over it (iPhone). view: only the view gets shorter (Chrome on Android).
+// page: the page itself gets shorter (other Android browsers, and how Safari 26 places fixed bars).
+const PHONES = [
+  ["iPhone SE", webkit, "iPhone SE (3rd gen)", "over"],
+  ["iPhone 15", webkit, "iPhone 15", "over"],
+  ["iPhone 15, fixed bars above the keyboard", webkit, "iPhone 15", "page"],
+  ["iPhone 15 Pro Max", webkit, "iPhone 15 Pro Max", "over"],
+  ["Pixel 7", chromium, "Pixel 7", "view"],
+  ["Galaxy S9+", chromium, "Galaxy S9+", "view"],
+  ["Galaxy S9+, page resized", chromium, "Galaxy S9+", "page"],
+];
+/** A visualViewport that a test can shorten. */
+const shim = () => {
+  const t = new EventTarget();
+  let cut = 0;
+  let pan = 0;
+  const get = (k, f) => Object.defineProperty(t, k, { get: f });
+  get("width", () => document.documentElement.clientWidth || innerWidth);
+  get("height", () => innerHeight - cut);
+  get("offsetTop", () => pan);
+  get("offsetLeft", () => 0);
+  get("pageTop", () => scrollY + pan);
+  get("scale", () => 1);
+  Object.defineProperty(window, "visualViewport", { get: () => t, configurable: true });
+  // As in a real browser: a new page size is a new view size.
+  addEventListener("resize", () => t.dispatchEvent(new Event("resize")));
+  window.__keys = (h, over) => {
+    cut = h;
+    const r = document.activeElement?.getBoundingClientRect();
+    // An iPhone moves the view until the field is in it.
+    pan = h && over && r ? Math.min(h, Math.max(0, r.bottom + 24 - (innerHeight - h))) : 0;
+    t.dispatchEvent(new Event("resize"));
+    if (pan) t.dispatchEvent(new Event("scroll"));
+  };
+};
+const look = (sel) => {
+  const box = (e) => e && (({ top, bottom, height }) => ({ top, bottom, height }))(e.getBoundingClientRect());
+  const vv = window.visualViewport;
+  const menu = document.querySelector(".mnav");
+  return { top: vv.offsetTop, end: vv.offsetTop + vv.height, field: box(document.querySelector(sel)), tray: box(document.querySelector(".term-tray")), bar: box(document.querySelector(".topbar")), menu: !!menu && getComputedStyle(menu).visibility === "visible" && getComputedStyle(menu).display !== "none", wide: document.documentElement.scrollWidth - innerWidth };
+};
+
+let bad = 0;
+for (const [name, engine, device, kind] of PHONES) {
+  const browser = await engine.launch();
+  const ctx = await browser.newContext({ ...devices[device], colorScheme: "dark" });
+  await ctx.route("**/*privy.io/**", (r) => r.abort());
+  // Safari's engine turns a local http address into https when the page asks for it. Only here, that request is dropped.
+  if (url.startsWith("http:"))
+    await ctx.route((u) => u.href.startsWith(url) && !/\.\w+$|^\/(api|_next)\//.test(u.pathname), async (r) => {
+      if (r.request().resourceType() !== "document") return r.continue();
+      const x = await r.fetch();
+      const headers = { ...x.headers() };
+      headers["content-security-policy"] = (headers["content-security-policy"] ?? "").replace(/;?\s*upgrade-insecure-requests/, "");
+      await r.fulfill({ response: x, headers });
+    });
+  await ctx.addInitScript(shim);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const size = page.viewportSize();
+  const keys = Math.round(size.height * 0.45);
+  const up = async () => {
+    if (kind === "page") await page.setViewportSize({ width: size.width, height: size.height - keys });
+    else await page.evaluate(([h, over]) => window.__keys(h, over), [keys, kind === "over"]);
+    await page.waitForTimeout(500);
+  };
+  const down = async () => {
+    if (kind === "page") await page.setViewportSize(size);
+    else await page.evaluate(() => window.__keys(0));
+    await page.waitForTimeout(600);
+  };
+  const check = (what, ok, more = "") => {
+    if (!ok) bad++;
+    console.log(`${ok ? "PASS" : "FAIL"}  ${name}: ${what}${ok ? "" : ` ${more}`}`);
+  };
+  const shot = async (n) => {
+    if (!out) return;
+    await page.evaluate((h) => {
+      const d = document.createElement("div");
+      d.id = "__kb";
+      d.style.cssText = `position:fixed;left:0;right:0;bottom:0;height:${h}px;background:#3a3a3c;z-index:99999;color:#fff;display:grid;place-items:center;font:600 16px system-ui`;
+      d.textContent = "keyboard";
+      if (h) document.body.append(d);
+    }, kind === "page" ? 0 : keys);
+    await page.screenshot({ path: `${out}/${name.replace(/\W+/g, "-")}-${n}.png` });
+    await page.evaluate(() => document.getElementById("__kb")?.remove());
+  };
+
+  // The box on the home page.
+  const field = ".term-pill input";
+  await page.goto(url, { waitUntil: "load" });
+  await page.waitForTimeout(3000);
+  check("the menu shows at rest", (await page.evaluate(look, field)).menu);
+  await page.tap(field);
+  await page.waitForTimeout(100);
+  await up();
+  let s = await page.evaluate(look, field);
+  const seen = () => s.field.top >= Math.max(s.top, s.bar.bottom) - 1 && s.field.bottom <= s.end;
+  check("the box is in view above the keyboard", seen(), JSON.stringify(s));
+  check("the suggestions end above the keyboard", s.tray && s.tray.bottom <= s.end && s.tray.height > 100, JSON.stringify(s));
+  check("the menu is out of the way", !s.menu);
+  check("nothing runs off the side", s.wide <= 0, String(s.wide));
+  await shot("open");
+  await page.locator(field).pressSequentially("amd", { delay: 40 });
+  await page.waitForTimeout(900);
+  s = await page.evaluate(look, field);
+  check("still in view while typing", seen() && (!s.tray || s.tray.bottom <= s.end), JSON.stringify(s));
+  await shot("typed");
+  await page.evaluate(() => document.activeElement.blur());
+  await down();
+  s = await page.evaluate(look, field);
+  check("the menu is back afterwards", s.menu && !s.tray);
+
+  // An amount on the swap card.
+  await page.goto(`${url}/swap`, { waitUntil: "load" });
+  await page.waitForTimeout(3500);
+  const amount = 'section[aria-label="Swap and bridge"] input';
+  if (await page.locator(amount).count()) {
+    await page.locator(amount).first().tap();
+    await page.waitForTimeout(100);
+    await up();
+    check("Swap: the menu is out of the way", !(await page.evaluate(look, amount)).menu);
+    await shot("swap");
+    if (kind !== "over") {
+      // Android's back button: the keyboard goes, the cursor stays.
+      await down();
+      check("Swap: the menu is back after the back button", (await page.evaluate(look, amount)).menu);
+    }
+  } else check("Swap: found the amount field", false);
+  check("no errors on the page", !errors.length, errors.join(" | ").slice(0, 200));
+  await browser.close();
+}
+console.log(bad ? `${bad} failed` : "all passed");
+process.exit(bad ? 1 : 0);

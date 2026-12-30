@@ -131,7 +131,7 @@
  "Sign once to verify this wallet. Free, no transaction.": "Signez une fois pour vérifier ce wallet. Gratuit, sans transaction.",
  "Sign in": "Se connecter",
  "Your request runs after you sign in.": "Votre demande s'exécutera après la connexion.",
- "Ask about prices or your portfolio, or type a trade like “Buy $20 of Big 7”.": "Demandez un cours, votre portefeuille, ou tapez un ordre comme « Buy $20 of Big 7 ».",
+ "Ask about prices or your portfolio, or type a trade like “Buy $50 of Chip Port”.": "Demandez un cours, votre portefeuille, ou tapez un ordre comme « Buy $50 of Chip Port ».",
  "Thinking…": "Réflexion…",
  "Ask a follow-up…": "Posez une autre question…",
  "Ask Stock Port or type a trade…": "Interrogez Stock Port ou tapez un ordre…",
@@ -1101,5 +1101,12 @@
  "Drag to reorder": "Faites glisser pour réorganiser",
  "Move {0}. Use the up and down arrow keys.": "Déplacer {0}. Utilisez les flèches haut et bas.",
  "{0} removed from your watchlist": "{0} supprimé de votre liste de suivi",
- "Theme": "Thème"
+ "Theme": "Thème",
+ "Don't buy {0} yet, see the bear case": "N'achetez pas {0} tout de suite, voyez le scénario baissier",
+ "Try to talk yourself out of {0}": "Essayez de vous dissuader d'acheter {0}",
+ "{0} can wait, read both sides": "{0} peut attendre, lisez les deux côtés",
+ "Buy {0} of {1}": "Acheter {0} de {1}",
+ "Go long on {0} with perps": "Ouvrez un long sur {0} avec les perps",
+ "Go short on {0} with perps": "Ouvrez un short sur {0} avec les perps",
+ "Keep your {0} and borrow against it": "Gardez {0} et empruntez sans vendre"
 }

@@ -135,7 +135,7 @@
  "Sign once to verify this wallet. Free, no transaction.": "签名一次以验证此钱包。免费，不产生交易。",
  "Sign in": "登录",
  "Your request runs after you sign in.": "登录后将执行你的请求。",
- "Ask about prices or your portfolio, or type a trade like “Buy $20 of Big 7”.": "询问价格或你的投资组合，或输入交易，例如 “Buy $20 of Big 7”。",
+ "Ask about prices or your portfolio, or type a trade like “Buy $50 of Chip Port”.": "询问价格或你的投资组合，或输入交易，例如 “Buy $50 of Chip Port”。",
  "Thinking…": "思考中…",
  "Ask a follow-up…": "继续提问…",
  "Ask Stock Port or type a trade…": "向 Stock Port 提问或输入交易…",
@@ -1129,5 +1129,12 @@
  "Drag to reorder": "拖动以重新排序",
  "Move {0}. Use the up and down arrow keys.": "移动 {0}。使用上下方向键。",
  "{0} removed from your watchlist": "已将 {0} 从关注列表中移除",
- "Theme": "主题"
+ "Theme": "主题",
+ "Don't buy {0} yet, see the bear case": "先别买{0}，看看看跌理由",
+ "Try to talk yourself out of {0}": "试着说服自己别买{0}",
+ "{0} can wait, read both sides": "{0}可以等等，先看多空两面",
+ "Buy {0} of {1}": "买入 {0} 的 {1}",
+ "Go long on {0} with perps": "用永续合约做多{0}",
+ "Go short on {0} with perps": "用永续合约做空{0}",
+ "Keep your {0} and borrow against it": "持有{0}，用它抵押借款"
 }

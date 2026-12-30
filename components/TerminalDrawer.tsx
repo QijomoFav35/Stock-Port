@@ -256,7 +256,7 @@ export default function TerminalDrawer({ openWith }: { openWith?: string }) {
         ) : (
         <>
         <div className="term-log" aria-live="polite">
-          {turns.length === 0 && <p className="term-empty">{tr("Ask about prices or your portfolio, or type a trade like “Buy $20 of Big 7”.")}</p>}
+          {turns.length === 0 && <p className="term-empty">{tr("Ask about prices or your portfolio, or type a trade like “Buy $50 of Chip Port”.")}</p>}
           {turns.map((t, i) =>
             t.role === "user" ? (
               <div key={i} className="term-q">

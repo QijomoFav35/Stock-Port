@@ -132,7 +132,7 @@
  "Sign once to verify this wallet. Free, no transaction.": "Bu cüzdanı doğrulamak için bir kez imzalayın. Ücretsiz, işlem gerektirmez.",
  "Sign in": "Giriş yap",
  "Your request runs after you sign in.": "İsteğiniz giriş yaptıktan sonra çalışır.",
- "Ask about prices or your portfolio, or type a trade like “Buy $20 of Big 7”.": "Fiyatları veya portföyünüzü sorun ya da “Buy $20 of Big 7” gibi bir işlem yazın.",
+ "Ask about prices or your portfolio, or type a trade like “Buy $50 of Chip Port”.": "Fiyatları veya portföyünüzü sorun ya da “Buy $50 of Chip Port” gibi bir işlem yazın.",
  "Thinking…": "Düşünüyor…",
  "Ask a follow-up…": "Başka bir soru sorun…",
  "Ask Stock Port or type a trade…": "Stock Port'a sorun veya işlem yazın…",
@@ -1118,5 +1118,12 @@
  "Drag to reorder": "Sırayı değiştirmek için sürükleyin",
  "Move {0}. Use the up and down arrow keys.": "{0} taşı. Yukarı ve aşağı ok tuşlarını kullanın.",
  "{0} removed from your watchlist": "{0} takip listenizden silindi",
- "Theme": "Tema"
+ "Theme": "Tema",
+ "Don't buy {0} yet, see the bear case": "{0} almadan önce düşüş senaryosuna bak",
+ "Try to talk yourself out of {0}": "Kendini {0} almamaya ikna etmeyi dene",
+ "{0} can wait, read both sides": "{0} bekleyebilir, önce iki tarafı da oku",
+ "Buy {0} of {1}": "{0} tutarında {1} al",
+ "Go long on {0} with perps": "Perps ile {0} için long aç",
+ "Go short on {0} with perps": "Perps ile {0} için short aç",
+ "Keep your {0} and borrow against it": "{0} hisseni tut, karşılığında borç al"
 }

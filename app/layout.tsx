@@ -14,6 +14,7 @@ import { getLang, getTheme, phrasesOf } from "@/lib/i18nServer";
 import { PAGE_COLOR } from "@/lib/theme";
 import { htmlLang } from "@/lib/i18n";
 import { getTr } from "@/lib/i18nServer";
+import PhoneKeyboard from "@/components/PhoneKeyboard";
 import Touch from "@/components/Touch";
 import UndoToast from "@/components/UndoToast";
 import EnglishNote from "@/components/EnglishNote";
@@ -129,6 +130,7 @@ export default async function RootLayout({
           <Footer />
           <UndoToast />
           <Touch />
+          <PhoneKeyboard />
           <TerminalSlot />
           <WalletHost />
         </LangProvider>

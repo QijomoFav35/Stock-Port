@@ -144,6 +144,10 @@ agent at it (coding agents, Bankr, OpenClaw...).
 `/openapi.json` lists the paid brief in the format x402scan and other agent directories read. `npm run agent:sim` builds
 one-stock buys and sells through the MCP server and runs them on live Base state without signing. `npm run check-hours`
 checks the NYSE clock behind every market label.
+`npm run check-phones -- http://localhost:3000` opens the site on iPhone and Android models with the keyboard up, in
+Safari's engine and Chrome. Run it before merging anything people see on a phone. `npm run check-ideas` tests the lines
+in the home page's box.
+
 `npm run check-bridge` tests the safety check of the bridge on the other networks with real transactions and tampered
 ones. `npm run check-bridge-live` asks for a real price into and out of every network and reads each answer; nothing is
 sent.
