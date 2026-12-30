@@ -84,12 +84,11 @@ const look = (sel) =>
   }, sel);
 
 /** How often the page or a part of it moved on its own in `ms`. */
-const jitter = (sel, ms) =>
-  b.executeAsync(
-    (s, time, done) => {
-      let n = 0;
+const jitter = async (sel, ms) => {
+  await b.execute(
+    (s, time) => {
+      const j = (window.__jitter = { n: 0, far: 0 });
       let last = "";
-      let far = 0;
       let from;
       const end = performance.now() + time;
       const step = () => {
@@ -97,18 +96,20 @@ const jitter = (sel, ms) =>
         const v = window.visualViewport;
         const top = Math.round(e ? e.getBoundingClientRect().top - v.offsetTop : 0);
         const now = `${top} ${Math.round(scrollY)} ${Math.round(v.offsetTop)}`;
-        if (last && now !== last) n++;
+        if (last && now !== last) j.n++;
         last = now;
         from ??= top;
-        far = Math.max(far, Math.abs(top - from));
+        j.far = Math.max(j.far, Math.abs(top - from));
         if (performance.now() < end) requestAnimationFrame(step);
-        else done({ n, far });
       };
       requestAnimationFrame(step);
     },
     sel,
     ms,
   );
+  await pause(ms + 300);
+  return b.execute(() => window.__jitter);
+};
 const swipe = async (up) => {
   const { width, height } = await b.execute(() => ({ width: innerWidth, height: innerHeight }));
   const x = Math.round(width / 2);
@@ -161,8 +162,8 @@ try {
     check("the box is in view while typing", t.field.top >= t.vTop && t.field.bottom <= t.vEnd);
     await b.execute(() => document.activeElement.blur());
     await pause(2000);
-    await stopFilm();
     shot("4-after");
+    await stopFilm();
     const u = await look(FIELD);
     check("the menu is back at the bottom", !!u.menu && Math.abs(u.menu.bottom - u.inner) <= 2, `menu ends at ${u.menu?.bottom} of ${u.inner}`);
   });
