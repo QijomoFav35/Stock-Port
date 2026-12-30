@@ -79,7 +79,7 @@ jobs:
           ty=$(xcrun simctl list devicetypes -j | jq -r --arg n "$DEVICE" '.devicetypes[] | select(.name==$n) | .identifier')
           id=$(xcrun simctl create lab "$ty" "$rt"); echo "UDID=$id" >> "$GITHUB_ENV"; echo "$DEVICE on $rt"
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
-          xcrun simctl boot "$id"; open -a Simulator --args -CurrentDeviceUDID "$id"
+          xcrun simctl boot "$id"
       - uses: actions/download-artifact@v4
         with: { name: "site-${{ matrix.ref }}", path: site }
       - name: Unpack the site

@@ -26,7 +26,7 @@ const caps = ios
       "appium:wdaLaunchTimeout": 300_000,
       "appium:simulatorStartupTimeout": 600_000,
       "appium:webviewConnectTimeout": 60_000,
-      "appium:newCommandTimeout": 300,
+      "appium:newCommandTimeout": 1200,
     }
   : {
       platformName: "Android",
@@ -37,7 +37,7 @@ const caps = ios
       "appium:chromedriverAutodownload": true,
       "appium:adbExecTimeout": 180_000,
       "appium:uiautomator2ServerInstallTimeout": 180_000,
-      "appium:newCommandTimeout": 300,
+      "appium:newCommandTimeout": 1200,
       "goog:chromeOptions": { args: ["--disable-fre", "--no-first-run", "--no-default-browser-check"] },
     };
 
@@ -56,14 +56,15 @@ const b = await remote({ hostname: "127.0.0.1", port: 4723, logLevel: "error", c
 console.log("on the phone", new Date().toISOString());
 let film;
 const startFilm = (name) => {
-  film = ios ? spawn("xcrun", ["simctl", "io", process.env.UDID, "recordVideo", "--codec", "h264", "--force", `${out}/${name}.mp4`]) : spawn("adb", ["shell", "screenrecord", "--time-limit", "60", `/sdcard/${name}.mp4`]);
+  if (ios) return; // filming takes most of a free Mac: the phone then crawls
+  film = spawn("adb", ["shell", "screenrecord", "--time-limit", "60", `/sdcard/${name}.mp4`]);
   film.label = name;
 };
 const stopFilm = async () => {
-  if (ios) film.kill("SIGINT");
-  else execFileSync("adb", ["shell", "pkill", "-INT", "screenrecord"], { stdio: "ignore" });
+  if (ios) return;
+  execFileSync("adb", ["shell", "pkill", "-INT", "screenrecord"], { stdio: "ignore" });
   await pause(2500);
-  if (!ios) execFileSync("adb", ["pull", `/sdcard/${film.label}.mp4`, `${out}/${film.label}.mp4`], { stdio: "ignore" });
+  execFileSync("adb", ["pull", `/sdcard/${film.label}.mp4`, `${out}/${film.label}.mp4`], { stdio: "ignore" });
 };
 /** The whole screen, keyboard and browser bars included. */
 const shot = (name) => {
