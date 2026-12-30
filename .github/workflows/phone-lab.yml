@@ -84,15 +84,13 @@ jobs:
         with: { name: "site-${{ matrix.ref }}", path: site }
       - name: Unpack the site
         working-directory: site
-        run: tar -xzf site.tgz && npm ci --no-audit --no-fund --omit=dev
+        run: tar -xzf site.tgz && npm ci --no-audit --no-fund
       - name: Get the tools
         working-directory: scripts/phone-lab
         # The helper app that taps the screen comes ready made from its own project, in the version the driver asks for.
         run: |
           npm install --no-audit --no-fund
-          v=$(node -p "JSON.parse(require('fs').readFileSync('$(find node_modules -path '*/appium-webdriveragent/package.json' | head -1)')).version")
-          curl -fsSL -o wda.zip "https://github.com/appium/WebDriverAgent/releases/download/v$v/WebDriverAgentRunner-Build-Sim-arm64.zip"
-          mkdir -p wda && unzip -qo wda.zip -d wda
+          node node_modules/appium-xcuitest-driver/scripts/download-wda.mjs --outdir ./wda --platform iOS --kind sim
           echo "WDA=$(find "$PWD/wda" -name 'WebDriverAgentRunner-Runner.app' | head -1)" >> "$GITHUB_ENV"
       - name: Use the site
         timeout-minutes: 25
@@ -101,6 +99,7 @@ jobs:
           node scripts/phone-lab/front.mjs > front.log 2>&1 &
           (cd scripts/phone-lab && npx appium --log-level info --log-timestamp > ../../appium.log 2>&1 &)
           for i in $(seq 60); do curl -sf -o /dev/null localhost:8080/ && curl -sf -o /dev/null localhost:4723/status && break; sleep 2; done
+          curl -sf -o /dev/null localhost:8080/ || { tail -20 site.log; exit 1; }
           xcrun simctl bootstatus "$UDID" -b; sleep 60
           node scripts/phone-lab/lab.mjs ios "$DEVICE" out
       - if: always()
@@ -148,7 +147,7 @@ jobs:
         with: { name: "site-${{ matrix.ref }}", path: site }
       - name: Unpack the site
         working-directory: site
-        run: tar -xzf site.tgz && npm ci --no-audit --no-fund --omit=dev
+        run: tar -xzf site.tgz && npm ci --no-audit --no-fund
       - name: Get the tools
         working-directory: scripts/phone-lab
         run: npm install --no-audit --no-fund
@@ -159,6 +158,7 @@ jobs:
           node scripts/phone-lab/front.mjs > front.log 2>&1 &
           (cd scripts/phone-lab && npx appium --log-level warn --allow-insecure '*:chromedriver_autodownload' > ../../appium.log 2>&1 &)
           for i in $(seq 60); do curl -sf -o /dev/null localhost:8080/ && curl -sf -o /dev/null localhost:4723/status && break; sleep 2; done
+          curl -sf -o /dev/null localhost:8080/ || { tail -20 site.log; exit 1; }
           for i in $(seq 100); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 4; done; adb devices
           adb shell pm list packages | grep -iE "chrome|webview"
           adb shell settings put secure show_ime_with_hard_keyboard 1
@@ -166,7 +166,7 @@ jobs:
           sleep 40
           node scripts/phone-lab/lab.mjs android "Pixel 7" out
       - if: always()
-        run: mkdir -p out; tail -c 200000 appium.log > out/appium.txt || true; tail -c 50000 emulator.log > out/emulator.txt || true
+        run: mkdir -p out; tail -c 200000 appium.log > out/appium.txt || true; tail -c 50000 emulator.log > out/emulator.txt || true; tail -c 50000 site.log > out/site.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "android-${{ matrix.ref }}", path: out, retention-days: 14 }

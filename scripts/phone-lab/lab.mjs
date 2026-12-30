@@ -11,6 +11,7 @@ const URL = process.env.LAB_URL ?? "http://localhost:8080";
 mkdirSync(out, { recursive: true });
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
+const both = { "wdio:enforceWebDriverClassic": true };
 const caps = ios
   ? {
       platformName: "iOS",
@@ -50,7 +51,7 @@ const check = (what, ok, more = "") => {
 };
 
 console.log("starting", new Date().toISOString());
-const b = await remote({ hostname: "127.0.0.1", port: 4723, logLevel: "warn", connectionRetryTimeout: 900_000, connectionRetryCount: 1, capabilities: caps });
+const b = await remote({ hostname: "127.0.0.1", port: 4723, logLevel: "error", connectionRetryTimeout: 900_000, connectionRetryCount: 1, capabilities: { ...caps, ...both } });
 
 console.log("on the phone", new Date().toISOString());
 let film;
