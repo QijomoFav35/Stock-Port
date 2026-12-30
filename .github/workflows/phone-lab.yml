@@ -27,13 +27,34 @@ jobs:
         env:
           ASKED: ${{ inputs.ref }}
           MSG: ${{ github.event.head_commit.message }}
-        # "[also abc1234]" in a commit message opens that commit too, to compare.
+        # "[also <full commit id>]" in a commit message opens that commit too, to compare.
         run: |
-          also=$(printf '%s' "$MSG" | grep -oE '\[also [0-9a-f]{7,40}\]' | head -1 | grep -oE '[0-9a-f]{7,40}' || true)
+          also=$(printf '%s' "$MSG" | grep -oE '\[also [0-9a-f]{40}\]' | head -1 | grep -oE '[0-9a-f]{40}' || true)
           jq -cn --arg a "${ASKED:-$GITHUB_SHA}" --arg b "$also" '[$a, $b] | map(select(. != ""))' | sed 's/^/refs=/' >> "$GITHUB_OUTPUT"
 
-  iphone:
+  # Once, on the fastest machine. The phones start this copy.
+  build:
     needs: pick
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        ref: ${{ fromJSON(needs.pick.outputs.refs) }}
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_BASE_BUILDER_CODE: bc_testlab
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ matrix.ref }}", fetch-depth: 1 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-audit --no-fund && npm run build
+      - run: tar --exclude=.next/cache -czf site.tgz .next
+      - uses: actions/upload-artifact@v4
+        with: { name: "site-${{ matrix.ref }}", path: site.tgz, retention-days: 2, compression-level: 0 }
+
+  iphone:
+    needs: [pick, build]
     runs-on: macos-26
     timeout-minutes: 60
     strategy:
@@ -59,28 +80,37 @@ jobs:
           id=$(xcrun simctl create lab "$ty" "$rt"); echo "UDID=$id" >> "$GITHUB_ENV"; echo "$DEVICE on $rt"
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
           xcrun simctl boot "$id"; open -a Simulator --args -CurrentDeviceUDID "$id"
-      - name: Build the site
+      - uses: actions/download-artifact@v4
+        with: { name: "site-${{ matrix.ref }}", path: site }
+      - name: Unpack the site
         working-directory: site
-        run: npm ci --no-audit --no-fund && npm run build
+        run: tar -xzf site.tgz && npm ci --no-audit --no-fund --omit=dev
       - name: Get the tools
         working-directory: scripts/phone-lab
-        run: npm install --no-audit --no-fund
+        # The helper app that taps the screen comes ready made from its own project, in the version the driver asks for.
+        run: |
+          npm install --no-audit --no-fund
+          v=$(node -p "require('appium-webdriveragent/package.json').version")
+          curl -fsSL -o wda.zip "https://github.com/appium/WebDriverAgent/releases/download/v$v/WebDriverAgentRunner-Build-Sim-arm64.zip"
+          mkdir -p wda && unzip -qo wda.zip -d wda
+          echo "WDA=$(find "$PWD/wda" -name 'WebDriverAgentRunner-Runner.app' | head -1)" >> "$GITHUB_ENV"
       - name: Use the site
+        timeout-minutes: 25
         run: |
           (cd site && npx next start -p 3000 > ../site.log 2>&1 &)
           node scripts/phone-lab/front.mjs > front.log 2>&1 &
-          (cd scripts/phone-lab && npx appium --log-level warn > ../../appium.log 2>&1 &)
+          (cd scripts/phone-lab && npx appium --log-level info --log-timestamp > ../../appium.log 2>&1 &)
           for i in $(seq 60); do curl -sf -o /dev/null localhost:8080/ && curl -sf -o /dev/null localhost:4723/status && break; sleep 2; done
           xcrun simctl bootstatus "$UDID" -b; sleep 60
           node scripts/phone-lab/lab.mjs ios "$DEVICE" out
       - if: always()
-        run: mkdir -p out; tail -c 200000 appium.log > out/appium.txt; tail -c 50000 site.log > out/site.txt
+        run: mkdir -p out; tail -c 200000 appium.log > out/appium.txt || true; tail -c 50000 site.log > out/site.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "iphone-${{ matrix.ref }}", path: out, retention-days: 14 }
 
   android:
-    needs: pick
+    needs: [pick, build]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -90,7 +120,7 @@ jobs:
     env:
       GEO_OVERRIDE_COUNTRY: NG
       NEXT_TELEMETRY_DISABLED: "1"
-      NEXT_PUBLIC_BASE_BUILDER_CODE: bc_testlab
+      ANDROID_AVD_HOME: /home/runner/avd
       IMAGE: system-images;android-35;google_apis_playstore;x86_64
     steps:
       - uses: actions/checkout@v4
@@ -105,17 +135,21 @@ jobs:
           bin=$ANDROID_HOME/cmdline-tools/latest/bin
           yes | $bin/sdkmanager --licenses > /dev/null || true
           $bin/sdkmanager --install "$IMAGE" emulator platform-tools > /dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | $bin/avdmanager create avd -n lab -k "$IMAGE" -d pixel_7
-          echo "hw.keyboard=no" >> ~/.android/avd/lab.avd/config.ini
+          echo "hw.keyboard=no" >> $ANDROID_AVD_HOME/lab.avd/config.ini
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           nohup $ANDROID_HOME/emulator/emulator -avd lab -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
-      - name: Build the site
+      - uses: actions/download-artifact@v4
+        with: { name: "site-${{ matrix.ref }}", path: site }
+      - name: Unpack the site
         working-directory: site
-        run: npm ci --no-audit --no-fund && npm run build
+        run: tar -xzf site.tgz && npm ci --no-audit --no-fund --omit=dev
       - name: Get the tools
         working-directory: scripts/phone-lab
         run: npm install --no-audit --no-fund
       - name: Use the site
+        timeout-minutes: 25
         run: |
           (cd site && npx next start -p 3000 > ../site.log 2>&1 &)
           node scripts/phone-lab/front.mjs > front.log 2>&1 &
@@ -127,7 +161,7 @@ jobs:
           sleep 40
           node scripts/phone-lab/lab.mjs android "Pixel 7" out
       - if: always()
-        run: mkdir -p out; tail -c 200000 appium.log > out/appium.txt; tail -c 50000 emulator.log > out/emulator.txt
+        run: mkdir -p out; tail -c 200000 appium.log > out/appium.txt || true; tail -c 50000 emulator.log > out/emulator.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "android-${{ matrix.ref }}", path: out, retention-days: 14 }

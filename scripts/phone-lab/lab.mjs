@@ -21,7 +21,8 @@ const caps = ios
       "appium:nativeWebTap": true,
       "appium:connectHardwareKeyboard": false,
       "appium:safariInitialUrl": "about:blank",
-      "appium:wdaLaunchTimeout": 600_000,
+      ...(process.env.WDA && { "appium:usePreinstalledWDA": true, "appium:prebuiltWDAPath": process.env.WDA }),
+      "appium:wdaLaunchTimeout": 300_000,
       "appium:simulatorStartupTimeout": 600_000,
       "appium:webviewConnectTimeout": 60_000,
       "appium:newCommandTimeout": 300,
@@ -48,8 +49,10 @@ const check = (what, ok, more = "") => {
   console.log(l);
 };
 
+console.log("starting", new Date().toISOString());
 const b = await remote({ hostname: "127.0.0.1", port: 4723, logLevel: "warn", connectionRetryTimeout: 900_000, connectionRetryCount: 1, capabilities: caps });
 
+console.log("on the phone", new Date().toISOString());
 let film;
 const startFilm = (name) => {
   film = ios ? spawn("xcrun", ["simctl", "io", process.env.UDID, "recordVideo", "--codec", "h264", "--force", `${out}/${name}.mp4`]) : spawn("adb", ["shell", "screenrecord", "--time-limit", "60", `/sdcard/${name}.mp4`]);
@@ -118,6 +121,7 @@ const swipe = async (up) => {
     .perform();
 };
 const step = async (name, f) => {
+  console.log(name, new Date().toISOString());
   try {
     await f();
   } catch (e) {
