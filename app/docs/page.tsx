@@ -9,6 +9,7 @@ import InsightSources from "@/components/InsightSources";
 import { BASKET_VAULT } from "@/lib/basketVault";
 import { BASKET_SELL } from "@/lib/basketSell";
 import { AAVE_SPOKE, MIN_HEALTH, STOCK_RESERVES, WEEKEND_MIN_HEALTH } from "@/lib/aave";
+import { UNIVERSE } from "@/lib/baskets";
 import { NAV_DRIFT_MAX_PCT } from "@/lib/peg";
 import { LOAN_GUARD } from "@/lib/loanGuard";
 import { AUTOPILOT } from "@/lib/autopilotContract";
@@ -78,11 +79,15 @@ const Addr = ({ a, label }: { a: string; label: string }) => (
 async function stockRows() {
   const [tokens, meta] = await Promise.all([
     listTokenizedStocks().catch(() => []),
-    Promise.all(STOCK_RESERVES.map((r) => getMetadata(r.symbol).catch(() => undefined))),
+    Promise.all(UNIVERSE.map((s) => getMetadata(s).catch(() => undefined))),
   ]);
-  return STOCK_RESERVES.map((r) => {
-    const p = meta.find((x) => x?.symbol === r.symbol)?.prospectus_url;
-    return { symbol: r.symbol, token: r.token, name: tokens.find((t) => t.symbol === r.symbol)?.name, prospectus: p?.startsWith("https://") ? p : undefined };
+  // Every stock the site trades, not only the ones Aave lends against.
+  return UNIVERSE.flatMap((symbol) => {
+    const m = meta.find((x) => x?.symbol === symbol);
+    const t = tokens.find((x) => x.symbol === symbol);
+    const token = STOCK_RESERVES.find((r) => r.symbol === symbol)?.token ?? t?.contract_address ?? m?.contract_address;
+    const p = m?.prospectus_url;
+    return token ? [{ symbol, token, name: t?.name, prospectus: p?.startsWith("https://") ? p : undefined }] : [];
   });
 }
 
@@ -462,7 +467,7 @@ export default async function DocsPage() {
                 <b>Swaps (Buy and borrow, Loop, Close position):</b> the Aerodrome pool fee and any price impact, capped by the 1% slippage limit.
               </li>
               <li>
-                <b>Bridge:</b> LI.FI takes 0.25%, plus what the bridge itself charges. The full cost is shown before you confirm. Stock Port adds
+                <b>Bridge:</b> LI.FI takes 0.25%, plus what the bridge itself charges. From Solana you can bridge SOL and USDC to Base. The full cost is shown before you confirm. Stock Port adds
                 nothing.
               </li>
               <li>

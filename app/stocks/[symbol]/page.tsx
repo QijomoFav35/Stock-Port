@@ -96,6 +96,9 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
   ]);
   const onchain = token ? (await soon(pegHealthToShow([token]), []))[0]?.poolPrice : undefined;
   const halted = token && (await soon(keep(`halt:${symbol}`, 60_000, 60_000, () => corpActionStatuses([{ symbol, token: token.contract_address as `0x${string}` }])), []))[0]?.state === "paused";
+  // Splits change how many shares one token stands for (Sandisk: 8). Dividends move it by a fraction of a percent, not worth a line.
+  const per = token?.multiplier ?? 1;
+  const shares = per > 0 && Math.abs(per - 1) >= 0.01 ? Number(per.toFixed(4)) : 1;
   const [c1, c2] = stockColors(symbol);
   const reserve = STOCK_RESERVES.find((r) => r.symbol === symbol);
   const basket = basketFor(symbol);
@@ -152,6 +155,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
                 symbol={symbol}
                 feed={feed ?? symbol}
                 name={companyName(symbol)}
+                shares={shares}
                 first={candles.slice(-90).map(({ time, open, high, low, close }) => ({ time, open, high, low, close }))}
               />
             </div>
@@ -173,6 +177,12 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
               <span className="muted">{tr("Reference price (NAV)")}</span>
               <span className="num">{usd(token?.nav_price)}</span>
             </div>
+            {shares !== 1 && (
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+                <span className="muted">1 {symbol}</span>
+                <span className="num">{tr.rich("{0} shares", String(shares))}</span>
+              </div>
+            )}
             {onchain && (
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
                 <span className="muted">{tr("Pool price on Base")}</span>

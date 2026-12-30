@@ -13,6 +13,8 @@
     "check-lang": "node scripts/check-lang.mjs",
     "check-back": "node scripts/check-back.mjs",
     "check-money": "node --experimental-strip-types scripts/check-money.mjs",
+    "check-solana": "node --experimental-strip-types scripts/check-solana.mjs",
+    "check-orders": "node --experimental-strip-types scripts/check-orders.mjs",
     "agent:sim": "node --env-file-if-exists=.env.local scripts/simulate-agent-trades.mjs",
     "check-light": "node scripts/check-light-pages.mjs",
     "check-routes": "node --env-file-if-exists=.env.local scripts/check-routes.mjs",

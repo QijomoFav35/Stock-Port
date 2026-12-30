@@ -23,7 +23,7 @@ import { useTr } from "@/components/LangProvider";
 type Turn = { role: "user"; text: string } | { role: "assistant"; blocks: TerminalBlock[]; followUps?: string[] };
 
 const pct = (d: number) => `${d >= 0 ? "+" : "−"}${Math.abs(d * 100).toFixed(1)}%`;
-const asText = (t: Turn) => (t.role === "user" ? t.text : t.blocks.map((b) => [b.text, b.title, b.action && JSON.stringify(b.action)].filter(Boolean).join(" ")).join(" ").slice(0, 600));
+const asText = (t: Turn) => (t.role === "user" ? t.text : t.blocks.map((b) => [b.text, b.title, b.action && JSON.stringify({ ...b.action, stocks: undefined })].filter(Boolean).join(" ")).join(" ").slice(0, 600));
 
 /** Mounted by TerminalSlot the first time it is opened, so it starts open. `openWith` is what was typed. */
 export default function TerminalDrawer({ openWith }: { openWith?: string }) {

@@ -5,7 +5,8 @@
  *     here and answered from live data, with no AI call.
  *  2. Otherwise a two-step AI loop (lib/terminalLLM.ts: Gemini, Groq as failover): the model may call the tools in
  *     lib/terminalTools.ts, then writes a short answer from what they returned.
- * The model never writes calldata, addresses or slippage. A trade comes back as an intent that the browser carries
+ * The model never writes calldata, addresses or slippage. Its trades must match the words the person typed (doubt in
+ * lib/orderText.ts), or they become a question. A trade comes back as an intent that the browser carries
  * out with the app's own hooks, checked by lib/txGuard.ts, and the user reviews and signs it in their wallet.
  * Only for signed-in wallets, no balance needed (lib/terminalAuth.ts); the wallet comes from the session
  * cookie, never from the request body. Rate limit: 25 per minute per IP (lib/rateLimit.ts), plus a daily number of
@@ -14,6 +15,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { TOOL_SCHEMAS, parseIntent, runTool, type TerminalBlock } from "@/lib/terminalTools";
+import { usesDecimalComma } from "@/lib/amount";
+import { asksMore } from "@/lib/orderText";
 import { chatProviders, complete, llmConfigured, type ChatMsg } from "@/lib/terminalLLM";
 import { SESSION_LABEL, marketNow } from "@/lib/marketSession";
 import { spend } from "@/lib/dailyCap";
@@ -43,6 +46,7 @@ const SYSTEM = (m: ReturnType<typeof marketNow>, hasWallet: boolean) =>
     "- Never give financial advice: don't say what to buy or sell, don't predict prices. Explain and do what the user asks.",
     "- Never state a price, balance or rate you did not get from a tool in this conversation. Use get_markets or get_portfolio.",
     "- Use buy_basket, sell or swap_eth_usdc only when the user clearly asks to trade, with the amount they gave. If something is missing, ask.",
+    "- You can't wait for a price or a time, and you can't place limit orders. If asked, say so and don't prepare a trade.",
     "- A trade you prepare is NOT done: the user reviews it and signs in their wallet. Never say it was bought or sold.",
     "- If a question isn't about Stock Port, stocks, or the user's money on Stock Port, say you can only help with Stock Port.",
   ].join("\n");
@@ -61,10 +65,13 @@ export async function POST(req: NextRequest) {
   const { messages } = parsed.data;
   const last = messages[messages.length - 1];
   if (last.role !== "user") return NextResponse.json({ error: "bad_request" }, { status: 400 });
+  // Same rule as the number fields (components/AmountInput.tsx): the browser's language says what "1,000" means.
+  const comma = usesDecimalComma(req.headers.get("accept-language")?.split(/[,;]/)[0] || "en");
+  const said = { texts: messages.filter((m) => m.role === "user").map((m) => m.content), comma };
 
   // 1. Fast path: no AI, not counted.
   try {
-    const fast = await parseIntent(last.content, wallet);
+    const fast = await parseIntent(last.content, wallet, comma);
     if (fast) return reply(fast, "fast", last.content, wallet);
   } catch {
     /* fall through to the AI */
@@ -119,10 +126,12 @@ export async function POST(req: NextRequest) {
     const results: ChatMsg[] = [];
     let actions = 0;
     for (const call of first.toolCalls.slice(0, 3)) {
-      const out = await runTool(call.function.name, call.function.arguments, wallet);
+      const out = await runTool(call.function.name, call.function.arguments, wallet, said);
       for (const b of out) {
         if (b.action && ++actions > 1) continue; // one action card per answer
         blocks.push(b);
+        // Never let one card look like the whole request.
+        if (b.action && b.action.kind !== "link" && asksMore(last.content)) blocks.push({ text: "This is one step only. Ask for the next one when it's done." });
       }
       results.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(out).slice(0, 4000) });
     }
