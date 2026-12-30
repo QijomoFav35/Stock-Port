@@ -116,6 +116,9 @@ for (const [name, engine, device, kind] of PHONES) {
   check("the suggestions end above the keyboard", s.tray && s.tray.bottom <= s.end && s.tray.height > 100, JSON.stringify(s));
   check("the menu is out of the way", !s.menu);
   check("nothing runs off the side", s.wide <= 0, String(s.wide));
+  const lines = await page.locator(".term-tray button").allInnerTexts();
+  check("six lines, none an order", lines.length === 6 && !lines.some((x) => /^(buy|sell|go long|go short)/i.test(x)), lines.join(" | "));
+  if (out) console.log(`      ${lines.join(" | ")}`);
   await shot("open");
   await page.locator(field).pressSequentially("amd", { delay: 40 });
   await page.waitForTimeout(900);

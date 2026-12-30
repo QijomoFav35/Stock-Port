@@ -13,7 +13,7 @@ import StockIcon from "@/components/StockIcon";
 import TerminalHeroBar from "@/components/TerminalHeroBar";
 import Marquee from "@/components/Marquee";
 import Discover from "@/components/Discover";
-import { getDiscover } from "@/lib/discover";
+import { boxLines } from "@/lib/liveIdeas";
 import ReadyLink from "@/components/ReadyLink";
 import MarketRead from "@/components/MarketRead";
 import { INSIGHT_KINDS } from "@/lib/readCards";
@@ -52,7 +52,6 @@ export default async function Home() {
   } catch {
     all = [];
   }
-  const cases = (await getDiscover()).filter((s) => s.bull && s.bear).map((s) => s.symbol);
   const bySymbol = new Map(all.map((t) => [t.symbol, t]));
   const legs = UNIVERSE.map((sym) => ({ symbol: sym, token: bySymbol.get(sym) }));
 
@@ -91,7 +90,7 @@ export default async function Home() {
         <p className="muted" style={{ maxWidth: 620, margin: "20px auto 0", fontSize: 19 }}>
           {t("home.sub")}
         </p>
-        <TerminalHeroBar cases={cases} />
+        <TerminalHeroBar start={boxLines()} />
         <div style={{ display: "flex", justifyContent: "center", marginTop: 20 }}>
           <ReadyLink href="/markets" className="btn btn-blue magnet">
             {t("home.cta1")}

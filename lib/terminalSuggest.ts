@@ -6,7 +6,7 @@
 import { erc20Abi, getAddress, isAddress, type Address } from "viem";
 import { publicClient } from "@/lib/publicClient";
 import { BASKETS, UNIVERSE } from "@/lib/baskets";
-import { BUYS, nextBuy } from "@/lib/promptIdeas";
+import { BUYS, ordering } from "@/lib/promptIdeas";
 import { listTokenizedStocks } from "@/lib/tokenizedStocks";
 import { marketNow } from "@/lib/marketSession";
 import { BASKET_VAULT, basketVaultAbi } from "@/lib/basketVault";
@@ -56,18 +56,20 @@ export function localSuggestions(q: string, ctx: SuggestContext, max = 6): strin
   const w = ctx.wallet;
   const tick = (s: string) => s.replace(/c$/, "");
 
-  if (w?.heldBaskets.length) for (const b of w.heldBaskets) out.push(`Sell 50% of my ${b}`);
+  // Orders only finish what someone started to type. They are never offered.
+  const order = ordering(t0);
+  if (order && w?.heldBaskets.length) for (const b of w.heldBaskets) out.push(`Sell 50% of my ${b}`);
   if (w?.hasLoan) out.push("How safe is my loan?", "Turn on Loan Guard");
   if (w && w.held.length) out.push("Show my portfolio");
-  if (w && w.usdc >= 5) out.push(`Buy $${Math.min(25, Math.floor(w.usdc))} of Chip Port`);
+  if (order && w && w.usdc >= 5) out.push(`Buy $${Math.min(25, Math.floor(w.usdc))} of Chip Port`);
 
   if (ctx.path.startsWith("/borrow")) out.push("Borrow against NVDA", "What's my liquidation price?");
   else if (ctx.path.startsWith("/markets")) out.push("Top movers today", "How's the market today?");
   else if (ctx.path.startsWith("/dashboard")) out.push("Show my portfolio", "Swap 5 USDC to ETH for gas");
 
   out.push(ctx.closed ? "Why do prices still move when the market is closed?" : "Top movers today");
-  out.push("How do I borrow without selling?", ...BUYS, "What is a tokenized stock?");
-  for (const s of UNIVERSE) out.push(`Sell all ${tick(s)}`);
+  out.push("How do I borrow without selling?", ...(order ? BUYS : []), "What is a tokenized stock?");
+  if (order) for (const s of UNIVERSE) out.push(`Sell all ${tick(s)}`);
 
   const t = q.trim().toLowerCase();
   const uniq = [...new Set(out)];
@@ -100,26 +102,23 @@ export function followUps(
   w?: WalletSummary,
 ): string[] {
   const out: string[] = [];
-  const held = w?.heldBaskets ?? [];
-  const sellHeld = held[0] ? `Sell 50% of my ${held[0]}` : undefined;
   const a = blocks.find((b) => b.action)?.action;
   const titles = blocks.map((b) => b.title ?? "").join(" ").toLowerCase();
   const text = `${question} ${blocks.map((b) => b.text ?? "").join(" ")}`.toLowerCase();
 
-  if (a?.kind === "buy") out.push("Show my portfolio", `Sell 50% of my ${a.name}`, "Top movers today");
-  else if (a?.kind === "sell") out.push("Show my portfolio", nextBuy(), "Top movers today");
-  else if (a?.kind === "swap") out.push("Show my portfolio", nextBuy());
+  if (a?.kind === "buy") out.push("Show my portfolio", "Top movers today");
+  else if (a?.kind === "sell") out.push("Show my portfolio", "How does borrowing work?", "Top movers today");
+  else if (a?.kind === "swap") out.push("Show my portfolio", "How does borrowing work?");
   else if (a?.kind === "link" && a.href?.includes("guard")) out.push("How safe is my loan?", "Show my portfolio");
   else if (a?.kind === "link") out.push("Turn on Loan Guard", "How does borrowing work?", "Show my portfolio");
   else if (titles.includes("portfolio")) {
-    if (sellHeld) out.push(sellHeld);
     if (w?.hasLoan) out.push("Turn on Loan Guard");
-    else if (w?.held.length) out.push("Borrow against my stocks");
-    out.push("Top movers today", nextBuy());
-  } else if (titles.includes("stocks · 24h")) out.push(nextBuy(), nextBuy(), "Show my portfolio");
+    else if (w?.held.length) out.push("How does borrowing work?");
+    out.push("Top movers today", "How does borrowing work?");
+  } else if (titles.includes("stocks · 24h")) out.push("How does borrowing work?", "Show my portfolio");
   else if (/borrow|loan|liquidat|health|collateral/.test(text)) out.push(w?.hasLoan ? "How safe is my loan?" : "How do I borrow without selling?", "Turn on Loan Guard", "Show my portfolio");
-  else if (/basket|big 7|ai bubble|ipo|tokeni[sz]ed|stock/.test(text)) out.push(nextBuy(), "Top movers today", sellHeld ?? "Show my portfolio");
-  else out.push("Show my portfolio", "Top movers today", nextBuy());
+  else if (/basket|big 7|ai bubble|ipo|tokeni[sz]ed|stock/.test(text)) out.push("How does borrowing work?", "Top movers today", "Show my portfolio");
+  else out.push("Show my portfolio", "Top movers today", "How does borrowing work?");
 
   const q = question.trim().toLowerCase();
   return [...new Set(out.filter((s): s is string => !!s && s.toLowerCase() !== q))].slice(0, 3);

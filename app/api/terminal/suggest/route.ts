@@ -2,6 +2,7 @@
  * POST /api/terminal/suggest { q, path } -> { suggestions: string[] }
  * Autocomplete for the Stock Port terminal tray. Local suggestions (page, US market clock, what the wallet holds)
  * answer at once; Groq's small model adds completions of what is typed when it answers within 1.2 s.
+ * An empty q gives the lines for the empty box (lib/liveIdeas.ts).
  * Rate limit: 60 per minute per IP (lib/rateLimit.ts).
  */
 import { NextResponse, type NextRequest } from "next/server";
@@ -12,6 +13,7 @@ import { SESSION_COOKIE, SUGGEST_AI, sessionWallet, takeAi } from "@/lib/termina
 import { NAMES } from "@/lib/terminalTools";
 import { readJson } from "@/lib/readJson";
 import { clientIp } from "@/lib/geo";
+import { boxLines } from "@/lib/liveIdeas";
 import { spend } from "@/lib/dailyCap";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +30,8 @@ export async function POST(req: NextRequest) {
   const parsed = Body.safeParse(await readJson(req).catch(() => null));
   if (!parsed.success) return NextResponse.json({ suggestions: [] }, { status: 400 });
   const { q, path } = parsed.data;
+  // The empty box: lines from what is going on, straight from memory.
+  if (!q.trim()) return NextResponse.json({ suggestions: [], ...boxLines() });
   // Wallet context and AI completions only for signed-in users; visitors get the built-in list.
   const wallet = sessionWallet(req.cookies.get(SESSION_COOKIE)?.value);
   const ctx = await suggestContext(path, wallet);

@@ -6,11 +6,11 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { BUYS } from "@/lib/promptIdeas";
+import { BUYS, ordering } from "@/lib/promptIdeas";
 
 const filter = (q: string) => {
   const t = q.trim().toLowerCase();
-  return t ? BUYS.filter((s) => t.split(/\s+/).every((w) => s.toLowerCase().includes(w))).slice(0, 6) : [];
+  return t && ordering(q) ? BUYS.filter((s) => t.split(/\s+/).every((w) => s.toLowerCase().includes(w))).slice(0, 6) : [];
 };
 
 export function useTerminalSuggest(q: string, active: boolean) {

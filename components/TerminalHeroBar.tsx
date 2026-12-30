@@ -9,6 +9,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { AssetLogo, AssetStack } from "@/components/AssetPanel";
 import { useTerminalSuggest } from "@/hooks/useTerminalSuggest";
+import { UNIVERSE } from "@/lib/baskets";
+import type { BoxLines } from "@/lib/liveIdeas";
 import { companyName, ticker } from "@/lib/companies";
 import { find, meant } from "@/lib/find";
 import { usePerpsOn } from "@/hooks/usePerpsOn";
@@ -71,18 +73,19 @@ function useTyping(on: boolean, hint: string, examples: string[]): string {
 }
 
 /** The company or basket, in place of {0}. */
-const nameOf = (x: Idea) => (x.name.endsWith("c") && x.name === x.name.toUpperCase().slice(0, -1) + "c" ? companyName(x.name) : x.name);
+const nameOf = (name: string) => ((UNIVERSE as readonly string[]).includes(name) ? companyName(name) : name);
 
-/** `cases`: stocks whose page has a bull and a bear case. */
-export default function TerminalHeroBar({ cases }: { cases: string[] }) {
+/** `start`: the lines of the moment, from the server's memory (lib/liveIdeas.ts). */
+export default function TerminalHeroBar({ start }: { start: BoxLines }) {
   const tr = useTr();
   const perps = usePerpsOn();
+  const [lines, setLines] = useState(start);
+  const [opened, setOpened] = useState(0);
   // The same on the server and in the browser at first, then a random start.
   const [turn, setTurn] = useState(0);
   useEffect(() => setTurn(Math.floor(Math.random() * TURNS)), []);
-  const say = useCallback((x: Idea) => tr(x.text.replace("{0}", tr(nameOf(x)))), [tr]);
-  const known = cases.join();
-  const samples = useMemo(() => [0, 1, 2, 3].flatMap((i) => ideas(turn + i, known.split(","), perps)).map(say), [turn, known, perps, say]);
+  const say = useCallback((x: Idea) => tr(x.text.replace("{0}", x.name ? tr(nameOf(x.name)) : "").replace("{1}", x.num ?? "")), [tr]);
+  const samples = useMemo(() => ideas(opened, turn, lines.live, lines.cases, perps).map(say), [opened, turn, lines, perps, say]);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [picked, setSel] = useState<number>(); // undefined: nothing moved yet, so a clear match is ready for Enter
@@ -91,7 +94,7 @@ export default function TerminalHeroBar({ cases }: { cases: string[] }) {
   const typing = useTyping(!focused && !q, tr(HINT), samples);
   const clear = meant(q);
   const typed = useTerminalSuggest(q, open);
-  const list: Choice[] = q.trim() ? choices(q, typed, clear) : ideas(turn, cases, perps).map((x) => ({ key: x.text + x.name, text: say(x), href: x.href, ask: x.ask }));
+  const list: Choice[] = q.trim() ? choices(q, typed, clear) : ideas(opened, turn, lines.live, lines.cases, perps).map((x) => ({ key: x.text + x.name, text: say(x), href: x.href }));
   const sel = Math.min(picked ?? (!q.trim() ? -1 : list.findIndex((c) => (clear ? c.stock === clear : c.basket?.name.toLowerCase() === q.trim().toLowerCase()))), list.length - 1);
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -124,6 +127,28 @@ export default function TerminalHeroBar({ cases }: { cases: string[] }) {
 
   const box = useRef<HTMLDivElement>(null);
   const shown = open && list.length > 0;
+
+  // A page left open keeps up: every five minutes and when the tab is opened again, never while the box is in use.
+  useEffect(() => {
+    if (focused) return;
+    let dead = false;
+    let last = Date.now();
+    const renew = () => {
+      if (document.hidden || Date.now() - last < 4 * 60_000) return;
+      last = Date.now();
+      fetch("/api/terminal/suggest", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })
+        .then((r) => (r.ok ? r.json() : undefined))
+        .then((x?: BoxLines) => !dead && x?.live && setLines({ live: x.live, cases: x.cases }))
+        .catch(() => {});
+    };
+    const timer = setInterval(renew, 5 * 60_000);
+    document.addEventListener("visibilitychange", renew);
+    return () => {
+      dead = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", renew);
+    };
+  }, [focused]);
 
   // Desktop: scroll just enough to show the whole tray.
   useEffect(() => {
@@ -187,7 +212,7 @@ export default function TerminalHeroBar({ cases }: { cases: string[] }) {
           }}
           onBlur={() => {
             setFocused(false);
-            setTurn((n) => n + 1); // other lines next time
+            setOpened((n) => n + 1); // other lines next time
           }}
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") {
