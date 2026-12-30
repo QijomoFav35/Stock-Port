@@ -2655,6 +2655,26 @@ main {
   margin: 28px auto 0;
   text-align: left;
 }
+/* Phones, while typing: under the top bar, over a plain backdrop. The slot keeps its place in the page. */
+.term-slot[data-pin] {
+  margin-top: 28px;
+  touch-action: none;
+}
+.term-slot[data-pin]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 18;
+  background: var(--bg);
+}
+.term-slot[data-pin] .term-hero {
+  position: fixed;
+  z-index: 19;
+  top: var(--pin-top, 80px);
+  left: 16px;
+  right: 16px;
+  margin: 0 auto;
+}
 .term-pill {
   display: flex;
   align-items: center;
@@ -2724,7 +2744,7 @@ main {
   box-shadow: 0 12px 24px rgba(10, 11, 13, 0.08);
 }
 @media (pointer: coarse) {
-  .term-tray { max-height: var(--tray-h, 50dvh); overflow-y: auto; overscroll-behavior: contain; }
+  .term-tray { touch-action: pan-y; max-height: var(--tray-h, 50dvh); overflow-y: auto; overscroll-behavior: contain; }
   .term-tray button { min-height: 44px; }
   .term-tray button:not(.term-page) { white-space: normal; }
 }
