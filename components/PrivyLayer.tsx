@@ -5,13 +5,13 @@
  */
 import { useEffect, useRef } from "react";
 import { useReconnect } from "wagmi";
-import { PrivyProvider, useConnectWallet, useFundWallet, useLogin, useLogout, usePrivy, useWallets } from "@privy-io/react-auth";
+import { PrivyProvider, useConnectWallet, useFundWallet, useLogin, useLogout, useModalStatus, usePrivy, useWallets } from "@privy-io/react-auth";
 import { WagmiProvider } from "@privy-io/wagmi";
 import { base } from "viem/chains";
 import { config, PRIVY_APP_ID, WC_PROJECT_ID } from "@/lib/wagmi";
 import { useTheme } from "@/lib/useTheme";
 import { noteGone } from "@/lib/walletBus";
-import { PRIVY_FUND, PRIVY_LOGIN, PRIVY_LOGOUT, setPrivyState, type FundRequest } from "@/lib/privyBus";
+import { PRIVY_FUND, PRIVY_LOGIN, PRIVY_LOGOUT, playLeft, setPrivyState, type FundRequest } from "@/lib/privyBus";
 
 /** Privy only signs people in on stockport.pro. On a developer's localhost, wallets connect without the sign-in. */
 const LOCAL = process.env.NODE_ENV === "development";
@@ -36,7 +36,10 @@ function Bridge() {
   /** Privy ignores login() for someone already signed in, so a signed-in person whose wallet is locked needs connectWallet(). */
   const open = () => {
     (window as { __spLoginQueued?: boolean }).__spLoginQueued = false;
-    setPrivyState({ opening: false });
+    setPrivyState({ landing: true });
+    // The logo stays until the tray is on screen. Nothing opens for an email wallet, and a tray can fail to open.
+    clearTimeout(done.current);
+    done.current = setTimeout(() => setPrivyState({ opening: false }), 1_200);
     if (ready && authenticated && emailWallet) reconnect();
     else if (LOCAL || authenticated) connectWallet();
     else login();
@@ -45,13 +48,24 @@ function Bridge() {
   useEffect(() => {
     latest.current = open;
   });
+  const { isOpen } = useModalStatus();
+  const done = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => {
+    if (!isOpen) return;
+    clearTimeout(done.current);
+    // Long enough to see the last piece land.
+    done.current = setTimeout(() => setPrivyState({ opening: false }), 350);
+  }, [isOpen]);
   const found = wallets.length;
   // A tap that came before Privy was ready opens as soon as it is. Someone already signed in may get their wallet back
   // by itself a moment later, and then there is nothing to ask.
   useEffect(() => {
     const w = window as { __spLoginQueued?: boolean };
     if (!ready || !w.__spLoginQueued) return;
-    if (!authenticated || emailWallet) return latest.current();
+    if (!authenticated || emailWallet) {
+      const timer = setTimeout(() => latest.current(), playLeft());
+      return () => clearTimeout(timer);
+    }
     if (found) {
       w.__spLoginQueued = false;
       return setPrivyState({ opening: false });

@@ -2,7 +2,7 @@
 /** Top bar Connect: a plain button until the wallet code is needed, then the real ConnectButton in the same place. */
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import Icon from "@/components/Icon";
+import ConnectFace from "@/components/ConnectFace";
 import { privyLogin, usePrivyState } from "@/lib/privyBus";
 import { hadSession, useWalletWanted } from "@/lib/walletBus";
 import { warmSignIn } from "@/lib/walletWarm";
@@ -19,9 +19,8 @@ function Plain() {
     );
   }
   return (
-    <button className="btn btn-blue btn-sm" onClick={() => privyLogin()} onPointerEnter={warmSignIn} aria-busy={opening || undefined}>
-      <Icon name="ph-wallet" size={18} />
-      {opening ? tr("Opening…") : tr("Connect")}
+    <button className="btn btn-blue btn-sm cf" onClick={() => privyLogin()} onPointerEnter={warmSignIn} aria-busy={opening || undefined}>
+      <ConnectFace words={tr("Connect")} />
     </button>
   );
 }
