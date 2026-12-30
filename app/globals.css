@@ -3821,6 +3821,10 @@ input.ax-amt.ax-xs {
     zoom: 0.8;
   }
 }
+/* The card around it already shows the ring (.ax-edit:focus-within). */
+.ax-amt:focus-visible {
+  outline: none;
+}
 .ax-amt::placeholder,
 .ax-zero {
   color: var(--g30);

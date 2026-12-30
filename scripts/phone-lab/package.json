@@ -1,0 +1,12 @@
+{
+  "name": "phone-lab",
+  "private": true,
+  "type": "module",
+  "description": "Drives real phone browsers for .github/workflows/phone-lab.yml. Kept apart, so the app doesn't install it.",
+  "dependencies": {
+    "appium": "4.2.0",
+    "appium-uiautomator2-driver": "10.13.3",
+    "appium-xcuitest-driver": "13.17.4",
+    "webdriverio": "10.2.0"
+  }
+}
