@@ -84,6 +84,26 @@ const look = (sel) =>
     return { inner: innerHeight, y: Math.round(scrollY), vTop: Math.round(v.offsetTop), vEnd: Math.round(v.offsetTop + v.height), field: box(document.querySelector(s)), tray: box(document.querySelector(".term-tray")), bar: box(document.querySelector(".topbar")), menu: m && getComputedStyle(m).visibility === "visible" ? box(m) : null, focus: document.activeElement?.tagName };
   }, sel);
 
+/**
+ * Where the field is on the glass. With the keyboard up Safari counts a pinned box from another starting point than the
+ * page, so there the phone itself is asked, not the browser.
+ */
+const onGlass = async (s) => {
+  if (!ios) return { ok: !!s.field && s.field.top >= s.vTop && s.field.bottom <= s.vEnd, say: `box ${s.field?.top} to ${s.field?.bottom}, view ${s.vTop} to ${s.vEnd}` };
+  const web = await b.getContext();
+  await b.switchContext("NATIVE_APP");
+  try {
+    const rect = async (e) => b.getElementRect(await e.elementId);
+    const keys = await rect(await b.$("-ios class chain:**/XCUIElementTypeKeyboard"));
+    const fields = [];
+    for (const e of await b.$$("-ios class chain:**/XCUIElementTypeWebView/**/XCUIElementTypeTextField")) fields.push(await rect(e));
+    const at = fields.map((r) => `${r.y} to ${r.y + r.height}`).join(", ") || "not found";
+    return { ok: fields.some((r) => r.height > 0 && r.y >= 50 && r.y + r.height <= keys.y), say: `field ${at}, keyboard from ${keys.y}` };
+  } finally {
+    await b.switchContext(typeof web === "string" ? web : web.id);
+  }
+};
+
 /** How often the page or a part of it moved on its own in `ms`. */
 const jitter = async (sel, ms) => {
   await b.execute(
@@ -153,14 +173,16 @@ try {
     console.log(JSON.stringify(s));
     check("the keyboard is up", s.vEnd - s.vTop < s.inner - 120 || (await b.isKeyboardShown().catch(() => false)));
     check("the page stands still", j.n <= 2 && j.far <= 4, `moved ${j.n} times, up to ${j.far}px, in 4 seconds`);
-    check("the box is in view", !!s.field && s.field.top >= s.vTop && s.field.bottom <= s.vEnd, `box ${s.field?.top} to ${s.field?.bottom}, view ${s.vTop} to ${s.vEnd}`);
+    const g = await onGlass(s);
+    check("the box is in view", g.ok, g.say);
     check("the suggestions end above the keyboard", !!s.tray && s.tray.bottom <= s.vEnd, `end at ${s.tray?.bottom}`);
     check("the menu is out of the way", !s.menu);
     await b.$(FIELD).addValue("amd");
     await pause(2000);
     shot("3-typed");
     const t = await look(FIELD);
-    check("the box is in view while typing", t.field.top >= t.vTop && t.field.bottom <= t.vEnd);
+    const h = await onGlass(t);
+    check("the box is in view while typing", h.ok, h.say);
     await b.execute(() => document.activeElement.blur());
     await pause(2000);
     shot("4-after");
@@ -195,7 +217,8 @@ try {
     shot("6-swap");
     const s = await look(amount);
     check("Swap: the page stands still", j.n <= 2, `moved ${j.n} times`);
-    check("Swap: the amount is in view", s.field.top >= s.vTop && s.field.bottom <= s.vEnd);
+    const g = await onGlass(s);
+    check("Swap: the amount is in view", g.ok, g.say);
     check("Swap: the menu is out of the way", !s.menu);
     await stopFilm();
   });
