@@ -10,7 +10,7 @@ export const PRIVY_LOGIN = "sp:privy-login";
 export const PRIVY_LOGOUT = "sp:privy-logout";
 export const PRIVY_FUND = "sp:privy-fund";
 
-/** opening: someone tapped Connect and Privy is still loading. away: Privy looked and no wallet answered (locked, removed or not connected). */
+/** opening: someone tapped Connect and the tray isn't there yet. away: Privy looked and no wallet answered (locked, removed or not connected). */
 type State = { ready: boolean; authenticated: boolean; opening: boolean; away: boolean };
 const START: State = { ready: false, authenticated: false, opening: false, away: false };
 let state = START;
@@ -18,7 +18,6 @@ const subs = new Set<() => void>();
 
 export function setPrivyState(patch: Partial<State>) {
   const next = { ...state, ...patch };
-  if (next.ready) next.opening = false;
   if (next.ready === state.ready && next.authenticated === state.authenticated && next.opening === state.opening && next.away === state.away) return;
   state = next;
   subs.forEach((f) => f());
@@ -32,12 +31,22 @@ export function usePrivyState(): State {
   );
 }
 
+/** The fin in the Connect button is drawn once in this time (components/ConnectFace.tsx). The tray waits for it. */
+const PLAY_MS = 450;
+let tappedAt = 0;
+let giveUp: ReturnType<typeof setTimeout> | undefined;
+export const sinceTap = () => Date.now() - tappedAt;
+export const playLeft = () => Math.max(0, PLAY_MS - sinceTap());
+
 /** Open Privy's sign-in, loading Privy first if it hasn't loaded yet. */
 export function privyLogin() {
-  if (state.ready) return window.dispatchEvent(new Event(PRIVY_LOGIN));
-  (window as { __spLoginQueued?: boolean }).__spLoginQueued = true;
+  if (state.opening) return;
+  tappedAt = Date.now();
   setPrivyState({ opening: true });
-  setTimeout(() => setPrivyState({ opening: false }), 15_000); // never stuck if Privy can't load
+  clearTimeout(giveUp);
+  giveUp = setTimeout(() => setPrivyState({ opening: false }), 15_000); // never stuck if Privy can't load
+  if (state.ready) return void setTimeout(() => window.dispatchEvent(new Event(PRIVY_LOGIN)), PLAY_MS);
+  (window as { __spLoginQueued?: boolean }).__spLoginQueued = true;
   window.dispatchEvent(new Event(PRIVY_LOAD));
 }
 

@@ -2404,6 +2404,12 @@ main {
   0% { opacity: 0; transform: translateY(10%) scale(.6); }
   100% { opacity: 1; transform: none; }
 }
+/* Connect: the same fin inside the button until the tray opens (components/ConnectFace.tsx). */
+.cf { position: relative; }
+.cf-words { display: inline-flex; align-items: center; gap: 8px; }
+.cf-words[data-off] { opacity: 0; }
+.cf-fin { position: absolute; inset: 0; display: grid; place-items: center; }
+.cf-fin .ldr-p { animation-duration: .26s; }
 @media (prefers-reduced-motion: reduce) { .ldr-p { animation: none; opacity: 1; } }
 
 /* Community leaderboard */

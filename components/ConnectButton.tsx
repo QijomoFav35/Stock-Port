@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { useAccount, useDisconnect } from "wagmi";
 import { privyLogin, privyLogout, usePrivyState } from "@/lib/privyBus";
-import Icon from "@/components/Icon";
+import ConnectFace from "@/components/ConnectFace";
 import WalletMenu from "@/components/WalletMenu";
 import { hadSession, noteConnected, noteGone } from "@/lib/walletBus";
 import { warmSignIn } from "@/lib/walletWarm";
@@ -33,7 +33,7 @@ export default function ConnectButton({ className = "", full = false }: { classN
     setSettled(true);
   }, [isConnected, authenticated]);
 
-  const words = opening ? tr("Opening…") : authenticated && !settled && !away ? tr("Connecting…") : tr("Connect");
+  const words = authenticated && !settled && !away ? tr("Connecting…") : tr("Connect");
   const ref = useSmoothWidth<HTMLButtonElement>(words);
 
   if (isConnected && address) {
@@ -65,11 +65,11 @@ export default function ConnectButton({ className = "", full = false }: { classN
         ref={ref}
         onClick={() => privyLogin()}
         onPointerEnter={warmSignIn}
-        className={`btn btn-blue ${full ? "" : "btn-sm"}`}
+        aria-busy={opening || undefined}
+        className={`btn btn-blue cf ${full ? "" : "btn-sm"}`}
         style={{ width: full ? "100%" : undefined }}
       >
-        <Icon name="ph-wallet" size={18} />
-        {words}
+        <ConnectFace words={words} />
       </button>
     </div>
   );
