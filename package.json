@@ -44,7 +44,7 @@
     "@stripe/stripe-js": "^10.5.0",
     "@tanstack/react-query": "^5.90.0",
     "lightweight-charts": "5.4.0",
-    "next": "15.5.29",
+    "next": "15.5.31",
     "ox": "^1.8.19",
     "qrcode": "1.5.3",
     "react": "19.1.0",
