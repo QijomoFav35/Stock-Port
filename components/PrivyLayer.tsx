@@ -36,7 +36,8 @@ function Bridge() {
   /** Privy ignores login() for someone already signed in, so a signed-in person whose wallet is locked needs connectWallet(). */
   const open = () => {
     (window as { __spLoginQueued?: boolean }).__spLoginQueued = false;
-    // The fin stays until the tray is on screen. Nothing opens for an email wallet, and a tray can fail to open.
+    setPrivyState({ landing: true });
+    // The logo stays until the tray is on screen. Nothing opens for an email wallet, and a tray can fail to open.
     clearTimeout(done.current);
     done.current = setTimeout(() => setPrivyState({ opening: false }), 1_200);
     if (ready && authenticated && emailWallet) reconnect();
@@ -52,7 +53,8 @@ function Bridge() {
   useEffect(() => {
     if (!isOpen) return;
     clearTimeout(done.current);
-    setPrivyState({ opening: false });
+    // Long enough to see the last piece land.
+    done.current = setTimeout(() => setPrivyState({ opening: false }), 350);
   }, [isOpen]);
   const found = wallets.length;
   // A tap that came before Privy was ready opens as soon as it is. Someone already signed in may get their wallet back

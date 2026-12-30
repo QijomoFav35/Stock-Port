@@ -2409,8 +2409,10 @@ main {
 .cf-words { display: inline-flex; align-items: center; gap: 8px; }
 .cf-words[data-off] { opacity: 0; }
 .cf-fin { position: absolute; inset: 0; display: grid; place-items: center; }
-.cf-fin .ldr-p { animation-duration: .26s; }
-@media (prefers-reduced-motion: reduce) { .ldr-p { animation: none; opacity: 1; } }
+.cf-fin .ldr-p { animation: cf-drop .24s ease-out both; }
+.cf-fin .ldr-off { opacity: 0; }
+@keyframes cf-drop { 0% { opacity: 0; transform: translateY(-55%); } 100% { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ldr-p, .cf-fin .ldr-p { animation: none; opacity: 1; } }
 
 /* Community leaderboard */
 .lb { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 16px; }
