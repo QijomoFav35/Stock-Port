@@ -1,22 +1,12 @@
 "use client";
 /** The perps link on the home page. It waits for the country check, and stays hidden where perps are off. */
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { useTr } from "@/components/LangProvider";
+import { usePerpsOn } from "@/hooks/usePerpsOn";
 
 export default function PerpsPill({ max }: { max: number }) {
   const tr = useTr();
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    let dead = false;
-    fetch("/api/geo")
-      .then((r) => r.json())
-      .then((g: { perpsBlocked?: boolean }) => !dead && setOn(g.perpsBlocked === false))
-      .catch(() => {});
-    return () => {
-      dead = true;
-    };
-  }, []);
+  const on = usePerpsOn();
   return (
     <p className="new-slot">
       {on && (

@@ -79,7 +79,7 @@ export async function POST(req: NextRequest) {
 
   if (!llmConfigured()) {
     return NextResponse.json({
-      blocks: [{ text: "The chat assistant isn't switched on yet. Try: \"Buy $20 of Big 7\", \"Sell 50% of my Big 7\", \"Show my portfolio\" or \"Markets\"." }],
+      blocks: [{ text: "The chat assistant isn't switched on yet. Try: \"Buy $50 of Chip Port\", \"Sell 50% of my Big 7\", \"Show my portfolio\" or \"Markets\"." }],
       source: "off",
     });
   }
@@ -91,14 +91,14 @@ export async function POST(req: NextRequest) {
 
   if (!takeAi(wallet)) {
     return NextResponse.json({
-      blocks: [{ text: `You've used today's ${DAILY_AI} assistant answers. Quick requests still work: "Buy $20 of Big 7", "Sell 50% of my Big 7", "Show my portfolio".` }],
+      blocks: [{ text: `You've used today's ${DAILY_AI} assistant answers. Quick requests still work: "Buy $50 of Chip Port", "Sell 50% of my Big 7", "Show my portfolio".` }],
       source: "quota",
     });
   }
 
   if (!takeAi(`ip:${clientIp(req.headers) ?? "unknown"}`, IP_AI) || !(await spend("chat", TOTAL_AI))) {
     return NextResponse.json({
-      blocks: [{ text: 'The assistant is very busy today and will be back tomorrow. Quick requests still work: "Buy $20 of Big 7", "Sell 50% of my Big 7", "Show my portfolio".' }],
+      blocks: [{ text: 'The assistant is very busy today and will be back tomorrow. Quick requests still work: "Buy $50 of Chip Port", "Sell 50% of my Big 7", "Show my portfolio".' }],
       source: "quota",
     });
   }
@@ -152,7 +152,7 @@ export async function POST(req: NextRequest) {
       blocks: [
         {
           text:
-            "I couldn't reach the assistant just now. Quick requests still work: \"Buy $20 of Big 7\", \"Sell 50% of my Big 7\", \"Show my portfolio\"." +
+            "I couldn't reach the assistant just now. Quick requests still work: \"Buy $50 of Chip Port\", \"Sell 50% of my Big 7\", \"Show my portfolio\"." +
             (process.env.NODE_ENV === "development" ? ` (dev: ${why})` : ""),
         },
       ],

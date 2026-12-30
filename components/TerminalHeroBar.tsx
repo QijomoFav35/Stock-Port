@@ -6,19 +6,25 @@
  */
 import SendIcon from "@/components/SendIcon";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { AssetLogo, AssetStack } from "@/components/AssetPanel";
 import { useTerminalSuggest } from "@/hooks/useTerminalSuggest";
+import { UNIVERSE } from "@/lib/baskets";
+import type { BoxLines } from "@/lib/liveIdeas";
 import { companyName, ticker } from "@/lib/companies";
 import { find, meant } from "@/lib/find";
+import { usePerpsOn } from "@/hooks/usePerpsOn";
+import { KEYBOARD_MOVE } from "@/lib/phoneKeyboard";
+import { TURNS, ideas, type Idea } from "@/lib/promptIdeas";
 import { TERMINAL_OPEN, TERMINAL_SHOWN, openTerminal } from "@/lib/terminalBus";
 import { useTr } from "@/components/LangProvider";
 
 /** Typed into the empty box one after another, so visitors see that this is where they write. */
 const HINT = "Search a stock or ask anything";
-const EXAMPLES = ["Buy $20 of Big 7", "What is Nvidia trading at?", "How is my portfolio doing?", "Sell half of my TSLAc"];
 
-type Choice = { key: string; stock?: string; basket?: { name: string; legs: string[] }; href?: string; ask?: string };
+const onTouch = () => window.matchMedia("(pointer: coarse)").matches;
+
+type Choice = { key: string; /** What the line says, when that isn't what it asks. */ text?: string; stock?: string; basket?: { name: string; legs: string[] }; href?: string; ask?: string };
 
 /** Pages that match what is typed, then questions. Six lines at most. */
 function choices(q: string, asks: string[], clear?: string): Choice[] {
@@ -32,10 +38,10 @@ function choices(q: string, asks: string[], clear?: string): Choice[] {
 }
 
 /** The text to show in the empty box right now. Types, waits, clears, moves on. Still text when motion is unwanted. */
-function useTyping(on: boolean, hint: string): string {
+function useTyping(on: boolean, hint: string, examples: string[]): string {
   const [text, setText] = useState("");
   useEffect(() => {
-    const lines = [hint, ...EXAMPLES];
+    const lines = [hint, ...examples];
     if (!on || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setText(hint);
       return;
@@ -62,21 +68,34 @@ function useTyping(on: boolean, hint: string): string {
     setText("|");
     timer = window.setTimeout(step, 600);
     return () => window.clearTimeout(timer);
-  }, [on, hint]);
+  }, [on, hint, examples]);
   return text;
 }
 
-export default function TerminalHeroBar() {
+/** The company or basket, in place of {0}. */
+const nameOf = (name: string) => ((UNIVERSE as readonly string[]).includes(name) ? companyName(name) : name);
+
+/** `start`: the lines of the moment, from the server's memory (lib/liveIdeas.ts). */
+export default function TerminalHeroBar({ start }: { start: BoxLines }) {
   const tr = useTr();
+  const perps = usePerpsOn();
+  const [lines, setLines] = useState(start);
+  const [opened, setOpened] = useState(0);
+  // The same on the server and in the browser at first, then a random start.
+  const [turn, setTurn] = useState(0);
+  useEffect(() => setTurn(Math.floor(Math.random() * TURNS)), []);
+  const say = useCallback((x: Idea) => tr(x.text.replace("{0}", x.name ? tr(nameOf(x.name)) : "").replace("{1}", x.num ?? "")), [tr]);
+  const samples = useMemo(() => ideas(opened, turn, lines.live, lines.cases, perps).map(say), [opened, turn, lines, perps, say]);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [picked, setSel] = useState<number>(); // undefined: nothing moved yet, so a clear match is ready for Enter
   const router = useRouter();
   const [focused, setFocused] = useState(false);
-  const typing = useTyping(!focused && !q, tr(HINT));
+  const typing = useTyping(!focused && !q, tr(HINT), samples);
   const clear = meant(q);
-  const list = choices(q, useTerminalSuggest(q, open), clear);
-  const sel = Math.min(picked ?? list.findIndex((c) => (clear ? c.stock === clear : c.basket?.name.toLowerCase() === q.trim().toLowerCase())), list.length - 1);
+  const typed = useTerminalSuggest(q, open);
+  const list: Choice[] = q.trim() ? choices(q, typed, clear) : ideas(opened, turn, lines.live, lines.cases, perps).map((x) => ({ key: x.text + x.name, text: say(x), href: x.href }));
+  const sel = Math.min(picked ?? (!q.trim() ? -1 : list.findIndex((c) => (clear ? c.stock === clear : c.basket?.name.toLowerCase() === q.trim().toLowerCase()))), list.length - 1);
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
 
@@ -106,26 +125,65 @@ export default function TerminalHeroBar() {
     else if (t) openTerminal(t);
   };
 
-  // When the tray opens, lift the page so the whole tray is in view (mobile keyboards cover the bottom half).
   const box = useRef<HTMLDivElement>(null);
   const shown = open && list.length > 0;
+
+  // A page left open keeps up: every five minutes and when the tab is opened again, never while the box is in use.
   useEffect(() => {
-    if (!shown) return;
-    const lift = () => {
-      const el = box.current?.querySelector(".term-tray") ?? box.current; // the tray floats below the pill
-      if (!el) return;
-      const r = el.getBoundingClientRect();
-      const view = window.visualViewport?.height ?? window.innerHeight;
-      const gap = window.innerWidth < 768 ? 96 : 24; // phones have the bottom menu bar
-      if (r.bottom > view - gap) window.scrollBy({ top: r.bottom - view + gap, behavior: "smooth" });
+    if (focused) return;
+    let dead = false;
+    let last = Date.now();
+    const renew = () => {
+      if (document.hidden || Date.now() - last < 4 * 60_000) return;
+      last = Date.now();
+      fetch("/api/terminal/suggest", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })
+        .then((r) => (r.ok ? r.json() : undefined))
+        .then((x?: BoxLines) => !dead && x?.live && setLines({ live: x.live, cases: x.cases }))
+        .catch(() => {});
     };
-    const t = setTimeout(lift, 280); // after the tray and the phone keyboard have opened
-    window.visualViewport?.addEventListener("resize", lift);
+    const timer = setInterval(renew, 5 * 60_000);
+    document.addEventListener("visibilitychange", renew);
     return () => {
-      clearTimeout(t);
-      window.visualViewport?.removeEventListener("resize", lift);
+      dead = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", renew);
     };
+  }, [focused]);
+
+  // Desktop: scroll just enough to show the whole tray.
+  useEffect(() => {
+    if (!shown || onTouch()) return;
+    const t = setTimeout(() => {
+      const r = box.current?.querySelector(".term-tray")?.getBoundingClientRect();
+      if (r && r.bottom > window.innerHeight - 24) window.scrollBy({ top: r.bottom - window.innerHeight + 24, behavior: "smooth" });
+    }, 60);
+    return () => clearTimeout(t);
   }, [shown, list.length]);
+
+  // Phones: the box goes right under the top bar, and the tray ends above the keyboard. Done before the keyboard comes
+  // up, so the phone has no reason to move the page itself, and again when the keyboard has its size.
+  const place = useCallback(() => {
+    const el = box.current;
+    const vv = window.visualViewport;
+    if (!el || !vv || !onTouch()) return;
+    const bar = document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0;
+    const want = Math.max(bar - vv.offsetTop, 0) + 12;
+    const by = el.getBoundingClientRect().top - vv.offsetTop - want;
+    if (Math.abs(by) > 1) window.scrollBy({ top: by, behavior: "instant" });
+    const bottom = el.getBoundingClientRect().bottom - vv.offsetTop;
+    el.style.setProperty("--tray-h", `${Math.max(132, vv.height - bottom - 12)}px`);
+  }, []);
+  useEffect(() => {
+    if (!focused || !onTouch()) return;
+    // Until the reader scrolls: from then on the page is theirs.
+    const stop = () => window.removeEventListener(KEYBOARD_MOVE, place);
+    window.addEventListener(KEYBOARD_MOVE, place);
+    window.addEventListener("touchmove", stop, { once: true, passive: true });
+    return () => {
+      stop();
+      window.removeEventListener("touchmove", stop);
+    };
+  }, [focused, place]);
 
   return (
     <div ref={box} data-term-keep className={`term-hero${open && list.length ? " open" : ""}`} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
@@ -150,8 +208,12 @@ export default function TerminalHeroBar() {
           onFocus={() => {
             setFocused(true);
             setOpen(true);
+            place();
           }}
-          onBlur={() => setFocused(false)}
+          onBlur={() => {
+            setFocused(false);
+            setOpened((n) => n + 1); // other lines next time
+          }}
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") {
               e.preventDefault();
@@ -184,7 +246,7 @@ export default function TerminalHeroBar() {
         <ul className="term-tray" id={id} role="listbox">
           {list.map((c, i) => (
             <li key={c.key} id={`${id}-${i}`} role="option" aria-selected={i === sel}>
-              <button type="button" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => run(c)} className={`${c.href ? "term-page" : ""}${i === sel ? " on" : ""}`}>
+              <button type="button" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => run(c)} className={`${c.stock || c.basket ? "term-page" : ""}${i === sel ? " on" : ""}`}>
                 {c.stock ? (
                   <>
                     <AssetLogo symbol={c.stock} size={28} />
@@ -196,7 +258,7 @@ export default function TerminalHeroBar() {
                     {tr(c.basket.name)} <span className="muted">{tr("Basket")}</span>
                   </>
                 ) : (
-                  c.ask
+                  c.text ?? c.ask
                 )}
               </button>
             </li>

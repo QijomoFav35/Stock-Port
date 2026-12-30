@@ -6,21 +6,25 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-
-const FALLBACK = ["Get started with $5 of Big 7", "Buy $10 of Big 7", "Buy $5 of IPO Szn", "Buy $10 of AI Bubble", "Buy $10 of Port Elon", "What is a tokenized stock?"];
+import { BUYS, ordering } from "@/lib/promptIdeas";
 
 const filter = (q: string) => {
   const t = q.trim().toLowerCase();
-  return t ? FALLBACK.filter((s) => t.split(/\s+/).every((w) => s.toLowerCase().includes(w))) : FALLBACK;
+  return t && ordering(q) ? BUYS.filter((s) => t.split(/\s+/).every((w) => s.toLowerCase().includes(w))).slice(0, 6) : [];
 };
 
 export function useTerminalSuggest(q: string, active: boolean) {
   const path = usePathname();
-  const [list, setList] = useState<string[]>(() => filter(""));
+  const [list, setList] = useState<string[]>([]);
   const ctrl = useRef<AbortController>(undefined);
 
   useEffect(() => {
     if (!active) return;
+    if (!q.trim()) {
+      ctrl.current?.abort();
+      setList([]);
+      return;
+    }
     setList((prev) => (prev.length ? prev : filter(q)));
     const timer = setTimeout(() => {
       ctrl.current?.abort();
