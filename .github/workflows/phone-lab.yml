@@ -90,7 +90,7 @@ jobs:
         # The helper app that taps the screen comes ready made from its own project, in the version the driver asks for.
         run: |
           npm install --no-audit --no-fund
-          v=$(node -p "require('appium-webdriveragent/package.json').version")
+          v=$(node -p "JSON.parse(require('fs').readFileSync('$(find node_modules -path '*/appium-webdriveragent/package.json' | head -1)')).version")
           curl -fsSL -o wda.zip "https://github.com/appium/WebDriverAgent/releases/download/v$v/WebDriverAgentRunner-Build-Sim-arm64.zip"
           mkdir -p wda && unzip -qo wda.zip -d wda
           echo "WDA=$(find "$PWD/wda" -name 'WebDriverAgentRunner-Runner.app' | head -1)" >> "$GITHUB_ENV"
@@ -120,8 +120,9 @@ jobs:
     env:
       GEO_OVERRIDE_COUNTRY: NG
       NEXT_TELEMETRY_DISABLED: "1"
+      ANDROID_USER_HOME: /home/runner/.android
       ANDROID_AVD_HOME: /home/runner/avd
-      IMAGE: system-images;android-35;google_apis_playstore;x86_64
+      IMAGE: system-images;android-35;google_apis;x86_64
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -135,7 +136,10 @@ jobs:
           bin=$ANDROID_HOME/cmdline-tools/latest/bin
           yes | $bin/sdkmanager --licenses > /dev/null || true
           $bin/sdkmanager --install "$IMAGE" emulator platform-tools > /dev/null
-          mkdir -p "$ANDROID_AVD_HOME"
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          # The phone trusts the key it finds when it starts, so the key comes first.
+          [ -f "$ANDROID_USER_HOME/adbkey" ] || $ANDROID_HOME/platform-tools/adb keygen "$ANDROID_USER_HOME/adbkey"
+          $ANDROID_HOME/platform-tools/adb start-server
           echo no | $bin/avdmanager create avd -n lab -k "$IMAGE" -d pixel_7
           echo "hw.keyboard=no" >> $ANDROID_AVD_HOME/lab.avd/config.ini
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
@@ -155,7 +159,8 @@ jobs:
           node scripts/phone-lab/front.mjs > front.log 2>&1 &
           (cd scripts/phone-lab && npx appium --log-level warn --allow-insecure '*:chromedriver_autodownload' > ../../appium.log 2>&1 &)
           for i in $(seq 60); do curl -sf -o /dev/null localhost:8080/ && curl -sf -o /dev/null localhost:4723/status && break; sleep 2; done
-          adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 3; done
+          for i in $(seq 100); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 4; done; adb devices
+          adb shell pm list packages | grep -iE "chrome|webview"
           adb shell settings put secure show_ime_with_hard_keyboard 1
           adb reverse tcp:8080 tcp:8080
           sleep 40
