@@ -49,6 +49,7 @@ const put = (d, i, n, size) => {
   for (let k = 0; k < size; k++) d[i + k] = Number((BigInt(n) >> BigInt(8 * k)) & 255n);
 };
 
+for (const n of ["sol", "soleth", "usdceth"]) check(`${n}: too little in the order`, run(n, (x) => put(at(x, -1).data, 8, 1000, 8)), "the bridge order has too little in it");
 for (const n of ["usdc", "sol", "soleth", "usdceth"]) {
   check(`${n}: the real one`, run(n), "accepted");
   check(`${n}: another receiver`, run(n, (x) => (at(x, -1).data[56] ^= 1)), "the money would go to another address");

@@ -12,6 +12,9 @@ import { sha256, type Address } from "viem";
 export const SOL_CHAIN_ID = 1151111081099710; // LI.FI's number for Solana
 export const SOL_NATIVE = "11111111111111111111111111111111";
 export const SOL_USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+/** Wrapped ETH on Solana, from Wormhole. */
+const ETH_SOL = "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs";
+const USDC_BASE = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 const WSOL = "So11111111111111111111111111111111111111112";
 
 const SYSTEM = SOL_NATIVE;
@@ -264,6 +267,10 @@ export function checkSolanaTx(tx: SolTx, tables: Map<string, string[]>, want: So
   const cut = 10n ** BigInt(Math.max(0, want.toDecimals - 8));
   if (want.minimum <= 0n || le(d, 91, 8) < want.minimum / cut) stop("less would arrive than shown");
   if (input <= 0n) stop("the bridge order has no amount");
+  // What is locked for the solver: only these two, and at least as much of it as must arrive when both ends are the same.
+  if (o[6] !== SOL_USDC && o[6] !== ETH_SOL) stop("a swap would end in another token");
+  const alike = o[6] === SOL_USDC ? want.toToken.toLowerCase() === USDC_BASE.toLowerCase() : /^0x0{40}$/.test(want.toToken);
+  if (alike && input < le(d, 91, 8)) stop("the bridge order has too little in it");
   const costs = le(d, 17, 8) + le(d, 107, 8) + le(d, 115, 8);
   if (costs * 50n > input) stop("a refund would cost too much");
   const until = Number(le(d, 123, 8));

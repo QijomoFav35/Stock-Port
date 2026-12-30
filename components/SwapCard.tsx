@@ -435,6 +435,7 @@ export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
     return (
       <section className="card pad" aria-label={tr("Swap and bridge")}>
         {r ? <Success kind="bridge" title={`Landed on ${bridgeChain(r.toChainId)?.name}`} line={r.amount && r.symbol ? `${show(Number(r.amount), r.symbol)} ${r.symbol}` : undefined} /> : <Success kind="swap" />}
+        {r?.other && <p className="ax-note">{tr("This isn't exactly what you asked for: another token arrived, or only a part. It is in your wallet.")}</p>}
         <Link href="/baskets" className="btn btn-blue ax-cta">{tr("Buy stocks")}</Link>
         <button type="button" className="btn btn-ghost ax-cta" style={{ marginTop: 8 }} onClick={again}>{tr("New swap")}</button>
       </section>
@@ -445,7 +446,7 @@ export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
   const noGas = known && have > 0n && !isNative(sell) && (viaSolana ? !solBalance?.gas.includes(SOLANA.id) : onBase(sell) ? base?.ETH === 0n : !away?.gas.includes(sell.chainId));
   const lowEth = !!price && !onBase(sell) && same(buy, BASE_USDC) && base !== undefined && base.ETH < LOW_ETH;
   const rate = price && want > 0n ? num(price.out, buy.decimals) / num(want, sell.decimals) : 0;
-  // Solana sits right after Base, so nobody has to scroll past 37 networks to find it.
+  // Solana sits right after Base, so nobody has to scroll past 34 networks to find it.
   const rest = [...LISTED.filter(onBase), ...FROM_SOLANA, ...LISTED.filter((l) => !onBase(l))];
   const all = [...held, ...rest.filter((l) => !held.some((h) => same(h, l)))];
 

@@ -72,7 +72,7 @@ export function useBridge(account: Address | undefined, from?: Payer) {
   const [error, setError] = useState<string>();
   const [quote, setQuote] = useState<BridgeQuote>();
   const [pending, setPending] = useState<Pending | null>(null);
-  const [received, setReceived] = useState<{ amount?: string; symbol?: string; toChainId: number }>();
+  const [received, setReceived] = useState<{ amount?: string; symbol?: string; toChainId: number; other?: boolean }>();
   const running = useRef(false);
   /** Only the newest price request may answer. */
   const latest = useRef(0);
@@ -102,11 +102,11 @@ export function useBridge(account: Address | undefined, from?: Payer) {
       save(account, null);
       setPending(null);
       if (s.state === "done") {
-        setReceived({ amount: s.received, symbol: s.symbol, toChainId: pending.toChainId });
+        setReceived({ amount: s.received, symbol: s.symbol, toChainId: pending.toChainId, other: s.other });
         setStatus("success");
       } else {
         setStatus("error");
-        setError(s.state === "refunded" ? "The bridge couldn't finish and sent your money back." : "The bridge didn't go through. Check the transaction in your wallet.");
+        setError(s.state === "refunded" ? "The bridge couldn't finish and sent your money back. It can come back as USDC or another token, on the network you sent from." : "The bridge didn't go through. Check the transaction in your wallet.");
       }
     };
     void look();
@@ -218,7 +218,14 @@ export function useBridge(account: Address | undefined, from?: Payer) {
         }
       }
       if (use.chainId !== x.id || use.amount !== quote.amount || !isAddressEqual(use.token, quote.token)) throw new Error("The route changed. Try again.");
-      checkBridgeTx(use.tx, { chainId: x.id, toChainId: quote.toChainId, token: quote.token, amount, account });
+      checkBridgeTx(use.tx, { payer, account, chainId: x.id, toChainId: quote.toChainId, token: quote.token, toToken: quote.toToken, amount, minimum: BigInt(use.toAmountMin) });
+      // A dry run on the network itself. A call that would fail there costs a fee and moves nothing.
+      setStep("Checking the route");
+      await reader.call({ account: payer, to: use.tx.to, data: use.tx.data, value: BigInt(use.tx.value) }).catch((e) => {
+        if (/insufficient funds/i.test(String((e as Error)?.message))) throw e;
+        if (/revert/i.test(String((e as Error)?.message))) throw new BridgeError("This bridge wouldn't go through right now. Try again.");
+        // The node didn't answer: the wallet does its own dry run.
+      });
       setStep("Confirm the bridge in your wallet");
       sent = await wallet.sendTransaction({ to: use.tx.to, data: tag(use.tx.data), value: BigInt(use.tx.value) });
       // Saved before anything else can fail: from here the money is moving.
