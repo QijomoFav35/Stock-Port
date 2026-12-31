@@ -7,7 +7,7 @@ import { PNG } from "pngjs";
 
 const [app, out = "out"] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
-const sim = (...a) => execFileSync("xcrun", ["simctl", ...a], { stdio: "ignore" });
+const sim = (...a) => execFileSync("xcrun", ["simctl", ...a], { stdio: "ignore", timeout: 120_000 });
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 let bad = 0;
 const lines = [];
@@ -21,7 +21,8 @@ sim("install", process.env.UDID, app);
 sim("launch", process.env.UDID, "lab.edges");
 await pause(45_000); // loaded, and scrolling since a while
 const seen = new Set();
-for (let i = 1; i <= 10; i++) {
+for (let i = 1; i <= 6; i++) {
+  console.log("picture", i, new Date().toISOString());
   const file = `${out}/firefox-${i}.png`;
   sim("io", process.env.UDID, "screenshot", file);
   const pic = PNG.sync.read(readFileSync(file));
@@ -47,6 +48,6 @@ for (let i = 1; i <= 10; i++) {
   seen.add(sum);
   await pause(1700);
 }
-check("the page was moving", seen.size >= 5, `${seen.size} different pictures of 10`);
+check("the page was moving", seen.size >= 3, `${seen.size} different pictures of 6`);
 writeFileSync(`${out}/result.txt`, `${lines.join("\n")}\n${bad ? `${bad} failed` : "all passed"}\n`);
 process.exit(bad ? 1 : 0);

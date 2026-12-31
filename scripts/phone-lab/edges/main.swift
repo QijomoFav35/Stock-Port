@@ -14,12 +14,12 @@ final class Page: UIViewController {
     view.addSubview(web)
     web.load(URLRequest(url: URL(string: "http://localhost:8080/")!))
     var y = 400.0
-    var step = 5.0
+    var step = 40.0
     Timer.scheduledTimer(withTimeInterval: 15, repeats: false) { _ in
-      Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { _ in
+      Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in
         y += step
         if y > 2200 || y < 400 { step = -step }
-        self.web.scrollView.contentOffset = CGPoint(x: 0, y: y)
+        self.web.scrollView.setContentOffset(CGPoint(x: 0, y: y), animated: false)
       }
     }
   }
