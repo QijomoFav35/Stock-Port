@@ -14,10 +14,10 @@ jobs:
           mkdir -p Edges.app out; cp try/Info.plist Edges.app/
           xcrun -sdk iphonesimulator swiftc -parse-as-library -swift-version 5 -target arm64-apple-ios17.0-simulator try/main.swift -o Edges.app/Edges && codesign -s - Edges.app
           xcrun simctl bootstatus $id -b; sleep 45; xcrun simctl install $id Edges.app
-          for m in safe obscured; do for p in a_plain b_strips c_cover d_cover_strips e_layer; do
+          for m in frame frameopen; do for p in a_plain b_strips c_cover f_tall g_shadow h_scroll i_js; do
             SIMCTL_CHILD_MODE=$m SIMCTL_CHILD_PAGE=http://localhost:8080/$p.html xcrun simctl launch --terminate-running-process $id lab.edges; sleep 14
             xcrun simctl io $id screenshot out/$m-$p.png; done; done
-          for p in a_plain c_cover; do xcrun simctl openurl $id http://localhost:8080/$p.html; sleep 25; xcrun simctl io $id screenshot out/safari-$p.png; done
+          for p in h_scroll; do xcrun simctl openurl $id http://localhost:8080/$p.html; sleep 25; xcrun simctl io $id screenshot out/safari-$p.png; done
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: edges, path: out }
