@@ -93,7 +93,7 @@ jobs:
           node node_modules/appium-xcuitest-driver/scripts/download-wda.mjs --outdir ./wda --platform iOS --kind sim
           echo "WDA=$(find "$PWD/wda" -name 'WebDriverAgentRunner-Runner.app' | head -1)" >> "$GITHUB_ENV"
       - name: Use the site
-        timeout-minutes: 25
+        timeout-minutes: 35
         run: |
           (cd site && npx next start -p 3000 > ../site.log 2>&1 &)
           node scripts/phone-lab/front.mjs > front.log 2>&1 &
@@ -107,6 +107,51 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "iphone-${{ matrix.ref }}", path: out, retention-days: 14 }
+
+  # A small browser of our own that lays pages out as Firefox on iPhone does. On its own Mac: it needs none of the tools.
+  firefox:
+    needs: [pick, build]
+    runs-on: macos-26
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: ${{ fromJSON(needs.pick.outputs.refs) }}
+    env:
+      GEO_OVERRIDE_COUNTRY: NG
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_BASE_BUILDER_CODE: bc_testlab
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: "${{ matrix.ref }}", path: site, fetch-depth: 1 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Start the iPhone
+        run: |
+          rt=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[] | select(.platform=="iOS" and .isAvailable)] | last | .identifier')
+          id=$(xcrun simctl create lab com.apple.CoreSimulator.SimDeviceType.iPhone-15-Pro-Max "$rt"); echo "UDID=$id" >> "$GITHUB_ENV"; echo "$rt"
+          xcrun simctl boot "$id"
+      - uses: actions/download-artifact@v4
+        with: { name: "site-${{ matrix.ref }}", path: site }
+      - run: cd site && tar -xzf site.tgz && npm ci --no-audit --no-fund
+      - name: Build the browser
+        run: |
+          (cd scripts/phone-lab && npm install --no-audit --no-fund --no-package-lock --omit=dev pngjs@7.0.0 --prefix ./png && ln -s png/node_modules node_modules)
+          mkdir -p Edges.app && cp scripts/phone-lab/edges/Info.plist Edges.app/
+          xcrun -sdk iphonesimulator swiftc -parse-as-library -swift-version 5 -target arm64-apple-ios17.0-simulator scripts/phone-lab/edges/main.swift -o Edges.app/Edges
+          codesign -s - Edges.app
+      - name: Use the site
+        timeout-minutes: 15
+        run: |
+          (cd site && npx next start -p 3000 > ../site.log 2>&1 &)
+          node scripts/phone-lab/front.mjs > front.log 2>&1 &
+          for i in $(seq 60); do curl -sf -o /dev/null localhost:8080/ && break; sleep 2; done
+          xcrun simctl bootstatus "$UDID" -b; sleep 30
+          node scripts/phone-lab/firefox.mjs Edges.app out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "firefox-${{ matrix.ref }}", path: out, retention-days: 14 }
 
   android:
     needs: [pick, build]

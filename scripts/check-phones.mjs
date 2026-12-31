@@ -126,9 +126,13 @@ for (const [name, engine, device, kind] of PHONES) {
   await page.goto(url, { waitUntil: "load" });
   await page.waitForTimeout(3000);
   check("the menu shows at rest", (await page.evaluate(look, field)).menu);
+  // Where the box is when it gets the cursor, and where it ends up. An iPhone draws the cursor at the first place.
+  await page.evaluate((sel) => document.addEventListener("focusin", (e) => e.target.matches(sel) && (window.__at ??= e.target.getBoundingClientRect().toJSON()), true), field);
   await page.tap(field);
   await page.waitForTimeout(100);
   await up();
+  const [first, last] = await page.evaluate((sel) => [window.__at, document.querySelector(sel).getBoundingClientRect().toJSON()], field);
+  check("the box doesn't move under the cursor", !!first && Math.abs(first.top - last.top) < 1 && Math.abs(first.left - last.left) < 1, `${first?.left},${first?.top} to ${last.left},${last.top}`);
   // Nothing may move by itself once the keyboard is up.
   const moves = await page.evaluate(async (sel) => {
     await new Promise((r) => setTimeout(r, 900));
@@ -152,7 +156,8 @@ for (const [name, engine, device, kind] of PHONES) {
   check("the menu is out of the way", !s.menu);
   check("nothing runs off the side", s.wide <= 0, String(s.wide));
   const lines = await page.locator(".term-tray button").allInnerTexts();
-  check("six lines, none an order", lines.length === 6 && !lines.some((x) => /^(buy|sell|go long|go short)/i.test(x)), lines.join(" | "));
+  const acts = lines.filter((x) => /^(buy|trade|open a long)/i.test(x)).length;
+  check("six lines, news and actions mixed", lines.length === 6 && acts >= 1 && acts <= 3 && !/^(buy|trade|open)/i.test(lines[0]), lines.join(" | "));
   if (out) console.log(`      ${lines.join(" | ")}`);
   await shot("open");
   await page.locator(field).pressSequentially("amd", { delay: 40 });
@@ -182,6 +187,38 @@ for (const [name, engine, device, kind] of PHONES) {
     }
   } else check("Swap: found the amount field", false);
   check("no errors on the page", !errors.length, errors.join(" | ").slice(0, 200));
+  await browser.close();
+}
+// Firefox on iPhone lets the page stick out above the top bar and under the menu. Two strips cover that, and only there.
+for (const [name, agent] of [["Firefox on iPhone", "FxiOS/145.0"], ["Safari on iPhone", ""]]) {
+  const browser = await webkit.launch();
+  const d = devices["iPhone 15 Pro Max"];
+  const ctx = await browser.newContext({ ...d, colorScheme: "dark", userAgent: agent ? d.userAgent.replace(/Version\/\S+/, agent) : d.userAgent });
+  if (url.startsWith("http:"))
+    await ctx.route((u) => u.href.startsWith(url), async (r) => {
+      if (r.request().resourceType() !== "document") return r.continue();
+      const x = await r.fetch();
+      const headers = { ...x.headers() };
+      headers["content-security-policy"] = (headers["content-security-policy"] ?? "").replace(/;?\s*upgrade-insecure-requests/, "");
+      await r.fulfill({ response: x, headers });
+    });
+  const page = await ctx.newPage();
+  for (const path of ["/", "/markets"]) {
+    await page.goto(url + path, { waitUntil: "load" });
+    await page.waitForTimeout(2500);
+    const long = await page.evaluate(() => document.documentElement.scrollHeight);
+    for (const y of [900, long]) {
+      await page.evaluate((y) => scrollTo(0, y), y);
+      await page.waitForTimeout(400);
+      const s = await page.evaluate(() => {
+        const r = (q) => document.querySelector(q)?.getBoundingClientRect().toJSON();
+        return { top: r(".edge-top"), end: r(".edge-end"), bar: r(".topbar"), menu: r(".mnav"), high: innerHeight, long: document.documentElement.scrollHeight };
+      });
+      const ok = agent ? s.top.top <= -160 && s.top.bottom >= 1 && s.top.bottom < s.bar.bottom && s.end.top > s.menu.top && s.end.top <= s.high && s.end.bottom >= s.high + 160 && Math.abs(s.long - long) < 2 : !s.top && !s.end;
+      if (!ok) bad++;
+      console.log(`${ok ? "PASS" : "FAIL"}  ${name}: ${path} at ${y}, ${agent ? "both edges are covered and the page isn't longer" : "nothing is added"}${ok ? "" : ` ${JSON.stringify(s)}`}`);
+    }
+  }
   await browser.close();
 }
 console.log(bad ? `${bad} failed` : "all passed");

@@ -27,7 +27,11 @@ export default function PortCard({ geoBlocked, basket, stock, price, halted, onP
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
   const { port, confirm, cancel, plan, status, step, error, result, builderCodeConfigured } = usePortBundle(walletClient, address);
-  const [amount, setAmount] = useState("25");
+  // A link to a stock's buy box may name the dollars: ?side=buy&usd=100.
+  const [amount, setAmount] = useState(() => {
+    const usd = stock && typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("usd") : null;
+    return usd && /^\d{1,6}$/.test(usd) && +usd >= MIN_PORT_USDC && +usd <= MAX_PORT_USDC ? usd : "25";
+  });
   const [attest, setAttest] = useEligible();
   const [sheet, setSheet] = useState(false);
   const wallet = useUsdcBalance(address, result);

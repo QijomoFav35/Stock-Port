@@ -1397,6 +1397,44 @@ body {
   /* No line under the bar. It only shows while the desktop More panel hangs from it. */
   border-bottom: 1px solid transparent;
 }
+/* Where a phone lets the page stick out past the bars (components/EdgeStrips.tsx). The frame ends with the page, so the
+   strips never make it longer. */
+body:has(> .edges) {
+  position: relative;
+}
+.edges {
+  position: absolute;
+  inset: 0;
+  z-index: 19;
+  overflow: hidden;
+  pointer-events: none;
+}
+.edge-top,
+.edge-end {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 240px;
+  background: var(--bg);
+  will-change: transform;
+}
+.edge-top {
+  margin-top: -204px;
+}
+.edge-end {
+  margin-top: -32px;
+  background: var(--paper);
+}
+.topbar.clear ~ .edges .edge-top,
+[data-kb] .edge-end {
+  visibility: hidden;
+}
+@media (min-width: 721px) {
+  .edge-end {
+    display: none;
+  }
+}
 /* Content fades out as it scrolls under the bar. */
 .topbar::after {
   content: "";

@@ -2,7 +2,8 @@
 // taps, types and swipes like a person, films the screen and checks that nothing jumps.
 //   node lab.mjs ios|android "<device name>" <folder>
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { PNG } from "pngjs";
 import { remote } from "webdriverio";
 
 const [kind, device, out = "out"] = process.argv.slice(2);
@@ -104,6 +105,43 @@ const onGlass = async (s) => {
   }
 };
 
+/** iPhone, with an empty box that has the cursor: where on the glass something blinks, in points. */
+const blink = async () => {
+  const web = await b.getContext();
+  await b.switchContext("NATIVE_APP");
+  let field;
+  let wide;
+  try {
+    wide = (await b.getWindowSize()).width;
+    for (const e of await b.$$("-ios class chain:**/XCUIElementTypeWebView/**/XCUIElementTypeTextField")) {
+      const r = await b.getElementRect(await e.elementId);
+      if (r.height > 0 && r.y >= 50) field ??= r;
+    }
+  } finally {
+    await b.switchContext(typeof web === "string" ? web : web.id);
+  }
+  if (!field) return {};
+  const pics = [];
+  for (let i = 0; i < 7; i++) {
+    shot(`2-cursor-${i}`);
+    pics.push(PNG.sync.read(readFileSync(`${out}/2-cursor-${i}.png`)));
+    await pause(170);
+  }
+  const k = pics[0].width / wide;
+  const at = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
+  // Around the box only: the clock and the keyboard have a life of their own.
+  for (let y = Math.max(0, Math.round((field.y - 45) * k)); y < (field.y + field.height + 25) * k; y++)
+    for (let x = 0; x < (field.x + field.width) * k; x++) {
+      const p = (y * pics[0].width + x) * 4;
+      if (!pics.some((q) => [0, 1, 2].some((c) => Math.abs(q.data[p + c] - pics[0].data[p + c]) > 60))) continue;
+      at.left = Math.min(at.left, x / k);
+      at.right = Math.max(at.right, x / k);
+      at.top = Math.min(at.top, y / k);
+      at.bottom = Math.max(at.bottom, y / k);
+    }
+  return { field, at };
+};
+
 /** How often the page or a part of it moved on its own in `ms`. */
 const jitter = async (sel, ms) => {
   await b.execute(
@@ -171,6 +209,11 @@ try {
     shot("2-box-open");
     const s = await look(FIELD);
     console.log(JSON.stringify(s));
+    if (ios) {
+      const { field: f, at } = await blink();
+      const ok = !!f && at.top >= f.y - 4 && at.bottom <= f.y + f.height + 4 && at.left >= f.x - 3 && at.right - at.left < 12;
+      check("the cursor blinks inside the box", ok, f ? `cursor ${[at.left, at.top, at.right, at.bottom].map((n) => Math.round(n))}, box ${[f.x, f.y, f.x + f.width, f.y + f.height].map((n) => Math.round(n))}` : "box not found");
+    }
     check("the keyboard is up", s.vEnd - s.vTop < s.inner - 120 || (await b.isKeyboardShown().catch(() => false)));
     check("the page stands still", j.n <= 2 && j.far <= 4, `moved ${j.n} times, up to ${j.far}px, in 4 seconds`);
     const g = await onGlass(s);
@@ -183,8 +226,18 @@ try {
     const t = await look(FIELD);
     const h = await onGlass(t);
     check("the box is in view while typing", h.ok, h.say);
-    await b.execute(() => document.activeElement.blur());
-    await pause(2000);
+    await b.execute(() => {
+      window.__f = [];
+      for (const n of ["focusin", "focusout"]) document.addEventListener(n, (e) => window.__f.push(`${n} ${e.target.tagName}`), true);
+      window.__f.push(`had ${document.activeElement.tagName}`);
+      document.activeElement.blur();
+      window.__f.push(`has ${document.activeElement.tagName}`);
+    });
+    for (let i = 0; i < 10; i++) {
+      await pause(1500); // a free Mac can be very slow
+      if ((await look(FIELD)).menu) break;
+    }
+    console.log(JSON.stringify(await b.execute(() => window.__f)));
     shot("4-after");
     await stopFilm();
     const u = await look(FIELD);
