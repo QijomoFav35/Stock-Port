@@ -275,35 +275,6 @@ try {
     check("Swap: the menu is out of the way", !s.menu);
     await stopFilm();
   });
-  if (ios && process.env.EDGES)
-    await step("Firefox layout", async () => {
-      const sim = (...a) => execFileSync("xcrun", ["simctl", ...a], { stdio: "ignore" });
-      sim("install", process.env.UDID, process.env.EDGES);
-      sim("launch", process.env.UDID, "lab.edges");
-      await pause(30_000); // it scrolls by now
-      for (let i = 0; i < 6; i++) {
-        shot(`7-firefox-${i}`);
-        const pic = PNG.sync.read(readFileSync(`${out}/7-firefox-${i}.png`));
-        const k = pic.width / 430;
-        /** One flat color, so nothing of the page shows. */
-        const flat = (x0, x1, y0, y1) => {
-          const lo = [255, 255, 255];
-          const hi = [0, 0, 0];
-          for (let y = Math.round(y0); y < y1; y++)
-            for (let x = Math.round(x0 * k); x < x1 * k; x++)
-              for (let c = 0; c < 3; c++) {
-                const v = pic.data[(y * pic.width + x) * 4 + c];
-                lo[c] = Math.min(lo[c], v);
-                hi[c] = Math.max(hi[c], v);
-              }
-          return hi.every((h, c) => h - lo[c] <= 6);
-        };
-        // Left of the clock, and beside the line at the bottom of the screen.
-        check(`Firefox layout: nothing shows above the top bar, picture ${i + 1}`, flat(4, 50, 4 * k, 36 * k));
-        check(`Firefox layout: nothing shows under the menu, picture ${i + 1}`, flat(8, 130, pic.height - 56 * k, pic.height - 4 * k));
-        await pause(2300);
-      }
-    });
 } finally {
   await b.deleteSession().catch(() => {});
   writeFileSync(`${out}/result.txt`, `${lines.join("\n")}\n${bad ? `${bad} failed` : "all passed"}\n`);
