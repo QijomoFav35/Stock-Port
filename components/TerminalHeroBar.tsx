@@ -13,7 +13,7 @@ import { UNIVERSE } from "@/lib/baskets";
 import type { BoxLines } from "@/lib/liveIdeas";
 import { companyName, ticker } from "@/lib/companies";
 import { find, meant } from "@/lib/find";
-import { usePerpsOn } from "@/hooks/usePerpsOn";
+import { useRegion } from "@/hooks/usePerpsOn";
 import { KEYBOARD_REST } from "@/lib/phoneKeyboard";
 import { TURNS, ideas, type Idea } from "@/lib/promptIdeas";
 import { TERMINAL_OPEN, TERMINAL_SHOWN, openTerminal } from "@/lib/terminalBus";
@@ -78,14 +78,14 @@ const nameOf = (name: string) => ((UNIVERSE as readonly string[]).includes(name)
 /** `start`: the lines of the moment, from the server's memory (lib/liveIdeas.ts). */
 export default function TerminalHeroBar({ start }: { start: BoxLines }) {
   const tr = useTr();
-  const perps = usePerpsOn();
+  const may = useRegion();
   const [lines, setLines] = useState(start);
   const [opened, setOpened] = useState(0);
   // The same on the server and in the browser at first, then a random start.
   const [turn, setTurn] = useState(0);
   useEffect(() => setTurn(Math.floor(Math.random() * TURNS)), []);
   const say = useCallback((x: Idea) => tr(x.text.replace("{0}", x.name ? tr(nameOf(x.name)) : "").replace("{1}", x.num ?? "")), [tr]);
-  const samples = useMemo(() => ideas(opened, turn, lines.live, lines.cases, perps).map(say), [opened, turn, lines, perps, say]);
+  const samples = useMemo(() => ideas(opened, turn, lines.live, lines.cases, may).map(say), [opened, turn, lines, may, say]);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [picked, setSel] = useState<number>(); // undefined: nothing moved yet, so a clear match is ready for Enter
@@ -94,7 +94,7 @@ export default function TerminalHeroBar({ start }: { start: BoxLines }) {
   const typing = useTyping(!focused && !q, tr(HINT), samples);
   const clear = meant(q);
   const typed = useTerminalSuggest(q, open);
-  const list: Choice[] = q.trim() ? choices(q, typed, clear) : ideas(opened, turn, lines.live, lines.cases, perps).map((x) => ({ key: x.text + x.name, text: say(x), href: x.href }));
+  const list: Choice[] = q.trim() ? choices(q, typed, clear) : ideas(opened, turn, lines.live, lines.cases, may).map((x) => ({ key: x.text + x.name, text: say(x), href: x.href }));
   const sel = Math.min(picked ?? (!q.trim() ? -1 : list.findIndex((c) => (clear ? c.stock === clear : c.basket?.name.toLowerCase() === q.trim().toLowerCase()))), list.length - 1);
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -168,6 +168,7 @@ export default function TerminalHeroBar({ start }: { start: BoxLines }) {
     const el = box.current;
     if (!el || !onTouch()) return;
     const slot = el.parentElement!;
+    if (slot.hasAttribute("data-pin")) return; // there already
     slot.style.height = `${el.offsetHeight}px`; // keeps its place in the page
     slot.style.setProperty("--pin-top", `${Math.max(barBottom(), 0) + 12}px`);
     slot.style.setProperty("--tray-h", `${Math.max(132, window.innerHeight * 0.5 - barBottom() - 96)}px`);
@@ -189,6 +190,20 @@ export default function TerminalHeroBar({ start }: { start: BoxLines }) {
     window.addEventListener(KEYBOARD_REST, fit);
     return () => window.removeEventListener(KEYBOARD_REST, fit);
   }, [pin]);
+  // A tap on an iPhone: the box goes to its place first and gets the cursor after. The other way round the phone draws
+  // the cursor where the box was. preventScroll keeps the phone from moving the view, so the box needs no second move.
+  const touch = useRef<{ x: number; y: number; at: number }>(undefined);
+  const tapped = (e: React.TouchEvent<HTMLInputElement>) => {
+    const from = touch.current;
+    const to = e.changedTouches[0];
+    touch.current = undefined;
+    if (!from || !to || document.activeElement === e.currentTarget) return;
+    if (Date.now() - from.at > 500 || Math.hypot(to.clientX - from.x, to.clientY - from.y) > 10) return; // a long press or a scroll
+    e.preventDefault();
+    toTop();
+    box.current?.getBoundingClientRect(); // in place now, not at the next frame
+    e.currentTarget.focus({ preventScroll: true });
+  };
   const letGo = () => {
     const slot = box.current?.parentElement;
     slot?.removeAttribute("data-pin");
@@ -228,6 +243,11 @@ export default function TerminalHeroBar({ start }: { start: BoxLines }) {
             setSel(undefined);
             setOpen(true);
           }}
+          onTouchStart={(e) => {
+            const t = e.touches[0];
+            touch.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, at: Date.now() } : undefined;
+          }}
+          onTouchEnd={tapped}
           onFocus={() => {
             setFocused(true);
             setOpen(true);

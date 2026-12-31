@@ -126,9 +126,13 @@ for (const [name, engine, device, kind] of PHONES) {
   await page.goto(url, { waitUntil: "load" });
   await page.waitForTimeout(3000);
   check("the menu shows at rest", (await page.evaluate(look, field)).menu);
+  // Where the box is when it gets the cursor, and where it ends up. An iPhone draws the cursor at the first place.
+  await page.evaluate((sel) => document.addEventListener("focusin", (e) => e.target.matches(sel) && (window.__at ??= e.target.getBoundingClientRect().toJSON()), true), field);
   await page.tap(field);
   await page.waitForTimeout(100);
   await up();
+  const [first, last] = await page.evaluate((sel) => [window.__at, document.querySelector(sel).getBoundingClientRect().toJSON()], field);
+  check("the box doesn't move under the cursor", !!first && Math.abs(first.top - last.top) < 1 && Math.abs(first.left - last.left) < 1, `${first?.left},${first?.top} to ${last.left},${last.top}`);
   // Nothing may move by itself once the keyboard is up.
   const moves = await page.evaluate(async (sel) => {
     await new Promise((r) => setTimeout(r, 900));
@@ -152,7 +156,8 @@ for (const [name, engine, device, kind] of PHONES) {
   check("the menu is out of the way", !s.menu);
   check("nothing runs off the side", s.wide <= 0, String(s.wide));
   const lines = await page.locator(".term-tray button").allInnerTexts();
-  check("six lines, none an order", lines.length === 6 && !lines.some((x) => /^(buy|sell|go long|go short)/i.test(x)), lines.join(" | "));
+  const acts = lines.filter((x) => /^(buy|trade|open a long)/i.test(x)).length;
+  check("six lines, news and actions mixed", lines.length === 6 && acts >= 1 && acts <= 3 && !/^(buy|trade|open)/i.test(lines[0]), lines.join(" | "));
   if (out) console.log(`      ${lines.join(" | ")}`);
   await shot("open");
   await page.locator(field).pressSequentially("amd", { delay: 40 });
@@ -165,6 +170,18 @@ for (const [name, engine, device, kind] of PHONES) {
   s = await page.evaluate(look, field);
   check("the menu is back afterwards", s.menu && !s.tray);
 
+  // Firefox on iPhone holds the bars away from the edges of the glass. The page may not show in the strips.
+  const strips = await page.evaluate(async () => {
+    scrollTo(0, 1500);
+    const s = document.createElement("style");
+    s.textContent = ".mnav{bottom:60px!important}.topbar{top:58px!important}";
+    document.head.append(s);
+    await new Promise((r) => setTimeout(r, 500));
+    const own = (y, bar) => [20, innerWidth / 2, innerWidth - 20].every((x) => { const t = document.createElement("style"); t.textContent = ".topbar::before,.mnav::after{pointer-events:auto!important}"; document.head.append(t); const hit = document.elementFromPoint(x, y)?.closest(bar); t.remove(); return !!hit; });
+    return [own(10, ".topbar"), own(innerHeight - 10, ".mnav")];
+  });
+  check("no page above the top bar or under the menu when a browser lifts them", strips[0] && strips[1], strips.join(" "));
+  if (out) await page.screenshot({ path: `${out}/${name.replace(/\W+/g, "-")}-strips.png` });
   // An amount on the swap card.
   await page.goto(`${url}/swap`, { waitUntil: "load" });
   await page.waitForTimeout(3500);

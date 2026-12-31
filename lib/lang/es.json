@@ -1136,7 +1136,11 @@
  "See how close stock loans are to liquidation": "Mira qué tan cerca de la liquidación están los préstamos",
  "Check the bull and bear case for {0}": "Mira los casos alcista y bajista de {0}",
  "See what's inside {0}": "Mira qué contiene {0}",
- "Check the {0} perps chart": "Mira la gráfica de perps de {0}",
  "See the price history of {0}": "Mira el historial de precios de {0}",
- "See how borrowing against {0} works": "Mira cómo funciona pedir prestado con {0}"
+ "See how borrowing against {0} works": "Mira cómo funciona pedir prestado con {0}",
+ "Buy your first basket of stocks": "Compra tu primera cesta de acciones",
+ "Buy {0}, {1} stocks in one go": "Compra {0}, {1} acciones de una vez",
+ "Trade {0} perps, long or short": "Opera perps de {0}, en largo o en corto",
+ "Open a long or short on {0}": "Abre un largo o un corto en {0}",
+ "Buy $100 of {0}": "Compra $100 de {0}"
 }

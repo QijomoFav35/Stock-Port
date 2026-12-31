@@ -1139,7 +1139,11 @@
  "See how close stock loans are to liquidation": "Hisse kredileri tasfiyeye ne kadar yakın, gör",
  "Check the bull and bear case for {0}": "{0} için yükseliş ve düşüş senaryolarına bak",
  "See what's inside {0}": "{0} içinde ne var, gör",
- "Check the {0} perps chart": "{0} perps grafiğine bak",
  "See the price history of {0}": "{0} fiyat geçmişine bak",
- "See how borrowing against {0} works": "{0} karşılığında borçlanma nasıl işler, gör"
+ "See how borrowing against {0} works": "{0} karşılığında borçlanma nasıl işler, gör",
+ "Buy your first basket of stocks": "İlk hisse sepetini al",
+ "Buy {0}, {1} stocks in one go": "{0} al, tek seferde {1} hisse",
+ "Trade {0} perps, long or short": "{0} perps işlemi yap, long veya short",
+ "Open a long or short on {0}": "{0} için long veya short aç",
+ "Buy $100 of {0}": "{0} için $100 değerinde al"
 }

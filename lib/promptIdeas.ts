@@ -1,14 +1,15 @@
 /**
  * The lines in the home page's box: typed into it one after another, and listed under it before anyone types.
  *
- * They only point to something to look at. Never what to buy or sell, how much, or which way to trade: no line may read
- * as advice, and scripts/check-ideas.mjs refuses those words. `liveLines` turns what the site knows right now into lines
- * (lib/liveIdeas.ts gathers it in the background). `ideas` mixes them with lines that are always true.
+ * Two kinds, in turns. News lines point to something to look at. Action lines open a place to act: a basket, a stock's buy
+ * box, perps. An action never gives a reason, a direction or a promise ("it will go up, buy it"), so it stays a button and
+ * doesn't become advice; scripts/check-ideas.mjs refuses such words. `liveLines` turns what the site knows right now into
+ * news lines (lib/liveIdeas.ts gathers it in the background). `ideas` mixes them with lines that are always true.
  */
 import { BASKETS, UNIVERSE } from "./baskets.ts";
 import { ticker } from "./companies.ts";
 
-export type Idea = { /** English, with {0} for `name` and {1} for `num`. */ text: string; name?: string; num?: string; href: string; perps?: boolean };
+export type Idea = { /** English, with {0} for `name` and {1} for `num`. */ text: string; name?: string; num?: string; href: string; /** Opens a place to act. Only where the visitor's country allows it. */ act?: "trade" | "perps" };
 
 /** What the site knows at this moment. Everything is optional: right after a start little is. */
 export type Facts = {
@@ -71,33 +72,60 @@ const LOANS = STOCKS.filter((s) => !NO_LOAN.includes(s));
 const at = <T,>(list: readonly T[], i: number) => list[i % list.length];
 
 /** Lines that hold on any day, for turn `n`. `cases`: stocks whose page has a bull and a bear case. */
-function always(n: number, cases: readonly string[], perps: boolean): Idea[] {
+function always(n: number, cases: readonly string[]): Idea[] {
   const cased = STOCKS.filter((s) => cases.includes(s));
   const b = at(PORTS, n);
   return [
     ...(cased.length ? [{ text: "Check the bull and bear case for {0}", name: at(cased, n), href: `${page(at(cased, n))}#thesis` }] : []),
     { text: "See what's inside {0}", name: b.name, href: `/baskets?basket=${b.id}` },
-    ...(perps ? [{ text: "Check the {0} perps chart", name: at(STOCKS, n + 5), href: `/perps?stock=${at(STOCKS, n + 5).toLowerCase()}`, perps: true }] : []),
     { text: "See the price history of {0}", name: at(STOCKS, n + 9), href: page(at(STOCKS, n + 9)) },
     { text: "See how borrowing against {0} works", name: at(LOANS, n + 3), href: "/borrow" },
     { text: "See the price history of {0}", name: at(STOCKS, n + 14), href: page(at(STOCKS, n + 14)) },
   ];
 }
 
+/** The stocks people are looking at now, those the live lines name first, then all others in turn. */
+const busy = (live: readonly Idea[], n: number) => {
+  const named = live.flatMap((x) => (x.name && STOCKS.includes(x.name) ? [x.name] : []));
+  return [...new Set([...named, ...STOCKS.map((_, i) => at(STOCKS, n + i))])];
+};
+
+/** A basket to buy, perps to trade, a stock to buy. What the country doesn't allow is left out. */
+function acts(n: number, live: readonly Idea[], may: { trade: boolean; perps: boolean }): Idea[][] {
+  const ports = PORTS.map((_, i) => at(PORTS, n + i));
+  const list = busy(live, n);
+  // The most talked about stock isn't always the same one: the turn picks where to start among the first four.
+  const from = (k: number) => [...list.slice(k), ...list.slice(0, k)];
+  const slug = (s: string) => s.toLowerCase();
+  return [
+    may.trade ? [...(n % 2 ? [] : [{ text: "Buy your first basket of stocks", href: "/baskets", act: "trade" as const }]), ...ports.map((b) => ({ text: "Buy {0}, {1} stocks in one go", name: b.name, num: String(b.legs.length), href: `/baskets?basket=${b.id}`, act: "trade" as const }))] : [],
+    may.perps ? from(n % 4).map((s) => ({ text: n % 2 ? "Open a long or short on {0}" : "Trade {0} perps, long or short", name: s, href: `/perps?stock=${slug(s)}`, act: "perps" as const })) : [],
+    may.trade ? from((n + 1) % 4).map((s) => ({ text: "Buy $100 of {0}", name: s, href: `${page(s)}?side=buy&usd=100#trade`, act: "trade" as const })) : [],
+  ];
+}
+
 /**
- * Six lines for the box, no company twice. `opened` counts how often it was used: the first time brings the top live
- * lines, then the next ones. `n` picks the others.
+ * Six lines for the box, no company twice: news, a basket, perps, news, a stock, news. `opened` counts how often it was
+ * used: the first time brings the top live lines, then the next ones. `n` picks the others.
  */
-export function ideas(opened: number, n: number, live: readonly Idea[], cases: readonly string[], perps: boolean): Idea[] {
-  const at0 = live.length ? (opened * 4) % live.length : 0;
+export function ideas(opened: number, n: number, live: readonly Idea[], cases: readonly string[], may: { trade: boolean; perps: boolean }): Idea[] {
+  const at0 = live.length ? (opened * 3) % live.length : 0;
   const now = [...live.slice(at0), ...live.slice(0, at0)];
-  const out: Idea[] = [];
-  const take = (list: readonly Idea[], max: number) => {
-    for (const x of list) if (out.length < max && !out.some((y) => (x.name && y.name === x.name) || (y.text === x.text && !x.name))) out.push(x);
+  const turn = n + opened;
+  const [basket, perps, stock] = acts(turn, live, may);
+  const news = [...now.slice(0, 2), ...always(turn, cases), ...now.slice(2)];
+  for (let i = 1; i < 6; i++) news.push(...always(turn + i, cases));
+  const used: Idea[] = [];
+  const next = (list: readonly Idea[]) => {
+    const free = list.filter((x) => !used.some((y) => (x.name ? y.name === x.name : y.text === x.text)));
+    const x = free.find((x) => !used.some((y) => y.text === x.text)) ?? free[0]; // another kind of line where there is one
+    if (x) used.push(x);
+    return x;
   };
-  take(now, 4);
-  for (let i = 0; i < 6 && out.length < 6; i++) take(always(n + opened + i, cases, perps), 6);
-  return out;
+  // The news picks its companies first, so an action never takes the day's biggest move out of the list.
+  const told = [next(news), next(news), next(news)];
+  const todo = [next(basket), next(perps), next(stock)];
+  return [told[0], todo[0], todo[1], told[1], todo[2], told[2]].map((x) => x ?? next(news)).filter((x) => x !== undefined);
 }
 
 /** Turns until every stock and basket had its place. */

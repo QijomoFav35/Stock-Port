@@ -1150,7 +1150,11 @@
  "See how close stock loans are to liquidation": "看看股票贷款离清算有多近",
  "Check the bull and bear case for {0}": "看看{0}的看涨与看跌理由",
  "See what's inside {0}": "看看 {0} 里有什么",
- "Check the {0} perps chart": "看看{0}的永续合约走势图",
  "See the price history of {0}": "看看{0}的历史价格",
- "See how borrowing against {0} works": "了解如何用{0}抵押借款"
+ "See how borrowing against {0} works": "了解如何用{0}抵押借款",
+ "Buy your first basket of stocks": "买入你的第一个股票组合",
+ "Buy {0}, {1} stocks in one go": "买入{0}，一次买齐{1}只股票",
+ "Trade {0} perps, long or short": "交易{0}永续合约，做多或做空",
+ "Open a long or short on {0}": "开{0}的多单或空单",
+ "Buy $100 of {0}": "买入$100的{0}"
 }

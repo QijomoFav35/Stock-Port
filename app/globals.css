@@ -1397,6 +1397,21 @@ body {
   /* No line under the bar. It only shows while the desktop More panel hangs from it. */
   border-bottom: 1px solid transparent;
 }
+/*
+ * Some phone browsers (Firefox on iPhone) hold fixed and sticky bars away from the edges of the glass and let the page
+ * show in the strip that is left. So both bars go on past their own edge, in their own color. Where a bar already sits
+ * on the edge, this lies off the screen.
+ */
+.topbar::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  height: 160px;
+  background: inherit;
+  pointer-events: none;
+}
 /* Content fades out as it scrolls under the bar. */
 .topbar::after {
   content: "";
@@ -1457,6 +1472,16 @@ body {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     box-shadow: 0 -4px 16px rgba(10, 11, 13, 0.06);
+  }
+  .mnav::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    height: 160px;
+    background: inherit;
+    pointer-events: none;
   }
 }
 
@@ -2663,7 +2688,7 @@ main {
 .term-slot[data-pin]::before {
   content: "";
   position: fixed;
-  inset: 0;
+  inset: -160px 0; /* past the edges too, see .topbar::before */
   z-index: 18;
   background: var(--bg);
 }

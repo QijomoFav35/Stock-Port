@@ -1,23 +1,30 @@
 "use client";
 import { useEffect, useState } from "react";
 
-let asked: Promise<boolean> | undefined;
-/** Whether stock perps may be shown to this visitor. False until the country check has answered. One request per visit. */
-export function usePerpsOn(): boolean {
-  const [on, setOn] = useState(false);
+/** What this visitor's country allows. */
+export type May = { trade: boolean; perps: boolean };
+const NOTHING: May = { trade: false, perps: false };
+
+let asked: Promise<May> | undefined;
+/** Nothing is allowed until the country check has answered. One request per visit. */
+export function useRegion(): May {
+  const [may, setMay] = useState(NOTHING);
   useEffect(() => {
     let dead = false;
     asked ??= fetch("/api/geo")
       .then((r) => r.json())
-      .then((g: { perpsBlocked?: boolean }) => g.perpsBlocked === false)
+      .then((g: { tradingBlocked?: boolean; perpsBlocked?: boolean }) => ({ trade: g.tradingBlocked === false, perps: g.perpsBlocked === false }))
       .catch(() => {
         asked = undefined;
-        return false;
+        return NOTHING;
       });
-    void asked.then((v) => !dead && setOn(v));
+    void asked.then((v) => !dead && setMay(v));
     return () => {
       dead = true;
     };
   }, []);
-  return on;
+  return may;
 }
+
+/** Whether stock perps may be shown to this visitor. */
+export const usePerpsOn = () => useRegion().perps;
