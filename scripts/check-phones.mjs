@@ -132,6 +132,8 @@ for (const [name, engine, device, kind] of PHONES) {
   await page.waitForTimeout(100);
   await up();
   const [first, last] = await page.evaluate((sel) => [window.__at, document.querySelector(sel).getBoundingClientRect().toJSON()], field);
+  const cur = await page.evaluate((sel) => { const i = document.querySelector(sel).getBoundingClientRect(), c = document.querySelector(".term-cursor")?.getBoundingClientRect(); return c && { ok: c.left >= i.left - 1 && c.right <= i.right && Math.abs((c.top + c.bottom) / 2 - (i.top + i.bottom) / 2) < 2, hidden: /rgba\(0, 0, 0, 0\)|transparent/.test(getComputedStyle(document.querySelector(sel)).caretColor) }; }, field);
+  check("our own cursor is inside the box and the phone's is hidden", !!cur?.ok && cur.hidden, JSON.stringify(cur));
   check("the box doesn't move under the cursor", !!first && Math.abs(first.top - last.top) < 1 && Math.abs(first.left - last.left) < 1, `${first?.left},${first?.top} to ${last.left},${last.top}`);
   // Nothing may move by itself once the keyboard is up.
   const moves = await page.evaluate(async (sel) => {
@@ -157,7 +159,7 @@ for (const [name, engine, device, kind] of PHONES) {
   check("nothing runs off the side", s.wide <= 0, String(s.wide));
   const lines = await page.locator(".term-tray button").allInnerTexts();
   const acts = lines.filter((x) => /^(buy|trade|open a long)/i.test(x)).length;
-  check("six lines, news and actions mixed", lines.length === 6 && acts >= 1 && acts <= 3 && !/^(buy|trade|open)/i.test(lines[0]), lines.join(" | "));
+  check("five lines, news and actions mixed", lines.length === 5 && acts >= 1 && acts <= 3 && !/^(buy|trade|open)/i.test(lines[0]), lines.join(" | "));
   if (out) console.log(`      ${lines.join(" | ")}`);
   await shot("open");
   await page.locator(field).pressSequentially("amd", { delay: 40 });

@@ -26,7 +26,7 @@ const onTouch = () => window.matchMedia("(pointer: coarse)").matches;
 
 type Choice = { key: string; /** What the line says, when that isn't what it asks. */ text?: string; stock?: string; basket?: { name: string; legs: string[] }; href?: string; ask?: string };
 
-/** Pages that match what is typed, then questions. Six lines at most. */
+/** Pages that match what is typed, then questions. Five lines at most. */
 function choices(q: string, asks: string[], clear?: string): Choice[] {
   const hit = q.trim() ? find(q) : { stocks: [], baskets: [] };
   const named = hit.baskets.filter((b) => b.name.toLowerCase().includes(q.trim().toLowerCase()));
@@ -34,7 +34,7 @@ function choices(q: string, asks: string[], clear?: string): Choice[] {
     ...hit.stocks.slice(0, 3).map((s) => ({ key: s, stock: s, href: `/stocks/${s.toLowerCase()}` })),
     ...named.slice(0, 2).map((b) => ({ key: b.id, basket: { name: b.name, legs: b.legs.map((l) => l.symbol as string) }, href: `/baskets?basket=${b.id}` })),
     ...[...new Set([...(clear ? [`What is ${companyName(clear)} trading at?`] : []), ...asks])].map((a) => ({ key: a, ask: a })),
-  ].slice(0, 6);
+  ].slice(0, 5);
 }
 
 /** The text to show in the empty box right now. Types, waits, clears, moves on. Still text when motion is unwanted. */
@@ -70,6 +70,38 @@ function useTyping(on: boolean, hint: string, examples: string[]): string {
     return () => window.clearTimeout(timer);
   }, [on, hint, examples]);
   return text;
+}
+
+/**
+ * The blinking cursor on phones. An iPhone draws its own on a layer above the page, and it was left on the box's edge when
+ * the box moved (Ace's iPhone, Dec 30 and 31). So that one is hidden (caret-color in globals.css) and this one is part of
+ * the box: it can't be anywhere else.
+ */
+function Cursor({ field, q }: { field: React.RefObject<HTMLInputElement | null>; q: string }) {
+  const [x, setX] = useState<number>();
+  useEffect(() => {
+    const el = field.current;
+    const pen = document.createElement("canvas").getContext("2d");
+    if (!el || !pen) return;
+    const place = () => {
+      const css = getComputedStyle(el);
+      pen.font = `${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
+      const at = pen.measureText(el.value.slice(0, el.selectionEnd ?? el.value.length)).width - el.scrollLeft;
+      setX(el.offsetLeft + Math.max(0, Math.min(at, el.clientWidth - 2)));
+    };
+    place();
+    const frame = requestAnimationFrame(place); // the phone scrolls a long text after the letter
+    document.addEventListener("selectionchange", place);
+    el.addEventListener("select", place);
+    el.addEventListener("scroll", place);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("selectionchange", place);
+      el.removeEventListener("select", place);
+      el.removeEventListener("scroll", place);
+    };
+  }, [field, q]);
+  return x === undefined ? null : <span key={q} className="term-cursor" style={{ left: x }} aria-hidden />;
 }
 
 /** The company or basket, in place of {0}. */
@@ -163,6 +195,8 @@ export default function TerminalHeroBar({ start }: { start: BoxLines }) {
   // Phones: while someone types, the box is pinned under the top bar, over a plain backdrop, and its tray ends above the
   // keyboard. The page behind it never scrolls (see lib/phoneKeyboard.ts for why it must not).
   const [pin, setPin] = useState(false);
+  /** The tray with five lines, the pill and some air: the box goes up only as far as these need above the keyboard. */
+  const NEEDS = 340;
   const barBottom = () => document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0;
   const toTop = () => {
     const el = box.current;
@@ -170,8 +204,10 @@ export default function TerminalHeroBar({ start }: { start: BoxLines }) {
     const slot = el.parentElement!;
     if (slot.hasAttribute("data-pin")) return; // there already
     slot.style.height = `${el.offsetHeight}px`; // keeps its place in the page
-    slot.style.setProperty("--pin-top", `${Math.max(barBottom(), 0) + 12}px`);
-    slot.style.setProperty("--tray-h", `${Math.max(132, window.innerHeight * 0.5 - barBottom() - 96)}px`);
+    const free = window.innerHeight * 0.56; // about where a keyboard begins
+    const top = Math.max(Math.max(barBottom(), 0) + 12, Math.min(el.getBoundingClientRect().top, free - NEEDS));
+    slot.style.setProperty("--pin-top", `${top}px`);
+    slot.style.setProperty("--tray-h", `${Math.max(132, free - top - el.offsetHeight - 16)}px`);
     slot.setAttribute("data-pin", ""); // at once, so the phone finds the field in view before it brings up the keyboard
     setPin(true);
   };
@@ -182,8 +218,9 @@ export default function TerminalHeroBar({ start }: { start: BoxLines }) {
       const slot = el?.parentElement;
       const vv = window.visualViewport;
       if (!el || !slot || !vv) return;
-      // Some phones have moved the view a little by now. One step, and only here.
-      const top = Math.max(barBottom(), vv.offsetTop) + 12;
+      // The box stays where it is, unless the phone has moved the view past it.
+      const was = parseFloat(slot.style.getPropertyValue("--pin-top"));
+      const top = Math.max(was, vv.offsetTop + 12);
       slot.style.setProperty("--pin-top", `${top}px`);
       slot.style.setProperty("--tray-h", `${Math.max(132, vv.offsetTop + vv.height - top - el.offsetHeight - 24)}px`);
     };
@@ -281,6 +318,7 @@ export default function TerminalHeroBar({ start }: { start: BoxLines }) {
           enterKeyHint="go"
           maxLength={200}
         />
+        {focused && <Cursor field={input} q={q} />}
         <button type="submit" className="term-go" aria-label={tr("Send")}>
           <SendIcon />
         </button>

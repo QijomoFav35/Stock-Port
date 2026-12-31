@@ -105,7 +105,7 @@ function acts(n: number, live: readonly Idea[], may: { trade: boolean; perps: bo
 }
 
 /**
- * Six lines for the box, no company twice: news, a basket, perps, news, a stock, news. `opened` counts how often it was
+ * Five lines for the box, no company twice: news, a basket, perps, news, a stock. `opened` counts how often it was
  * used: the first time brings the top live lines, then the next ones. `n` picks the others.
  */
 export function ideas(opened: number, n: number, live: readonly Idea[], cases: readonly string[], may: { trade: boolean; perps: boolean }): Idea[] {
@@ -123,9 +123,9 @@ export function ideas(opened: number, n: number, live: readonly Idea[], cases: r
     return x;
   };
   // The news picks its companies first, so an action never takes the day's biggest move out of the list.
-  const told = [next(news), next(news), next(news)];
+  const told = [next(news), next(news)];
   const todo = [next(basket), next(perps), next(stock)];
-  return [told[0], todo[0], todo[1], told[1], todo[2], told[2]].map((x) => x ?? next(news)).filter((x) => x !== undefined);
+  return [told[0], todo[0], todo[1], told[1], todo[2]].map((x) => x ?? next(news)).filter((x) => x !== undefined);
 }
 
 /** Turns until every stock and basket had its place. */

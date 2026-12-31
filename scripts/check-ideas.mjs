@@ -34,9 +34,9 @@ for (const f of days) {
       for (let n = 0; n < TURNS; n++) {
         const list = ideas(n % 7, n, live, cases, may);
         const acts = list.map((x) => x.act ?? "news").join(" ");
-        const want = may.perps ? "news trade perps news trade news" : may.trade ? "news trade news news trade news" : "news news news news news news";
+        const want = may.perps ? "news trade perps news trade" : may.trade ? "news trade news news trade" : "news news news news news";
         if (acts !== want) fail(`turn ${n}: the mix is ${acts}`);
-        if (list.length !== 6) fail(`turn ${n}: ${list.length} lines`);
+        if (list.length !== 5) fail(`turn ${n}: ${list.length} lines`);
         if (new Set(list.filter((x) => x.name).map((x) => x.name)).size !== list.filter((x) => x.name).length) fail(`turn ${n}: a company twice`);
         for (const x of list) {
           (x.act ? actions : texts).add(x.text);
