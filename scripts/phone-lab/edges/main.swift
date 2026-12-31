@@ -1,5 +1,6 @@
-// A bare iPhone browser that lays a page out as Firefox does: the page runs under the clock and under a small address bar
-// at the bottom, while fixed bars stay inside. It opens the site and scrolls down by itself, so pictures can be taken.
+// A bare iPhone browser that lays a page out as Firefox does (BrowserViewController.swift and Tab.swift in
+// mozilla-mobile/firefox-ios): the web view ends under the clock and above a small address bar, and the page sticks out.
+// It opens the site and keeps scrolling up and down, so pictures catch it on the move.
 import UIKit
 import WebKit
 
@@ -7,15 +8,19 @@ final class Page: UIViewController {
   let web = WKWebView()
   override func viewDidLoad() {
     super.viewDidLoad()
-    additionalSafeAreaInsets.bottom = 26
-    web.frame = view.bounds
-    web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    web.frame = CGRect(x: 0, y: 59, width: view.bounds.width, height: view.bounds.height - 59 - 60)
+    web.scrollView.layer.masksToBounds = false
+    web.customUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/145.0 Mobile/15E148 Safari/605.1.15"
     view.addSubview(web)
     web.load(URLRequest(url: URL(string: "http://localhost:8080/")!))
-    var y = 0.0
-    Timer.scheduledTimer(withTimeInterval: 12, repeats: true) { _ in
-      y += 500
-      self.web.scrollView.setContentOffset(CGPoint(x: 0, y: y), animated: true)
+    var y = 400.0
+    var step = 5.0
+    Timer.scheduledTimer(withTimeInterval: 15, repeats: false) { _ in
+      Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { _ in
+        y += step
+        if y > 2200 || y < 400 { step = -step }
+        self.web.scrollView.contentOffset = CGPoint(x: 0, y: y)
+      }
     }
   }
 }

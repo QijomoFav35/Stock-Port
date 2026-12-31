@@ -4,6 +4,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import ExactSpot from "@/components/ExactSpot";
 import NavProgress from "@/components/NavProgress";
+import EdgeStrips from "@/components/EdgeStrips";
 import Navbar from "@/components/Navbar";
 import TerminalSlot from "@/components/TerminalSlot";
 import WalletHost from "@/components/WalletHost";
@@ -113,6 +114,7 @@ export default async function RootLayout({
         <LangProvider lang={lang} phrases={phrasesOf(lang)}>
           <a href="#content" className="skip">{tr("Skip to main content")}</a>
           <Navbar />
+          <EdgeStrips />
           <NavProgress />
           <ExactSpot />
           <JsonLd

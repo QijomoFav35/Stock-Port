@@ -226,8 +226,18 @@ try {
     const t = await look(FIELD);
     const h = await onGlass(t);
     check("the box is in view while typing", h.ok, h.say);
-    await b.execute(() => document.activeElement.blur());
-    await pause(2000);
+    await b.execute(() => {
+      window.__f = [];
+      for (const n of ["focusin", "focusout"]) document.addEventListener(n, (e) => window.__f.push(`${n} ${e.target.tagName}`), true);
+      window.__f.push(`had ${document.activeElement.tagName}`);
+      document.activeElement.blur();
+      window.__f.push(`has ${document.activeElement.tagName}`);
+    });
+    for (let i = 0; i < 10; i++) {
+      await pause(1500); // a free Mac can be very slow
+      if ((await look(FIELD)).menu) break;
+    }
+    console.log(JSON.stringify(await b.execute(() => window.__f)));
     shot("4-after");
     await stopFilm();
     const u = await look(FIELD);
@@ -270,8 +280,8 @@ try {
       const sim = (...a) => execFileSync("xcrun", ["simctl", ...a], { stdio: "ignore" });
       sim("install", process.env.UDID, process.env.EDGES);
       sim("launch", process.env.UDID, "lab.edges");
-      await pause(22_000); // the first scroll has ended
-      for (let i = 0; i < 4; i++) {
+      await pause(30_000); // it scrolls by now
+      for (let i = 0; i < 6; i++) {
         shot(`7-firefox-${i}`);
         const pic = PNG.sync.read(readFileSync(`${out}/7-firefox-${i}.png`));
         const k = pic.width / 430;
@@ -288,10 +298,10 @@ try {
               }
           return hi.every((h, c) => h - lo[c] <= 6);
         };
-        // Beside the clock, and beside the line at the bottom of the screen.
-        check(`Firefox layout: nothing shows above the top bar, picture ${i + 1}`, flat(8, 50, 6 * k, 50 * k));
-        check(`Firefox layout: nothing shows under the menu, picture ${i + 1}`, flat(8, 130, pic.height - 50 * k, pic.height - 4 * k));
-        await pause(12_000);
+        // Left of the clock, and beside the line at the bottom of the screen.
+        check(`Firefox layout: nothing shows above the top bar, picture ${i + 1}`, flat(4, 50, 4 * k, 36 * k));
+        check(`Firefox layout: nothing shows under the menu, picture ${i + 1}`, flat(8, 130, pic.height - 56 * k, pic.height - 4 * k));
+        await pause(2300);
       }
     });
 } finally {

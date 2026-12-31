@@ -170,18 +170,6 @@ for (const [name, engine, device, kind] of PHONES) {
   s = await page.evaluate(look, field);
   check("the menu is back afterwards", s.menu && !s.tray);
 
-  // Firefox on iPhone holds the bars away from the edges of the glass. The page may not show in the strips.
-  const strips = await page.evaluate(async () => {
-    scrollTo(0, 1500);
-    const s = document.createElement("style");
-    s.textContent = ".mnav{bottom:60px!important}.topbar{top:58px!important}";
-    document.head.append(s);
-    await new Promise((r) => setTimeout(r, 500));
-    const own = (y, bar) => [20, innerWidth / 2, innerWidth - 20].every((x) => { const t = document.createElement("style"); t.textContent = ".topbar::before,.mnav::after{pointer-events:auto!important}"; document.head.append(t); const hit = document.elementFromPoint(x, y)?.closest(bar); t.remove(); return !!hit; });
-    return [own(10, ".topbar"), own(innerHeight - 10, ".mnav")];
-  });
-  check("no page above the top bar or under the menu when a browser lifts them", strips[0] && strips[1], strips.join(" "));
-  if (out) await page.screenshot({ path: `${out}/${name.replace(/\W+/g, "-")}-strips.png` });
   // An amount on the swap card.
   await page.goto(`${url}/swap`, { waitUntil: "load" });
   await page.waitForTimeout(3500);
@@ -199,6 +187,38 @@ for (const [name, engine, device, kind] of PHONES) {
     }
   } else check("Swap: found the amount field", false);
   check("no errors on the page", !errors.length, errors.join(" | ").slice(0, 200));
+  await browser.close();
+}
+// Firefox on iPhone lets the page stick out above the top bar and under the menu. Two strips cover that, and only there.
+for (const [name, agent] of [["Firefox on iPhone", "FxiOS/145.0"], ["Safari on iPhone", ""]]) {
+  const browser = await webkit.launch();
+  const d = devices["iPhone 15 Pro Max"];
+  const ctx = await browser.newContext({ ...d, colorScheme: "dark", userAgent: agent ? d.userAgent.replace(/Version\/\S+/, agent) : d.userAgent });
+  if (url.startsWith("http:"))
+    await ctx.route((u) => u.href.startsWith(url), async (r) => {
+      if (r.request().resourceType() !== "document") return r.continue();
+      const x = await r.fetch();
+      const headers = { ...x.headers() };
+      headers["content-security-policy"] = (headers["content-security-policy"] ?? "").replace(/;?\s*upgrade-insecure-requests/, "");
+      await r.fulfill({ response: x, headers });
+    });
+  const page = await ctx.newPage();
+  for (const path of ["/", "/markets"]) {
+    await page.goto(url + path, { waitUntil: "load" });
+    await page.waitForTimeout(2500);
+    const long = await page.evaluate(() => document.documentElement.scrollHeight);
+    for (const y of [900, long]) {
+      await page.evaluate((y) => scrollTo(0, y), y);
+      await page.waitForTimeout(400);
+      const s = await page.evaluate(() => {
+        const r = (q) => document.querySelector(q)?.getBoundingClientRect().toJSON();
+        return { top: r(".edge-top"), end: r(".edge-end"), bar: r(".topbar"), menu: r(".mnav"), high: innerHeight, long: document.documentElement.scrollHeight };
+      });
+      const ok = agent ? s.top.top <= -160 && s.top.bottom >= 1 && s.top.bottom < s.bar.bottom && s.end.top > s.menu.top && s.end.top <= s.high && s.end.bottom >= s.high + 160 && Math.abs(s.long - long) < 2 : !s.top && !s.end;
+      if (!ok) bad++;
+      console.log(`${ok ? "PASS" : "FAIL"}  ${name}: ${path} at ${y}, ${agent ? "both edges are covered and the page isn't longer" : "nothing is added"}${ok ? "" : ` ${JSON.stringify(s)}`}`);
+    }
+  }
   await browser.close();
 }
 console.log(bad ? `${bad} failed` : "all passed");
