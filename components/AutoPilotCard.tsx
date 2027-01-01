@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { erc20Abi, formatUnits, parseUnits, type Address } from "viem";
 import AmountInput from "@/components/AmountInput";
+import { Bone, BoneBox } from "@/components/Skeleton";
 import ConnectPrompt from "@/components/ConnectPrompt";
 import { publicClient } from "@/lib/publicClient";
 import { marketClosed } from "@/lib/marketClock";
@@ -333,7 +334,16 @@ export default function AutoPilotCard({
           )}
 
           <div className="eyebrow">{mode === "auto" ? tr("What the agent sees now") : tr("Agent decision")}</div>
-          {!decision && <p className="muted">{tr("Reading the 7-day NAV board…")}</p>}
+          {!decision && (
+            <div style={{ marginTop: 10 }}>
+              <BoneBox label="Reading the 7-day NAV board…">
+                <span className="bone-name">
+                  <Bone w={140} h={16} />
+                  <Bone w={260} />
+                </span>
+              </BoneBox>
+            </div>
+          )}
           {decision && (
             <>
               <p style={{ margin: "8px 0 0", fontWeight: 600 }}>

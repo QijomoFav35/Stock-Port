@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import { useWeekendStop } from "@/hooks/useWeekendStop";
 import { STOP_DEFAULTS, STOP_FLOORS } from "@/lib/weekendStop";
+import { Bone, BoneBox } from "@/components/Skeleton";
 import Success from "@/components/Success";
 import { useTr } from "@/components/LangProvider";
 
@@ -40,7 +41,14 @@ export default function WeekendStopCard() {
       ) : !address ? (
         <p className="muted" style={{ marginTop: 10, fontSize: 14 }}>{tr("Turn it on once your wallet is connected.")}</p>
       ) : !st ? (
-        <p className="muted" style={{ marginTop: 10, fontSize: 14 }}>{tr("Loading…")}</p>
+        <div style={{ marginTop: 18 }}>
+          <BoneBox label="Loading…">
+            <Bone w={60} />
+            <Bone w="100%" h={52} />
+            <Bone w={180} />
+            <Bone w="100%" h={64} />
+          </BoneBox>
+        </div>
       ) : !st.holdings.length ? (
         <p className="muted" style={{ marginTop: 10, fontSize: 14 }}>{tr("No loan yet.")}</p>
       ) : (

@@ -27,6 +27,7 @@ import { stockColors, textOn } from "@/lib/stockColors";
 import { PERP_SYMBOLS, PERPS_FEE_PCT, PERPS_TERMS, SLIPPAGE_PCT, appFee, liquidationPrice, perpTicker, pnl, triggerError, type PerpMarket, type PerpPosition, type PerpSide } from "@/lib/perps";
 import Glide from "@/components/Glide";
 import { useTr } from "@/components/LangProvider";
+import { BoneBox, BoneRows } from "@/components/Skeleton";
 
 const chart = () => import("@/components/PerpsChart");
 if (typeof window !== "undefined") void chart().catch(() => {}); // asked for at once, not after the page has started up
@@ -86,6 +87,15 @@ function ChartBox({ still, children }: { still?: Candle[]; children: ReactNode }
   }, []);
   return on ? <Suspense fallback={<PerpsStill rows={still} />}>{children}</Suspense> : <PerpsStill rows={still} />;
 }
+
+/** Positions, orders or trades on their way. */
+const Waiting = () => (
+  <div className="px-wait">
+    <BoneBox label="Loading…">
+      <BoneRows n={3} button />
+    </BoneBox>
+  </div>
+);
 
 export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geoBlocked: boolean; initial?: string; first: PerpMarket[]; candles?: Candle[] }) {
   const tr = useTr();
@@ -502,7 +512,7 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
         </div>
         {tab === "positions" ? (
           !positions.length ? (
-            <p className="px-empty">{address && p.positions === undefined ? tr("Loading…") : tr("No open positions yet")}</p>
+            address && p.positions === undefined ? <Waiting /> : <p className="px-empty">{tr("No open positions yet")}</p>
           ) : (
             <table className="px-table">
               <thead>
@@ -564,7 +574,7 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
           )
         ) : tab === "history" ? (
           !trades.length ? (
-            <p className="px-empty">{address && !p.trades ? tr("Loading…") : tr("No closed trades yet")}</p>
+            address && !p.trades ? <Waiting /> : <p className="px-empty">{tr("No closed trades yet")}</p>
           ) : (
             <>
               <div className="px-stats px-sums">
@@ -584,7 +594,7 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
             </>
           )
         ) : !orders.length ? (
-          <p className="px-empty">{address && p.orders === undefined ? tr("Loading…") : tr("No open orders yet")}</p>
+          address && p.orders === undefined ? <Waiting /> : <p className="px-empty">{tr("No open orders yet")}</p>
         ) : (
           <table className="px-table">
             <thead>
