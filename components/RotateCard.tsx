@@ -1,4 +1,5 @@
 "use client";
+import SignSteps from "@/components/SignSteps";
 import { AssetArrow, AssetButton, AssetPanel, AssetRow, AssetSheet, AssetStack } from "@/components/AssetPanel";
 import BasketSheet from "@/components/BasketSheet";
 import Eligibility, { useEligible } from "@/components/Eligibility";
@@ -108,6 +109,7 @@ export default function RotateCard({
       )}
 
           <Eligibility ok={attest} onChange={setAttest} />
+          <SignSteps step={busy ? r.step : undefined} />
           {!address ? (
             <div style={{ marginTop: 18 }}>
               <ConnectPrompt text="Connect your wallet to rotate." />

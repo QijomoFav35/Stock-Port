@@ -1893,18 +1893,30 @@ html {
 }
 
 /* ==== Audit 8 fixes ==== */
-/* Loading placeholder: a soft shimmer, never an empty white box. */
+/* Loading placeholder: gray shapes that stand still, never an empty white box. */
 .skel {
-  background: linear-gradient(90deg, var(--raised) 0%, var(--soft) 50%, var(--raised) 100%);
-  background-size: 200% 100%;
-  animation: skel 1.2s ease-in-out infinite;
+  background: var(--raised);
 }
-@keyframes skel {
-  from { background-position: 100% 0; }
-  to { background-position: -100% 0; }
+.bone {
+  display: block;
+  max-width: 100%;
+  border-radius: 8px;
 }
-@media (prefers-reduced-motion: reduce) {
-  .skel { animation: none; }
+/* On a gray box the shapes are the color of the card. */
+.soft .bone {
+  background: var(--paper);
+}
+.bone-name {
+  display: grid;
+  gap: 8px;
+}
+.bone-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
 }
 /* Narrow desktop windows and tablets keep every word in the bar: the logo text and the gaps shrink instead. */
 @media (max-width: 860px) and (min-width: 721px) {
@@ -4325,6 +4337,33 @@ button.ax-arrow::after {
 .ax-steps .ax-logo img {
   border-radius: 50%;
 }
+/* Signatures and transactions of one trade, for wallets that ask more than once. */
+.sg-steps {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0 0;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--raised);
+  font-size: 14px;
+  color: var(--g60);
+  list-style: none;
+}
+.sg-steps li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 20px;
+}
+.sg-steps [aria-current] {
+  color: var(--ink);
+  font-weight: 600;
+}
+.sg-at {
+  flex: none;
+  white-space: nowrap;
+}
 .ax-state {
   margin-left: auto;
   font-size: 13px;
@@ -5633,7 +5672,7 @@ button,
     opacity: 0;
   }
 }
-.undo button {
+.undo :is(button, a) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -5646,6 +5685,7 @@ button,
   color: #fff;
   font: inherit;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
 }
 .undo button svg {

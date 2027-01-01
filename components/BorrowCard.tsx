@@ -1,4 +1,5 @@
 "use client";
+import SignSteps from "@/components/SignSteps";
 import { useAtomic } from "@/hooks/useAtomic";
 import GeoBlocked from "@/components/GeoBlocked";
 import { useEffect, useMemo, useState } from "react";
@@ -499,6 +500,7 @@ export default function BorrowCard({ geoBlocked, initial = "NVDAc", mode }: { ge
         </>
       )}
 
+      <SignSteps step={busy ? b.step : undefined} />
       {b.loadError && (
         <p className="err" role="alert">{tr.rich("Couldn't load the market: {0}", b.loadError)}</p>
       )}

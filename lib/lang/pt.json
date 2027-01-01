@@ -1140,5 +1140,14 @@
  "Buy {0}, {1} stocks in one go": "Compre {0}, {1} ações de uma vez",
  "Trade {0} perps, long or short": "Opere perps de {0}, long ou short",
  "Open a long or short on {0}": "Abra um long ou short em {0}",
- "Buy $100 of {0}": "Compre $100 de {0}"
+ "Buy $100 of {0}": "Compre $100 de {0}",
+ "You bought {0}": "Você comprou {0}",
+ "You sold {0}": "Você vendeu {0}",
+ "{0} order filled": "Ordem de {0} executada",
+ "{0} limit order placed": "Ordem limite de {0} enviada",
+ "{0} position closed": "Posição de {0} fechada",
+ "Your {0} order needs a look": "Confira sua ordem de {0}",
+ "Your bridge landed on {0}": "Seu bridge chegou em {0}",
+ "Your bridge was refunded": "Seu bridge foi reembolsado",
+ "Your bridge didn't go through": "Seu bridge não foi concluído"
 }

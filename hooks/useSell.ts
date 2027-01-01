@@ -4,6 +4,8 @@
  * One EIP-5792 atomic batch when the wallet supports it, otherwise sequential txs.
  * Every call is checked by lib/txGuard.ts before the wallet opens; the USDC must come back to you.
  */
+import { useSayIfAway } from "@/lib/undo";
+import { MINING } from "@/lib/signSteps";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { encodeFunctionData, erc20Abi, type Address, type Hash, type Hex, type WalletClient } from "viem";
 import { base } from "viem/chains";
@@ -29,6 +31,7 @@ export type SellTarget = { basket: string } | { symbol: string };
 type SendCall = { to: Address; data: Hex; value: Hex; label: string };
 
 export function useSell(signer: WalletClient | undefined, account: Address | undefined) {
+  const sayIfAway = useSayIfAway();
   const [status, setStatus] = useState<SellStatus>("idle");
   const [step, setStep] = useState<string>();
   const [error, setError] = useState<string>();
@@ -165,7 +168,7 @@ export function useSell(signer: WalletClient | undefined, account: Address | und
             const hash = await walletClient.sendTransaction({ account, chain: base, ...(await gasFor(account, c, prevBlock)), to: c.to, value: BigInt(c.value ?? "0x0"), data: withBuilderCode(c.data) });
             txHashes.push(hash);
             setStatus("pending");
-            setStep("Waiting for confirmation");
+            setStep(MINING);
             const r = await waitMined(hash);
             txHashes[txHashes.length - 1] = r.transactionHash;
             prevBlock = r.blockNumber;
@@ -179,6 +182,7 @@ export function useSell(signer: WalletClient | undefined, account: Address | und
         const net = received(logs, USDC_BASE, account);
         const out: SellResult = { mode, txHashes, quote: q, got: net > 0n ? net : undefined };
         setResult(out);
+        sayIfAway(`You sold ${q.target.name}`, "/dashboard");
         reportTxs(txHashes);
         setStatus("success");
         setStep(undefined);
@@ -192,7 +196,7 @@ export function useSell(signer: WalletClient | undefined, account: Address | und
         } else if (!isUserRejection(e)) setError(shortError(e));
       }
     },
-    [signer, account],
+    [signer, account, sayIfAway],
   );
 
   const reset = useCallback(() => {

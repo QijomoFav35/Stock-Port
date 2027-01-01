@@ -1,5 +1,6 @@
 "use client";
 /** "My activity": the connected wallet's own Stock Port txs, found onchain by our Builder Code. Each links to Basescan. */
+import { Bone, BoneBox, BoneRows } from "@/components/Skeleton";
 import { useEffect, useState } from "react";
 import { useAccount } from "wagmi";
 import ConnectPrompt from "@/components/ConnectPrompt";
@@ -56,7 +57,25 @@ export default function MyActivity() {
     );
   }
   if (err && !data) return <p className="err" role="alert">{tr("Couldn't read your activity right now. Try again in a minute.")}</p>;
-  if (!data) return <div className="card pad muted">{tr("Reading your txs on Base…")}</div>;
+  if (!data) {
+    return (
+      <BoneBox label="Reading your txs on Base…">
+        <div className="card pad">
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 16, justifyItems: "center" }}>
+            {Object.keys(LABEL).map((k) => (
+              <span key={k} className="bone-name" style={{ justifyItems: "center" }}>
+                <Bone w={84} h={13} />
+                <Bone w={36} h={24} />
+              </span>
+            ))}
+          </div>
+          <div style={{ marginTop: 18 }}>
+            <BoneRows n={4} />
+          </div>
+        </div>
+      </BoneBox>
+    );
+  }
   if (!data.configured) return <div className="card pad muted">{tr("Activity isn't available on this server yet.")}</div>;
 
   const total = data.txs.length;

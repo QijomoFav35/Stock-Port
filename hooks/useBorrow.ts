@@ -14,6 +14,7 @@
  * Every call is checked before the wallet opens: only the Aave Spoke or an exact approval to it,
  * only known reserves, and every position is the connected wallet's own.
  */
+import { MINING, confirmText } from "@/lib/signSteps";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { decodeFunctionData, encodeFunctionData, erc20Abi, formatUnits, isAddressEqual, type Address, type Hash, type Hex, type WalletClient } from "viem";
 import { base } from "viem/chains";
@@ -371,12 +372,12 @@ export function useBorrow(signer: WalletClient | undefined, account: Address | u
           let prevBlock: bigint | undefined;
           for (const [i, c] of plan.entries()) {
             setStatus("confirming");
-            setStep(plan.length > 1 ? `Confirm in wallet · ${i + 1} of ${plan.length}` : "Confirm in wallet");
+            setStep(confirmText(i + 1, plan.length));
             const hash = await walletClient.sendTransaction({ account, chain: base, ...(await gasFor(account, c, prevBlock)), to: c.to, data: withBuilderCode(c.data) });
             out.push(hash);
             setHashes([...out]);
             setStatus("pending");
-            setStep("Waiting for confirmation");
+            setStep(MINING);
             const r = await waitMined(hash);
             out[out.length - 1] = r.transactionHash;
             prevBlock = r.blockNumber;

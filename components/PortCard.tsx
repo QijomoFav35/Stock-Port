@@ -1,4 +1,5 @@
 "use client";
+import SignSteps from "@/components/SignSteps";
 import { useState } from "react";
 import { useAccount, useWalletClient } from "wagmi";
 import ConnectPrompt from "@/components/ConnectPrompt";
@@ -96,6 +97,7 @@ export default function PortCard({ geoBlocked, basket, stock, price, halted, onP
         <p className="err" role="alert">{tr("Buying is paused right now.")}</p>
       )}
 
+      <SignSteps step={busy ? step : undefined} />
       {!address ? (
         <div style={{ marginTop: 18 }}>
           <ConnectPrompt text="Connect your wallet to buy." />

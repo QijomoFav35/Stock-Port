@@ -5,6 +5,7 @@
  * Base's OnchainKit. Pieces come from components/AssetPanel.tsx. Solana pays from its own kind of wallet and only
  * goes to Base (hooks/useSolanaBridge.ts).
  */
+import SignSteps from "@/components/SignSteps";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { erc20Abi, formatUnits, getAddress, isAddressEqual, parseEther, parseUnits, type Address } from "viem";
@@ -519,6 +520,7 @@ export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
             <button type="button" className="linkish" disabled={sending} onClick={() => setBuyPick(BASE_ETH)}>{tr("Buy ETH")}</button>
           </p>
         )}
+        <SignSteps step={sending ? step : undefined} />
         {cta}
         {error && (
           <p className="err" role="alert">

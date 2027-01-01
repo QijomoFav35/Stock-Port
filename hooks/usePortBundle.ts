@@ -13,6 +13,9 @@
  * Path B (EOA fallback): sequential sendTransaction, each with the suffix appended, waiting
  *   for each receipt before the next (swaps need the approve mined).
  */
+import { useSayIfAway } from "@/lib/undo";
+import { MINING, confirmText, signText } from "@/lib/signSteps";
+import { findBasket } from "@/lib/baskets";
 import { useCallback, useRef, useState } from "react";
 import { encodeFunctionData, erc20Abi, formatUnits, type Address, type Hash, type Hex, type WalletClient } from "viem";
 import { base } from "viem/chains";
@@ -63,6 +66,7 @@ export type PortPlan = {
 };
 
 export function usePortBundle(signer: WalletClient | undefined, account: Address | undefined) {
+  const sayIfAway = useSayIfAway();
   const [status, setStatus] = useState<PortStatus>("idle");
   const [step, setStep] = useState<string>();
   const [error, setError] = useState<string>();
@@ -271,7 +275,7 @@ export function usePortBundle(signer: WalletClient | undefined, account: Address
             const pre: SendCall[] = [];
             if (vaultAllowance < need) {
               setStatus("signing");
-              setStep("Sign in wallet · No gas");
+              setStep(signText(1, 1));
               const deadline = BigInt(Math.floor(Date.now() / 1000) + 1800);
               const sig = await signPermit(walletClient, account, USDC_BASE, BASKET_VAULT!, need, deadline, new Map());
               if (sig) permit = { value: need, deadline, v: sig.v, r: sig.r, s: sig.s };
@@ -301,7 +305,7 @@ export function usePortBundle(signer: WalletClient | undefined, account: Address
           let prevBlock: bigint | undefined;
           for (const [i, c] of plan.entries()) {
             setStatus("confirming");
-            setStep(plan.length > 1 ? `Confirm in wallet · ${i + 1} of ${plan.length}` : "Confirm in wallet");
+            setStep(confirmText(i + 1, plan.length));
             const hash = await walletClient.sendTransaction({
               account,
               chain: base,
@@ -312,7 +316,7 @@ export function usePortBundle(signer: WalletClient | undefined, account: Address
             });
             txHashes.push(hash);
             setStatus("pending");
-            setStep("Waiting for confirmation");
+            setStep(MINING);
             const r = await waitMined(hash);
             txHashes[txHashes.length - 1] = r.transactionHash;
             prevBlock = r.blockNumber;
@@ -323,6 +327,7 @@ export function usePortBundle(signer: WalletClient | undefined, account: Address
 
         const out = { mode, txHashes, quote };
         setResult(out);
+        sayIfAway(`You bought ${opts.stock ?? findBasket(opts.basketId ?? "")?.name ?? "stocks"}`, "/dashboard");
         reportTxs(txHashes);
         setStatus("success");
         setStep(undefined);
@@ -334,7 +339,7 @@ export function usePortBundle(signer: WalletClient | undefined, account: Address
         throw e;
       }
     },
-    [signer, account],
+    [signer, account, sayIfAway],
   );
   portRef.current = port;
 

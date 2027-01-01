@@ -3,6 +3,7 @@
  * ETH ⇄ USDC on Base (client): quote, then send. USDC sells add one exact approval for the AllowanceHolder,
  * skipped when the allowance already covers it. EIP-5792 wallets get one confirm; others confirm each call.
  */
+import { MINING } from "@/lib/signSteps";
 import { useCallback, useRef, useState } from "react";
 import { encodeFunctionData, erc20Abi, isAddressEqual, type Address, type Hash, type Hex, type WalletClient } from "viem";
 import { base } from "viem/chains";
@@ -131,7 +132,7 @@ export function useTokenSwap(signer: WalletClient | undefined, account: Address 
           });
           sent.push(hash);
           setStatus("pending");
-          setStep("Waiting for confirmation");
+          setStep(MINING);
           const r = await waitMined(hash);
           sent[sent.length - 1] = r.transactionHash;
           prevBlock = r.blockNumber;

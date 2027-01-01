@@ -1,5 +1,6 @@
 "use client";
 /** Stock perps: the wallet's one-time setup, then orders signed by this browser's trading key. See lib/perps.ts. */
+import { useSayIfAway } from "@/lib/undo";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Address, WalletClient } from "viem";
 import { base } from "viem/chains";
@@ -12,7 +13,7 @@ import { sendCallsCapabilities } from "@/lib/paymaster";
 import { prepareSequential, stepText } from "@/lib/permit";
 import { resolveSigner } from "@/lib/signer";
 import { reportTxs } from "@/lib/reportTx";
-import { PERPS_CODE, PERPS_FEE_PCT, assertSetup, feeLimit, marginLimit, revokeCall, setupCalls, type PerpMarket, type PerpOrder, type PerpPosition, type PerpSide, type SetupCall, type SetupNeed } from "@/lib/perps";
+import { PERPS_CODE, PERPS_FEE_PCT, assertSetup, feeLimit, marginLimit, perpTicker, revokeCall, setupCalls, type PerpMarket, type PerpOrder, type PerpPosition, type PerpSide, type SetupCall, type SetupNeed } from "@/lib/perps";
 import * as desk from "@/lib/perpClient";
 import { perpTrades, type PerpTrade } from "@/lib/perpTrades";
 
@@ -57,6 +58,7 @@ function orderError(e: unknown): string {
 }
 
 export function usePerps(signer: WalletClient | undefined, account: Address | undefined, markets: PerpMarket[]) {
+  const sayIfAway = useSayIfAway();
   const [ready, setReady] = useState<Ready>();
   const [list, setList] = useState<PerpPosition[]>();
   const [orders, setOrders] = useState<PerpOrder[]>();
@@ -121,7 +123,7 @@ export function usePerps(signer: WalletClient | undefined, account: Address | un
     };
   }, [account, known, check, loadPositions, loadTrades]);
 
-  const run = useCallback(async (job: (a: Address) => Promise<void>) => {
+  const run = useCallback(async (job: (a: Address) => Promise<void>, order?: string) => {
     const a = who.current;
     if (!a) return;
     setStatus("busy");
@@ -132,11 +134,14 @@ export function usePerps(signer: WalletClient | undefined, account: Address | un
       setStatus("idle");
     } catch (e) {
       setStatus(isUserRejection(e) ? "idle" : "error");
-      if (!isUserRejection(e)) setError(orderError(e));
+      if (!isUserRejection(e)) {
+        setError(orderError(e));
+        if (order) sayIfAway(`Your ${perpTicker(order)} order needs a look`, "/perps");
+      }
     } finally {
       setStep(undefined);
     }
-  }, []);
+  }, [sayIfAway]);
 
   /** Plain transactions from the user's wallet: one confirm when it bundles, one by one when it doesn't. */
   const sendCalls = useCallback(async (wc: WalletClient, a: Address, calls: SetupCall[], session: Address, need?: SetupNeed) => {
@@ -247,9 +252,10 @@ export function usePerps(signer: WalletClient | undefined, account: Address | un
           "The order wasn't filled in time. If it doesn't show up below in a minute, your USDC comes back.",
         );
         setDone({ kind: t.limit ? "perpLimit" : "perp", symbol: m.symbol, side: t.side });
+        sayIfAway(`${perpTicker(m.symbol)} ${t.limit ? "limit order placed" : "order filled"}`, "/perps");
         check(a).catch(() => {});
-      }),
-    [run, loadPositions, check],
+      }, m.symbol),
+    [run, loadPositions, check, sayIfAway],
   );
 
   const cancel = useCallback(
@@ -287,6 +293,7 @@ export function usePerps(signer: WalletClient | undefined, account: Address | un
           "The close wasn't filled in time. The position stays open until it is.",
         );
         setDone({ kind: "perpClose", symbol: p.symbol, side: p.side });
+        sayIfAway(`${perpTicker(p.symbol)} position closed`, "/perps");
         check(a).catch(() => {});
         // The history follows a few seconds later. It has the final numbers for the PNL card.
         void (async () => {
@@ -296,8 +303,8 @@ export function usePerps(signer: WalletClient | undefined, account: Address | un
             await wait(2_000);
           }
         })();
-      }),
-    [run, loadPositions, loadTrades, check],
+      }, p.symbol),
+    [run, loadPositions, loadTrades, check, sayIfAway],
   );
 
   /** Turn this browser's key off on Base, then forget it. */

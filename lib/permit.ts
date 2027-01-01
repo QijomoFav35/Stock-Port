@@ -36,6 +36,7 @@ import { isUserRejection } from "@/lib/walletCaps";
 import { LOAN_GUARD, loanGuardAbi } from "@/lib/loanGuard";
 import { isTokenizedStock } from "@/lib/txGuard";
 import { toBasketSell } from "@/lib/basketSell";
+import { confirmText, signText } from "@/lib/signSteps";
 
 export type PlanCall = { to: Address; data: Hex; label: string; checked?: true; value?: Hex };
 
@@ -186,7 +187,7 @@ export async function compressCalls(
         const a = (toSpoke ?? toRouter)!;
         const rid = reserveIdOf(c.to);
         signed += 1;
-        onSign?.(nSigs > 1 ? `Sign in wallet · ${signed} of ${nSigs} · No gas` : "Sign in wallet · No gas");
+        onSign?.(signText(signed, nSigs));
         const sig = toSpoke && rid === undefined ? undefined : await signPermit(wc, account, c.to, a.spender, a.amount, deadline, used);
         if (!sig) {
           // No permit on this token: keep the approval as its own transaction.
@@ -275,8 +276,7 @@ export async function prepareSequential<T extends PlanCall>(
 }
 
 /** The wallet line for step i of a one-by-one plan. */
-export const stepText = (_c: PlanCall, i: number, n: number, _simulated: boolean) =>
-  n > 1 ? `Confirm in wallet · ${i + 1} of ${n}` : "Confirm in wallet";
+export const stepText = (_c: PlanCall, i: number, n: number, _simulated: boolean) => confirmText(i + 1, n);
 
 /** "Deposit NVDAc, collateral on, borrow USDC" from the pool calls' own labels. */
 function poolLabel(labels: string[]) {
