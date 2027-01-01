@@ -4,6 +4,7 @@
  * Shows the exact rule set, current LTV, room left, each payment and the loan it was funded by, and what a
  * price drop would do. Sets rules, makes a test payment, and stops the agent.
  */
+import { Bone, BoneBox } from "@/components/Skeleton";
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { getAddress, isAddress, parseUnits, type Address } from "viem";
@@ -142,7 +143,31 @@ export default function SpendAgentCard() {
   }
 
   if (s.loadError) return <p className="err" role="alert">{tr.rich("Couldn't read the Spend Agent: {0}", s.loadError)}</p>;
-  if (!st) return <div className="card pad muted">{tr("Reading your loan and rules…")}</div>;
+  if (!st) {
+    return (
+      <BoneBox label="Reading your loan and rules…">
+        <div className="card pad">
+          <Bone w={90} h={12} />
+          <div className="soft" style={{ padding: 18, borderRadius: 18, marginTop: 12, display: "grid", gap: 8 }}>
+            {[70, 90, 80, 100, 60, 130, 190, 170, 120, 90].map((w, i) => (
+              <span key={i} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}>
+                <Bone w={w} />
+                <Bone w={56} />
+              </span>
+            ))}
+          </div>
+        </div>
+        <div className="card pad">
+          <Bone w={90} h={12} />
+          <div style={{ display: "grid", gap: 12, marginTop: 12 }}>
+            <Bone w="100%" h={84} />
+            <Bone w="100%" h={84} />
+            <Bone w="100%" h={54} />
+          </div>
+        </div>
+      </BoneBox>
+    );
+  }
 
   const agentOk = agent.trim() === "" || isAddress(agent.trim());
   const payeeList = payees.split(",").map((x) => x.trim()).filter(Boolean);

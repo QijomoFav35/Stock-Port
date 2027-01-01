@@ -4,6 +4,7 @@
  * Wallet stocks (sell or borrow), USDC and gas, money parked in Earn, Loan Guard and AutoPilot,
  * and which automations are on. Read-only: every action links to the page that does it.
  */
+import { Bone, BoneBox, BoneRows } from "@/components/Skeleton";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAccount, useWalletClient } from "wagmi";
@@ -80,7 +81,24 @@ export default function Portfolio({ stocks, pricesDown, viewAs }: { stocks: Reco
       <p className="err" role="alert">{tr("The stock list is unavailable right now, so your stocks can't be shown. They are still in your wallet. Try again in a minute.")}</p>
     );
   }
-  if (!wallet) return <div className="card pad muted">{tr("Reading your wallet…")}</div>;
+  if (!wallet) {
+    return (
+      <BoneBox label="Reading your wallet…">
+        <div className="card pad">
+          <Bone w={110} h={12} />
+          <div style={{ margin: "12px 0 16px" }}><Bone w={180} h={36} /></div>
+          <div className="quick">
+            <Bone w={64} h={40} />
+            <Bone w={140} h={40} />
+          </div>
+          <BoneRows n={4} />
+        </div>
+        <div className="card pad">
+          <BoneRows n={6} button />
+        </div>
+      </BoneBox>
+    );
+  }
 
   const stockTotal = wallet.rows.reduce((s, r) => s + r.value, 0);
   const earnUsd = earn.state ? Number(formatUnits(earn.state.supplied, 6)) : 0;

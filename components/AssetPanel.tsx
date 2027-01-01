@@ -10,7 +10,6 @@ import Icon from "@/components/Icon";
 import EthLogo from "@/components/EthLogo";
 import { stockIcon } from "@/lib/stockIcons";
 import Glide from "@/components/Glide";
-import Count from "@/components/Count";
 import { useTr } from "@/components/LangProvider";
 
 /** A token's logo with its network in the corner. Tokens without a logo show their first letter. */
@@ -89,7 +88,8 @@ export function AssetButton({ symbol, sub, icon, logo, network, onClick, disable
   );
 }
 
-/** Long numbers get smaller type, so they are never cut off. */
+/** Long numbers get smaller type. When that isn't enough, the token button moves to its own line, so they are never cut off. */
+const room = (v: string) => ({ minWidth: `min(${(v.length * 1.15 + 0.5).toFixed(1)}ch, calc(100% - 28px))` });
 const size = (v: string) => (v.length > 10 ? " ax-xs" : v.length > 6 ? " ax-s" : "");
 
 export function AssetPanel({ label, quick, right, value, onChange, disabled, pending, foot, unit, children }: { label: string; unit?: string; quick?: ReactNode; right?: ReactNode; value: string; onChange?: (v: string) => void; disabled?: boolean; pending?: boolean; foot?: string; children: ReactNode }) {
@@ -100,13 +100,13 @@ export function AssetPanel({ label, quick, right, value, onChange, disabled, pen
         <span>{tr(label)}</span>
         {tr(quick)}
       </div>
-      <div className="ax-row">
+      <div className="ax-row ax-main">
         {unit && <span className={`ax-unit num${size(unit + value)}${value ? "" : " ax-zero"}`}>{tr(unit)}</span>}
         {onChange ? (
-          <AmountInput className={`ax-amt num${size((unit ?? "") + value)}`} placeholder="0" aria-label={tr(label)} value={value} disabled={disabled} onValue={onChange} />
+          <AmountInput className={`ax-amt num${size((unit ?? "") + value)}`} placeholder="0" style={room(value)} aria-label={tr(label)} value={value} disabled={disabled} onValue={onChange} />
         ) : (
           <output className={`ax-amt num${size((unit ?? "") + value)}${pending ? " ax-wait" : ""}${value ? "" : " ax-zero"}`} aria-label={tr(label)} aria-busy={pending || undefined}>
-            <Count text={value || "0"} />
+            {value || "0"}
           </output>
         )}
         {children}

@@ -12,6 +12,7 @@
     "check-insights": "node --experimental-strip-types scripts/check-insights.mjs",
     "check-lang": "node scripts/check-lang.mjs",
     "check-back": "node scripts/check-back.mjs",
+    "check-steps": "node --experimental-strip-types scripts/check-steps.mjs",
     "check-money": "node --experimental-strip-types scripts/check-money.mjs",
     "check-bridge": "node --experimental-strip-types scripts/check-bridge.mjs",
     "check-bridge-live": "node --experimental-strip-types scripts/check-bridge-live.mjs",

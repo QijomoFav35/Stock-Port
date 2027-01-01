@@ -16,6 +16,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { TOOL_SCHEMAS, parseIntent, runTool, type TerminalBlock } from "@/lib/terminalTools";
 import { usesDecimalComma } from "@/lib/amount";
+import { htmlLang } from "@/lib/i18n";
+import { getLang } from "@/lib/i18nServer";
 import { asksMore } from "@/lib/orderText";
 import { chatProviders, complete, llmConfigured, type ChatMsg } from "@/lib/terminalLLM";
 import { SESSION_LABEL, marketNow } from "@/lib/marketSession";
@@ -65,8 +67,8 @@ export async function POST(req: NextRequest) {
   const { messages } = parsed.data;
   const last = messages[messages.length - 1];
   if (last.role !== "user") return NextResponse.json({ error: "bad_request" }, { status: 400 });
-  // Same rule as the number fields (components/AmountInput.tsx): the browser's language says what "1,000" means.
-  const comma = usesDecimalComma(req.headers.get("accept-language")?.split(/[,;]/)[0] || "en");
+  // Same rule as the number fields (components/AmountInput.tsx): the site's and the browser's language say what "1,000" means.
+  const comma = usesDecimalComma(htmlLang(await getLang())) || usesDecimalComma(req.headers.get("accept-language")?.split(/[,;]/)[0] || "en");
   const said = { texts: messages.filter((m) => m.role === "user").map((m) => m.content), comma };
 
   // 1. Fast path: no AI, not counted.

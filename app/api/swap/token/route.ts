@@ -1,7 +1,7 @@
 /**
  * Swap between ETH and USDC on Base, for wallets that hold one and need the other.
  * POST /api/swap/token { taker, from: "ETH" | "USDC", amount } (amount in base units, as a string)
- *   → { sellAmount, buyAmount, minBuyAmount, call, approval? }
+ *   → { sellAmount, buyAmount, minBuyAmount, ethUsd?, call, approval? }   (ethUsd: Chainlink, to work out the price impact)
  * 0x AllowanceHolder quote, server-side so the key stays here. Under /api/swap, so middleware.ts geo-blocks
  * and rate-limits it like the other trade routes.
  */
@@ -11,6 +11,7 @@ import { getAddress, isAddressEqual, type Address } from "viem";
 import { GEO_HEADER, isTradingBlocked } from "@/lib/geo";
 import { USDC_BASE } from "@/lib/constants";
 import { getZeroExQuote } from "@/lib/zeroEx";
+import { ethUsd } from "@/lib/ethPrice";
 import { KNOWN_CONTRACTS } from "@/lib/txGuard";
 import { logAndMask } from "@/lib/safeError";
 import { readJson } from "@/lib/readJson";
@@ -38,7 +39,7 @@ export async function POST(req: NextRequest) {
   const sellToken = from === "ETH" ? NATIVE : USDC_BASE;
   const buyToken = from === "ETH" ? USDC_BASE : NATIVE;
   try {
-    const q = await getZeroExQuote({ sellToken, buyToken, sellAmount, taker, slippageBps: 100 });
+    const [q, eth] = await Promise.all([getZeroExQuote({ sellToken, buyToken, sellAmount, taker, slippageBps: 100 }), ethUsd()]);
     if (!q.liquidityAvailable) return NextResponse.json({ error: "no_route", message: "No route for this amount right now." }, { status: 422 });
     const holder = KNOWN_CONTRACTS.zeroExAllowanceHolder.address;
     // Only ever send the user to 0x's AllowanceHolder, and only ever approve that contract.
@@ -50,6 +51,7 @@ export async function POST(req: NextRequest) {
       sellAmount: q.sellAmount,
       buyAmount: q.buyAmount,
       minBuyAmount: q.minBuyAmount,
+      ethUsd: eth,
       call: { to: q.transaction.to, data: q.transaction.data, value: "0x" + value.toString(16) },
       approval: from === "USDC" ? { token: USDC_BASE, spender: holder, amount: sellAmount.toString() } : undefined,
     });

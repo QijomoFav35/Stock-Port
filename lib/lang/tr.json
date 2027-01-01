@@ -1145,5 +1145,18 @@
  "Buy {0}, {1} stocks in one go": "{0} al, tek seferde {1} hisse",
  "Trade {0} perps, long or short": "{0} perps işlemi yap, long veya short",
  "Open a long or short on {0}": "{0} için long veya short aç",
- "Buy $100 of {0}": "{0} için $100 değerinde al"
+ "Buy $100 of {0}": "{0} için $100 değerinde al",
+ "You bought {0}": "{0} aldınız",
+ "You sold {0}": "{0} sattınız",
+ "{0} order filled": "{0} emri gerçekleşti",
+ "{0} limit order placed": "{0} limit emri verildi",
+ "{0} position closed": "{0} pozisyonu kapandı",
+ "Your {0} order needs a look": "{0} emrinizi kontrol edin",
+ "Your bridge landed on {0}": "Bridge işleminiz {0} ağına ulaştı",
+ "Your bridge was refunded": "Bridge işleminiz iade edildi",
+ "Your bridge didn't go through": "Bridge işleminiz tamamlanmadı",
+ "Price impact": "Fiyat etkisi",
+ "Total impact": "Toplam etki",
+ "You get about {0} less than you pay ({1}).": "Ödediğinizden yaklaşık {0} daha az alırsınız ({1}).",
+ "I understand, continue anyway": "Anladım, yine de devam et"
 }

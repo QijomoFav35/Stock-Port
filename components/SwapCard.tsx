@@ -5,6 +5,7 @@
  * Base's OnchainKit. Pieces come from components/AssetPanel.tsx. Solana pays from its own kind of wallet and only
  * goes to Base (hooks/useSolanaBridge.ts).
  */
+import SignSteps from "@/components/SignSteps";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { erc20Abi, formatUnits, getAddress, isAddressEqual, parseEther, parseUnits, type Address } from "viem";
@@ -24,6 +25,7 @@ import { SOL_NATIVE } from "@/lib/solanaTx";
 import { connectSolana, onSolanaChange, useSolanaWallets, type SolanaWallet } from "@/lib/solanaWallets";
 import { USDC_BASE } from "@/lib/constants";
 import { usd } from "@/lib/format";
+import { HIGH_IMPACT, impactText, priceImpact } from "@/lib/priceImpact";
 import { privyFund } from "@/lib/privyBus";
 import { publicClient } from "@/lib/publicClient";
 import { isUserRejection } from "@/lib/walletCaps";
@@ -150,6 +152,8 @@ export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
 
   const [sellPick, setSellPick] = useState<Token>();
   const [buyPick, setBuyPick] = useState<Token>();
+  /** The high price impact someone said yes to. */
+  const [okay, setOkay] = useState<{ deal: string; pct: number }>();
   const [amount, setAmount] = useState("");
   const [sheet, setSheet] = useState<"sell" | "buy" | "payer">();
   const [tick, setTick] = useState(0);
@@ -298,7 +302,7 @@ export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
 
   const { getQuote: swapPrice, cancel: swapClear } = swap;
   const swapFrom = sell.symbol === "ETH" ? "ETH" : "USDC";
-  const swapAsk = !cross && address && want > 0n && !short ? `${swapFrom}:${want}` : "";
+  const swapAsk = !cross && address && want > 0n ? `${swapFrom}:${want}` : "";
   useEffect(() => {
     if (geoBlocked) return;
     swapClear();
@@ -319,8 +323,15 @@ export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
       : cross && bq && ask && bq.amount === ask.amount && bq.chainId === ask.chainId && bq.toChainId === ask.toChainId && bq.payer === ask.payer && isAddressEqual(bq.token, ask.token) && isAddressEqual(bq.toToken, ask.toToken)
       ? { out: bq.toAmount, min: bq.toAmountMin, inUsd: bq.inUsd, outUsd: bq.outUsd }
       : !cross && sq && sq.from === swapFrom && sq.sellAmount === want.toString()
-        ? { out: sq.buyAmount, min: sq.minBuyAmount, inUsd: num(swapFrom === "USDC" ? sq.sellAmount : sq.buyAmount, 6), outUsd: num(swapFrom === "USDC" ? sq.sellAmount : sq.buyAmount, 6) }
+        ? { out: sq.buyAmount, min: sq.minBuyAmount, inUsd: swapFrom === "USDC" ? num(sq.sellAmount, 6) : sq.ethUsd && num(sq.sellAmount, 18) * sq.ethUsd, outUsd: swapFrom === "ETH" ? num(sq.buyAmount, 6) : sq.ethUsd && num(sq.buyAmount, 18) * sq.ethUsd }
         : undefined;
+  const impact = priceImpact(price?.inUsd, price?.outUsd);
+  const high = impact !== undefined && impact >= HIGH_IMPACT;
+  // A yes counts for this amount and these tokens, and not for a price that got clearly worse since.
+  const deal = `${sell.chainId}:${sell.address}:${want}:${buy.chainId}:${buy.address}:${payer}`;
+  const agreed = !high || (okay?.deal === deal && impact! <= okay.pct + 0.5);
+  /** No dollar value known: an empty line, never $0.00. */
+  const worth = (v: number | undefined) => (want === 0n ? usd(0) : v === undefined ? "\u00a0" : usd(v));
   const sending = bridge.status === "sending" || swap.status === "confirming" || swap.status === "pending";
   const step = cross ? bridge.step : swap.step;
   const error = cross ? bridge.error : swap.error;
@@ -463,7 +474,7 @@ export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
     );
   else
     cta = (
-      <button type="button" className="btn btn-blue ax-cta" disabled={!price || short || sending} aria-busy={sending || pricing || undefined} onClick={() => void (cross ? bridge.send() : swap.swap())}>
+      <button type="button" className="btn btn-blue ax-cta" disabled={!price || short || !agreed || sending} aria-busy={sending || pricing || undefined} onClick={() => void (cross ? bridge.send() : swap.swap())}>
         {sending ? (tr(step) ?? tr("Confirm in your wallet")) : !want ? tr("Enter an amount") : short ? tr(`Not enough ${sell.symbol}`) : pricing ? tr("Getting a price…") : cross && sell.symbol === buy.symbol ? tr(`Bridge to ${to.name}`) : tr("Swap")}
       </button>
     );
@@ -476,14 +487,14 @@ export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
           value={amount}
           onChange={edit}
           disabled={sending}
-          foot={usd(price?.inUsd ?? 0)}
+          foot={worth(price?.inUsd ?? (have > 0n && sell.usd > 0 ? (sell.usd / num(have, sell.decimals)) * num(want, sell.decimals) : undefined))}
           quick={have > 0n && <AssetQuick onPick={part} disabled={sending} />}
           right={payer && <>{tr.rich("Balance {0}", known ? nice(num(have, sell.decimals)) : "…")}</>}
         >
           <TokenButton t={sell} disabled={sending} onClick={() => setSheet("sell")} />
         </AssetPanel>
         <AssetArrow onClick={flip} disabled={sending || !canFlip} />
-        <AssetPanel label="Buy" value={price ? show(num(price.out, buy.decimals), buy.symbol) : ""} pending={pricing} foot={usd(price?.outUsd ?? 0)}>
+        <AssetPanel label="Buy" value={price ? show(num(price.out, buy.decimals), buy.symbol) : ""} pending={pricing} foot={worth(price?.outUsd)}>
           <TokenButton t={buy} disabled={sending} onClick={() => setSheet("buy")} />
         </AssetPanel>
         {price && (
@@ -491,6 +502,7 @@ export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
             line={`1 ${sell.symbol} = ${rate >= 1 ? nice(rate) : rate.toLocaleString("en-US", { maximumSignificantDigits: 4 })} ${buy.symbol}`}
             rows={[
               ["Minimum received", `${show(num(price.min, buy.decimals), buy.symbol)} ${buy.symbol}`],
+              [cross ? "Total impact" : "Price impact", impactText(impact)],
               ...(cross && bq
                 ? ([
                     ["Bridge fee", usd(Math.max(0, bq.inUsd - bq.outUsd))],
@@ -504,6 +516,15 @@ export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
                   : []),
             ]}
           />
+        )}
+        {price && high && (
+          <div className="ax-warn">
+            <p role="alert">{tr.rich("You get about {0} less than you pay ({1}).", impactText(impact), usd(price.inUsd! - price.outUsd!))}</p>
+            <label className="ax-check">
+              <input type="checkbox" checked={agreed} disabled={sending} onChange={(e) => setOkay(e.target.checked ? { deal, pct: impact! } : undefined)} />
+              <span>{tr("I understand, continue anyway")}</span>
+            </label>
+          </div>
         )}
         {viaSolana && sol && (
           <p className="ax-note">{tr.rich("Paying from {0}. {1}", sol.wallet.name, <button type="button" className="linkish" disabled={sending} onClick={() => setSheet("payer")}>{tr("Change")}</button>)}</p>
@@ -519,6 +540,7 @@ export default function SwapCard({ geoBlocked }: { geoBlocked: boolean }) {
             <button type="button" className="linkish" disabled={sending} onClick={() => setBuyPick(BASE_ETH)}>{tr("Buy ETH")}</button>
           </p>
         )}
+        <SignSteps step={sending ? step : undefined} />
         {cta}
         {error && (
           <p className="err" role="alert">

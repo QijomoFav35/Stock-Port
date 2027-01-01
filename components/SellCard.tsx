@@ -1,4 +1,5 @@
 "use client";
+import SignSteps from "@/components/SignSteps";
 import { AssetArrow, AssetButton, AssetLogo, AssetPanel, AssetQuick, AssetRow, AssetSheet, AssetStack } from "@/components/AssetPanel";
 import Eligibility, { useEligible } from "@/components/Eligibility";
 import Link from "next/link";
@@ -146,6 +147,7 @@ export default function SellCard({
         </AssetSheet>
       )}
           <Eligibility ok={attest} onChange={setAttest} />
+          <SignSteps step={busy ? s.step : undefined} />
           {!address ? (
             <div style={{ marginTop: 18 }}>
               <ConnectPrompt text="Connect your wallet to sell." />

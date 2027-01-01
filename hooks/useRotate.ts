@@ -5,6 +5,7 @@
  * (and nothing moves if any leg fails). Otherwise sequential txs, waiting for each receipt.
  * Every call is checked by lib/txGuard.ts before the wallet opens.
  */
+import { MINING } from "@/lib/signSteps";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { encodeFunctionData, erc20Abi, formatUnits, type Address, type Hash, type Hex, type WalletClient } from "viem";
 import { base } from "viem/chains";
@@ -176,7 +177,7 @@ export function useRotate(signer: WalletClient | undefined, account: Address | u
             const hash = await walletClient.sendTransaction({ account, chain: base, ...(await gasFor(account, c, prevBlock)), to: c.to, value: BigInt(c.value ?? "0x0"), data: withBuilderCode(c.data) });
             txHashes.push(hash);
             setStatus("pending");
-            setStep("Waiting for confirmation");
+            setStep(MINING);
             const r = await waitMined(hash);
             txHashes[txHashes.length - 1] = r.transactionHash;
             prevBlock = r.blockNumber;

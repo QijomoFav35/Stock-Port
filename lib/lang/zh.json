@@ -1156,5 +1156,18 @@
  "Buy {0}, {1} stocks in one go": "买入{0}，一次买齐{1}只股票",
  "Trade {0} perps, long or short": "交易{0}永续合约，做多或做空",
  "Open a long or short on {0}": "开{0}的多单或空单",
- "Buy $100 of {0}": "买入$100的{0}"
+ "Buy $100 of {0}": "买入$100的{0}",
+ "You bought {0}": "你已买入 {0}",
+ "You sold {0}": "你已卖出 {0}",
+ "{0} order filled": "{0} 订单已成交",
+ "{0} limit order placed": "{0} 限价单已提交",
+ "{0} position closed": "{0} 仓位已平",
+ "Your {0} order needs a look": "请查看你的 {0} 订单",
+ "Your bridge landed on {0}": "你的跨链已到达 {0}",
+ "Your bridge was refunded": "你的跨链已退款",
+ "Your bridge didn't go through": "你的跨链未完成",
+ "Price impact": "价格影响",
+ "Total impact": "总影响",
+ "You get about {0} less than you pay ({1}).": "你收到的约比支付的少 {0}（{1}）。",
+ "I understand, continue anyway": "我已了解，仍要继续"
 }

@@ -109,6 +109,8 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
   const [wantLev, setLev] = useState(2);
   const [size, setSize] = useState("");
   const [inUsd, setInUsd] = useState(true);
+  /** Someone asked for a conversion while there was no price. */
+  const [noPrice, setNoPrice] = useState(false);
   const [limit, setLimit] = useState("");
   const [useTpSl, setUseTpSl] = useState(false);
   const [tp, setTp] = useState("");
@@ -168,10 +170,11 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
   const mark = markOf(m.symbol);
   const day = change(m, mark);
   const lev = Math.min(Math.max(wantLev, m.minLev), m.maxLev);
-  const limitN = num(limit);
+  // A half-typed number ("." or "0,") is no number yet, and nothing below may turn NaN or Infinity into an order.
+  const limitN = num(limit) || undefined;
   const ref = type === "limit" ? limitN : mark;
-  const typed = num(size) ?? 0;
-  const value = inUsd ? typed : typed * (ref ?? 0);
+  const typed = num(size) || 0;
+  const value = Math.min((inUsd ? typed : typed * (ref ?? 0)) || 0, 1e12);
   // Cut to USDC's six decimals, so the order never asks for more than what is checked here.
   const margin = Math.floor((value / lev) * 1e6) / 1e6;
   const raw = BigInt(Math.round(margin * 1e6));
@@ -222,6 +225,7 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
 
   /** The slider: a share of the most this wallet can open at this leverage. */
   const pick = (n: number) => {
+    if (!inUsd && !ref) return setNoPrice(true);
     const v = Math.floor(((most * n) / 100) * 100) / 100;
     setSize(v > 0 ? (inUsd ? String(v) : ref ? String(Number((v / ref).toFixed(5))) : "") : "");
   };
@@ -242,6 +246,7 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
     show(x.symbol);
     setSize("");
     setLimit("");
+    setNoPrice(false);
     setTp("");
     setSl("");
     setOpen(undefined);
@@ -402,7 +407,8 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
               disabled={p.busy}
               aria-label={tr(`Size in ${inUsd ? "USDC" : name}. Change`)}
               onClick={() => {
-                // Without a price there is nothing to convert with, and $100 must never turn into 100 shares.
+                // Without a price there is nothing to convert with. The size stays as it is, and $100 never turns into 100 shares.
+                if (!ref && typed > 0) return setNoPrice(true);
                 setSize(ref && typed > 0 ? (inUsd ? String(Number((typed / ref).toFixed(5))) : (typed * ref).toFixed(2)) : "");
                 setInUsd(!inUsd);
               }}
@@ -411,6 +417,11 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
             </button>
           }
         />
+        {noPrice && !ref && (
+          <p className="err" role="status" style={{ margin: 0 }}>
+            {tr(type === "limit" ? "Enter a limit price" : "Waiting for a live price")}
+          </p>
+        )}
         <div className="px-slide">
           <Slider label="Share of available balance" value={part} max={100} onChange={pick} disabled={p.busy || most <= 0} />
           <span className="num">{part}%</span>

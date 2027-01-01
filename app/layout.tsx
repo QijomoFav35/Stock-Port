@@ -18,6 +18,7 @@ import { getTr } from "@/lib/i18nServer";
 import PhoneKeyboard from "@/components/PhoneKeyboard";
 import Touch from "@/components/Touch";
 import UndoToast from "@/components/UndoToast";
+import BridgeWatch from "@/components/BridgeWatch";
 import EnglishNote from "@/components/EnglishNote";
 
 /* Fonts ship as files in app/fonts (latin subset), so builds never download from Google. */
@@ -131,6 +132,7 @@ export default async function RootLayout({
           {children}
           <Footer />
           <UndoToast />
+          <BridgeWatch />
           <Touch />
           <PhoneKeyboard />
           <TerminalSlot />
