@@ -1158,5 +1158,6 @@
  "Price impact": "Fiyat etkisi",
  "Total impact": "Toplam etki",
  "You get about {0} less than you pay ({1}).": "Ödediğinizden yaklaşık {0} daha az alırsınız ({1}).",
- "I understand, continue anyway": "Anladım, yine de devam et"
+ "I understand, continue anyway": "Anladım, yine de devam et",
+ "Connect your wallet to trade.": "İşlem yapmak için cüzdanınızı bağlayın."
 }
