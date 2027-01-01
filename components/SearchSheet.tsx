@@ -1,8 +1,8 @@
 "use client";
-/** Search for stocks and baskets. Empty, it shows the watchlist first. Enter opens the first result. */
+/** Search for stocks and baskets. Empty, it shows the watchlist first. Enter opens the first result, up and down walk through the list. */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AssetLogo, AssetSheet, AssetStack } from "@/components/AssetPanel";
 import Move from "@/components/Move";
@@ -39,6 +39,20 @@ export default function SearchSheet({ onClose }: { onClose: () => void }) {
     };
   }, []);
 
+  /** The focus itself moves, so Enter, Ctrl + Enter and screen readers treat a result as the link it is. */
+  const walk = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.nativeEvent.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    const at = e.target as HTMLElement;
+    const by = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+    if (by) {
+      const links = [...e.currentTarget.querySelectorAll<HTMLElement>("a.ax-item")];
+      const from = links.findIndex((l) => l === at || l.parentElement === at.closest(".find-row"));
+      e.preventDefault();
+      if (from + by < 0) input.current?.focus();
+      else links[from + by]?.focus();
+    } else if (at !== input.current && e.key.length === 1 && e.key !== " ") input.current?.focus(); // typing goes on in the box
+  };
+
   const { stocks, baskets } = find(typed);
   const mine = typed.trim() ? [] : stocks.filter((s) => first.includes(s));
   const rest = stocks.filter((s) => !mine.includes(s));
@@ -72,6 +86,7 @@ export default function SearchSheet({ onClose }: { onClose: () => void }) {
 
   return createPortal(
     <AssetSheet title="Search" onClose={onClose}>
+      <div style={{ display: "contents" }} onKeyDown={walk}>
       <form
         role="search"
         onSubmit={(e) => {
@@ -100,6 +115,7 @@ export default function SearchSheet({ onClose }: { onClose: () => void }) {
           )),
         )}
         {!stocks.length && !baskets.length && <p className="px-empty">{tr("Nothing found")}</p>}
+      </div>
       </div>
     </AssetSheet>,
     document.body,

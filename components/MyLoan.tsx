@@ -13,6 +13,7 @@ import { useLoanGuard, guardStatus, GUARD_STATUS_LABEL } from "@/hooks/useLoanGu
 import { AAVE_SPOKE, MIN_HEALTH, SAFE_HEALTH, healthGrade } from "@/lib/aave";
 import { marketClosed } from "@/lib/marketClock";
 import { basescanAddress } from "@/lib/txGuard";
+import { Bone, BoneBox } from "@/components/Skeleton";
 import Term from "@/components/Term";
 import { usd } from "@/lib/format";
 import { useTr } from "@/components/LangProvider";
@@ -52,7 +53,21 @@ export default function MyLoan({ viewAs }: { viewAs?: Address } = {}) {
     );
   }
   if (b.loadError) return <p className="err" role="alert">{tr.rich("Couldn't load your loan: {0}", b.loadError)}</p>;
-  if (!b.acct || !b.rows) return <div className="card pad muted">{tr("Reading your loan…")}</div>;
+  if (!b.acct || !b.rows) {
+    return (
+      <BoneBox label="Reading your loan…">
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+          {[0, 1, 2].map((k) => (
+            <div key={k} className="card pad bone-name" style={{ flex: "1 1 180px" }}>
+              <Bone w={90} h={13} />
+              <Bone w={120} h={24} />
+              <Bone w={110} h={12} />
+            </div>
+          ))}
+        </div>
+      </BoneBox>
+    );
+  }
 
   const a = b.acct;
   const held = b.rows.filter((r) => r.supplied > 0n);
