@@ -12,7 +12,7 @@ import { usePortBundle } from "@/hooks/usePortBundle";
 import { useHeldUsd } from "@/hooks/useHeldUsd";
 import { useSell } from "@/hooks/useSell";
 import { useTokenSwap } from "@/hooks/useTokenSwap";
-import ConnectButton from "@/components/ConnectButton";
+import ConnectPrompt from "@/components/ConnectPrompt";
 import EligibilityText from "@/components/EligibilityText";
 import { shareFor } from "@/lib/sellShare";
 import type { TerminalAction } from "@/lib/terminalTools";
@@ -112,7 +112,7 @@ function BuyAction({ a }: { a: Extract<TerminalAction, { kind: "buy" }> }) {
           </div>
         </>
       ) : !address ? (
-        <ConnectButton full />
+        <ConnectPrompt />
       ) : (
         <>
           <Attest ok={ok} set={setOk} />
@@ -175,7 +175,7 @@ function SellAction({ a }: { a: Extract<TerminalAction, { kind: "sell" }> }) {
           </div>
         </>
       ) : !address ? (
-        <ConnectButton full />
+        <ConnectPrompt />
       ) : (
         <>
           <Attest ok={ok} set={setOk} />
@@ -225,7 +225,7 @@ function SwapAction({ a }: { a: Extract<TerminalAction, { kind: "swap" }> }) {
           </div>
         </>
       ) : !address ? (
-        <ConnectButton full />
+        <ConnectPrompt />
       ) : (
         <Btn busy={busy} step={w.step} label="Get a price" onClick={() => void w.getQuote(a.from, parseUnits(a.amount, dIn))} />
       )}

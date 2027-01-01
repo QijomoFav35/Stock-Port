@@ -1169,5 +1169,6 @@
  "Price impact": "价格影响",
  "Total impact": "总影响",
  "You get about {0} less than you pay ({1}).": "你收到的约比支付的少 {0}（{1}）。",
- "I understand, continue anyway": "我已了解，仍要继续"
+ "I understand, continue anyway": "我已了解，仍要继续",
+ "Connect your wallet to trade.": "连接钱包以进行交易。"
 }

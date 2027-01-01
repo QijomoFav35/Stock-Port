@@ -9,7 +9,7 @@ import { useSearchParams } from "next/navigation";
 import { useAccount, useWalletClient } from "wagmi";
 import AmountInput from "@/components/AmountInput";
 import { AssetLines, AssetLogo, AssetQuick, AssetRow, AssetSheet, AssetTabs } from "@/components/AssetPanel";
-import { openConnect } from "@/components/ConnectPrompt";
+import ConnectPrompt from "@/components/ConnectPrompt";
 import Eligibility, { useEligible } from "@/components/Eligibility";
 import GeoBlocked from "@/components/GeoBlocked";
 import SharePnl, { type Shared } from "@/components/SharePnl";
@@ -446,7 +446,9 @@ export default function PerpsDesk({ geoBlocked, initial, first, candles }: { geo
         )}
         <Eligibility ok={attest} onChange={setAttest} />
         {!address ? (
-          <button type="button" className="btn btn-blue ax-cta" onClick={openConnect}>{tr("Connect")}</button>
+          <div style={{ padding: "8px 0" }}>
+            <ConnectPrompt text="Connect your wallet to trade." />
+          </div>
         ) : (
           <button
             type="button"

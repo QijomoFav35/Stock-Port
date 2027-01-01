@@ -1141,5 +1141,6 @@
  "Price impact": "Impact sur le prix",
  "Total impact": "Impact total",
  "You get about {0} less than you pay ({1}).": "Vous recevez environ {0} de moins que ce que vous payez ({1}).",
- "I understand, continue anyway": "Je comprends, continuer quand même"
+ "I understand, continue anyway": "Je comprends, continuer quand même",
+ "Connect your wallet to trade.": "Connectez votre wallet pour trader."
 }
