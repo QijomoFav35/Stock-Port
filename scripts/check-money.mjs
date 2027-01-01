@@ -33,12 +33,14 @@ for (const [typed, want] of [
   ["1,000", "1000"], ["1.234,50", "1234.50"], ["1,234.50", "1234.50"], ["1,234,567", "1234567"], ["1.234.567", "1234567"], ["1.234.567,5", "1234567.5"],
   ["1,5", "1.5"], ["0,125", "0.125"], ["$ 25", "25"], ["", ""], [".5", ".5"],
   ["1,2,3", undefined], ["1,23.45", undefined], ["12.34,5", undefined], ["1,234.5.6", undefined], ["0,123,456", undefined], ["1.2.3", undefined], ["1e5", undefined], ["-5", undefined],
+  ["1 000", "1000"], ["1\u202f234\u202f567,5", "1234567.5"], ["1 000.50", "1000.50"], ["25 $", "25"], ["$1,000", "1000"],
+  ["10$20", undefined], ["2_5", undefined], ["$$5", undefined], ["1  000", undefined], ["1 2.5", undefined], ["12345 678", undefined], ["1 2", ""], ["1 23", ""],
   ["1,234,", ""], ["1,234,5", ""], ["1,234,56", ""],
 ]) check(`reads "${typed}"`, readAmount(typed), want);
 // Where a comma marks the decimals, one more zero never changes the amount.
-for (const [typed, want] of [["1,00", "1.00"], ["1,000", "1.000"], ["12,345", "12.345"], ["1.234,50", "1234.50"], ["1,234,567", "1234567"], ["1.5", "1.5"], ["1.000", "1.000"]])
+for (const [typed, want] of [["1,00", "1.00"], ["1,000", "1.000"], ["12,345", "12.345"], ["1.234,50", "1234.50"], ["1,234,567", "1234567"], ["1.5", "1.5"], ["1.000", "1.000"], ["1 000,50", "1000.50"]])
   check(`reads "${typed}" with a decimal comma`, readAmount(typed, true), want);
-for (const [language, want] of [["en-US", false], ["en-NG", false], ["en-GB", false], ["de-DE", true], ["fr-FR", true], ["pt-BR", true], ["??", false]])
+for (const [language, want] of [["en-US", false], ["en-NG", false], ["en-GB", false], ["de-DE", true], ["fr-FR", true], ["pt-BR", true], ["es", true], ["tr", true], ["zh-CN", false], ["en", false], ["??", false]])
   check(`${language} decimal comma`, usesDecimalComma(language), want);
 // The safe maximum never leaves health under the floor, and health under the floor never reads as the floor.
 let over = 0;

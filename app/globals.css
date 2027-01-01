@@ -3817,6 +3817,13 @@ button {
   justify-content: space-between;
   gap: 12px;
 }
+.ax-main {
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.ax-main > .ax-pick {
+  margin-left: auto;
+}
 .ax-top,
 .ax-foot {
   font-size: 13px;
@@ -3844,6 +3851,9 @@ button {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+output.ax-amt {
+  min-width: max-content;
 }
 input.ax-amt.num {
   font-size: clamp(28px, 8vw, 36px) !important; /* the phone rule for inputs sets 16px */

@@ -1,7 +1,7 @@
 "use client";
 /**
  * A number that counts to its new value instead of jumping. It never counts on first sight, and it jumps when the unit
- * changes. Not for fees, limits, liquidation prices or anything someone is about to sign: those always show the real value.
+ * changes. Not for amounts of a trade, fees, limits, liquidation prices or anything someone is about to sign: those always show the real value.
  */
 import { useEffect, useRef, useState } from "react";
 import { calm } from "@/lib/motion";
