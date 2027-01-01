@@ -1154,5 +1154,9 @@
  "Your {0} order needs a look": "{0} emrinizi kontrol edin",
  "Your bridge landed on {0}": "Bridge işleminiz {0} ağına ulaştı",
  "Your bridge was refunded": "Bridge işleminiz iade edildi",
- "Your bridge didn't go through": "Bridge işleminiz tamamlanmadı"
+ "Your bridge didn't go through": "Bridge işleminiz tamamlanmadı",
+ "Price impact": "Fiyat etkisi",
+ "Total impact": "Toplam etki",
+ "You get about {0} less than you pay ({1}).": "Ödediğinizden yaklaşık {0} daha az alırsınız ({1}).",
+ "I understand, continue anyway": "Anladım, yine de devam et"
 }

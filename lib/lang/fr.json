@@ -1137,5 +1137,9 @@
  "Your {0} order needs a look": "Vérifiez votre ordre {0}",
  "Your bridge landed on {0}": "Votre bridge est arrivé sur {0}",
  "Your bridge was refunded": "Votre bridge a été remboursé",
- "Your bridge didn't go through": "Votre bridge n'a pas abouti"
+ "Your bridge didn't go through": "Votre bridge n'a pas abouti",
+ "Price impact": "Impact sur le prix",
+ "Total impact": "Impact total",
+ "You get about {0} less than you pay ({1}).": "Vous recevez environ {0} de moins que ce que vous payez ({1}).",
+ "I understand, continue anyway": "Je comprends, continuer quand même"
 }

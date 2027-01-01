@@ -24,6 +24,8 @@ export type TokenQuote = {
   sellAmount: string;
   buyAmount: string;
   minBuyAmount: string;
+  /** Chainlink's price, for the price impact. Missing when it couldn't be read. */
+  ethUsd?: number;
   call: { to: Address; data: Hex; value: Hex };
   approval?: { token: Address; spender: Address; amount: string };
 };

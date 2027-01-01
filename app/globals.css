@@ -4050,6 +4050,22 @@ button.ax-pick:hover {
   height: 20px;
   margin: 0;
 }
+/* A swap or bridge that costs a lot: said in words, and only after a yes. */
+.ax-warn {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--down);
+  border-radius: 16px;
+  font-size: 14px;
+}
+.ax-warn p {
+  margin: 0;
+  font-weight: 600;
+  color: var(--down);
+}
+.ax-warn .ax-check {
+  margin: 12px 0 0;
+}
 .ax-into {
   display: flex;
   align-items: center;

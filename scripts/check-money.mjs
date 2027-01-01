@@ -5,6 +5,7 @@ import { stoppedAfter } from "../lib/partial.ts";
 import { readAmount, usesDecimalComma } from "../lib/amount.ts";
 import { floor2 } from "../lib/format.ts";
 import { shareFor, shareOf } from "../lib/sellShare.ts";
+import { impactText, priceImpact } from "../lib/priceImpact.ts";
 let bad = 0;
 const check = (name, got, want) => {
   const ok = got === want;
@@ -62,4 +63,8 @@ check("all of it leaves nothing behind", shareOf(123_456_789n, shareFor(100, 100
 check("a quarter by button", shareOf(1_000n, 2_500), 250n);
 check("more than held is refused", shareFor(101, 100), undefined);
 check("nothing is refused", shareFor(0, 100), undefined);
+check("price impact", impactText(priceImpact(100, 93.8)), "6.2%");
+check("price impact: a gain is none", impactText(priceImpact(100, 100.4)), "<0.1%");
+check("price impact: everything lost", priceImpact(100, 0), 100);
+check("price impact: no reference price", impactText(priceImpact(undefined, 90)), "Unavailable");
 process.exit(bad ? 1 : 0);
